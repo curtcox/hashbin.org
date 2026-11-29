@@ -33,7 +33,7 @@ export function migrateGrantSpending(grant) {
   return changed;
 }
 
-// Most recently used devicebasedauth.org credentials whose spending a profile remembers
+// Bound profile size without ever forgetting a live monthly spend counter
 const MAX_DBA_CREDENTIALS = 100;
 
 /**
@@ -54,12 +54,15 @@ function findDbaSpender(profile, spender, now) {
   if (!fresh && record && (record.revoked_at || (Number.isSafeInteger(record.exp) && record.exp * 1000 <= now.getTime()))) return null;
   if (!record && !fresh) return null;
   if (!record) {
+    if (records.length >= MAX_DBA_CREDENTIALS) {
+      // Evicting a current-month spender would let the same credential return with a fresh
+      // allowance. Retire only counters that have reset or never incurred any spending.
+      const reusable = records.findIndex(entry => !(entry.spend_used_cents > 0 && Date.parse(entry.spend_reset) > now.getTime()));
+      if (reusable < 0) return null;
+      records.splice(reusable, 1);
+    }
     record = { credential_id: spender.id, account, last_used_at: now.toISOString() };
     records.push(record);
-    if (records.length > MAX_DBA_CREDENTIALS) {
-      records.sort((a, b) => String(b.last_used_at || '').localeCompare(String(a.last_used_at || '')));
-      records.length = MAX_DBA_CREDENTIALS;
-    }
   }
   if (fresh) {
     record.scopes = spender.scopes;

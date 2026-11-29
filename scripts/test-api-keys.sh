@@ -76,7 +76,8 @@ check "Keys default to 90 days and last at most a year" grep -q "DEFAULT_KEY_LIF
 check "No reversible key storage or reveal endpoint" absent "encryptApiKey|decryptApiKey|key_encrypted|/reveal" "$REPO_ROOT/src" "$REPO_ROOT/frontend/js"
 check "No legacy hb_ / hb2_ key formats are accepted" absent "LEGACY_PREFIX|hb_live_|startsWith\('hb2_'\)" "$REPO_ROOT/src/auth" "$REPO_ROOT/workers/256t-content/src/funding.js"
 check "No key lookup table is consulted" absent "KEY_REGISTRY" "$REPO_ROOT/src/auth" "$REPO_ROOT/src/api" "$REPO_ROOT/workers/256t-content/src"
-check "Funded key downloads need downloads:spend" grep -q "k.scopes?.includes('downloads:spend')" "$REPO_ROOT/src/utils/download-budget.js"
+check "Funded key downloads default to downloads:spend" grep -Fq "scopes = ['downloads:spend']" "$REPO_ROOT/src/utils/download-budget.js"
+check "Funded key downloads check the requested scopes" grep -Fq "scopes.some(scope => k.scopes?.includes(scope))" "$REPO_ROOT/src/utils/download-budget.js"
 
 # ==========================================
 # Print Summary

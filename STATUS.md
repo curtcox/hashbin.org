@@ -156,3 +156,5 @@ production with live credentials (that's L11).
 - `docs/README.md` — index of operator and developer documentation
 - `todo/user_stories.md` — per-story UI/API status
 - `todo/deployment_setup.md`, `todo/deployment_checklist.md`, `docs/deployment.md` — deployment how-to
+
+B11/J5 joined-account follow-up: current-month DBA spending records are never evicted to make room for a new credential. At the 100-record bound, new spenders are refused until a counter resets or a zero-spend slot can be reused. This prevents evicted credentials regaining their monthly allowance.
