@@ -275,3 +275,24 @@ describe('DBA issuer configuration', () => {
     expect(dbaIssuer({ DBA_ISSUER: 'https://dba.example.com/path' })).toBeNull();
   });
 });
+
+
+it('serves normalized joined summaries for balance-only device and service credentials', async () => {
+  await link();
+  const device = await issue([{ actions: ['hashbin:balance:read'] }]);
+  const response = await call(await dbaRequest(device, { path: '/api/dba/summary' }));
+  expect(response.status).toBe(200);
+  const summary = await response.json();
+  expect(summary).toMatchObject({ site: 'hashbin.org', account: 'alice', status: 'active', refundable: false, cost_microdollars: 10000 });
+  expect(Number.isSafeInteger(summary.balance_microdollars)).toBe(true);
+  const before = await env.USER_PROFILES.get('alice').state.storage.get('profile');
+  const claims = credentialPayload([{ actions: ['hashbin:balance:read'] }], { svc: 'joined-view', exp: now() + 300 });
+  delete claims.cnf;
+  const token = await signAccessToken(claims, signer);
+  const service = await call(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${token}` } }));
+  expect(service.status).toBe(200);
+  const after = await env.USER_PROFILES.get('alice').state.storage.get('profile');
+  expect(after.balance_cents).toBe(before.balance_cents - 1);
+  expect(after.dba_credentials).toEqual(before.dba_credentials);
+  expect((await call(await dbaRequest(device, { path: '/api/balance/history' }))).status).toBe(403);
+});

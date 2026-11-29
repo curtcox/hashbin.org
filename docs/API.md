@@ -292,6 +292,7 @@ sections after this one describe the main routes in detail.
 | GET | `/api/account/authorizations` | account session |
 | DELETE | `/api/account/authorizations/{id}` | account session |
 | PATCH | `/api/account/authorizations/{id}` | `account-session` |
+| GET | `/api/dba/summary` | `balance:read` |
 | GET | `/api/balance` | `balance:read` |
 | GET | `/api/balance/history` | `transactions:read` |
 | POST | `/api/balance/deposit` | account session |

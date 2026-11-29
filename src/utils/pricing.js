@@ -8,6 +8,9 @@ import { COST_POLICY, grossUp, retentionWithinCap } from './cost-policy.js';
 // Base rate: $0.03 per GB per month
 export const BASE_RATE_PER_GB_PER_MONTH = 0.03;
 
+// Owner approved 2026-11-29: smallest billable unit until a micro-dollar read meter exists.
+export const DBA_SUMMARY_CENTS = 1;
+
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
 export const GLOBAL_ALIAS_YEARLY_CENTS = 100;
 export const ALIAS_SALE_FEE_RATE = 0.10;

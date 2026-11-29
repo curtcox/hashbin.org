@@ -122,7 +122,7 @@ export async function validateDbaCredential(request, env) {
     valid: false,
     error: 'AUTH_DBA_NOT_LINKED',
     message: 'Link this devicebasedauth.org account to your HashBin account first (Account Settings)',
-    details: { dba_account: account }
+    details: { code: "account_not_linked", dba_account: account }
   };
   let profile, userId;
   try {
@@ -145,6 +145,10 @@ export async function validateDbaCredential(request, env) {
     if (decision.allow) offline.push(scope);
     else if (decision.online_required) online.push(scope);
   }
+  const service = payload.svc !== undefined;
+  if (service && (payload.svc !== 'joined-view' || auth.kind !== 'access' || payload.exp - payload.iat > 300 || offline.some(s => !['balance:read', 'transactions:read'].includes(s)) || online.length)) {
+    return { valid: false, error: 'AUTH_INVALID_FORMAT', message: 'Service tokens may only read balances and history' };
+  }
   const session = offline.includes('session');
   return {
     valid: true,
@@ -154,7 +158,7 @@ export async function validateDbaCredential(request, env) {
     caveats: spendCaveats(payload),
     profile,
     dba: {
-      account, deviceId: payload.sub, credentialId: payload.cid, kind: auth.kind,
+      account, ...(service ? { service: payload.svc } : {}), deviceId: payload.sub, credentialId: payload.cid, kind: auth.kind,
       status: { uri: status.uri, idx: status.idx }, exp: payload.exp,
       onlineScopes: session ? [] : online
     }

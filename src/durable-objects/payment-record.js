@@ -1,3 +1,4 @@
+import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest } from '../utils/backup.js';
 
 /**
@@ -20,6 +21,7 @@ export class PaymentRecord {
     const method = request.method;
 
     try {
+      if (url.pathname === '/dba/summary' && method === 'GET') return await this.state.blockConcurrencyWhile(() => this.joinedSummary());
       if (url.pathname === '/transaction' && method === 'POST') {
         const data = await request.json();
         return await this.state.blockConcurrencyWhile(() => this.createTransaction(data));
@@ -67,6 +69,7 @@ export class PaymentRecord {
     const transaction = {
       id: data.transaction_id,
       transaction_id: data.transaction_id,
+      ...(data.actor ? { actor: data.actor } : {}),
       type: data.type, // deposit | upload_payment | cid_extension | donation_received | rate_limit_purchase | content_deletion
       user_id: data.user_id,
       amount_cents: data.amount_cents,
@@ -127,6 +130,24 @@ export class PaymentRecord {
   /**
    * Get transaction history with pagination and filtering
    */
+  /** Bound the work paid by a summary; never report partial month totals as complete. */
+  async joinedSummary() {
+    await this.ensureTransactionIndex();
+    const day = new Date().toISOString().slice(0, 10); const month = day.slice(0, 7);
+    const limit = COST_POLICY.joinedSummaryMaxTransactions;
+    const rows = await this.state.storage.list({ prefix: 'tx-index:', reverse: true, limit: limit + 1 });
+    let today = 0; let total = 0; let seen = 0;
+    for (const id of rows.values()) {
+      const tx = await this.state.storage.get(`tx:${id}`); if (!tx) continue;
+      if (String(tx.created_at).slice(0, 7) < month) return Response.json({ today_cents: today, month_cents: total });
+      if (++seen > limit) return Response.json({ error: 'Account history exceeds summary read bound', code: 'summary_unavailable' }, { status: 503 });
+      if (tx.status !== 'success' || !Number.isFinite(tx.balance_before_cents) || !Number.isFinite(tx.balance_after_cents)) continue;
+      const spent = Math.max(0, tx.balance_before_cents - tx.balance_after_cents);
+      total += spent; if (String(tx.created_at).startsWith(day)) today += spent;
+    }
+    return Response.json({ today_cents: today, month_cents: total });
+  }
+
   async getTransactions(limit, offset, typeFilter) {
     await this.ensureTransactionIndex();
     limit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(100, limit)) : 20;

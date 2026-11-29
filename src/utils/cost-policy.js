@@ -1,6 +1,7 @@
 // USD list prices, reviewed 2026-10-24. See docs/cost-safety.md for sources.
 // Use marginal prices (ignore included usage) so estimates err on the safe side.
 export const COST_POLICY = Object.freeze({
+  joinedSummaryMaxTransactions: 10000,
   workerPerMillion: 0.30,
   workerCpuPerMillionMs: 0.02,
   r2StoragePerGBMonth: 0.015,
@@ -81,3 +82,10 @@ export function identifiedDownloadPriceUc(sizeBytes) {
 // production usage; cold singleton requests still exceed the minimum price.
 export const FUNDED_LEASE_COST_DOLLARS = (8 * COST_POLICY.doPerMillion +
   20 * COST_POLICY.doRowsReadPerMillion + 24 * COST_POLICY.doRowsWrittenPerMillion) / 1e6;
+
+/** Bounded joined summary: authentication, debit/history writes and at most 10k receipts. µ$. */
+export function joinedSummaryWorstCostMicrodollars() {
+  const p = COST_POLICY;
+  return p.workerPerMillion + 8 * p.doPerMillion + 20 * p.doRowsWrittenPerMillion +
+    2 * p.joinedSummaryMaxTransactions * p.doRowsReadPerMillion + 500 * p.workerCpuPerMillionMs;
+}

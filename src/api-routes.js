@@ -4,6 +4,7 @@
  */
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
+import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
 import { handleCreateDeposit, handleCalculateRetention, handleCreateDonation } from './api/payments.js';
@@ -108,6 +109,7 @@ const API_ROUTES = [
   { method: 'PATCH', path: /^\/api\/account\/authorizations\/([^/]+)$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleUpdateAuthorization(request, env, m[1]) },
 
   // Balance and payments
+  { method: 'GET', path: '/api/dba/summary', access: 'balance:read', handler: handleDbaSummary },
   { method: 'GET', path: '/api/balance', access: 'balance:read', handler: handleGetBalance },
   { method: 'GET', path: '/api/balance/history', access: 'transactions:read', handler: handleGetBalanceHistory },
   { method: 'POST', path: '/api/balance/deposit', access: SESSION, handler: handleCreateDeposit },

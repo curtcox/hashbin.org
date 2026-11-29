@@ -1,3 +1,4 @@
+import { PaymentRecord } from '../src/durable-objects/payment-record.js';
 /**
  * A fake devicebasedauth.org for HashBin's DBA tests. Its key signs credentials, status lists,
  * ID tokens and webhook events with the vendored issuer helpers, and a stubbed fetch serves its
@@ -82,6 +83,7 @@ export async function setupDba(options = {}) {
   t.env = { ENVIRONMENT: 'local', DBA_ISSUER: ISSUER, ...options.env };
   const getEnv = () => t.env;
   t.env.USER_PROFILES = namespace(UserProfile, getEnv);
+  t.env.PAYMENT_RECORDS = namespace(PaymentRecord, getEnv);
   t.env.DBA_LINKS = namespace(DbaLink, getEnv);
   t.env.DBA_REVOCATIONS = namespace(DbaRevocations, getEnv);
   t.env.DBA_REPLAY = namespace(ReplayCacheDO, getEnv);
