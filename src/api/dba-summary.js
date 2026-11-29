@@ -1,3 +1,4 @@
+import { summaryCredentialIds } from '../utils/summary-credentials.js';
 import { authenticate } from '../auth/middleware.js';
 import { spenderOf } from '../auth/scopes.js';
 import { DBA_SUMMARY_CENTS } from '../utils/pricing.js';
@@ -5,6 +6,8 @@ import { DBA_SUMMARY_CENTS } from '../utils/pricing.js';
 /** A normalized, paid summary of the linked account, with cents converted at the boundary. */
 export async function handleDbaSummary(request, env) {
   const { user } = await authenticate(request, env);
+  const credentials = summaryCredentialIds(new URL(request.url).searchParams.get('credentials'));
+  if (!credentials) return Response.json({ error: 'credentials must list 1–32 distinct credential IDs', code: 'invalid_credentials' }, { status: 400 });
   const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(user.userId));
   const records = env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(user.userId));
   const id = `joined-${crypto.randomUUID()}`;
@@ -19,11 +22,16 @@ export async function handleDbaSummary(request, env) {
   const spend = await totals.json();
   const current = await (await profile.fetch(new Request('https://internal/profile'))).json();
   const micros = cents => Math.round(cents * 10000);
-  const data = { site: 'hashbin.org', account: user.userId, handle: null, status: current.deleted_at ? 'closed' : current.frozen ? 'frozen' : 'active',
+  const month = new Date().toISOString().slice(0, 7);
+  const spent = Object.fromEntries(credentials.map(cid => {
+    const record = (current.dba_credentials || []).find(c => c.account === current.dba_link?.account && c.credential_id === cid);
+    return [cid, record && Date.parse(record.spend_reset) > Date.now() ? micros(record.spend_used_cents || 0) : 0];
+  }));
+  const data = { credential_spend_version: 1, credential_spend_month: month, spent_month_by_credential: spent, site: 'hashbin.org', account: user.userId, handle: null, status: current.deleted_at ? 'closed' : current.frozen ? 'frozen' : 'active',
     balance_microdollars: micros(current.balance_cents || 0), held_microdollars: 0,
     spent_today_microdollars: micros(spend.today_cents), spent_month_microdollars: micros(spend.month_cents),
     caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: false,
     links: { dashboard: 'https://hashbin.org/account#dba', deposit: 'https://hashbin.org/deposit.html' }, as_of: new Date().toISOString(), cost_microdollars: DBA_SUMMARY_CENTS * 10000 };
-  if (![data.balance_microdollars, data.spent_today_microdollars, data.spent_month_microdollars].every(Number.isSafeInteger)) return Response.json({ error: 'Money exceeds safe range', code: 'invalid_summary' }, { status: 503 });
+  if (![...Object.values(spent), data.balance_microdollars, data.spent_today_microdollars, data.spent_month_microdollars].every(Number.isSafeInteger)) return Response.json({ error: 'Money exceeds safe range', code: 'invalid_summary' }, { status: 503 });
   return Response.json(data, { headers: { 'Cache-Control': 'no-store', 'X-Cost-Microdollars': String(data.cost_microdollars), 'X-Balance-Microdollars': String(data.balance_microdollars) } });
 }

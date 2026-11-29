@@ -305,3 +305,16 @@ it('serves an MCP balance tool using the already-verified request identity', asy
   const body = await response.json(); expect(body.result.isError).toBe(false);
   expect(JSON.parse(body.result.content[0].text)).toHaveProperty('balance_microdollars');
 });
+
+it('filters current-month credential spend without returning unrelated credentials (B11 J5)', async () => {
+  await link();
+  const profile = env.USER_PROFILES.get('alice');
+  const current = await profile.state.storage.get('profile');
+  current.dba_credentials = [{ credential_id: 'crd_used', account: 'alice_dba', spend_used_cents: 1.5, spend_reset: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString() }, { credential_id: 'crd_private', account: 'other', spend_used_cents: 999, spend_reset: '2099-01-01' }];
+  await profile.state.storage.put('profile', current);
+  const token = await issue([{ actions: ['hashbin:balance:read'] }]);
+  const response = await call(await dbaRequest(token, { path: '/api/dba/summary?credentials=crd_used,crd_private,crd_unused' }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ credential_spend_version: 1, spent_month_by_credential: { crd_used: 15000, crd_private: 0, crd_unused: 0 } });
+  expect((await call(await dbaRequest(token, { path: '/api/dba/summary?credentials=bad' }))).status).toBe(400);
+});

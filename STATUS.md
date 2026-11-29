@@ -158,3 +158,5 @@ production with live credentials (that's L11).
 - `todo/deployment_setup.md`, `todo/deployment_checklist.md`, `docs/deployment.md` — deployment how-to
 
 B11/J5 joined-account follow-up: current-month DBA spending records are never evicted to make room for a new credential. At the 100-record bound, new spenders are refused until a counter resets or a zero-spend slot can be reused. This prevents evicted credentials regaining their monthly allowance.
+
+B11/J5: paid summaries return filtered current-month per-credential µ$ spending (maximum 32 IDs), and discovery advertises credential_spend_version 1. Existing shell tests now follow request-aware upload authentication and include the full receipt object when checking its fields.

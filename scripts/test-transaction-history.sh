@@ -56,7 +56,7 @@ echo ""
 log_test "PaymentRecord.createTransaction persists rate limit purchase fields"
 
 # Check that all rate limit fields are included in transaction object
-PAYMENT_RECORD=$(grep -A 30 "async createTransaction" src/durable-objects/payment-record.js)
+PAYMENT_RECORD=$(grep -A 55 "async createTransaction" src/durable-objects/payment-record.js)
 
 if echo "$PAYMENT_RECORD" | grep -q "min_time_between_requests_ms"; then
   if echo "$PAYMENT_RECORD" | grep -q "duration_seconds"; then

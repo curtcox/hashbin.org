@@ -58,14 +58,14 @@ else
 fi
 
 # ==========================================
-# Test 2: upload.js imports getAuthHeaders (works for Clerk and local auth)
+# Test 2: upload.js imports authenticatedFetch (Clerk, local and DBA device auth)
 # ==========================================
-log_test "upload.js imports getAuthHeaders for FormData uploads"
+log_test "upload.js imports authenticatedFetch for FormData uploads"
 
-if grep -q "import.*getAuthHeaders.*from.*auth-loader.js" frontend/js/upload.js; then
-  log_pass "upload.js imports getAuthHeaders from auth-loader.js"
+if grep -q "import.*authenticatedFetch.*from.*utils.js" frontend/js/upload.js; then
+  log_pass "upload.js imports authenticatedFetch from utils.js"
 else
-  log_fail "upload.js does not import getAuthHeaders"
+  log_fail "upload.js does not import authenticatedFetch"
 fi
 
 # ==========================================
@@ -90,19 +90,19 @@ fi
 # ==========================================
 # Test 4: Upload handler uses Authorization header
 # ==========================================
-log_test "handleUpload function adds Authorization header for file uploads"
+log_test "handleUpload function uses request-aware authentication for file uploads"
 
 # Check that handleUpload gets auth headers and sends them
-if grep -A 80 "async function handleUpload" frontend/js/upload.js | grep -q "await getAuthHeaders()"; then
-  log_pass "handleUpload calls getAuthHeaders()"
+if grep -A 140 "async function handleUpload" frontend/js/upload.js | grep -Fq "authenticatedFetch('/api/content'"; then
+  log_pass "handleUpload uses authenticatedFetch"
 else
-  log_fail "handleUpload does not call getAuthHeaders()"
+  log_fail "handleUpload does not use authenticatedFetch"
 fi
 
-if grep -A 80 "async function handleUpload" frontend/js/upload.js | grep -q "headers: authHeaders"; then
-  log_pass "handleUpload sends the auth headers"
+if grep -A 140 "async function handleUpload" frontend/js/upload.js | grep -Fq "body: formData"; then
+  log_pass "handleUpload sends FormData through authenticatedFetch"
 else
-  log_fail "handleUpload does not send the auth headers"
+  log_fail "handleUpload does not send FormData"
 fi
 
 # ==========================================
@@ -116,11 +116,11 @@ else
   log_fail "authenticatedFetch function not found in utils.js"
 fi
 
-# Check that authenticatedFetch adds Authorization header
-if grep -A 15 "export async function authenticatedFetch" frontend/js/utils.js | grep -q "getAuthHeaders"; then
-  log_pass "authenticatedFetch adds Authorization header"
+# Check that authenticatedFetch delegates method, URL and body to authFetch
+if grep -A 15 "export async function authenticatedFetch" frontend/js/utils.js | grep -Fq "return authFetch(url, options)"; then
+  log_pass "authenticatedFetch delegates method, URL and body to authFetch"
 else
-  log_fail "authenticatedFetch does not add Authorization header"
+  log_fail "authenticatedFetch does not delegate to authFetch"
 fi
 
 # ==========================================
@@ -181,10 +181,10 @@ else
 fi
 
 # Check that handleUpload checks for auth token
-if grep -A 80 "async function handleUpload" frontend/js/upload.js | grep -q "if (!authHeaders)"; then
-  log_pass "handleUpload checks for missing auth token"
+if grep -A 180 "async function handleUpload" frontend/js/upload.js | grep -Fq "if (!response.ok) throw"; then
+  log_pass "handleUpload handles an authentication refusal"
 else
-  log_fail "handleUpload does not check for missing auth token"
+  log_fail "handleUpload does not handle an authentication refusal"
 fi
 
 # ==========================================
