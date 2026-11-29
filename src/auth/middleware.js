@@ -62,7 +62,8 @@ function extractAuth(request) {
   const authHeader = request.headers.get('authorization');
   const apiKeyHeader = request.headers.get('x-api-key');
 
-  // DBA access tokens are bearer JWTs too; their typ (dba-access+jwt) tells them from Clerk's.
+  // DBA access and connector tokens are bearer JWTs too; their typ (dba-access+jwt, or at+jwt with
+  // svc "connector") tells them from Clerk's and HashBin's own.
   if (credentialFromRequest(request)) return { type: 'dba', value: null };
 
   if (authHeader) {

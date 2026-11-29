@@ -1,7 +1,8 @@
 /**
  * devicebasedauth.org ("DBA") credentials: device-bound keys a user creates at DBA and
  * presents here as `Authorization: DBA <credential>` + `DPoP: <proof>`, or as a short-lived
- * `Authorization: Bearer <access token>` (JWS typ "dba-access+jwt").
+ * `Authorization: Bearer <access token>` (JWS typ "dba-access+jwt"), or, on /mcp only, as an
+ * MCP client's connector token (`Bearer`, typ "at+jwt", svc "connector"; src/auth/dba-auth.js).
  *
  * Verification is offline with the vendored @devicebasedauth/verify: DBA's JWKS and status
  * lists are fetched and cached in this isolate, so a revoked device stops working within the
@@ -65,6 +66,8 @@ export function dbaVerifier(env) {
       audience: DBA_AUDIENCE,
       issuer,
       catalog: true,
+      // MCP clients' bearer tokens; src/auth/dba-auth.js takes them on /mcp only.
+      acceptConnectorTokens: true,
       ...(env?.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {}),
       ...(env?.DBA_API_KEY ? { online: { apiKey: env.DBA_API_KEY } } : {}),
       fetch: (...args) => globalThis.fetch(...args)

@@ -4,7 +4,8 @@ Pay to publish content addressed by a 256t hash; download published content for 
 
 - API reference: https://hashbin.org/docs/api
 - OpenAPI: https://hashbin.org/openapi.json (exact routes plus x-route-patterns for regex routes)
-- MCP: https://hashbin.org/mcp (stateless JSON-RPC; balance tool; bring a balance:read API key or DBA credential)
+- MCP: https://hashbin.org/mcp (stateless JSON-RPC; balance tool; bring a balance:read API key, DBA credential,
+  or a devicebasedauth.org connector token: metadata at https://hashbin.org/.well-known/oauth-protected-resource/mcp)
 - Discovery: https://hashbin.org/.well-known/dba-site.json
 - Account linking: https://hashbin.org/account#dba
 - Deposit: https://hashbin.org/deposit.html
@@ -18,6 +19,7 @@ than reporting incomplete spending. History is available on /transactions.html w
 
 Use revocable scopes and monthly spend caveats. Device private keys stay on the device;
 Authorization: DBA <credential> requires a fresh DPoP proof. Short-lived dba-access+jwt tokens
-use Bearer auth. Do not embed an account API key in a public page.
+use Bearer auth. AI clients authorize through devicebasedauth.org and get an hour's at+jwt
+connector token (svc "connector"), accepted only on /mcp for a linked account. Do not embed an account API key in a public page.
 
 Cross-site conventions: https://github.com/curtcox/device-based-auth/blob/main/spec/conventions.md

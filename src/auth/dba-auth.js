@@ -11,10 +11,21 @@
  * - `hashbin:session` makes the credential a device session: it holds every user scope and
  *   reaches SESSION routes, but never ACCOUNT_SESSION ones (minting credentials, ending the
  *   account), so revoking the device at DBA ends everything it could do.
+ *
+ * Connector tokens (DBA spec/credential.md §6d, STATUS B23 / devicebasedauth.org B17 VX6) are
+ * the bearer tokens DBA gives an MCP client the owner connected (Claude, ChatGPT, …). They have
+ * no device key, so they are taken only on /mcp, only for offline-allowed scopes, and never as a
+ * session; the linked account and the grant's spend cap apply as for any DBA credential.
  */
 
 import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, PUBLIC, SESSION } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
+import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+
+/** The one path that takes DBA connector tokens. */
+export const CONNECTOR_PATH = '/mcp';
+// A connector token lives an hour (spec/credential.md §6d); anything longer is not DBA's.
+const CONNECTOR_MAX_SECONDS = 3600;
 
 // DBA verifier codes (spec/credential.md in devicebasedauth.org) mapped to HashBin's
 // AUTH_ERROR_CODES (src/auth/middleware.js). Anything else is AUTH_INVALID_FORMAT.
@@ -96,6 +107,9 @@ function spendCaveats(payload) {
 export async function validateDbaCredential(request, env) {
   const verifier = dbaVerifier(env);
   if (!verifier) return unavailable('DBA_ISSUER is not a valid issuer');
+  if (credentialFromRequest(request)?.kind === 'connector' && new URL(request.url).pathname !== CONNECTOR_PATH) {
+    return { valid: false, error: 'AUTH_INVALID_FORMAT', message: `devicebasedauth.org connector tokens are accepted only on ${CONNECTOR_PATH}`, details: { dba_code: 'connector_tokens_not_accepted' } };
+  }
 
   let auth;
   try {
@@ -145,6 +159,25 @@ export async function validateDbaCredential(request, env) {
     if (decision.allow) offline.push(scope);
     else if (decision.online_required) online.push(scope);
   }
+  const connector = auth.kind === 'connector';
+  if (connector !== (payload.svc === 'connector') || (connector && !connectorShapeOk(payload))) {
+    return { valid: false, error: 'AUTH_INVALID_FORMAT', message: 'Not a valid devicebasedauth.org connector token' };
+  }
+  if (connector) {
+    // Never a session or an online decision: a connector holds what its grant allows offline.
+    return {
+      valid: true,
+      userId: profile.user_id || userId,
+      session: false,
+      scopes: offline.filter(s => s !== 'session'),
+      caveats: spendCaveats(payload),
+      profile,
+      dba: {
+        account, deviceId: payload.sub, credentialId: payload.cid, kind: 'connector', clientId: payload.client_id,
+        status: { uri: status.uri, idx: status.idx }, exp: payload.exp, onlineScopes: []
+      }
+    };
+  }
   const service = payload.svc !== undefined;
   if (service && (payload.svc !== 'joined-view' || auth.kind !== 'access' || payload.exp - payload.iat > 300 || offline.some(s => !['balance:read', 'transactions:read'].includes(s)) || online.length)) {
     return { valid: false, error: 'AUTH_INVALID_FORMAT', message: 'Service tokens may only read balances and history' };
@@ -163,6 +196,12 @@ export async function validateDbaCredential(request, env) {
       onlineScopes: session ? [] : online
     }
   };
+}
+
+/** One audience (ours), at most an hour, no device key (spec/credential.md §6d). */
+function connectorShapeOk(payload) {
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  return audiences.length === 1 && payload.cnf === undefined && payload.exp - payload.iat <= CONNECTOR_MAX_SECONDS;
 }
 
 /** A device session holds every user scope, like the account's own sign-in. */

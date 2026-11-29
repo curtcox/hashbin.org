@@ -234,6 +234,7 @@ sections after this one describe the main routes in detail.
 | Method | Path | Access |
 |--------|------|--------|
 | POST | `/mcp` | `balance:read` |
+| GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
 | GET | `/api/aliases/{id}/disputes` | public |
 | GET | `/api/aliases/{id}` | public |
 | POST | `/api/aliases/{id}/{claim\|renew\|buy}` | `aliases:purchase` |

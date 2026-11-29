@@ -21,6 +21,24 @@ Short-lived DBA access tokens (`dba token --aud hashbin.org`) are accepted as
 `Authorization: Bearer <token>` (JWS `typ` `dba-access+jwt`), with the same grants and no
 device binding.
 
+## AI clients on `/mcp` (connector tokens)
+
+An MCP client (Claude, ChatGPT, Claude Code, …) connects to `https://hashbin.org/mcp` with DBA
+as its authorization server. `/mcp` answers an unauthenticated call with `401` and
+`WWW-Authenticate: Bearer resource_metadata="https://hashbin.org/.well-known/oauth-protected-resource/mcp", scope="balance:read"`;
+that metadata (RFC 9728) lists `https://devicebasedauth.org` first in `authorization_servers`
+(then HashBin's own OAuth server), and `scopes_supported` lists the `hashbin:<scope>` actions DBA
+grants. The owner approves the client at DBA, which gives it a **connector token**: a
+one-hour `Authorization: Bearer` JWT (`typ` `at+jwt`, `svc: "connector"`, DBA
+spec/credential.md §6d) for audience `hashbin.org` with only HashBin's grant.
+
+- It is accepted on `/mcp` only; anywhere else it is `401 AUTH_INVALID_FORMAT`
+  (`dba_code: connector_tokens_not_accepted`).
+- The DBA account must be linked (`403 AUTH_DBA_NOT_LINKED` otherwise). It acts as the linked
+  user with the scopes its grant allows offline, under the grant's spend cap.
+- It is never a session, never decided online, and has no device key; revoking the connection
+  at DBA (status list or webhook) ends it like any credential.
+
 ## What a credential may do
 
 - **Scopes.** Each `hashbin:<scope>` action its grants allow right now (time windows, places,

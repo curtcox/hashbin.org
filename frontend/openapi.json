@@ -1928,6 +1928,12 @@
   },
   "x-route-patterns": [
     {
+      "pattern": "^\\/\\.well-known\\/oauth-protected-resource(\\/mcp)?$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handleProtectedResourceMetadata"
+    },
+    {
       "pattern": "^\\/api\\/aliases\\/([^/]+)\\/disputes$",
       "methods": "GET",
       "access": "public",
@@ -2211,7 +2217,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "Authorization",
-        "description": "Account API key, scoped OAuth token, Clerk session, or DBA credential with a fresh method/URL-bound DPoP proof. Each route declares its x-access requirement."
+        "description": "Account API key, scoped OAuth token, Clerk session, or DBA credential with a fresh method/URL-bound DPoP proof. POST /mcp also takes a devicebasedauth.org connector token (Bearer at+jwt; metadata at /.well-known/oauth-protected-resource/mcp). Each route declares its x-access requirement."
       }
     }
   }

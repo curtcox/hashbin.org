@@ -1,10 +1,12 @@
 /**
- * The API route table and its dispatcher. Every /api/*, /oauth/* and /health request
- * reaches handleApiRoutes from the fetch handler in src/index.js.
+ * The API route table and its dispatcher. Every /api/*, /oauth/*, /health, /mcp and
+ * /.well-known/oauth-protected-resource request reaches handleApiRoutes from the fetch handler
+ * in src/index.js.
  */
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
 import { handleMcp } from './api/mcp.js';
+import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
@@ -44,6 +46,8 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
  */
 const API_ROUTES = [
   { method: 'POST', path: '/mcp', access: 'balance:read', handler: handleMcp },
+  // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
+  { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)$/, access: PUBLIC, handler: handleGlobalAlias },
   { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/(claim|renew|buy)$/, access: 'aliases:purchase', handler: handleGlobalAlias },
@@ -210,7 +214,7 @@ export async function handleApiRoutes(url, request, env) {
     const online = await authorizeDbaOnline(request, env, authResult, route.access);
     if (online) return online;
     const denied = checkAccess(authResult, route.access, () => requireAuth(authResult));
-    if (denied) return denied;
+    if (denied) return route.path === MCP_PATH ? withMcpChallenge(denied, env, request) : denied;
 
     // Handlers read the caller from request.user. On public routes only the account's
     // own session counts, so keys and app tokens never act as the user there.

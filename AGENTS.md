@@ -150,8 +150,8 @@ users start with $10.00, and `POST /api/balance/dev-deposit` adds more
 - Same bytes mean the same CID. Re-uploading existing content is charged as an extension.
 - Rate-limit counters in `src/auth/middleware.js` are per-isolate memory (best-effort).
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
-- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*` and `/health` reach
-  `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
+- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp` and
+  `/.well-known/oauth-protected-resource[/mcp]` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
 - Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
 - `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
   use `authenticatedFetch` from `utils.js` (or `authFetch` from `auth-loader.js`) so device requests

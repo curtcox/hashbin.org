@@ -68,7 +68,8 @@ export default {
     if (rateLimitError) return rateLimitError;
 
     // API and OAuth routes
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp') {
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
+        url.pathname.startsWith('/.well-known/oauth-protected-resource')) {
       const response = await handleApiRoutes(url, request, env);
       return withOAuthCors(request, env, response);
     }
