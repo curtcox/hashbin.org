@@ -1,0 +1,23 @@
+# Hashbin.org
+
+Pay to publish content addressed by a 256t hash; download published content for free within its allowance.
+
+- API reference: https://hashbin.org/docs/api
+- OpenAPI: https://hashbin.org/openapi.json (exact routes plus x-route-patterns for regex routes)
+- MCP: https://hashbin.org/mcp (stateless JSON-RPC; balance tool; bring a balance:read API key or DBA credential)
+- Discovery: https://hashbin.org/.well-known/dba-site.json
+- Account linking: https://hashbin.org/account#dba
+- Deposit: https://hashbin.org/deposit.html
+
+Existing balances and prices use integer cents. GET /api/dba/summary normalizes to integer
+micro-dollars (1 cent = 10,000 µ$), with account status, UTC spending and links. It requires
+hashbin:balance:read (or balance:read on a key); each refresh costs 1 cent, owner-approved.
+Read-only joined-view service tokens create no device or credential entry and cannot publish.
+DBA caches summaries for 60 seconds. A bounded history scan refuses oversized histories rather
+than reporting incomplete spending. History is available on /transactions.html with transactions:read.
+
+Use revocable scopes and monthly spend caveats. Device private keys stay on the device;
+Authorization: DBA <credential> requires a fresh DPoP proof. Short-lived dba-access+jwt tokens
+use Bearer auth. Do not embed an account API key in a public page.
+
+Cross-site conventions: https://github.com/curtcox/device-based-auth/blob/main/spec/conventions.md

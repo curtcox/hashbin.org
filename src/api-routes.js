@@ -4,6 +4,7 @@
  */
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
+import { handleMcp } from './api/mcp.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
@@ -42,6 +43,7 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
  * route without a valid declaration.
  */
 const API_ROUTES = [
+  { method: 'POST', path: '/mcp', access: 'balance:read', handler: handleMcp },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)$/, access: PUBLIC, handler: handleGlobalAlias },
   { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/(claim|renew|buy)$/, access: 'aliases:purchase', handler: handleGlobalAlias },

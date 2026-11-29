@@ -47,7 +47,7 @@ export default {
   async fetch(request, env, _ctx) {
     const url = new URL(request.url);
 
-    if (request.method === 'OPTIONS' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/'))) {
+    if (request.method === 'OPTIONS' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/mcp')) {
       return handleOAuthCorsPreflight(request, env);
     }
 
@@ -68,7 +68,7 @@ export default {
     if (rateLimitError) return rateLimitError;
 
     // API and OAuth routes
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health') {
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp') {
       const response = await handleApiRoutes(url, request, env);
       return withOAuthCors(request, env, response);
     }

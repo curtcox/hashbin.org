@@ -10,7 +10,7 @@ export async function handleDbaSummary(request, env) {
   const id = `joined-${crypto.randomUUID()}`;
   const paid = await profile.fetch(new Request('https://internal/balance/debit', { method: 'POST', body: JSON.stringify({ amount_cents: DBA_SUMMARY_CENTS, request_id: id,
     ...(user.dba?.service ? {} : { spender: spenderOf({ user }) }) }) }));
-  if (!paid.ok) return Response.json({ error: 'Balance cannot pay for summary', code: 'insufficient_balance', required_microdollars: DBA_SUMMARY_CENTS * 10000, links: { deposit: 'https://hashbin.org/app.html#billing' } }, { status: 402 });
+  if (!paid.ok) return Response.json({ error: 'Balance cannot pay for summary', code: 'insufficient_balance', required_microdollars: DBA_SUMMARY_CENTS * 10000, links: { deposit: 'https://hashbin.org/deposit.html' } }, { status: 402 });
   const debit = await paid.json();
   await records.fetch(new Request('https://internal/transaction', { method: 'POST', body: JSON.stringify({ transaction_id: id, type: 'dba_summary', user_id: user.userId, amount_cents: DBA_SUMMARY_CENTS,
     balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents, actor: user.dba?.service ? 'devicebasedauth.org joined view' : user.userId }) }));
@@ -23,7 +23,7 @@ export async function handleDbaSummary(request, env) {
     balance_microdollars: micros(current.balance_cents || 0), held_microdollars: 0,
     spent_today_microdollars: micros(spend.today_cents), spent_month_microdollars: micros(spend.month_cents),
     caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: false,
-    links: { dashboard: 'https://hashbin.org/app.html', deposit: 'https://hashbin.org/app.html#billing' }, as_of: new Date().toISOString(), cost_microdollars: DBA_SUMMARY_CENTS * 10000 };
+    links: { dashboard: 'https://hashbin.org/account#dba', deposit: 'https://hashbin.org/deposit.html' }, as_of: new Date().toISOString(), cost_microdollars: DBA_SUMMARY_CENTS * 10000 };
   if (![data.balance_microdollars, data.spent_today_microdollars, data.spent_month_microdollars].every(Number.isSafeInteger)) return Response.json({ error: 'Money exceeds safe range', code: 'invalid_summary' }, { status: 503 });
   return Response.json(data, { headers: { 'Cache-Control': 'no-store', 'X-Cost-Microdollars': String(data.cost_microdollars), 'X-Balance-Microdollars': String(data.balance_microdollars) } });
 }

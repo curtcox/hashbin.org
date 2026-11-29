@@ -1,0 +1,12 @@
+{
+  "name": "hashbin.org",
+  "namespace": "hashbin",
+  "origin": "https://hashbin.org",
+  "summary_url": "https://hashbin.org/api/dba/summary",
+  "openapi_url": "https://hashbin.org/openapi.json",
+  "llms_url": "https://hashbin.org/llms.txt",
+  "mcp_url": "https://hashbin.org/mcp",
+  "link_url": "https://hashbin.org/account#dba",
+  "deposit_url": "https://hashbin.org/deposit.html",
+  "events_jwks_url": null
+}

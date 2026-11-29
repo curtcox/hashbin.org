@@ -296,3 +296,12 @@ it('serves normalized joined summaries for balance-only device and service crede
   expect(after.dba_credentials).toEqual(before.dba_credentials);
   expect((await call(await dbaRequest(device, { path: '/api/balance/history' }))).status).toBe(403);
 });
+
+
+it('serves an MCP balance tool using the already-verified request identity', async () => {
+  await link(); const credential = await issue([{ actions: ['hashbin:balance:read'] }]);
+  const request = await dbaRequest(credential, { path: '/mcp', method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'balance' } } });
+  const response = await call(request); expect(response.status).toBe(200);
+  const body = await response.json(); expect(body.result.isError).toBe(false);
+  expect(JSON.parse(body.result.content[0].text)).toHaveProperty('balance_microdollars');
+});

@@ -1,0 +1,2218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hashbin API",
+    "version": "1.0.0",
+    "description": "Exact string routes are listed in paths. x-route-patterns documents regex routes; see docs/API.md for their parameters. Existing money fields remain cents; the joined summary adds integer micro-dollars."
+  },
+  "servers": [
+    {
+      "url": "https://hashbin.org"
+    }
+  ],
+  "paths": {
+    "/mcp": {
+      "post": {
+        "summary": "Mcp",
+        "x-access": "balance:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/user/aliases": {
+      "get": {
+        "summary": "User Aliases",
+        "x-access": "aliases:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/user/aliases/personal": {
+      "post": {
+        "summary": "User Aliases",
+        "x-access": "aliases:purchase",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/downloads/budget": {
+      "get": {
+        "summary": "Downloads",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "put": {
+        "summary": "Downloads",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/downloads/sessions": {
+      "get": {
+        "summary": "Downloads",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Downloads",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/downloads/session": {
+      "post": {
+        "summary": "Downloads",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/downloads/sign": {
+      "post": {
+        "summary": "Downloads",
+        "x-access": "downloads:spend",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "r",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "head": {
+        "summary": "r",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "summary": "r",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/callback": {
+      "post": {
+        "summary": "Auth Callback",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/session": {
+      "get": {
+        "summary": "Session Info",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Logout",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/link": {
+      "post": {
+        "summary": "Link Provider",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/apikeys": {
+      "post": {
+        "summary": "Create Api Key",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Api Keys",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/account": {
+      "delete": {
+        "summary": "Delete Account",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/dba/link": {
+      "get": {
+        "summary": "Get Dba Link",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unlink Dba",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/dba/link/start": {
+      "post": {
+        "summary": "Start Dba Link",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/dba/link/finish": {
+      "post": {
+        "summary": "Finish Dba Link",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/auth/dba/credentials": {
+      "get": {
+        "summary": "List Dba Credentials",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/dba/events": {
+      "post": {
+        "summary": "Dba Event",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/developers/apps": {
+      "post": {
+        "summary": "Create Developer App",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Developer Apps",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/publish/app": {
+      "get": {
+        "summary": "Publish App",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/publish": {
+      "post": {
+        "summary": "Publish",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/oauth/authorize": {
+      "post": {
+        "summary": "OAuth Authorize",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get OAuth Authorize Page",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/oauth/dpop-nonce": {
+      "get": {
+        "summary": "DPo PNonce",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "OAuth Token",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "summary": "OAuth Revoke",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/settings": {
+      "get": {
+        "summary": "Get Account Settings",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Account Settings",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/authorizations": {
+      "delete": {
+        "summary": "Revoke All Authorizations",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Authorizations",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/dba/summary": {
+      "get": {
+        "summary": "Dba Summary",
+        "x-access": "balance:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/balance": {
+      "get": {
+        "summary": "Get Balance",
+        "x-access": "balance:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/balance/history": {
+      "get": {
+        "summary": "Get Balance History",
+        "x-access": "transactions:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/balance/deposit": {
+      "post": {
+        "summary": "Create Deposit",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/balance/dev-deposit": {
+      "post": {
+        "summary": "Local Dev Deposit",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/payments/calculate": {
+      "post": {
+        "summary": "Calculate Retention",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/content": {
+      "post": {
+        "summary": "Upload Content",
+        "x-access": "content:write",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/content/rate-limit/purchase": {
+      "post": {
+        "summary": "Purchase Rate Limit",
+        "x-access": "ratelimit:purchase",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/user/uploads": {
+      "get": {
+        "summary": "Get User Uploads",
+        "x-access": "uploads:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/disputes": {
+      "post": {
+        "summary": "Create Dispute",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Disputes",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/suppliers": {
+      "post": {
+        "summary": "Create Supplier",
+        "x-access": "suppliers:write",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Suppliers",
+        "x-access": "suppliers:read",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/keys": {
+      "post": {
+        "summary": "Create Admin Key",
+        "x-access": "admin-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "get": {
+        "summary": "List Admin Keys",
+        "x-access": "admin-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/disputes": {
+      "get": {
+        "summary": "Admin List Disputes",
+        "x-access": "admin:disputes",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/repeat-infringers": {
+      "get": {
+        "summary": "Get Repeat Infringers",
+        "x-access": "admin:disputes",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/actions": {
+      "get": {
+        "summary": "Get Admin Actions",
+        "x-access": "admin:disputes",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "summary": "Get Stats",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/stats/financial": {
+      "get": {
+        "summary": "Get Financial Stats",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/stats/content": {
+      "get": {
+        "summary": "Get Content Stats",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/stats/users": {
+      "get": {
+        "summary": "Get User Stats",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/health": {
+      "get": {
+        "summary": "Get Admin Health",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/alerts/test": {
+      "post": {
+        "summary": "Test Alert Webhook",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/alerts": {
+      "get": {
+        "summary": "Get Alerts",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/audit-log": {
+      "get": {
+        "summary": "Get Audit Log",
+        "x-access": "admin:stats",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/export": {
+      "get": {
+        "summary": "Export Data",
+        "x-access": "admin:export",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/cost-safety": {
+      "get": {
+        "summary": "Cost Safety",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "post": {
+        "summary": "Cost Safety",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/cost-safety/run/refresh": {
+      "post": {
+        "summary": "Refresh Run Cost",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/cost-safety/history": {
+      "get": {
+        "summary": "Cost Safety",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/costs": {
+      "get": {
+        "summary": "Get Costs",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/costs/by-service": {
+      "get": {
+        "summary": "Get Costs By Service",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/costs/record": {
+      "post": {
+        "summary": "Record Cost",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/profitability": {
+      "get": {
+        "summary": "Get Profitability",
+        "x-access": "admin:costs",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/backups": {
+      "get": {
+        "summary": "Get Backup Status",
+        "x-access": "admin:backups",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/backups/run": {
+      "post": {
+        "summary": "Run Backup",
+        "x-access": "admin:backups",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/backups/file": {
+      "get": {
+        "summary": "Get Backup File",
+        "x-access": "admin:backups",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/restore": {
+      "post": {
+        "summary": "Restore Object",
+        "x-access": "admin:restore",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/admin/accounts/move": {
+      "post": {
+        "summary": "Move Account",
+        "x-access": "admin:accounts",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/public/deletions/stats": {
+      "get": {
+        "summary": "Get Deletion Stats",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/public/deletions": {
+      "get": {
+        "summary": "List Deletions",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    }
+  },
+  "x-route-patterns": [
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/disputes$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handleGetAliasDisputes"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/(claim|renew|buy)$",
+      "methods": "POST",
+      "access": "aliases:purchase",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/value$",
+      "methods": "PUT",
+      "access": "aliases:write",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "aliases:write",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/listing$",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "access": "aliases:sell",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/offers$",
+      "methods": "GET",
+      "access": "aliases:sell",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/offers$",
+      "methods": "POST",
+      "access": "aliases:purchase",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/offers\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "aliases:purchase",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/offers\\/([^/]+)\\/(accept|decline)$",
+      "methods": "POST",
+      "access": "aliases:sell",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/aliases\\/([^/]+)\\/(suspend|restore|reclaim|assign)$",
+      "methods": "POST",
+      "access": "admin:takedown",
+      "handler": "handleGlobalAlias"
+    },
+    {
+      "pattern": "^\\/api\\/aliases\\/([^/]+)\\/resolve$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handleResolveAlias"
+    },
+    {
+      "pattern": "^\\/api\\/user\\/aliases\\/personal\\/([^/]+)\\/renew$",
+      "methods": "POST",
+      "access": "aliases:purchase",
+      "handler": "handleUserAliases"
+    },
+    {
+      "pattern": "^\\/api\\/user\\/aliases\\/personal\\/([^/]+)$",
+      "methods": [
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "access": "aliases:write",
+      "handler": "handleUserAliases"
+    },
+    {
+      "pattern": "^\\/api\\/(auth\\/apikeys|oauth\\/grants|auth\\/dba\\/credentials)\\/[^/]+\\/download-budget$",
+      "methods": "PUT",
+      "access": "account-session",
+      "handler": "handleDownloads"
+    },
+    {
+      "pattern": "^\\/api\\/auth\\/apikeys\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/auth\\/apikeys\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/developers\\/apps\\/([^/]+)\\/run$",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/apps\\/([^/]+)\\/run\\/(suspend|restore)$",
+      "methods": "POST",
+      "access": "admin:takedown",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/developers\\/apps\\/([^/]+)\\/safety$",
+      "methods": "GET",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/developers\\/apps\\/([^/]+)\\/safety$",
+      "methods": "POST",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/developers\\/apps\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/developers\\/apps\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/authorizations\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/authorizations\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/exists$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/rate-limit$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/suppliers$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/extend$",
+      "methods": "POST",
+      "access": "content:extend",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": [
+        "content:delete",
+        "admin:takedown"
+      ],
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/donate\\/cid\\/([^/]+)$",
+      "methods": "POST",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/disputes\\/([^/]+)$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/suppliers\\/([^/]+)$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/suppliers\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "suppliers:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/suppliers\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "suppliers:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/suppliers\\/([^/]+)\\/scan$",
+      "methods": "POST",
+      "access": "suppliers:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/keys\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "admin-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/disputes\\/([^/]+)$",
+      "methods": "PATCH",
+      "access": "admin:disputes",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/content\\/([^/]+)\\/delete$",
+      "methods": "POST",
+      "access": "admin:takedown",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/alerts\\/([^/]+)\\/acknowledge$",
+      "methods": "POST",
+      "access": "admin:stats",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/admin\\/backups\\/([^/]+)\\/files$",
+      "methods": "GET",
+      "access": "admin:backups",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/public\\/deletions\\/([^/]+)$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "AccountCredential": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "Account API key, scoped OAuth token, Clerk session, or DBA credential with a fresh method/URL-bound DPoP proof. Each route declares its x-access requirement."
+      }
+    }
+  }
+}
