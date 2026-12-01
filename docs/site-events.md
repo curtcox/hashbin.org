@@ -47,6 +47,24 @@ audience owner with scope `events:issue`), HashBin produces `content.published`:
 
 Event data is `{ cid, size_bytes, charged_microdollars }`. Tokens and events are never logged.
 
+## Account and expiry events
+
+The same consent, 1¢ fee (owner-approved 2026-11-30 for HashBin events, its smallest ledger unit),
+outbox and delivery produce:
+
+| Type | When | Data |
+|------|------|------|
+| `balance.deposited` | A Stripe (or local) deposit is credited; refunds and rollbacks carry no `deposit_id` and send nothing | `amount_microdollars`, `balance_microdollars` |
+| `balance.low` | A debit takes the balance from $1 or more to below $1 (event fees never send another) | `balance_microdollars`, `threshold_microdollars` |
+| `account.link_removed` | Unlinking, or linking a different DBA account; sent to the account being left | `{}` |
+| `alias.expiring` | A global or personal alias that is not renewing (or whose renewal is failing) is within 7 days of `paid_through`; once per paid period | `alias`, `personal`, `paid_through` |
+| `content.expiring` | 7 days before an upload's retention ends, for uploads recorded while this type is consented (at most 1,000 reminders per account); extensions reschedule, deletions drop | `cid`, `expires_at` |
+
+HashBin has no account freeze, so it never sends `account.frozen`. After an account event is
+published, HashBin posts it to devicebasedauth.org's `POST /api/v1/joined/event-receipt` (DBA
+charges the operator 10 µ$, inside the 1¢), so the joined view refreshes its cached summary;
+receipts are best effort and never retried.
+
 ## Remaining delivery work
 
 `content.expiring`, `alias.expiring` and the account events are not produced yet. No transfer

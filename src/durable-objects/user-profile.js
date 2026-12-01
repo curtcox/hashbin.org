@@ -4,7 +4,7 @@
  */
 
 import { handleDownloadBudget, flushDownloadOutbox } from './download-budget.js';
-import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents } from '../services/site-event-producer.js';
+import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents, stageAliasExpiring } from '../services/site-event-producer.js';
 import { pruneDownloadLeases } from './download-leases.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
@@ -115,6 +115,7 @@ export class UserProfile {
       }
       if (url.pathname.startsWith('/download/')) return await handleDownloadBudget(this, request);
       if (url.pathname === '/site-events/consent' && method === 'POST') return Response.json(await recordConsent(this, await request.json()));
+      if (url.pathname === '/site-events/alias-expiring' && method === 'POST') { const { name, paid_through: paidThrough } = await request.json(); return Response.json({ staged: !!await stageAliasExpiring(this, { name, paid_through: paidThrough }) }); }
       if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
       if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
       if (url.pathname === '/inline-upload' && method === 'POST') {

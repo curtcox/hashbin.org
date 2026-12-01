@@ -21,6 +21,10 @@ function publicRecord(record, name) {
 }
 
 /** One serialized authority per global name; pending debits and all effects are durable. */
+/** Not renewing (or its renewal failing), and not yet warned for this paid period. */
+const atRisk = record => record.owner_id && !record.suspended && (!record.auto_renew || record.renewal_retry_at) && record.expiring_noted !== record.paid_through;
+const expiringDue = (record, now) => atRisk(record) && Date.parse(record.paid_through) > now && Date.parse(record.paid_through) - 7 * DAY <= now;
+
 export class AliasRecord {
   constructor(state, env) { this.state = state; this.env = env; this.queue = Promise.resolve(); this.backupRegistered = false; }
 
@@ -418,6 +422,12 @@ export class AliasRecord {
       });
     }
     for (const [key, receipt] of await storage.list({ prefix: 'receipt:' })) if (receipt.until <= now) await storage.delete(key);
+    // Site events (DBA B11 J7): the owner's profile decides (consent, 1¢) once per paid period.
+    if (expiringDue(record, now)) {
+      try { await this.profile(record.owner_id, '/site-events/alias-expiring', { name: record.name, paid_through: record.paid_through }); } catch { /* best effort */ }
+      record.expiring_noted = record.paid_through;
+      await storage.put('alias', record);
+    }
     if (renewalDue) {
       try {
         await this.perform('renew', { name: record.name, user_id: record.owner_id, years: record.renewal_years || 1,
@@ -443,6 +453,7 @@ export class AliasRecord {
       const expiry = Date.parse(record.paid_through);
       next = Math.min(next, expiry > now ? expiry : expiry + GRACE);
       if (record.auto_renew && !record.suspended) next = Math.min(next, Math.max(expiry - 7 * DAY, record.renewal_retry_at || 0));
+      if (atRisk(record) && expiry - 7 * DAY > now) next = Math.min(next, expiry - 7 * DAY);
     }
     for (const offer of record.offers) next = Math.min(next, offer.expires_at);
     for (const receipt of (await storage.list({ prefix: 'receipt:' })).values()) next = Math.min(next, receipt.until);

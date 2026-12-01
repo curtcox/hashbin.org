@@ -5,6 +5,7 @@ import { findSpender, recordSpend, rollSpend, spendRoomCents, storedSpender } fr
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { downloadIdentityValid } from '../utils/download-budget.js';
 import { stageDownloadOutbox } from './download-outbox.js';
+import { stageAliasExpiring, EXPIRING_BEFORE_MS } from '../services/site-event-producer.js';
 
 const PREFIX = 'personal-alias:';
 const RECEIPTS = 'alias-receipt:';
@@ -177,7 +178,7 @@ export async function handlePersonalAliases(owner, request) {
 }
 
 function publicAlias(alias) {
-  const { renewal_spender: _spender, renewal_retry_at: _retry, ...value } = alias;
+  const { renewal_spender: _spender, renewal_retry_at: _retry, expiring_noted: _noted, ...value } = alias;
   return value;
 }
 
@@ -186,7 +187,9 @@ export async function maintainPersonalAliases(owner) {
   const storage = owner.state.storage, now = Date.now();
   const profile = await storage.get('profile');
   const rows = await aliases(storage);
-  const writes = {}, removed = [], renewed = [];
+  const writes = {}, removed = [], renewed = [], expiring = [];
+  // Site events (DBA B11 J7): warn once per paid period of an alias at risk of lapsing.
+  const warn = !!(await storage.get('site-events'))?.types?.includes('alias.expiring');
   let months = 0, total = 0, next = Infinity;
   const available = profile?.deleted_at || profile?.aliases_closing ? 0 : profile?.balance_cents || 0;
   for (const [key, alias] of rows) {
@@ -211,7 +214,10 @@ export async function maintainPersonalAliases(owner) {
       writes[key] = alias;
     }
     const end = Date.parse(alias.paid_through);
-    next = Math.min(next, end + GRACE, alias.auto_renew ? Math.max(end - RENEW_BEFORE, alias.renewal_retry_at || 0) : Infinity);
+    const atRisk = warn && (!alias.auto_renew || alias.renewal_retry_at) && alias.expiring_noted !== alias.paid_through && end > now;
+    if (atRisk && end - EXPIRING_BEFORE_MS <= now) { alias.expiring_noted = alias.paid_through; writes[key] = alias; expiring.push(alias); }
+    next = Math.min(next, end + GRACE, alias.auto_renew ? Math.max(end - RENEW_BEFORE, alias.renewal_retry_at || 0) : Infinity,
+      atRisk && end - EXPIRING_BEFORE_MS > now ? end - EXPIRING_BEFORE_MS : Infinity);
   }
   if (renewed.length) charge(profile, writes, total, renewed, months, true);
   const receipts = await storage.list({ prefix: RECEIPTS });
@@ -229,6 +235,9 @@ export async function maintainPersonalAliases(owner) {
       const entries = Object.entries(writes);
       for (let i = 0; i < entries.length; i += 128) await txn.put(Object.fromEntries(entries.slice(i, i + 128)));
     });
+  }
+  for (const alias of expiring) {
+    try { await stageAliasExpiring(owner, { name: alias.name, paid_through: alias.paid_through, personal: true }); } catch (error) { console.error('Site event staging skipped', error.message); }
   }
   return Math.min(next, renewed.length ? now + 1000 : Infinity);
 }

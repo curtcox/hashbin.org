@@ -338,7 +338,8 @@ async function handleCheckoutSessionCompleted(session, env) {
       new Request('http://internal/balance/deposit', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ amount_cents })
+        // deposit_id marks a real deposit (balance.deposited, DBA B11 J7), not a refund or rollback.
+        body: JSON.stringify({ amount_cents, deposit_id: session.id })
       })
     );
 

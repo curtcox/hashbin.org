@@ -1,3 +1,4 @@
+import { stageLinkRemoved } from '../services/site-event-producer.js';
 /**
  * UserProfile methods for the devicebasedauth.org account link (the reverse of the DbaLink
  * index) and the pending OIDC state of a link in progress. Installed on
@@ -8,6 +9,11 @@ import { findSpender } from '../utils/credential-spend.js';
 
 // Storage key of a devicebasedauth.org link in progress (outside the profile; single use)
 const DBA_OIDC_STATE = 'dba-oidc-state';
+
+/** Site events (DBA B11 J7): never fail the link change the event reports. */
+async function linkRemoved(object, link) {
+  try { await stageLinkRemoved(object, link); } catch (error) { console.error('Site event staging skipped', error.message); }
+}
 
 export const dbaMethods = {
   /**
@@ -39,10 +45,12 @@ export const dbaMethods = {
       if (typeof data.account !== 'string' || !data.account) return Response.json({ error: 'invalid_request' }, { status: 400 });
       if (profile.deleted_at) return Response.json({ error: 'account_closed' }, { status: 403 });
       // Spending records belong to the linked DBA account; a different account starts fresh.
+      const left = profile.dba_link?.account && profile.dba_link.account !== data.account ? profile.dba_link : null;
       if (profile.dba_link?.account !== data.account) profile.dba_credentials = [];
       profile.dba_link = { account: data.account, linked_at: data.linked_at || new Date().toISOString() };
       profile.updated_at = new Date().toISOString();
       await this.state.storage.put('profile', profile);
+      if (left) await linkRemoved(this, left);
       return Response.json({ link: profile.dba_link });
     }
     if (pathname === '/dba/credentials' && method === 'GET') {
@@ -82,6 +90,7 @@ export const dbaMethods = {
       profile.dba_credentials = [];
       profile.updated_at = new Date().toISOString();
       await this.state.storage.put('profile', profile);
+      await linkRemoved(this, link);
       return Response.json({ unlinked: link.account });
     }
     return new Response('Not Found', { status: 404 });

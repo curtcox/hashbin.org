@@ -3,6 +3,7 @@
 // delivery from the profile's alarm through a short-lived subetha publish token from DBA.
 import { dbaIssuer } from '../auth/dba.js';
 import { signHashbinEvent, siteEventSigningReady } from './site-events.js';
+import { getContentMetadata } from './content-deletion.js';
 
 const CONSENT = 'site-events';
 export const SITE_EVENT_OUTBOX = 'evout:';
@@ -11,7 +12,17 @@ export const SITE_EVENT_PRICE_CENTS = 1;
 export const SITE_EVENT_ATTEMPTS = 2;
 const RETRY_MS = 60000;
 const MAX_PENDING = 50;
-const TYPES = new Set(['content.published']);
+const TYPES = new Set(['content.published', 'content.expiring', 'alias.expiring', 'balance.low', 'balance.deposited', 'account.link_removed']);
+/**
+ * Account events (HashBin has no account freeze, so never account.frozen). After one is published
+ * HashBin also shows it to DBA (an event receipt), so the joined view refreshes its cached summary.
+ */
+const ACCOUNT_TYPES = new Set(['balance.low', 'balance.deposited', 'account.link_removed']);
+/** balance.low fires when the balance falls below $1, once per descent. */
+export const LOW_BALANCE_CENTS = 100;
+export const EXPIRING_BEFORE_MS = 7 * 86400000;
+const REMINDERS = 'evexp:';
+const MAX_REMINDERS = 1000;
 const TOPIC = /^(?:@[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[A-Za-z0-9_-]{1,64}|t_[a-z2-7]{26})$/;
 
 /**
@@ -37,27 +48,97 @@ export async function consentedTypes(object) {
 }
 
 /**
- * After an upload is recorded: charge 1¢ (idempotent on the event id) and stage the event when
- * the owner consented, the deployment can sign and ask DBA, and fewer than 50 are pending.
+ * Charge 1¢ (idempotent on the event id) and stage one event when the owner consented to its type,
+ * the deployment can sign and ask DBA, fewer than 50 are pending and the balance covers it.
+ * `dbaAccount` defaults to the current link; unlinking passes the account it leaves.
  */
-export async function stageContentPublished(object, upload) {
+export async function stageSiteEvent(object, { type, jti, data, dbaAccount }) {
   const env = object.env;
   const profile = await object.state.storage.get('profile');
   const consent = await object.state.storage.get(CONSENT);
-  if (!consent?.types?.includes('content.published') || !profile?.dba_link?.account || profile.deleted_at || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
+  const target = dbaAccount || profile?.dba_link?.account;
+  if (!consent?.types?.includes(type) || !target || !profile || profile.deleted_at || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
   if ((await object.state.storage.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
+  if (await object.state.storage.get(`${SITE_EVENT_OUTBOX}${jti}`)) return null;
   if ((profile.balance_cents || 0) < SITE_EVENT_PRICE_CENTS) return null;
-  const jti = `upload_${(upload.payment_id || crypto.randomUUID()).replace(/[^A-Za-z0-9]/g, '')}`;
   const debit = await object.debitBalance({ amount_cents: SITE_EVENT_PRICE_CENTS, request_id: `site-event:${jti}`, request_created_at: Date.now() });
   if (!debit.ok) return null;
   const paid = await debit.json();
-  const message = { dba_account: profile.dba_link.account, user_id: profile.user_id, type: 'content.published', jti, attempts: 0, next_at: Date.now(),
-    data: { cid: upload.content_hash, size_bytes: upload.size_bytes, charged_microdollars: SITE_EVENT_PRICE_CENTS * 10000 },
+  const message = { dba_account: target, user_id: profile.user_id, type, jti, attempts: 0, next_at: Date.now(), receipt: ACCOUNT_TYPES.has(type),
+    data: { ...data, charged_microdollars: SITE_EVENT_PRICE_CENTS * 10000 },
     payment: { balance_before_cents: paid.balance_before_cents, balance_after_cents: paid.balance_after_cents, recorded: false } };
   await object.state.storage.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
   const alarm = await object.state.storage.getAlarm();
   if (alarm === null || alarm > Date.now() + 1000) await object.state.storage.setAlarm(Date.now() + 1000);
   return message;
+}
+
+/** After an upload is recorded: content.published, and a content.expiring reminder when consented. */
+export async function stageContentPublished(object, upload) {
+  const jti = `upload_${(upload.payment_id || crypto.randomUUID()).replace(/[^A-Za-z0-9]/g, '')}`;
+  const staged = await stageSiteEvent(object, { type: 'content.published', jti, data: { cid: upload.content_hash, size_bytes: upload.size_bytes } });
+  await rememberExpiry(object, upload.content_hash);
+  return staged;
+}
+
+/**
+ * Balance edges after a balance change. A real deposit (it carries deposit_id) sends
+ * balance.deposited; a debit across $1 sends balance.low. Event fees never send another event.
+ */
+export async function stageBalanceEvents(object, data, direction, result) {
+  if (String(data.request_id || '').startsWith('site-event:')) return;
+  if (direction === 'credit' && typeof data.deposit_id === 'string' && data.deposit_id) {
+    await stageSiteEvent(object, { type: 'balance.deposited', jti: `deposit_${data.deposit_id.replace(/[^A-Za-z0-9]/g, '').slice(0, 100)}`,
+      data: { amount_microdollars: result.amount_cents * 10000, balance_microdollars: result.balance_after_cents * 10000 } });
+  }
+  if (direction === 'debit' && result.balance_before_cents >= LOW_BALANCE_CENTS && result.balance_after_cents < LOW_BALANCE_CENTS) {
+    await stageSiteEvent(object, { type: 'balance.low', jti: `low_${data.request_id ? String(data.request_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 100) : crypto.randomUUID().replace(/-/g, '')}`,
+      data: { balance_microdollars: Math.max(0, result.balance_after_cents - SITE_EVENT_PRICE_CENTS) * 10000, threshold_microdollars: LOW_BALANCE_CENTS * 10000 } });
+  }
+}
+
+/** The DBA account this profile stops speaking for hears it once, if it consented. */
+export async function stageLinkRemoved(object, link) {
+  if (!link?.account) return null;
+  return stageSiteEvent(object, { type: 'account.link_removed', dbaAccount: link.account, jti: `unlink_${String(link.linked_at || '').replace(/[^0-9]/g, '')}`, data: {} });
+}
+
+/** An alias the owner may lose within seven days (not renewing, or its renewal failing). */
+export async function stageAliasExpiring(object, { name, paid_through: paidThrough, personal = false }) {
+  return stageSiteEvent(object, { type: 'alias.expiring', jti: `alias_${String(name).replace(/[^A-Za-z0-9]/g, '').slice(0, 60)}_${Date.parse(paidThrough)}`,
+    data: { alias: String(name).slice(0, 100), personal, paid_through: paidThrough } });
+}
+
+/**
+ * Remember an upload's expiry while content.expiring is consented (at most 1,000 per account), so
+ * the profile alarm can warn seven days before. The row is checked against metadata when due.
+ */
+async function rememberExpiry(object, cid) {
+  const storage = object.state.storage;
+  if (!(await storage.get(CONSENT))?.types?.includes('content.expiring') || !object.env.DBA_EVENTS_KEY) return;
+  if ((await storage.list({ prefix: REMINDERS, limit: MAX_REMINDERS })).size >= MAX_REMINDERS) return;
+  const metadata = await getContentMetadata(object.env, cid).catch(() => null);
+  const expiry = Date.parse(metadata?.expires_at || '');
+  if (!Number.isFinite(expiry)) return;
+  await storage.put(`${REMINDERS}${cid}`, { cid, expires_at: metadata.expires_at, due: expiry - EXPIRING_BEFORE_MS });
+}
+
+/** Stage due content.expiring warnings (ten per alarm); extensions reschedule, deletions drop. */
+async function remindExpiring(object) {
+  const storage = object.state.storage, now = Date.now();
+  let next = null, done = 0;
+  for (const [key, reminder] of await storage.list({ prefix: REMINDERS, limit: MAX_REMINDERS })) {
+    if (reminder.due > now || done >= 10) { if (reminder.due > now) next = Math.min(next ?? Infinity, reminder.due); else next = now + 1000; continue; }
+    done++;
+    const metadata = await getContentMetadata(object.env, reminder.cid).catch(() => undefined);
+    if (metadata === undefined) { next = Math.min(next ?? Infinity, now + 60000); continue; }
+    const expiry = Date.parse(metadata?.expires_at || '');
+    if (!Number.isFinite(expiry) || expiry <= now) { await storage.delete(key); continue; }
+    if (expiry - EXPIRING_BEFORE_MS > now) { await storage.put(key, { ...reminder, expires_at: metadata.expires_at, due: expiry - EXPIRING_BEFORE_MS }); next = Math.min(next ?? Infinity, expiry - EXPIRING_BEFORE_MS); continue; }
+    await storage.delete(key);
+    await stageSiteEvent(object, { type: 'content.expiring', jti: `expiring_${reminder.cid.replace(/[^A-Za-z0-9]/g, '').slice(0, 80)}_${expiry}`, data: { cid: reminder.cid, expires_at: metadata.expires_at } });
+  }
+  return next;
 }
 
 async function eventToken(env, dbaAccount) {
@@ -70,6 +151,17 @@ async function eventToken(env, dbaAccount) {
   if (response.ok && typeof body.token === 'string' && typeof body.topic === 'string' && TOPIC.test(body.topic) && Array.isArray(body.types)) return body;
   if (['events_paused', 'source_not_allowed'].includes(body.code)) return { refused: true };
   throw new Error('event token unavailable');
+}
+
+/** Best effort: the receipt only refreshes DBA's 60-second cache sooner; never retried. */
+async function sendReceipt(env, event) {
+  try {
+    const response = await (env.DBA_FETCH || fetch)(`${dbaIssuer(env)}/api/v1/joined/event-receipt`, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(3000),
+      headers: { Authorization: `ApiKey ${env.DBA_EVENTS_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ event })
+    });
+    await response.body?.cancel();
+  } catch { /* the cache expires within a minute anyway */ }
 }
 
 /** One attempt for one staged event. Returns 'done' or 'retry'. Never logs tokens or events. */
@@ -93,13 +185,15 @@ async function attempt(object, message) {
     headers: { Authorization: `Bearer ${grant.token}`, 'Content-Type': 'application/jwt', 'Idempotency-Key': message.jti }, body: event
   });
   await response.body?.cancel();
+  if (response.ok && message.receipt) await sendReceipt(env, event);
   // A 4xx (subetha balance, budget, topic) will not improve in a minute; 429 and 5xx may.
   return response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429) ? 'done' : 'retry';
 }
 
 /** Deliver due staged events (at most 10 per alarm). Returns the next due time, or null. */
 export async function deliverSiteEvents(object) {
-  const now = Date.now(); let next = null;
+  let next = await remindExpiring(object);
+  const now = Date.now();
   for (const [key, message] of await object.state.storage.list({ prefix: SITE_EVENT_OUTBOX, limit: 10 })) {
     if (message.next_at > now) { next = Math.min(next ?? Infinity, message.next_at); continue; }
     let outcome;

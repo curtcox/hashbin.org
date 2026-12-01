@@ -1,3 +1,4 @@
+import { stageBalanceEvents } from '../services/site-event-producer.js';
 /**
  * UserProfile methods for the balance: reads, deposits, debits and retry receipts. Installed
  * on UserProfile.prototype (user-profile.js), so `this` is the Durable Object.
@@ -109,6 +110,8 @@ export const balanceMethods = {
 
     const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, amount_cents };
     await this.saveBalanceReceipt(profile, data, 'credit', result);
+    // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
+    try { await stageBalanceEvents(this, data, 'credit', result); } catch (error) { console.error('Site event staging skipped', error.message); }
 
     return new Response(
       JSON.stringify({
@@ -218,6 +221,8 @@ export const balanceMethods = {
     const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, amount_cents,
       ...(data.required_scope ? { spend_reset: spender?.spend_reset || null } : {}) };
     await this.saveBalanceReceipt(profile, data, 'debit', result);
+    // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
+    try { await stageBalanceEvents(this, data, 'debit', result); } catch (error) { console.error('Site event staging skipped', error.message); }
 
     return new Response(
       JSON.stringify({

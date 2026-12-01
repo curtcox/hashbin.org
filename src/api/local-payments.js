@@ -105,7 +105,7 @@ export async function handleLocalDevDeposit(request, env) {
     new Request('http://internal/balance/deposit', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount_cents })
+      body: JSON.stringify({ amount_cents, deposit_id: `local_${crypto.randomUUID()}` })
     })
   );
 
