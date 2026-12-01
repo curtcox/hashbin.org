@@ -28,10 +28,26 @@ be marked withdrawn promptly; receivers must apply the configured JWKS cache/rel
 To turn signing off, install an empty array or retire every key. Public-key readiness alone
 never grants permission to publish to a user's topic.
 
+## Producing content.published
+
+With both `SITE_EVENT_KEYS` and `DBA_EVENTS_KEY` (a devicebasedauth.org API key of the hashbin.org
+audience owner with scope `events:issue`), HashBin produces `content.published`:
+
+1. devicebasedauth.org posts a signed `events.consent` to `/api/dba/events` when the owner turns
+   site events on, changes or stops them. HashBin stores the newest version in the profile of the
+   user linked to that DBA account; anything else is ignored.
+2. When an upload is recorded in the user's history and the owner consented, HashBin charges
+   **1¢** (owner-approved 2026-11-30: the smallest ledger unit; the worst case is well under a
+   cent) with an idempotent balance receipt keyed by the event id, and stages one event (at most
+   50 pending). The upload itself never fails because of an event.
+3. The profile alarm records the fee in balance history (`site_event`), asks devicebasedauth.org
+   for a 5-minute publish token, signs the event then and posts it to the owner's subetha topic
+   (paid there at subetha's message price). One retry a minute later; a 4xx from subetha is
+   final. A DBA refusal clears the stored consent until DBA's next notice.
+
+Event data is `{ cid, size_bytes, charged_microdollars }`. Tokens and events are never logged.
+
 ## Remaining delivery work
 
-Before enabling any producer: implement explicit DBA account/site/type/topic consent, narrow
-short-lived Subetha publish tokens, a bounded prepaid outbox and retry policy, and replay-safe
-receivers. Prices and worst-case costs must include signing, queue/storage, token acquisition
-and delivery attempts. Normal Subetha publishing fees and monthly caps still apply. No transfer
+`content.expiring`, `alias.expiring` and the account events are not produced yet. No transfer
 events are emitted until the shared plan's D19 decision and transfer implementation exist.

@@ -99,3 +99,11 @@ absorbing the card fee on a typical deposit.
 |             0.05 |                 0 |          0 |                0 |                     0 |
 |             0.10 |                 0 |          0 |                0 |                     0 |
 #+TBLFM: $2=($1*(1-((($stripePct*$depositSize)+$stripeFix)/$depositSize)))-$r2;%.4f::$3=(12*$workersBase)+$domainOrg+$domainUs+$dmca+$agent+$insurance+$otherFixed;%.2f::$4=ceil($3/(12*$2))::$5=ceil(max(0,$3-$lossBudget)/(12*$2))
+
+* Site events (devicebasedauth.org B11 J7)
+
+A consented =content.published= event costs the uploader *1¢* (owner-approved 2026-11-30). It is
+HashBin's smallest ledger unit; the worst case is two delivery attempts, each a 10 µ$
+devicebasedauth.org publish token plus signing, a few Durable Object writes and alarm time —
+well under one cent. The message itself is paid from the owner's subetha balance at subetha's
+price. See =docs/site-events.md=.

@@ -39,5 +39,21 @@ export async function handleDbaEvent(request, env) {
     if (!recorded?.ok) return json({ error: 'unavailable', message: 'Could not record the revocation; retry' }, 503);
     forgetPushedDbaRevocations();
   }
+  // Site-event consent (DBA B11 J7): applied only to the HashBin user this DBA account is linked to.
+  if (result.type === 'events.consent') {
+    const { account, types, version } = result.payload;
+    try {
+      if (env.DBA_LINKS && env.USER_PROFILES) {
+        const link = await env.DBA_LINKS.get(env.DBA_LINKS.idFromName(account)).fetch(new Request('https://dba-link/link'));
+        if (link.ok) {
+          const { user_id: userId } = await link.json();
+          const applied = await env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(new Request('https://internal/site-events/consent', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dba_account: account, types, version })
+          }));
+          if (!applied.ok) throw new Error('not recorded');
+        } else await link.body?.cancel();
+      }
+    } catch { return json({ error: 'unavailable', message: 'Could not record the consent; retry' }, 503); }
+  }
   return new Response(null, { status: 204 });
 }

@@ -4,6 +4,7 @@
  */
 
 import { handleDownloadBudget, flushDownloadOutbox } from './download-budget.js';
+import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents } from '../services/site-event-producer.js';
 import { pruneDownloadLeases } from './download-leases.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
@@ -62,6 +63,9 @@ export class UserProfile {
         let aliasAlarm = null;
         try { aliasAlarm = await maintainPersonalAliases(this); }
         catch (error) { maintenanceFailed = true; console.error('Alias maintenance retry', error.message); }
+        let eventsAlarm = null;
+        try { eventsAlarm = await deliverSiteEvents(this); }
+        catch (error) { maintenanceFailed = true; console.error('Site event delivery retry', error.message); }
         try { pendingAccounting = await flushDownloadOutbox(this); }
         catch (error) { maintenanceFailed = true; console.error('Download accounting retry', error.message); }
         const now = new Date();
@@ -70,7 +74,7 @@ export class UserProfile {
         catch (error) { maintenanceFailed = true; console.error('Download receipt cleanup retry', error.message); }
         await this.state.storage.setAlarm(Math.min(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
           receiptAlarm || Infinity, pendingAccounting ? now.getTime() + 1000 : Infinity,
-          aliasAlarm || Infinity,
+          aliasAlarm || Infinity, eventsAlarm || Infinity,
           maintenanceFailed ? now.getTime() + 60000 : Infinity));
       });
       this.profileQueue = operation.catch(() => {});
@@ -110,6 +114,8 @@ export class UserProfile {
         return Response.json({ closed: true });
       }
       if (url.pathname.startsWith('/download/')) return await handleDownloadBudget(this, request);
+      if (url.pathname === '/site-events/consent' && method === 'POST') return Response.json(await recordConsent(this, await request.json()));
+      if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
       if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
       if (url.pathname === '/inline-upload' && method === 'POST') {
         return await this.state.blockConcurrencyWhile(async () => {
@@ -531,6 +537,8 @@ export class UserProfile {
     profile.updated_at = new Date().toISOString();
 
     await this.state.storage.put('profile', profile);
+    // Site events (DBA B11 J7): a failure here never fails the upload it reports.
+    try { await stageContentPublished(this, upload); } catch (error) { console.error('Site event staging skipped', error.message); }
 
     return new Response(JSON.stringify(upload), {
       status: 201,
