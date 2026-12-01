@@ -196,3 +196,5 @@ script_name = "hashbin-worker-local"
 [[migrations]]
 tag = "v14"
 new_sqlite_classes = ["DbaRevocations", "DbaReplayCache"]
+
+# Optional SITE_EVENT_KEYS is a disposable local P-256 keyring; no event producer is enabled by default.

@@ -3,6 +3,7 @@
  * /.well-known/oauth-protected-resource request reaches handleApiRoutes from the fetch handler
  * in src/index.js.
  */
+import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
 import { handleMcp } from './api/mcp.js';
@@ -47,6 +48,7 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
  * (src/auth/agent-traffic.js; every admin change is sensitive too).
  */
 const API_ROUTES = [
+  { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   { method: 'POST', path: '/mcp', access: 'balance:read', handler: handleMcp },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },

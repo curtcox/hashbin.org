@@ -69,7 +69,7 @@ export default {
 
     // API and OAuth routes
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
-        url.pathname.startsWith('/.well-known/oauth-protected-resource')) {
+        url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json') {
       const response = await handleApiRoutes(url, request, env);
       return withOAuthCors(request, env, response);
     }

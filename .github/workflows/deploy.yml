@@ -258,6 +258,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DBA_API_KEY: ${{ secrets.DBA_API_KEY }}
 
+      - name: Configure optional site event signing keys
+        run: |
+          if [ -n "$SITE_EVENT_KEYS" ]; then
+            printf '%s' "$SITE_EVENT_KEYS" | npx wrangler secret put SITE_EVENT_KEYS
+          else
+            echo "SITE_EVENT_KEYS not supplied; existing Worker configuration is unchanged"
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_EVENT_KEYS: ${{ secrets.SITE_EVENT_KEYS }}
+
       - name: Configure cost monitor
         run: |
           if [ -n "$CLOUDFLARE_ANALYTICS_TOKEN" ]; then

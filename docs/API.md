@@ -234,6 +234,7 @@ sections after this one describe the main routes in detail.
 
 | Method | Path | Access |
 |--------|------|--------|
+| GET | `/.well-known/jwks.json` | public |
 | POST | `/mcp` | `balance:read` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
 | GET | `/api/aliases/{id}/disputes` | public |

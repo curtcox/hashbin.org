@@ -8,7 +8,7 @@
   "mcp_url": "https://hashbin.org/mcp",
   "link_url": "https://hashbin.org/account#dba",
   "deposit_url": "https://hashbin.org/deposit.html",
-  "events_jwks_url": null,
+  "events_jwks_url": "https://hashbin.org/.well-known/jwks.json",
   "service_tokens": [
     "joined-view"
   ],

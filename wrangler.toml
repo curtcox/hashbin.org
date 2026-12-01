@@ -36,6 +36,7 @@ workers_dev = true
 # DOWNLOAD_TOKEN_SECRET (required: signs API keys, admin keys and download tokens; same value on the 256t.us Worker)
 # CLERK_WEBHOOK_SECRET (required for production profile sync/deletion)
 # CLOUDFLARE_ANALYTICS_TOKEN (read-only Account Analytics token, required for cost monitoring)
+# SITE_EVENT_KEYS (optional: independent HashBin P-256 keyring for shared site events; see docs/site-events.md)
 # DBA_API_KEY (optional: devicebasedauth.org API key of the hashbin.org audience owner, for online checks of gated DBA grants; billed per decision)
 # CLOUDFLARE_ACCOUNT_ID (account ID, also needed at runtime by cost monitoring)
 # GIT_SHA (automatically set by CI to the full deployed commit)

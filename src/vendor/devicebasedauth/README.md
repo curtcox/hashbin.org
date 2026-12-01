@@ -7,7 +7,7 @@ tokens on `/mcp`); see `todo/dba_integration.md`.
 
 - **Source:** `packages/verify/src/*.js` (without the `*.test.js` files) in
   [devicebasedauth.org](https://github.com/curtcox/device-based-auth)
-- **Commit:** `f49baad` (package version 0.1.0)
+- **Commit:** `5bd14915299480f2ae7663c78e4a767383c6c305` (package version 0.1.0)
 - **License:** MIT
 
 **Do not edit these files here.** There is one credential evaluator, shared by DBA, its SDK
@@ -15,9 +15,13 @@ and every site that accepts DBA credentials, and it must pass DBA's conformance 
 bugs upstream, then refresh by copying the files again and updating the commit above:
 
 ```sh
-cp ../device-based-auth/packages/verify/src/{address-lists,credential,dns,events,grants,index,ip,issuer,jose,jwt,net,replay-do,rtt,site,standard-webhooks,status-list,verifier}.js src/vendor/devicebasedauth/
+for file in ../device-based-auth/packages/verify/src/*.js; do
+  case "$file" in *.test.js) continue;; esac
+  cp "$file" src/vendor/devicebasedauth/
+done
 git -C ../device-based-auth rev-parse HEAD   # record it above
 ```
 
-`issuer.js` is only needed by HashBin's tests (they sign credentials with a fake issuer); the
-Worker never signs anything.
+`issuer.js` imports HashBin's independently configured site-event signing key and signs fake
+credentials in tests. HashBin never holds devicebasedauth.org's operational issuer private key.
+The shared site-event envelope is specified in DBA's `spec/site-events.md`.
