@@ -41,6 +41,7 @@ and account deletion can never be reached with a key or app token.
 | `content:delete` | `DELETE /api/content/{cid}` for content you uploaded |
 | `uploads:read` | `GET /api/user/uploads` |
 | `balance:read` | `GET /api/balance` |
+| `account:read` | The cross-site name for `balance:read`: `GET /api/balance`, `GET /api/dba/summary`, the MCP balance tool |
 | `transactions:read` | `GET /api/balance/history` |
 | `ratelimit:purchase` | `POST /api/content/rate-limit/purchase` (spends) |
 | `downloads:spend` | `POST /api/downloads/sign` and funded downloads on 256t.us (spends) |
@@ -235,7 +236,7 @@ sections after this one describe the main routes in detail.
 | Method | Path | Access |
 |--------|------|--------|
 | GET | `/.well-known/jwks.json` | public |
-| POST | `/mcp` | `balance:read` |
+| POST | `/mcp` | `balance:read` or `account:read` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
 | GET | `/api/aliases/{id}/disputes` | public |
 | GET | `/api/aliases/{id}` | public |
@@ -296,8 +297,8 @@ sections after this one describe the main routes in detail.
 | GET | `/api/account/authorizations` | account session |
 | DELETE | `/api/account/authorizations/{id}` | account session |
 | PATCH | `/api/account/authorizations/{id}` | `account-session` |
-| GET | `/api/dba/summary` | `balance:read` |
-| GET | `/api/balance` | `balance:read` |
+| GET | `/api/dba/summary` | `balance:read` or `account:read` |
+| GET | `/api/balance` | `balance:read` or `account:read` |
 | GET | `/api/balance/history` | `transactions:read` |
 | POST | `/api/balance/deposit` | account session |
 | POST | `/api/balance/dev-deposit` | account session |

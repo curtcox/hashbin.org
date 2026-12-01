@@ -179,7 +179,7 @@ export async function validateDbaCredential(request, env) {
     };
   }
   const service = payload.svc !== undefined;
-  if (service && (payload.svc !== 'joined-view' || auth.kind !== 'access' || payload.exp - payload.iat > 300 || offline.some(s => !['balance:read', 'transactions:read'].includes(s)) || online.length)) {
+  if (service && (payload.svc !== 'joined-view' || auth.kind !== 'access' || payload.exp - payload.iat > 300 || offline.some(s => !['balance:read', 'account:read', 'transactions:read'].includes(s)) || online.length)) {
     return { valid: false, error: 'AUTH_INVALID_FORMAT', message: 'Service tokens may only read balances and history' };
   }
   const session = offline.includes('session');

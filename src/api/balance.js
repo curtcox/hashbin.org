@@ -83,7 +83,8 @@ export async function handleGetBalanceHistory(request, env) {
   try {
     const url = new URL(request.url);
     const limit = url.searchParams.get('limit') || '20';
-    const offset = url.searchParams.get('offset') || '0';
+    // `cursor` (opaque, devicebasedauth.org spec/conventions.md J8) is the next offset; offset stays an alias.
+    const offset = url.searchParams.get('cursor') || url.searchParams.get('offset') || '0';
     const type = url.searchParams.get('type');
 
     const userId = authResult.user.userId;
@@ -96,7 +97,10 @@ export async function handleGetBalanceHistory(request, env) {
     const response = await stub.fetch(
       new Request(`http://internal/transactions?${queryParams.toString()}`)
     );
-    return response;
+    if (!response.ok) return response;
+    const page = await response.json();
+    const next = (page.offset || 0) + (page.transactions?.length || 0);
+    return Response.json({ ...page, next_cursor: page.transactions?.length && next < page.total ? String(next) : null });
   } catch (error) {
     return new Response(
       JSON.stringify({

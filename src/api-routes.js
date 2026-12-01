@@ -49,7 +49,7 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
  */
 const API_ROUTES = [
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
-  { method: 'POST', path: '/mcp', access: 'balance:read', handler: handleMcp },
+  { method: 'POST', path: '/mcp', access: ['balance:read', 'account:read'], handler: handleMcp },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
@@ -119,8 +119,8 @@ const API_ROUTES = [
   { method: 'PATCH', path: /^\/api\/account\/authorizations\/([^/]+)$/, access: ACCOUNT_SESSION, sensitive: true, handler: (request, env, m) => handleUpdateAuthorization(request, env, m[1]) },
 
   // Balance and payments
-  { method: 'GET', path: '/api/dba/summary', access: 'balance:read', handler: handleDbaSummary },
-  { method: 'GET', path: '/api/balance', access: 'balance:read', handler: handleGetBalance },
+  { method: 'GET', path: '/api/dba/summary', access: ['balance:read', 'account:read'], handler: handleDbaSummary },
+  { method: 'GET', path: '/api/balance', access: ['balance:read', 'account:read'], handler: handleGetBalance },
   { method: 'GET', path: '/api/balance/history', access: 'transactions:read', handler: handleGetBalanceHistory },
   { method: 'POST', path: '/api/balance/deposit', access: SESSION, sensitive: true, handler: handleCreateDeposit },
   { method: 'POST', path: '/api/balance/dev-deposit', access: SESSION, handler: handleLocalDevDeposit },

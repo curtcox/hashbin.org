@@ -21,6 +21,7 @@ export const USER_SCOPES = {
   'content:delete': 'Delete content you uploaded.',
   'uploads:read': 'List the content you uploaded.',
   'balance:read': 'Read your current balance.',
+  'account:read': 'Read your account summary and balance (the cross-site name for balance:read).',
   'transactions:read': 'Read your balance history.',
   'ratelimit:purchase': 'Buy download allowances for content, paid from your balance.',
   'downloads:spend': 'Pay for downloads from your balance, within your download caps.',

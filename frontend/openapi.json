@@ -35,7 +35,10 @@
     "/mcp": {
       "post": {
         "summary": "Mcp",
-        "x-access": "balance:read",
+        "x-access": [
+          "balance:read",
+          "account:read"
+        ],
         "security": [
           {
             "AccountCredential": []
@@ -927,7 +930,10 @@
     "/api/dba/summary": {
       "get": {
         "summary": "Dba Summary",
-        "x-access": "balance:read",
+        "x-access": [
+          "balance:read",
+          "account:read"
+        ],
         "security": [
           {
             "AccountCredential": []
@@ -952,7 +958,10 @@
     "/api/balance": {
       "get": {
         "summary": "Get Balance",
-        "x-access": "balance:read",
+        "x-access": [
+          "balance:read",
+          "account:read"
+        ],
         "security": [
           {
             "AccountCredential": []
