@@ -35,6 +35,7 @@ import { handleDbaEvent } from './api/dba-events.js';
 import { handleCreateAdminKey, handleListAdminKeys, handleRevokeAdminKey } from './api/admin-keys.js';
 import { handleMoveAccount } from './api/admin-accounts.js';
 import { handleConfig, handleHealth } from './health.js';
+import { refuseAgent } from './auth/agent-traffic.js';
 import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handleStartDbaLink, handleUnlinkDba } from './api/dba.js';
 
 /**
@@ -42,7 +43,8 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
  * account's own, or a devicebasedauth.org device session), ACCOUNT_SESSION (the account's own
  * sign-in only: minting credentials that outlive a device, or ending the account), or the
  * scope(s) a delegated credential needs, any one of which suffices. The dispatcher enforces it before the handler runs; a test fails for any
- * route without a valid declaration.
+ * route without a valid declaration. `sensitive: true` marks routes an agent browser may not use
+ * (src/auth/agent-traffic.js; every admin change is sensitive too).
  */
 const API_ROUTES = [
   { method: 'POST', path: '/mcp', access: 'balance:read', handler: handleMcp },
@@ -66,7 +68,7 @@ const API_ROUTES = [
   { method: ['PUT', 'PATCH', 'DELETE'], path: /^\/api\/user\/aliases\/personal\/([^/]+)$/, access: 'aliases:write', handler: handleUserAliases },
   // Downloads (budgets and sessions belong to the account; signing spends)
   { method: ['GET', 'PUT'], path: '/api/downloads/budget', access: SESSION, handler: handleDownloads },
-  { method: 'PUT', path: /^\/api\/(auth\/apikeys|oauth\/grants|auth\/dba\/credentials)\/[^/]+\/download-budget$/, access: ACCOUNT_SESSION, handler: handleDownloads },
+  { method: 'PUT', path: /^\/api\/(auth\/apikeys|oauth\/grants|auth\/dba\/credentials)\/[^/]+\/download-budget$/, access: ACCOUNT_SESSION, sensitive: true, handler: handleDownloads },
   { method: ['GET', 'DELETE'], path: '/api/downloads/sessions', access: SESSION, handler: handleDownloads },
   { method: 'POST', path: '/api/downloads/session', access: ACCOUNT_SESSION, handler: handleDownloads },
   { method: 'POST', path: '/api/downloads/sign', access: 'downloads:spend', handler: handleDownloads },
@@ -78,47 +80,47 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/auth/callback', access: PUBLIC, handler: handleAuthCallback },
   { method: 'GET', path: '/api/auth/session', access: SESSION, handler: handleSessionInfo },
   { method: 'POST', path: '/api/auth/logout', access: SESSION, handler: handleLogout },
-  { method: 'POST', path: '/api/auth/link', access: ACCOUNT_SESSION, handler: handleLinkProvider },
-  { method: 'POST', path: '/api/auth/apikeys', access: ACCOUNT_SESSION, handler: handleCreateApiKey },
+  { method: 'POST', path: '/api/auth/link', access: ACCOUNT_SESSION, sensitive: true, handler: handleLinkProvider },
+  { method: 'POST', path: '/api/auth/apikeys', access: ACCOUNT_SESSION, sensitive: true, handler: handleCreateApiKey },
   { method: 'GET', path: '/api/auth/apikeys', access: SESSION, handler: handleListApiKeys },
   { method: 'DELETE', path: /^\/api\/auth\/apikeys\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleRevokeApiKey(request, env, m[1]) },
-  { method: 'PATCH', path: /^\/api\/auth\/apikeys\/([^/]+)$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleUpdateApiKey(request, env, m[1]) },
-  { method: 'DELETE', path: '/api/auth/account', access: ACCOUNT_SESSION, handler: handleDeleteAccount },
+  { method: 'PATCH', path: /^\/api\/auth\/apikeys\/([^/]+)$/, access: ACCOUNT_SESSION, sensitive: true, handler: (request, env, m) => handleUpdateApiKey(request, env, m[1]) },
+  { method: 'DELETE', path: '/api/auth/account', access: ACCOUNT_SESSION, sensitive: true, handler: handleDeleteAccount },
   // devicebasedauth.org account link (device credentials themselves are handled in src/auth/middleware.js)
   { method: 'GET', path: '/api/auth/dba/link', access: SESSION, handler: handleGetDbaLink },
   { method: 'DELETE', path: '/api/auth/dba/link', access: ACCOUNT_SESSION, handler: handleUnlinkDba },
-  { method: 'POST', path: '/api/auth/dba/link/start', access: ACCOUNT_SESSION, handler: handleStartDbaLink },
-  { method: 'POST', path: '/api/auth/dba/link/finish', access: ACCOUNT_SESSION, handler: handleFinishDbaLink },
+  { method: 'POST', path: '/api/auth/dba/link/start', access: ACCOUNT_SESSION, sensitive: true, handler: handleStartDbaLink },
+  { method: 'POST', path: '/api/auth/dba/link/finish', access: ACCOUNT_SESSION, sensitive: true, handler: handleFinishDbaLink },
   { method: 'GET', path: '/api/auth/dba/credentials', access: SESSION, handler: handleListDbaCredentials },
   // devicebasedauth.org revocation webhook (signed by DBA's issuer key)
   { method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: handleDbaEvent },
-  { method: 'POST', path: '/api/developers/apps', access: ACCOUNT_SESSION, handler: handleCreateDeveloperApp },
+  { method: 'POST', path: '/api/developers/apps', access: ACCOUNT_SESSION, sensitive: true, handler: handleCreateDeveloperApp },
   { method: 'GET', path: '/api/developers/apps', access: SESSION, handler: handleListDeveloperApps },
   { method: ['GET', 'PUT'], path: /^\/api\/developers\/apps\/([^/]+)\/run$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleDeveloperRun(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/admin\/apps\/([^/]+)\/run\/(suspend|restore)$/, access: 'admin:takedown', handler: (request, env, m) => handleAdminRun(request, env, m[1], m[2]) },
   { method: 'GET', path: /^\/api\/developers\/apps\/([^/]+)\/safety$/, access: SESSION, handler: (request, env, m) => handleDeveloperAppSafety(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/developers\/apps\/([^/]+)\/safety$/, access: SESSION, handler: (request, env, m) => handleDeveloperAppSafety(request, env, m[1]) },
-  { method: 'PATCH', path: /^\/api\/developers\/apps\/([^/]+)$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleUpdateDeveloperApp(request, env, m[1]) },
+  { method: 'PATCH', path: /^\/api\/developers\/apps\/([^/]+)$/, access: ACCOUNT_SESSION, sensitive: true, handler: (request, env, m) => handleUpdateDeveloperApp(request, env, m[1]) },
   { method: 'DELETE', path: /^\/api\/developers\/apps\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleDeleteDeveloperApp(request, env, m[1]) },
   { method: 'GET', path: '/api/publish/app', access: PUBLIC, handler: handlePublishApp },
   { method: 'POST', path: '/api/publish', access: SESSION, handler: handlePublish },
-  { method: 'POST', path: '/oauth/authorize', access: ACCOUNT_SESSION, handler: handleOAuthAuthorize },
+  { method: 'POST', path: '/oauth/authorize', access: ACCOUNT_SESSION, sensitive: true, handler: handleOAuthAuthorize },
   { method: 'GET', path: '/oauth/authorize', access: PUBLIC, handler: handleGetOAuthAuthorizePage },
   { method: 'GET', path: '/oauth/dpop-nonce', access: PUBLIC, handler: handleDPoPNonce },
   { method: 'POST', path: '/oauth/token', access: PUBLIC, handler: handleOAuthToken },
   { method: 'POST', path: '/oauth/revoke', access: PUBLIC, handler: handleOAuthRevoke },
   { method: 'GET', path: '/api/account/settings', access: SESSION, handler: handleGetAccountSettings },
-  { method: 'PATCH', path: '/api/account/settings', access: SESSION, handler: handleUpdateAccountSettings },
+  { method: 'PATCH', path: '/api/account/settings', access: SESSION, sensitive: true, handler: handleUpdateAccountSettings },
   { method: 'DELETE', path: '/api/account/authorizations', access: SESSION, handler: handleRevokeAllAuthorizations },
   { method: 'GET', path: '/api/account/authorizations', access: SESSION, handler: handleListAuthorizations },
   { method: 'DELETE', path: /^\/api\/account\/authorizations\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleRevokeAuthorization(request, env, m[1]) },
-  { method: 'PATCH', path: /^\/api\/account\/authorizations\/([^/]+)$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleUpdateAuthorization(request, env, m[1]) },
+  { method: 'PATCH', path: /^\/api\/account\/authorizations\/([^/]+)$/, access: ACCOUNT_SESSION, sensitive: true, handler: (request, env, m) => handleUpdateAuthorization(request, env, m[1]) },
 
   // Balance and payments
   { method: 'GET', path: '/api/dba/summary', access: 'balance:read', handler: handleDbaSummary },
   { method: 'GET', path: '/api/balance', access: 'balance:read', handler: handleGetBalance },
   { method: 'GET', path: '/api/balance/history', access: 'transactions:read', handler: handleGetBalanceHistory },
-  { method: 'POST', path: '/api/balance/deposit', access: SESSION, handler: handleCreateDeposit },
+  { method: 'POST', path: '/api/balance/deposit', access: SESSION, sensitive: true, handler: handleCreateDeposit },
   { method: 'POST', path: '/api/balance/dev-deposit', access: SESSION, handler: handleLocalDevDeposit },
   { method: 'POST', path: '/api/payments/calculate', access: PUBLIC, handler: handleCalculateRetention },
 
@@ -208,6 +210,10 @@ export async function handleApiRoutes(url, request, env) {
   for (const route of API_ROUTES) {
     const match = matchRoute(route, request.method, url.pathname);
     if (!match) continue;
+
+    // Sensitive routes stay with the person, never an agent browser (src/auth/agent-traffic.js).
+    const agentRefusal = refuseAgent(route, request, url.pathname);
+    if (agentRefusal) return agentRefusal;
 
     const authResult = await authenticate(request, env);
     // A devicebasedauth.org grant may allow this route's scope only online (src/auth/dba-auth.js)

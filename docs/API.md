@@ -211,6 +211,7 @@ Content-Type: application/json
 | `session_required` | The route is for a sign-in only (some also refuse devicebasedauth.org device sessions) | 403 |
 | `caveat_violation` | The request is outside one of the credential's caveats | 403 |
 | `spending_limit_exceeded` | The key's or app's monthly spending limit would be passed | 400 |
+| `agent_not_allowed` | An agent browser (Web Bot Auth headers, or a Cloudflare verified bot) asked for a sensitive action: API keys, app approval, account links, deposits, account settings or deletion, admin changes. The person finishes it on hashbin.org themselves | 403 |
 
 ### Error Response Format
 
