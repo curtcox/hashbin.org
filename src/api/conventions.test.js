@@ -1,10 +1,23 @@
 // Cross-site conventions (devicebasedauth.org spec/conventions.md, B11 J8): account:read and cursors.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setupDba } from '../../test-utils/dba-fixture.js';
+import { namespace, setupDba } from '../../test-utils/dba-fixture.js';
+import { ContentMetadata } from '../durable-objects/content-metadata.js';
+import { ExpirationIndex } from '../durable-objects/expiration-index.js';
+import { withConventions } from './conventions.js';
 
 let t;
 beforeEach(async () => {
   t = await setupDba();
+  // Uploads also need content metadata, the expiry index and a bucket.
+  t.env.CONTENT_METADATA = namespace(ContentMetadata, () => t.env);
+  t.env.EXPIRATION_INDEX = namespace(ExpirationIndex, () => t.env);
+  const objects = new Map();
+  t.env.CONTENT_BUCKET = {
+    put: async (key, value) => { objects.set(key, value); return { key }; },
+    get: async key => objects.has(key) ? { body: objects.get(key), arrayBuffer: async () => objects.get(key) } : null,
+    head: async key => objects.has(key) ? { key } : null,
+    delete: async key => { objects.delete(key); },
+  };
   expect((await t.link('alice')).status).toBe(200);
   for (let i = 0; i < 3; i++) expect((await t.call(t.session('/api/balance/dev-deposit', { method: 'POST', body: JSON.stringify({ amount_cents: 100 + i }) }))).status).toBeLessThan(300);
 });
@@ -26,5 +39,42 @@ describe('J8 conventions', () => {
     expect(second.transactions[0]).not.toEqual(first.transactions[0]);
     expect((await page('limit=1&offset=1')).transactions).toEqual(second.transactions);
     expect((await page('limit=100')).next_cursor).toBeNull();
+  });
+
+  it('puts the charge and balance in µ$ headers and fields on a paid upload', async () => {
+    const before = (await (await t.call(t.session('/api/balance'))).json()).balance_cents;
+    const response = await t.call(t.session('/api/content?retention_months=1', { method: 'POST', body: 'x'.repeat(4096), headers: { 'content-type': 'application/octet-stream', Origin: 'http://localhost:8787' } }));
+    expect(response.status, await response.clone().text()).toBeLessThan(300);
+    const body = await response.json();
+    expect(body.cost_cents).toBeGreaterThan(0);
+    expect(body.cost_microdollars).toBe(body.cost_cents * 10000);
+    expect(body.balance_microdollars).toBe(body.new_balance_cents * 10000);
+    expect(body.new_balance_cents).toBe(before - body.cost_cents);
+    expect(response.headers.get('X-Cost-Microdollars')).toBe(String(body.cost_microdollars));
+    expect(response.headers.get('X-Balance-Microdollars')).toBe(String(body.balance_microdollars));
+  });
+
+  it('turns a balance refusal into 402 with required_microdollars and the deposit link', async () => {
+    // The body content-upload.js, content.js and rate-limit.js send for an unaffordable charge.
+    const refusal = Response.json({ error: 'insufficient_balance', message: 'Insufficient balance', required_cents: 7, balance_cents: 2, deposit_url: '/balance/deposit' }, { status: 400 });
+    const response = await withConventions(refusal);
+    expect(response.status).toBe(402);
+    const body = await response.json();
+    expect(body).toMatchObject({ error: 'insufficient_balance', code: 'insufficient_balance', required_cents: 7, required_microdollars: 70000, balance_microdollars: 20000, deposit_url: '/balance/deposit', links: { deposit: 'https://hashbin.org/deposit.html' } });
+    expect(response.headers.get('X-Cost-Microdollars')).toBeNull();
+    const other = Response.json({ error: 'Invalid retention' }, { status: 400 });
+    expect(await withConventions(other, true)).toBe(other);
+  });
+
+  it('reads charges only on billable routes and never from dry runs', async () => {
+    const quote = Response.json({ cost_cents: 5, balance_cents: 9 });
+    expect((await withConventions(quote)).headers.get('X-Cost-Microdollars')).toBeNull();
+    expect((await withConventions(Response.json({ dry_run: true, cost_cents: 5 }), true)).headers.get('X-Cost-Microdollars')).toBeNull();
+    const paid = await withConventions(Response.json({ charged_cents: 3 }, { status: 201 }), true);
+    expect(paid.status).toBe(201);
+    expect(paid.headers.get('X-Cost-Microdollars')).toBe('30000');
+    expect(paid.headers.get('X-Balance-Microdollars')).toBeNull();
+    const html = new Response('<p>cost_cents</p>', { headers: { 'content-type': 'text/html' } });
+    expect(await withConventions(html, true)).toBe(html);
   });
 });

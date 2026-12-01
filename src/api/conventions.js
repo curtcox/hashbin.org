@@ -1,0 +1,54 @@
+// Cross-site response conventions (devicebasedauth.org spec/conventions.md, B11 J8), applied once
+// to every API response instead of in each handler. Hashbin keeps its cents fields; paid
+// responses also carry µ$ (1 cent = 10,000 µ$) in fields and the standard headers, and balance
+// refusals are 402 with required_microdollars and the deposit link.
+
+const MICROS_PER_CENT = 10_000;
+const COST_FIELDS = ['charged_cents', 'cost_cents', 'price_cents'];
+const BALANCE_FIELDS = ['new_balance_cents', 'balance_after_cents', 'balance_cents'];
+export const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
+export const EXPOSED_HEADERS = 'X-Cost-Microdollars, X-Balance-Microdollars';
+
+const firstNumber = (body, fields) => {
+  for (const field of fields) if (Number.isSafeInteger(body[field])) return body[field];
+  return null;
+};
+
+/** A refusal on any route, or a success on a route declared `billable` in API_ROUTES. */
+function candidate(response, billable) {
+  if (!(response.headers.get('content-type') || '').includes('application/json')) return false;
+  return response.status === 400 || response.status === 402 || (billable && response.ok);
+}
+
+/**
+ * Add `X-Cost-Microdollars` / `X-Balance-Microdollars` and `*_microdollars` fields to a paid
+ * response, and make a balance refusal a 402 with `required_microdollars` and `links.deposit`.
+ * Only `billable` routes' fields are read as charges (quotes elsewhere also say `cost_cents`).
+ * Responses without a charge or balance refusal pass through unchanged.
+ */
+export async function withConventions(response, billable = false) {
+  if (!candidate(response, billable)) return response;
+  let body;
+  try { body = await response.clone().json(); } catch { return response; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return response;
+  const refusal = body.error === 'insufficient_balance' || body.code === 'insufficient_balance';
+  const cost = refusal || !billable || body.dry_run === true ? null : firstNumber(body, COST_FIELDS);
+  if (!refusal && cost === null) return response;
+  const headers = new Headers(response.headers);
+  const balance = firstNumber(body, BALANCE_FIELDS);
+  if (refusal) {
+    const required = Number.isSafeInteger(body.required_cents) ? body.required_cents * MICROS_PER_CENT : null;
+    if (required !== null && body.required_microdollars === undefined) body.required_microdollars = required;
+    body.code ??= 'insufficient_balance';
+    body.links = { deposit: DEPOSIT_URL, ...(body.links && typeof body.links === 'object' ? body.links : {}) };
+  } else {
+    body.cost_microdollars ??= cost * MICROS_PER_CENT;
+    headers.set('X-Cost-Microdollars', String(body.cost_microdollars));
+  }
+  if (balance !== null) {
+    body.balance_microdollars ??= balance * MICROS_PER_CENT;
+    headers.set('X-Balance-Microdollars', String(body.balance_microdollars));
+  }
+  headers.delete('content-length');
+  return new Response(JSON.stringify(body), { status: refusal ? 402 : response.status, statusText: refusal ? 'Payment Required' : response.statusText, headers });
+}

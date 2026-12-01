@@ -38,6 +38,7 @@ import { handleMoveAccount } from './api/admin-accounts.js';
 import { handleConfig, handleHealth } from './health.js';
 import { refuseAgent } from './auth/agent-traffic.js';
 import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handleStartDbaLink, handleUnlinkDba } from './api/dba.js';
+import { withConventions } from './api/conventions.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -54,19 +55,19 @@ const API_ROUTES = [
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)$/, access: PUBLIC, handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/(claim|renew|buy)$/, access: 'aliases:purchase', handler: handleGlobalAlias },
+  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/(claim|renew|buy)$/, access: 'aliases:purchase', handler: handleGlobalAlias, billable: true },
   { method: 'PUT', path: /^\/api\/aliases\/([^/]+)\/value$/, access: 'aliases:write', handler: handleGlobalAlias },
   { method: 'PATCH', path: /^\/api\/aliases\/([^/]+)$/, access: 'aliases:write', handler: handleGlobalAlias },
   { method: ['PUT', 'DELETE'], path: /^\/api\/aliases\/([^/]+)\/listing$/, access: 'aliases:sell', handler: handleGlobalAlias },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/offers$/, access: 'aliases:sell', handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/offers$/, access: 'aliases:purchase', handler: handleGlobalAlias },
+  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/offers$/, access: 'aliases:purchase', handler: handleGlobalAlias, billable: true },
   { method: 'DELETE', path: /^\/api\/aliases\/([^/]+)\/offers\/([^/]+)$/, access: 'aliases:purchase', handler: handleGlobalAlias },
   { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/offers\/([^/]+)\/(accept|decline)$/, access: 'aliases:sell', handler: handleGlobalAlias },
   { method: 'POST', path: /^\/api\/admin\/aliases\/([^/]+)\/(suspend|restore|reclaim|assign)$/, access: 'admin:takedown', handler: handleGlobalAlias },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/resolve$/, access: PUBLIC, handler: handleResolveAlias },
   { method: 'GET', path: '/api/user/aliases', access: 'aliases:read', handler: handleUserAliases },
-  { method: 'POST', path: '/api/user/aliases/personal', access: 'aliases:purchase', handler: handleUserAliases },
-  { method: 'POST', path: /^\/api\/user\/aliases\/personal\/([^/]+)\/renew$/, access: 'aliases:purchase', handler: handleUserAliases },
+  { method: 'POST', path: '/api/user/aliases/personal', access: 'aliases:purchase', handler: handleUserAliases, billable: true },
+  { method: 'POST', path: /^\/api\/user\/aliases\/personal\/([^/]+)\/renew$/, access: 'aliases:purchase', handler: handleUserAliases, billable: true },
   { method: ['PUT', 'PATCH', 'DELETE'], path: /^\/api\/user\/aliases\/personal\/([^/]+)$/, access: 'aliases:write', handler: handleUserAliases },
   // Downloads (budgets and sessions belong to the account; signing spends)
   { method: ['GET', 'PUT'], path: '/api/downloads/budget', access: SESSION, handler: handleDownloads },
@@ -127,14 +128,14 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/payments/calculate', access: PUBLIC, handler: handleCalculateRetention },
 
   // Content
-  { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent },
-  { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit },
+  { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
+  { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/disputes$/, access: PUBLIC, handler: (request, env, m) => handleGetContentDisputes(request, env, m[1], request.user?.userId || null) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/suppliers$/, access: PUBLIC, handler: (request, env, m) => handleGetCIDSuppliers(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetContent(request, env, m[1]) },
-  { method: 'POST', path: /^\/api\/content\/([^/]+)\/extend$/, access: 'content:extend', handler: (request, env, m) => handleExtendContent(request, env, m[1]) },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/extend$/, access: 'content:extend', handler: (request, env, m) => handleExtendContent(request, env, m[1]), billable: true },
   { method: 'DELETE', path: /^\/api\/content\/([^/]+)$/, access: ['content:delete', 'admin:takedown'], handler: (request, env, m) => handleDeleteContent(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleCreateDonation(request, env, m[1]) },
   { method: 'GET', path: '/api/user/uploads', access: 'uploads:read', handler: handleGetUserUploads },
@@ -230,7 +231,7 @@ export async function handleApiRoutes(url, request, env) {
     if (authResult.authenticated && (route.access !== PUBLIC || isSessionAuth(authResult))) {
       request.user = authResult.user;
     }
-    return route.handler(request, env, match);
+    return withConventions(await route.handler(request, env, match), route.billable);
   }
 
   return new Response(

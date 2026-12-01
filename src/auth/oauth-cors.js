@@ -1,4 +1,5 @@
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+import { EXPOSED_HEADERS } from '../api/conventions.js';
 
 const ALLOWED_CORS_HEADERS = 'authorization, content-type, x-api-key, dpop, dba-confirmation';
 const ALLOWED_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
@@ -113,6 +114,7 @@ export async function withOAuthCors(request, env, response) {
   headers.set('Access-Control-Allow-Origin', origin);
   headers.set('Access-Control-Allow-Methods', ALLOWED_CORS_METHODS);
   headers.set('Access-Control-Allow-Headers', dba ? DBA_CORS_HEADERS : ALLOWED_CORS_HEADERS);
+  headers.set('Access-Control-Expose-Headers', EXPOSED_HEADERS);
   headers.set('Vary', appendVary(appendVary(headers.get('Vary'), 'Origin'), 'Authorization'));
 
   return new Response(response.body, {
