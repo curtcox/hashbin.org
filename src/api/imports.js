@@ -37,15 +37,15 @@ export const IMPORT_VENDORS = Object.freeze({
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
-const getConfig = async (env, userId, vendor) => (await call(env, userId, `/imports/config/${vendor}`)).config;
+export const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
+export const getConfig = async (env, userId, vendor) => (await call(env, userId, `/imports/config/${vendor}`)).config;
 const putConfig = (env, userId, vendor, record) => call(env, userId, `/imports/config/${vendor}`, 'PUT', record);
-const guarded = handler => async (...args) => {
+export const guarded = handler => async (...args) => {
   try { return await handler(...args); }
   catch (e) { if (e instanceof StepError || e instanceof ProvenanceError) return json({ error: e.code, message: e.message, ...(e.extra || {}) }, e.status); throw e; }
 };
 
-function vendorOf(name) {
+export function vendorOf(name) {
   const vendor = IMPORT_VENDORS[name];
   if (!vendor || !Object.hasOwn(IMPORT_VENDORS, name)) throw new StepError(404, 'unknown_vendor', 'Imports come from github, microsoft or google');
   return vendor;
@@ -72,7 +72,7 @@ function expected(vendor, record) {
     grantOk: g => Array.isArray(g.actions) && g.actions.length > 0 && g.actions.every(a => a === v.action) && Array.isArray(g.resources) && g.resources.length > 0 && g.resources.every(r => asked.has(r)) };
 }
 
-async function charge(env, auth, cents, requestId) {
+export async function charge(env, auth, cents, requestId) {
   const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ amount_cents: cents, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
@@ -202,25 +202,34 @@ export async function fetchImport(env, secret, vendor, source) {
   return { bytes: await readBounded(response), statement, contentType: response.headers.get('content-type') || 'application/octet-stream', dbaCost: Number(response.headers.get('dba-cost-microdollars') || 0) || 0 };
 }
 
+/**
+ * Import one file for `auth`'s user and keep DBA's statement on it: `{ body }` with the upload's
+ * answer, or `{ response }` when the upload refused. Shared by /run and import syncs.
+ */
+export async function runImport(env, auth, vendor, source, retention, base, waitUntil) {
+  const userId = auth.user.userId;
+  const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
+  if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
+  const fee = await charge(env, auth, IMPORT_PRICE_CENTS, `imports-run:${vendor}:${crypto.randomUUID()}`);
+  const got = await fetchImport(env, found.secret, vendor, source);
+  if (!got.bytes.byteLength) throw new StepError(400, 'empty_file', 'The file is empty');
+  // Stored as an ordinary upload by this caller, at the usual price.
+  const uploadUrl = new URL(`/api/content?retention_months=${retention}`, base);
+  const uploaded = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers: { 'content-type': got.contentType }, body: got.bytes }), env, { verifiedAuth: auth, waitUntil });
+  if (!uploaded.ok) return { response: uploaded };
+  const upload = await uploaded.json();
+  // The statement is part of the import: kept without the 1 cent an attach costs.
+  const { entry } = await keepStatement(env, userId, found.record.dba_account, upload.cid, got.statement, async () => {});
+  return { body: { ...upload, cost_cents: upload.cost_cents + fee, import_cost_cents: fee, provenance: statementView(entry), dba_cost_microdollars: got.dbaCost } };
+}
+
 export const handleRunImport = guarded(async (request, env, vendor) => {
   const auth = await authenticate(request, env);
-  const userId = auth.user.userId;
   vendorOf(vendor);
   const body = await request.json().catch(() => null);
   if (!body?.source || typeof body.source !== 'object' || Array.isArray(body.source)) throw new StepError(400, 'invalid_source', 'Send { "source": { … } } naming the file (docs/imports.md)');
   const retention = body.retention_months ?? 1;
   if (!Number.isInteger(retention) || retention < 1 || retention > 120) throw new StepError(400, 'invalid_retention', 'retention_months must be 1–120');
-  const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
-  if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
-  const fee = await charge(env, auth, IMPORT_PRICE_CENTS, `imports-run:${vendor}:${crypto.randomUUID()}`);
-  const got = await fetchImport(env, found.secret, vendor, body.source);
-  if (!got.bytes.byteLength) throw new StepError(400, 'empty_file', 'The file is empty');
-  // Stored as an ordinary upload by this caller, at the usual price.
-  const uploadUrl = new URL(`/api/content?retention_months=${retention}`, request.url);
-  const uploaded = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers: { 'content-type': got.contentType }, body: got.bytes }), env, { verifiedAuth: auth, waitUntil: request.waitUntil });
-  if (!uploaded.ok) return uploaded;
-  const upload = await uploaded.json();
-  // The statement is part of the import: kept without the 1 cent an attach costs.
-  const { entry } = await keepStatement(env, userId, found.record.dba_account, upload.cid, got.statement, async () => {});
-  return json({ ...upload, cost_cents: upload.cost_cents + fee, import_cost_cents: fee, provenance: statementView(entry), dba_cost_microdollars: got.dbaCost }, 201);
+  const ran = await runImport(env, auth, vendor, body.source, retention, request.url, request.waitUntil);
+  return ran.response ?? json(ran.body, 201);
 });

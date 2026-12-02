@@ -1275,6 +1275,31 @@
         }
       }
     },
+    "/api/imports/syncs": {
+      "get": {
+        "summary": "",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
     "/api/disputes": {
       "post": {
         "summary": "Create Dispute",
@@ -2329,6 +2354,24 @@
       "pattern": "^\\/api\\/imports\\/(github|microsoft|google)\\/run$",
       "methods": "POST",
       "access": "content:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/imports\\/(github|microsoft|google)\\/syncs$",
+      "methods": "POST",
+      "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/imports\\/syncs\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/imports\\/sync\\/([^/]+)$",
+      "methods": "POST",
+      "access": "public",
       "handler": "handler"
     },
     {

@@ -42,6 +42,7 @@ import { withConventions } from './api/conventions.js';
 import { handleAttachProvenance, handleDeleteProvenance, handleGetProvenance } from './api/content-provenance.js';
 import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
 import { handleDeleteImport, handleFinishImport, handleGetImports, handlePutImport, handleRunImport } from './api/imports.js';
+import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } from './api/import-syncs.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -155,6 +156,11 @@ const API_ROUTES = [
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/finish$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleFinishImport(request, env, m[1]), billable: true },
   { method: 'DELETE', path: /^\/api\/imports\/(github|microsoft|google)$/, access: SESSION, handler: (request, env, m) => handleDeleteImport(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/run$/, access: 'content:write', handler: (request, env, m) => handleRunImport(request, env, m[1]), billable: true },
+  // Import syncs: a devicebasedauth.org event route re-imports into an alias (src/api/import-syncs.js)
+  { method: 'GET', path: '/api/imports/syncs', access: SESSION, handler: handleGetSyncs },
+  { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/syncs$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleCreateSync(request, env, m[1]), billable: true },
+  { method: 'DELETE', path: /^\/api\/imports\/syncs\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleDeleteSync(request, env, m[1]) },
+  { method: 'POST', path: /^\/api\/imports\/sync\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleSyncEvent(request, env, m[1]) },
 
   // devicebasedauth.org provenance statements (DBA B17 VX12; src/api/content-provenance.js)
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/provenance$/, access: 'content:write', handler: (request, env, m) => handleAttachProvenance(request, env, m[1]), billable: true },

@@ -51,3 +51,27 @@ plus `provenance` (the kept statement) and `dba_cost_microdollars`. Files are li
 file that changed while devicebasedauth.org read it answers `409 import_source_changed`; try
 again. Other refusals from devicebasedauth.org keep its code (for example `forbidden` when the
 file is outside the approved resources).
+
+## Keeping a file current (syncs)
+
+A sync keeps one of your personal aliases pointing at the latest version of an imported file.
+devicebasedauth.org watches the vendor; each event it routes to HashBin re-imports the file and
+repoints the alias.
+
+1. Set up the vendor's import source (above) and buy the personal alias.
+2. `POST /api/imports/<vendor>/syncs` (signed in) with `source`, `alias` and optionally
+   `retention_months`; 1 cent. The source is the one `run` takes, except that a GitHub sync
+   follows a `ref` (a branch or tag) and takes no `sha`. The answer has the sync's `id` and its
+   `route_destination`.
+3. On devicebasedauth.org, create an event route with that destination:
+   `POST /api/v1/github/routes` with `{ "events": ["push"], "filters": { "repository_ids":
+   ["<id>"], "refs": ["refs/heads/main"] }, "destination": { "kind": "hashbin", "sync_id":
+   "syn_…" } }`, or a Microsoft or Google watch route on the file. devicebasedauth.org charges
+   its event price per delivery.
+
+Each event costs what an import costs here (1 cent plus the upload), and is skipped for free when
+it is about another repository, ref or file, or a deletion. A GitHub push is imported at the
+pushed commit. HashBin accepts only events signed by devicebasedauth.org for the account that set
+the sync up, and runs each event once. `GET /api/imports/syncs` shows each sync's `runs`,
+`last_cid` and `last_error`; `DELETE /api/imports/syncs/<id>` stops it (delete the route on
+devicebasedauth.org too, or its deliveries keep being charged there and refused here).

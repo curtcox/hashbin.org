@@ -334,6 +334,10 @@ sections after this one describe the main routes in detail.
 | POST | `/api/imports/{github\|microsoft\|google}/finish` | `account-session` |
 | DELETE | `/api/imports/{github\|microsoft\|google}` | account session |
 | POST | `/api/imports/{github\|microsoft\|google}/run` | `content:write` |
+| GET | `/api/imports/syncs` | account session |
+| POST | `/api/imports/{github\|microsoft\|google}/syncs` | `account-session` |
+| DELETE | `/api/imports/syncs/{id}` | account session |
+| POST | `/api/imports/sync/{id}` | public |
 | POST | `/api/content/{id}/provenance` | `content:write` |
 | GET | `/api/content/{id}/provenance` | public |
 | DELETE | `/api/content/{id}/provenance/{prv_[0-9A-Z]{16}}` | `content:write` |
