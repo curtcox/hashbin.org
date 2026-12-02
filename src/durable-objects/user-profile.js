@@ -13,6 +13,7 @@ import { keyMethods } from './user-profile-keys.js';
 import { oauthMethods } from './user-profile-oauth.js';
 import { balanceMethods } from './user-profile-balance.js';
 import { dbaMethods } from './user-profile-dba.js';
+import { stepsMethods } from './user-profile-steps.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -118,6 +119,7 @@ export class UserProfile {
       if (url.pathname === '/site-events/alias-expiring' && method === 'POST') { const { name, paid_through: paidThrough } = await request.json(); return Response.json({ staged: !!await stageAliasExpiring(this, { name, paid_through: paidThrough }) }); }
       if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
       if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
+      if (url.pathname.startsWith('/steps/')) return await this.handleSteps(url.pathname, method, request);
       if (url.pathname === '/inline-upload' && method === 'POST') {
         return await this.state.blockConcurrencyWhile(async () => {
           const hour = Math.floor(Date.now() / 3600000);
@@ -735,4 +737,4 @@ export class UserProfile {
 }
 
 // Methods kept in sibling modules, installed so `this` and method names are unchanged.
-Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods);
+Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods);

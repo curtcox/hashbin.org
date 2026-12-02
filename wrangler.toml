@@ -38,6 +38,7 @@ workers_dev = true
 # CLOUDFLARE_ANALYTICS_TOKEN (read-only Account Analytics token, required for cost monitoring)
 # SITE_EVENT_KEYS (optional: independent HashBin P-256 keyring for shared site events; see docs/site-events.md)
 # DBA_EVENTS_KEY (optional: devicebasedauth.org key of the hashbin.org audience owner with scope events:issue; with SITE_EVENT_KEYS, produces consented content.published events at 1 cent each)
+# STEPS_KEYS_SECRET (optional: random string sealing publish steps' devicebasedauth.org keys and credentials in user profiles; without it PUT /api/steps answers 503; changing it makes existing steps need approving again)
 # DBA_API_KEY (optional: devicebasedauth.org API key of the hashbin.org audience owner, for online checks of gated DBA grants; billed per decision)
 # CLOUDFLARE_ACCOUNT_ID (account ID, also needed at runtime by cost monitoring)
 # GIT_SHA (automatically set by CI to the full deployed commit)

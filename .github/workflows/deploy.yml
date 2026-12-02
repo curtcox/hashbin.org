@@ -282,6 +282,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DBA_EVENTS_KEY: ${{ secrets.DBA_EVENTS_KEY }}
 
+      - name: Configure optional publish-steps sealing secret
+        run: |
+          if [ -n "$STEPS_KEYS_SECRET" ]; then
+            printf '%s' "$STEPS_KEYS_SECRET" | npx wrangler secret put STEPS_KEYS_SECRET
+          else
+            echo "STEPS_KEYS_SECRET not supplied; existing Worker configuration is unchanged"
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STEPS_KEYS_SECRET: ${{ secrets.STEPS_KEYS_SECRET }}
+
       - name: Configure cost monitor
         run: |
           if [ -n "$CLOUDFLARE_ANALYTICS_TOKEN" ]; then

@@ -39,6 +39,7 @@ import { handleConfig, handleHealth } from './health.js';
 import { refuseAgent } from './auth/agent-traffic.js';
 import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handleStartDbaLink, handleUnlinkDba } from './api/dba.js';
 import { withConventions } from './api/conventions.js';
+import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -139,6 +140,13 @@ const API_ROUTES = [
   { method: 'DELETE', path: /^\/api\/content\/([^/]+)$/, access: ['content:delete', 'admin:takedown'], handler: (request, env, m) => handleDeleteContent(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleCreateDonation(request, env, m[1]) },
   { method: 'GET', path: '/api/user/uploads', access: 'uploads:read', handler: handleGetUserUploads },
+  // Publish-time steps through devicebasedauth.org's model broker (DBA B17 VX10; src/api/publish-steps.js)
+  { method: 'GET', path: '/api/steps', access: SESSION, handler: handleGetSteps },
+  { method: 'PUT', path: '/api/steps', access: ACCOUNT_SESSION, sensitive: true, handler: handlePutSteps, billable: true },
+  { method: 'POST', path: '/api/steps/finish', access: ACCOUNT_SESSION, handler: handleFinishSteps, billable: true },
+  { method: 'DELETE', path: '/api/steps', access: SESSION, handler: handleDeleteSteps },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/steps$/, access: 'content:write', handler: (request, env, m) => handleRunSteps(request, env, m[1]), billable: true },
+  { method: 'GET', path: /^\/api\/content\/([^/]+)\/notes$/, access: PUBLIC, handler: (request, env, m) => handleGetNotes(request, env, m[1]) },
 
   // Disputes (public; signed-in users see contact details)
   { method: 'POST', path: '/api/disputes', access: PUBLIC, handler: handleCreateDispute },

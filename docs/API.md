@@ -323,6 +323,12 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/content/{id}` | `content:delete` or `admin:takedown` |
 | POST | `/api/donate/cid/{id}` | public |
 | GET | `/api/user/uploads` | `uploads:read` |
+| GET | `/api/steps` | account session |
+| PUT | `/api/steps` | `account-session` |
+| POST | `/api/steps/finish` | `account-session` |
+| DELETE | `/api/steps` | account session |
+| POST | `/api/content/{id}/steps` | `content:write` |
+| GET | `/api/content/{id}/notes` | public |
 | POST | `/api/disputes` | public |
 | GET | `/api/disputes` | public |
 | GET | `/api/disputes/{id}` | public |
