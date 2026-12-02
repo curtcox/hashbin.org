@@ -149,13 +149,22 @@ export const handleRunSteps = guarded(async (request, env, cid) => {
   if (metadata.uploader_id !== userId) throw new StepError(403, 'not_publisher', 'Only the content’s publisher can run publish steps on it');
   const found = await usable(env, userId, await getConfig(env, userId));
   if (!found.record) throw new StepError(409, found.reason, 'Publish steps are not active: set them up and approve them on devicebasedauth.org (PUT /api/steps)');
-  const { record, secret } = found;
-  const settings = record.settings;
+  const settings = found.record.settings;
   const steps = body.steps ?? settings.steps;
   if (!Array.isArray(steps) || !steps.length || !steps.every(s => settings.steps.includes(s)) || new Set(steps).size !== steps.length) throw new StepError(400, 'invalid_steps', `steps must be some of your configured steps: ${settings.steps.join(', ')}`);
   const contentType = String(metadata.content_type || 'application/octet-stream').split(';')[0].toLowerCase();
   const size = metadata.size_bytes ?? 0;
   for (const kind of steps) { const why = stepFits(kind, contentType, size); if (why) throw new StepError(400, 'step_not_applicable', why, { step: kind }); }
+  return json(await runSteps(env, auth, cid, found, { steps, contentType, isPublic: body.public !== false }));
+});
+
+/**
+ * Run `steps` on content through the broker with the account's step credential, charging 1¢ each
+ * first (a failed step is still charged: HashBin did the work), and keep the notes.
+ */
+async function runSteps(env, auth, cid, { record, secret }, { steps, contentType, isPublic, auto = false }) {
+  const userId = auth.user.userId;
+  const settings = record.settings;
   const cost = await charge(env, auth, STEP_PRICE_CENTS * steps.length, `steps-run:${cid}:${crypto.randomUUID()}`);
   const bytes = await contentBytes(env, cid);
   const previous = (await call(env, userId, `/steps/notes/${encodeURIComponent(cid)}`)).note;
@@ -177,10 +186,31 @@ export const handleRunSteps = guarded(async (request, env, cid) => {
     if (!note) { results[kind] = { ok: false, reason: 'unusable_answer' }; continue; }
     notes[kind] = note; results[kind] = { ok: true };
   }
-  const saved = { cid, notes, public: body.public !== false, provider: settings.provider, model: settings.model, updated_at: Date.now() };
-  if (Object.keys(notes).length) await call(env, userId, `/steps/notes/${encodeURIComponent(cid)}`, 'PUT', saved);
-  return json({ ...saved, results, cost_cents: cost, dba_cost_microdollars: dbaCost });
-});
+  const saved = { cid, notes, public: isPublic, provider: settings.provider, model: settings.model, updated_at: Date.now(), ...(auto ? { auto: true, results } : {}) };
+  if (Object.keys(notes).length || auto) await call(env, userId, `/steps/notes/${encodeURIComponent(cid)}`, 'PUT', saved);
+  return { ...saved, results, cost_cents: cost, dba_cost_microdollars: dbaCost };
+}
+
+/**
+ * After a new upload: when the account set `auto`, run its configured steps that fit the content
+ * (none fitting costs nothing). The account pays, not the app or credential that uploaded, since
+ * the account chose the steps. Returns the run, or { skipped } with why.
+ */
+export async function runAutoSteps(env, userId, cid, metadata) {
+  const config = await getConfig(env, userId);
+  if (config?.state !== 'active' || !config.settings?.auto) return { skipped: 'auto_off' };
+  const contentType = String(metadata.content_type || 'application/octet-stream').split(';')[0].toLowerCase();
+  const steps = config.settings.steps.filter(kind => !stepFits(kind, contentType, metadata.size_bytes ?? 0));
+  if (!steps.length) return { skipped: 'no_step_fits' };
+  const found = await usable(env, userId, config);
+  if (!found.record) return { skipped: found.reason };
+  try {
+    return await runSteps(env, { user: { userId, authMethod: 'session' } }, cid, found, { steps, contentType, isPublic: config.settings.auto === 'public', auto: true });
+  } catch (error) {
+    if (error instanceof StepError) return { skipped: error.code };
+    throw error;
+  }
+}
 
 export async function handleGetNotes(request, env, cid) {
   const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));

@@ -20,12 +20,13 @@ The HashBin account must be linked to devicebasedauth.org first (Settings, or
    `language` when `translation` is listed, optional `instructions` (up to 2000 characters) and
    `link` (a devicebasedauth.org provider link id), `budget_usd_per_month` (the most
    devicebasedauth.org fees the steps may spend in a month, enforced by devicebasedauth.org) and
-   `lifetime_days` (1–30, default 30). The answer is `202` with an `approval_url`.
+   `lifetime_days` (1–30, default 30), and optionally `auto` (`public` or `private`; see below).
+   The answer is `202` with an `approval_url`.
 2. Approve it on devicebasedauth.org: a credential for HashBin that may call exactly that model,
    within the monthly limit. Only the linked devicebasedauth.org account can approve it.
 3. `POST /api/steps/finish`. HashBin checks what was approved and the steps become `active`.
 
-Changing `steps`, `language` or `instructions` applies at once; changing the provider, model,
+Changing `steps`, `language`, `instructions` or `auto` applies at once; changing the provider, model,
 budget or lifetime needs a new approval (the old credential is revoked). `GET /api/steps` shows the
 state; `DELETE /api/steps` stops the steps and revokes the credential.
 
@@ -45,3 +46,15 @@ with a fixed JSON shape. Text is sent up to its first 64 KB.
 
 `GET /api/content/<cid>/notes` (public) returns the publisher's public notes and which model they
 chose to write them.
+
+## Automatic steps
+
+With `auto` set, every new upload by the account (from the site, an API key, an app or a
+devicebasedauth.org credential) runs the configured steps that fit it, just after HashBin answers
+the upload: text gets `summary`, `translation` and `metadata`, images `alt_text`. Steps that do not
+fit are neither run nor charged. The notes are public with `auto: "public"` and kept private with
+`auto: "private"`. The account pays the usual 1 cent a step from its own balance (not an app's or
+credential's spending limit, since the account chose the steps), and devicebasedauth.org's broker
+fee comes from its monthly budget as for any run. Re-uploading content that already exists only
+extends it and runs nothing. When the balance, the credential or the monthly budget runs out, the
+upload still succeeds and the steps are skipped or recorded as failed.

@@ -11,6 +11,7 @@ import { generate256tHash, isInlineContent } from '../utils/hash256t.js';
 import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
+import { runAutoSteps } from './publish-steps.js';
 
 /**
  * POST /api/content
@@ -448,6 +449,11 @@ export async function handleUploadContent(request, env, publishContext = null) {
         console.error('Failed to register with ExpirationIndex:', error);
       }
     }
+
+    // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
+    // the answer: they call a model, and the upload does not wait for them.
+    const later = publishContext?.waitUntil || request.waitUntil;
+    if (later) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
 
     return new Response(
       JSON.stringify({

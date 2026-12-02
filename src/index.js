@@ -44,7 +44,7 @@ setBundledGitSha(BUNDLED_GIT_SHA);
  * Main Worker fetch handler
  */
 export default {
-  async fetch(request, env, _ctx) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === 'OPTIONS' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/mcp')) {
@@ -70,7 +70,7 @@ export default {
     // API and OAuth routes
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
         url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json') {
-      const response = await handleApiRoutes(url, request, env);
+      const response = await handleApiRoutes(url, request, env, ctx);
       return withOAuthCors(request, env, response);
     }
 

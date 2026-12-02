@@ -222,7 +222,7 @@ function matchRoute(route, method, pathname) {
 /**
  * Handle API routes: find the declared route, enforce its access, then run it
  */
-export async function handleApiRoutes(url, request, env) {
+export async function handleApiRoutes(url, request, env, ctx) {
   for (const route of API_ROUTES) {
     const match = matchRoute(route, request.method, url.pathname);
     if (!match) continue;
@@ -241,6 +241,8 @@ export async function handleApiRoutes(url, request, env) {
     // Handlers read the caller from request.user. On public routes only the account's
     // own session counts, so keys and app tokens never act as the user there.
     request.auth = authResult;
+    // Work that may finish after the answer (automatic publish steps after an upload).
+    request.waitUntil = promise => (ctx?.waitUntil ? ctx.waitUntil(promise) : promise.catch(() => {}));
     if (authResult.authenticated && (route.access !== PUBLIC || isSessionAuth(authResult))) {
       request.user = authResult.user;
     }

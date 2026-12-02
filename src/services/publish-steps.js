@@ -30,7 +30,7 @@ const bad = message => new StepError(400, 'invalid_steps', message);
 
 /** Check publish-step settings; unknown members are refused. */
 export function validateStepSettings(value) {
-  const keys = ['provider', 'model', 'link', 'steps', 'language', 'instructions', 'budget_usd_per_month', 'lifetime_days'];
+  const keys = ['provider', 'model', 'link', 'steps', 'language', 'instructions', 'budget_usd_per_month', 'lifetime_days', 'auto'];
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('Expected a settings object');
   const unknown = Object.keys(value).filter(k => !keys.includes(k));
   if (unknown.length) throw bad(`Unknown settings: ${unknown.join(', ')}`);
@@ -43,10 +43,11 @@ export function validateStepSettings(value) {
   if (value.instructions !== undefined && (typeof value.instructions !== 'string' || value.instructions.length > 2000)) throw bad('instructions must be at most 2000 characters');
   const budget = value.budget_usd_per_month;
   if (typeof budget !== 'number' || !(budget > 0) || budget > 1000 || Number(budget.toFixed(6)) !== budget) throw bad('budget_usd_per_month (devicebasedauth.org fees these steps may spend each month) must be more than 0 and at most 1000, in whole micro-dollars');
+  if (value.auto !== undefined && value.auto !== null && value.auto !== false && !['public', 'private'].includes(value.auto)) throw bad('auto must be public or private (run the steps on every new upload, with public or private notes), or false');
   const days = value.lifetime_days ?? 30;
   if (!Number.isInteger(days) || days < 1 || days > 30) throw bad('lifetime_days must be 1–30');
   return { provider: value.provider, model: value.model, ...(value.link ? { link: value.link } : {}), steps, ...(value.language ? { language: value.language } : {}),
-    ...(value.instructions ? { instructions: value.instructions } : {}), budget_usd_per_month: budget, lifetime_days: days };
+    ...(value.instructions ? { instructions: value.instructions } : {}), budget_usd_per_month: budget, lifetime_days: days, ...(value.auto ? { auto: value.auto } : {}) };
 }
 
 export const accessOf = c => ({ resource: `${FAMILIES[c.provider].resource}/${c.model}`, budget_usd_per_month: c.budget_usd_per_month, lifetime_seconds: c.lifetime_days * 86400 });

@@ -4,6 +4,7 @@ import { signCredential, signStatusList } from '../vendor/devicebasedauth/issuer
 import { decodeJws, jwkThumbprint } from '../vendor/devicebasedauth/jose.js';
 import { requireStepKeys, resetStepKeys } from '../services/step-keys.js';
 import { MAX_IMAGE_BYTES } from '../services/publish-steps.js';
+import { runAutoSteps } from './publish-steps.js';
 
 // DBA STATUS B17 VX10: publish-time steps through devicebasedauth.org's broker, with an
 // account credential approved on a fake DBA for one model.
@@ -140,5 +141,43 @@ describe('publish steps (DBA B17 VX10)', () => {
     expect((await put(settings)).status).toBe(409);
     expect(() => requireStepKeys({ ENVIRONMENT: 'production' })).toThrow(/not configured/);
     expect(() => requireStepKeys({ ENVIRONMENT: 'production', STEPS_KEYS_SECRET: 'x' })).not.toThrow();
+  });
+
+  it('runs the fitting configured steps on new uploads when auto is set, paid by the account', async () => {
+    await t.link();
+    expect(await runAutoSteps(t.env, 'alice', TEXT_CID, { content_type: 'text/markdown', size_bytes: 23 })).toEqual({ skipped: 'auto_off' });
+    expect((await put({ ...settings, auto: 'loud' })).status).toBe(400);
+    const started = await put({ ...settings, auto: 'public' });
+    expect(await started.json()).toMatchObject({ auto: 'public' });
+    await finish();
+    const before = await balance();
+    const text = await runAutoSteps(t.env, 'alice', TEXT_CID, { content_type: 'text/markdown; charset=utf-8', size_bytes: 23 });
+    // alt_text does not fit text, so it is neither run nor charged.
+    expect(text).toMatchObject({ auto: true, results: { summary: { ok: true }, metadata: { ok: true } }, cost_cents: 2 });
+    expect(text.results.alt_text).toBeUndefined();
+    expect(before - await balance()).toBe(2);
+    const notes = await (await t.call(new Request(`http://localhost:8787/api/content/${TEXT_CID}/notes`))).json();
+    expect(notes.notes).toMatchObject({ summary: { summary: 'fake summary' } });
+    expect(await runAutoSteps(t.env, 'alice', IMAGE_CID, { content_type: 'image/png', size_bytes: 4 })).toMatchObject({ results: { alt_text: { ok: true } }, cost_cents: 1 });
+    expect(await runAutoSteps(t.env, 'alice', 'zip-cid-00001', { content_type: 'application/zip', size_bytes: 9 })).toEqual({ skipped: 'no_step_fits' });
+    // Changing auto applies at once, without a new approval; private notes are kept, not shown.
+    expect((await put({ ...settings, auto: 'private' })).status).toBe(200);
+    expect(dba.enrollments).toHaveLength(1);
+    await runAutoSteps(t.env, 'alice', IMAGE_CID, { content_type: 'image/png', size_bytes: 4 });
+    expect((await (await t.call(new Request(`http://localhost:8787/api/content/${IMAGE_CID}/notes`))).json()).notes).toEqual({});
+  });
+
+  it('skips automatic steps without money or a usable credential, and keeps failures', async () => {
+    await t.link();
+    await put({ ...settings, auto: 'public' }); await finish();
+    dba.answer = () => Response.json({ error: 'limit', code: 'credential_budget_reached' }, { status: 402 });
+    const failed = await runAutoSteps(t.env, 'alice', TEXT_CID, { content_type: 'text/plain', size_bytes: 23 });
+    expect(failed.results.summary).toEqual({ ok: false, reason: 'credential_budget_reached' });
+    const kept = await t.env.USER_PROFILES.get('alice').fetch(new Request(`https://internal/steps/notes/${TEXT_CID}`));
+    expect((await kept.json()).note).toMatchObject({ auto: true, results: { summary: { ok: false, reason: 'credential_budget_reached' } } });
+    await t.env.USER_PROFILES.get('alice').fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount_cents: await balance() }) }));
+    expect((await runAutoSteps(t.env, 'alice', TEXT_CID, { content_type: 'text/plain', size_bytes: 23 })).skipped).toMatch(/balance|payment/);
+    dba.statusBytes[0] = 1; resetStepKeys();
+    expect(await runAutoSteps(t.env, 'alice', TEXT_CID, { content_type: 'text/plain', size_bytes: 23 })).toEqual({ skipped: 'credential_revoked' });
   });
 });
