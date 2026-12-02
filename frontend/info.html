@@ -203,6 +203,9 @@
           <div id="donate-message" class="alert hidden" role="status" style="margin-top: 1rem;"></div>
         </div>
 
+        <!-- Provenance statements and publish-step notes (js/content-provenance.js) -->
+        <div class="info-card" id="provenance-card" style="display: none;"></div>
+
         <!-- Rate Limit Status Card -->
         <div class="info-card" id="rate-limit-card">
           <h3 style="margin-bottom: 1rem;">Rate Limit Status</h3>
@@ -250,7 +253,9 @@
   <!-- Scripts -->
   <script type="module">
     import { browseWithBudget } from '/js/download-budget-ui.js';
+    import { renderProvenance } from '/js/content-provenance.js';
     const cid = new URLSearchParams(location.search).get('cid');
+    if (cid) renderProvenance(document.getElementById('provenance-card'), cid).catch(() => {});
     if (cid) document.getElementById('funded-download-link').href = `https://256t.us/a/${encodeURIComponent(cid)}`;
     document.getElementById('browse-with-budget').addEventListener('click', async () => {
       try { await browseWithBudget(cid); } catch (error) { document.getElementById('browse-budget-status').textContent = error.message; }

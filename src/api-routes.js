@@ -39,6 +39,7 @@ import { handleConfig, handleHealth } from './health.js';
 import { refuseAgent } from './auth/agent-traffic.js';
 import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handleStartDbaLink, handleUnlinkDba } from './api/dba.js';
 import { withConventions } from './api/conventions.js';
+import { handleAttachProvenance, handleDeleteProvenance, handleGetProvenance } from './api/content-provenance.js';
 import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
 
 /**
@@ -147,6 +148,10 @@ const API_ROUTES = [
   { method: 'DELETE', path: '/api/steps', access: SESSION, handler: handleDeleteSteps },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/steps$/, access: 'content:write', handler: (request, env, m) => handleRunSteps(request, env, m[1]), billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/notes$/, access: PUBLIC, handler: (request, env, m) => handleGetNotes(request, env, m[1]) },
+  // devicebasedauth.org provenance statements (DBA B17 VX12; src/api/content-provenance.js)
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/provenance$/, access: 'content:write', handler: (request, env, m) => handleAttachProvenance(request, env, m[1]), billable: true },
+  { method: 'GET', path: /^\/api\/content\/([^/]+)\/provenance$/, access: PUBLIC, handler: (request, env, m) => handleGetProvenance(request, env, m[1]) },
+  { method: 'DELETE', path: /^\/api\/content\/([^/]+)\/provenance\/(prv_[0-9A-Z]{16})$/, access: 'content:write', handler: (request, env, m) => handleDeleteProvenance(request, env, m[1], m[2]) },
 
   // Disputes (public; signed-in users see contact details)
   { method: 'POST', path: '/api/disputes', access: PUBLIC, handler: handleCreateDispute },

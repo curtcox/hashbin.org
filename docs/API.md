@@ -329,6 +329,9 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/steps` | account session |
 | POST | `/api/content/{id}/steps` | `content:write` |
 | GET | `/api/content/{id}/notes` | public |
+| POST | `/api/content/{id}/provenance` | `content:write` |
+| GET | `/api/content/{id}/provenance` | public |
+| DELETE | `/api/content/{id}/provenance/{prv_[0-9A-Z]{16}}` | `content:write` |
 | POST | `/api/disputes` | public |
 | GET | `/api/disputes` | public |
 | GET | `/api/disputes/{id}` | public |

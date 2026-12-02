@@ -2283,6 +2283,24 @@
       "handler": "handler"
     },
     {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/provenance$",
+      "methods": "POST",
+      "access": "content:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/provenance$",
+      "methods": "GET",
+      "access": "public",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/provenance\\/(prv_[0-9A-Z]{16})$",
+      "methods": "DELETE",
+      "access": "content:write",
+      "handler": "handler"
+    },
+    {
       "pattern": "^\\/api\\/disputes\\/([^/]+)$",
       "methods": "GET",
       "access": "public",
