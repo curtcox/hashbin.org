@@ -21,7 +21,7 @@ import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 export const PROVENANCE_PRICE_CENTS = 1;
 const MAX_STATEMENT_CHARS = 8192;
 
-class ProvenanceError extends Error {
+export class ProvenanceError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -75,6 +75,20 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
   if (metadata.uploader_id !== userId) throw new ProvenanceError(403, 'not_publisher', 'Only the content’s publisher can attach provenance to it');
   const link = (await call(env, userId, '/dba/link')).link;
   if (!link?.account) throw new ProvenanceError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: statements name the DBA account that published');
+  const { entry, added } = await keepStatement(env, userId, link.account, cid, statement, async statementId => {
+    const charged = await profile(env, userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ amount_cents: PROVENANCE_PRICE_CENTS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+    if (!charged.ok) { const error = await charged.json().catch(() => ({})); throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
+  });
+  return json({ cid, ...statementView(entry), added, cost_cents: added ? PROVENANCE_PRICE_CENTS : 0 }, added ? 201 : 200);
+});
+
+/**
+ * Verify a statement for content `cid` published by `userId`, whose linked devicebasedauth.org
+ * account is `dbaAccount`, against DBA's keys, this site and the stored bytes, and keep it.
+ * `charge(jti)` runs before a statement not yet kept is stored (and may throw to refuse).
+ */
+export async function keepStatement(env, userId, dbaAccount, cid, statement, charge) {
   const verifier = dbaVerifier(env);
   if (!verifier) throw new ProvenanceError(503, 'dba_unavailable', 'devicebasedauth.org is not configured here');
   const sha256 = await contentSha256(env, cid);
@@ -88,16 +102,14 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
     if (e instanceof VerificationError) throw new ProvenanceError(e.code === 'wrong_content' ? 409 : 400, `provenance_${e.code}`, e.message);
     throw e;
   }
-  if (payload.sub !== link.account) throw new ProvenanceError(403, 'wrong_publisher', 'The statement names another devicebasedauth.org account than the one linked to yours');
+  if (payload.sub !== dbaAccount) throw new ProvenanceError(403, 'wrong_publisher', 'The statement names another devicebasedauth.org account than the one linked to yours');
   const kept = ((await call(env, userId, `/provenance/${encodeURIComponent(cid)}`)).statements || []).find(e => e.payload.jti === payload.jti);
-  if (kept) return json({ cid, ...statementView(kept), added: false, cost_cents: 0 });
-  const charged = await profile(env, userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount_cents: PROVENANCE_PRICE_CENTS, request_id: `provenance:${cid}:${payload.jti}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
-  if (!charged.ok) { const error = await charged.json().catch(() => ({})); return json({ error: error.error || 'payment_failed', message: error.message || 'Could not charge the balance' }, charged.status === 402 ? 402 : charged.status); }
+  if (kept) return { entry: kept, added: false };
+  await charge(payload.jti);
   const entry = { statement, payload, verified_at: Date.now() };
   const saved = await call(env, userId, `/provenance/${encodeURIComponent(cid)}`, 'POST', entry);
-  return json({ cid, ...statementView(entry), added: saved.added, cost_cents: saved.added ? PROVENANCE_PRICE_CENTS : 0 }, saved.added ? 201 : 200);
-});
+  return { entry, added: saved.added };
+}
 
 export const handleGetProvenance = guarded(async (request, env, cid) => {
   const { uploader_id: uploader } = await metadataOf(env, cid);

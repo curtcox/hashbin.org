@@ -329,6 +329,11 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/steps` | account session |
 | POST | `/api/content/{id}/steps` | `content:write` |
 | GET | `/api/content/{id}/notes` | public |
+| GET | `/api/imports` | account session |
+| PUT | `/api/imports/{github\|microsoft\|google}` | `account-session` |
+| POST | `/api/imports/{github\|microsoft\|google}/finish` | `account-session` |
+| DELETE | `/api/imports/{github\|microsoft\|google}` | account session |
+| POST | `/api/imports/{github\|microsoft\|google}/run` | `content:write` |
 | POST | `/api/content/{id}/provenance` | `content:write` |
 | GET | `/api/content/{id}/provenance` | public |
 | DELETE | `/api/content/{id}/provenance/{prv_[0-9A-Z]{16}}` | `content:write` |

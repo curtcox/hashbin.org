@@ -1,0 +1,226 @@
+/**
+ * Import sources (devicebasedauth.org STATUS B17 VX12; its B12 GH5, B15 MS13, B16 GO12): HashBin
+ * imports a file from the publisher's GitHub repository, OneDrive/SharePoint drive or Google Drive
+ * through devicebasedauth.org, which reads one fixed version with the publisher's grant and signs
+ * where the bytes came from (`asserted_by: "proxy"`). HashBin stores the bytes as an ordinary
+ * upload and keeps the statement on the content (src/api/content-provenance.js).
+ *
+ *   GET    /api/imports                    the account's import sources and credential states
+ *   PUT    /api/imports/:vendor            set one up (returns the DBA approval link); 1 cent
+ *   POST   /api/imports/:vendor/finish     after approving on devicebasedauth.org; 1 cent
+ *   DELETE /api/imports/:vendor            stop it and revoke the credential
+ *   POST   /api/imports/:vendor/run        import one file: 1 cent plus the usual upload price
+ *
+ * Each source has its own DBA credential (P-256 key sealed in the profile with
+ * STEPS_KEYS_SECRET, as publish steps), for the vendor's audience and one read action on the
+ * resources the publisher chose. DBA charges its import fee to the publisher's DBA balance.
+ */
+import { authenticate } from '../auth/middleware.js';
+import { spenderOf } from '../auth/scopes.js';
+import { DBA_AUDIENCE, dbaIssuer } from '../auth/dba.js';
+import { handleUploadContent } from './content-upload.js';
+import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
+import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
+
+export const IMPORT_PRICE_CENTS = 1;
+export const SETUP_PRICE_CENTS = 1;
+const PURPOSE = 'hashbin import sources v1';
+const RENEW_WITHIN_S = 7 * 86400;
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+
+/** What each vendor's credential may do: one read action, on resources of these shapes. */
+export const IMPORT_VENDORS = Object.freeze({
+  github: { audience: 'github.com', action: 'github:contents:read', resource: /^(?:repo:\d{1,20}|path:[^\s\0]{1,255}|ref:[^\s\0]{1,200})$/, required: 'repo:', example: 'repo:<repository id>' },
+  microsoft: { audience: 'graph.microsoft.com', action: 'ms:files:read', resource: /^drive:[A-Za-z0-9!._-]{1,200}(?:\/path:[^\s\0]{1,255})?$/, required: 'drive:', example: 'drive:<drive id>' },
+  google: { audience: 'googleapis.com', action: 'google:drive:read', resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }
+});
+
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
+const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
+const getConfig = async (env, userId, vendor) => (await call(env, userId, `/imports/config/${vendor}`)).config;
+const putConfig = (env, userId, vendor, record) => call(env, userId, `/imports/config/${vendor}`, 'PUT', record);
+const guarded = handler => async (...args) => {
+  try { return await handler(...args); }
+  catch (e) { if (e instanceof StepError || e instanceof ProvenanceError) return json({ error: e.code, message: e.message, ...(e.extra || {}) }, e.status); throw e; }
+};
+
+function vendorOf(name) {
+  const vendor = IMPORT_VENDORS[name];
+  if (!vendor || !Object.hasOwn(IMPORT_VENDORS, name)) throw new StepError(404, 'unknown_vendor', 'Imports come from github, microsoft or google');
+  return vendor;
+}
+
+/** { resources, lifetime_days? } → settings, or a 400. */
+export function validateImportSettings(vendor, body) {
+  const v = vendorOf(vendor);
+  const resources = body?.resources;
+  if (!Array.isArray(resources) || !resources.length || resources.length > 20 || !resources.every(r => typeof r === 'string' && v.resource.test(r)) || new Set(resources).size !== resources.length || !resources.some(r => r.startsWith(v.required))) {
+    throw new StepError(400, 'invalid_resources', `resources must be 1–20 distinct ${vendor} resources, at least one ${v.example}`);
+  }
+  const days = body.lifetime_days ?? 30;
+  if (!Number.isInteger(days) || days < 1 || days > 30) throw new StepError(400, 'invalid_lifetime', 'lifetime_days must be 1–30');
+  return { resources: [...resources].sort(), lifetime_days: days };
+}
+
+const grantsFor = (vendor, settings) => [{ actions: [IMPORT_VENDORS[vendor].action], resources: settings.resources }];
+
+function expected(vendor, record) {
+  const v = IMPORT_VENDORS[vendor];
+  const asked = new Set(record.settings.resources);
+  return { audience: v.audience, jkt: record.jkt, dbaAccount: record.dba_account, lifetimeSeconds: record.settings.lifetime_days * 86400, what: 'this import source',
+    grantOk: g => Array.isArray(g.actions) && g.actions.length > 0 && g.actions.every(a => a === v.action) && Array.isArray(g.resources) && g.resources.length > 0 && g.resources.every(r => asked.has(r)) };
+}
+
+async function charge(env, auth, cents, requestId) {
+  const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ amount_cents: cents, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+  if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
+  return cents;
+}
+
+/** The public view: never the key, the poll token or the credential. */
+function view(vendor, record) {
+  if (!record) return { vendor, state: 'none' };
+  return { vendor, state: record.state, ...record.settings, ...(record.state === 'pending' ? { approval_url: record.approval_url, approval_expires_at: record.enrollment_expires } : {}),
+    ...(record.cid ? { credential: { id: record.cid, expires_at: record.exp * 1000 } } : {}), ...(record.last_error ? { last_error: record.last_error } : {}), updated_at: record.updated_at };
+}
+
+async function activate(env, userId, vendor, record, credential, payload) {
+  const secret = await unseal(env, userId, record.sealed, PURPOSE);
+  const s = payload.status.status_list;
+  const next = { ...record, state: 'active', sealed: await seal(env, userId, { private_jwk: secret.private_jwk, credential }, PURPOSE), approval_url: null, enrollment_expires: null,
+    cid: payload.cid, exp: payload.exp, status_uri: s.uri, status_idx: s.idx, last_error: null, updated_at: Date.now() };
+  await putConfig(env, userId, vendor, next);
+  return next;
+}
+
+export const handleGetImports = guarded(async (request, env) => {
+  const auth = await authenticate(request, env);
+  const { configs } = await call(env, auth.user.userId, '/imports/configs');
+  return json({ sources: Object.keys(IMPORT_VENDORS).map(v => view(v, configs?.[v] ?? null)) });
+});
+
+export const handlePutImport = guarded(async (request, env, vendor) => {
+  const auth = await authenticate(request, env);
+  const userId = auth.user.userId;
+  requireStepKeys(env);
+  const settings = validateImportSettings(vendor, await request.json().catch(() => null));
+  const link = (await call(env, userId, '/dba/link')).link;
+  if (!link?.account) throw new StepError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: imports read your files through your own devicebasedauth.org account');
+  const existing = await getConfig(env, userId, vendor);
+  const now = Date.now();
+  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `imports-setup:${vendor}:${crypto.randomUUID()}`);
+  if (existing?.state === 'active' && existing.dba_account === link.account && JSON.stringify(existing.settings) === JSON.stringify(settings)) return json({ ...view(vendor, existing), cost_cents: cost });
+  const { jkt, secret } = await newIdentity();
+  const request_ = await credentialRequest(secret, { aud: IMPORT_VENDORS[vendor].audience, grants: grantsFor(vendor, settings), lifetime_seconds: settings.lifetime_days * 86400, name: `hashbin.org imports (${vendor})` }, link.account);
+  const enrollment = await startEnrollment(env, request_);
+  if (existing?.cid) await unseal(env, userId, existing.sealed, PURPOSE).then(s => revokeCredential(env, s)).catch(() => false);
+  const record = { state: 'pending', settings, dba_account: link.account, jkt, sealed: await seal(env, userId, { ...secret, poll_url: enrollment.poll_url }, PURPOSE),
+    approval_url: enrollment.approval_url, enrollment_expires: enrollment.expires_at, cid: null, exp: null, status_uri: null, status_idx: null, created_at: now, updated_at: now };
+  await putConfig(env, userId, vendor, record);
+  return json({ ...view(vendor, record), cost_cents: cost, next: `Approve on devicebasedauth.org (approval_url), then POST /api/imports/${vendor}/finish` }, 202);
+});
+
+export const handleFinishImport = guarded(async (request, env, vendor) => {
+  const auth = await authenticate(request, env);
+  const userId = auth.user.userId;
+  vendorOf(vendor);
+  const record = await getConfig(env, userId, vendor);
+  if (!record) throw new StepError(404, 'import_not_found', `No ${vendor} import source is set up`);
+  if (record.state !== 'pending') return json({ ...view(vendor, record), cost_cents: 0 });
+  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `imports-finish:${vendor}:${crypto.randomUUID()}`);
+  const polled = await pollEnrollment(env, (await unseal(env, userId, record.sealed, PURPOSE)).poll_url);
+  if (polled.status === 'pending') return json({ ...view(vendor, record), cost_cents: cost });
+  if (polled.status !== 'approved') {
+    const next = { ...record, state: polled.status, updated_at: Date.now() };
+    await putConfig(env, userId, vendor, next);
+    return json({ ...view(vendor, next), cost_cents: cost });
+  }
+  const payload = await verifyIssued(env, polled.credential, expected(vendor, record));
+  return json({ ...view(vendor, await activate(env, userId, vendor, record, polled.credential, payload)), cost_cents: cost });
+});
+
+export const handleDeleteImport = guarded(async (request, env, vendor) => {
+  const auth = await authenticate(request, env);
+  vendorOf(vendor);
+  const { config } = await call(env, auth.user.userId, `/imports/config/${vendor}`, 'DELETE');
+  if (!config) throw new StepError(404, 'import_not_found', `No ${vendor} import source is set up`);
+  if (config.cid) await unseal(env, auth.user.userId, config.sealed, PURPOSE).then(s => revokeCredential(env, s)).catch(() => false);
+  return json({ deleted: true });
+});
+
+/** An active credential, renewed inside its last week; null with the reason when unusable. */
+async function usable(env, userId, vendor, record) {
+  if (record?.state !== 'active') return { reason: 'import_not_active' };
+  const now = Math.floor(Date.now() / 1000);
+  const stop = async (state, error) => { await putConfig(env, userId, vendor, { ...record, state, last_error: error, updated_at: Date.now() }); return { reason: state === 'revoked' ? 'credential_revoked' : 'credential_expired' }; };
+  if (record.exp <= now) return stop('expired', 'The credential ended; set the import source up again');
+  if (await credentialRevoked(env, record.status_uri, record.status_idx)) return stop('revoked', 'The credential was revoked on devicebasedauth.org');
+  let secret = await unseal(env, userId, record.sealed, PURPOSE);
+  if (record.exp - now < RENEW_WITHIN_S) {
+    const renewed = await renewCredential(env, secret, record.cid);
+    if (renewed.status === 'renewed') {
+      try {
+        const payload = await verifyIssued(env, renewed.credential, expected(vendor, record), { cid: record.cid, exp: record.exp });
+        record = await activate(env, userId, vendor, record, renewed.credential, payload);
+        secret = await unseal(env, userId, record.sealed, PURPOSE);
+      } catch { /* keep the current credential until it ends */ }
+    }
+  }
+  return { record, secret };
+}
+
+async function readBounded(response) {
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array(0);
+  const parts = []; let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_IMPORT_BYTES) throw new StepError(502, 'dba_response', 'devicebasedauth.org returned more than an import may hold');
+      parts.push(value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  const all = new Uint8Array(size); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  return all;
+}
+
+/** Fetch one file through DBA's import; the answer's bytes and statement. */
+export async function fetchImport(env, secret, vendor, source) {
+  const response = await signedFetch(env, secret, 'POST', `${dbaIssuer(env)}/api/v1/${vendor}/import`, JSON.stringify({ site: DBA_AUDIENCE, source }));
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    const code = typeof error?.code === 'string' ? error.code.slice(0, 64) : `dba_${response.status}`;
+    throw new StepError(response.status >= 500 ? 502 : response.status === 402 ? 402 : response.status === 409 ? 409 : 400, code, String(error?.error || error?.message || 'devicebasedauth.org refused the import').slice(0, 300));
+  }
+  const statement = response.headers.get('dba-provenance');
+  if (!statement || statement.length > 8192) { await response.body?.cancel(); throw new StepError(502, 'dba_response', 'devicebasedauth.org did not sign where the file came from'); }
+  return { bytes: await readBounded(response), statement, contentType: response.headers.get('content-type') || 'application/octet-stream', dbaCost: Number(response.headers.get('dba-cost-microdollars') || 0) || 0 };
+}
+
+export const handleRunImport = guarded(async (request, env, vendor) => {
+  const auth = await authenticate(request, env);
+  const userId = auth.user.userId;
+  vendorOf(vendor);
+  const body = await request.json().catch(() => null);
+  if (!body?.source || typeof body.source !== 'object' || Array.isArray(body.source)) throw new StepError(400, 'invalid_source', 'Send { "source": { … } } naming the file (docs/imports.md)');
+  const retention = body.retention_months ?? 1;
+  if (!Number.isInteger(retention) || retention < 1 || retention > 120) throw new StepError(400, 'invalid_retention', 'retention_months must be 1–120');
+  const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
+  if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
+  const fee = await charge(env, auth, IMPORT_PRICE_CENTS, `imports-run:${vendor}:${crypto.randomUUID()}`);
+  const got = await fetchImport(env, found.secret, vendor, body.source);
+  if (!got.bytes.byteLength) throw new StepError(400, 'empty_file', 'The file is empty');
+  // Stored as an ordinary upload by this caller, at the usual price.
+  const uploadUrl = new URL(`/api/content?retention_months=${retention}`, request.url);
+  const uploaded = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers: { 'content-type': got.contentType }, body: got.bytes }), env, { verifiedAuth: auth, waitUntil: request.waitUntil });
+  if (!uploaded.ok) return uploaded;
+  const upload = await uploaded.json();
+  // The statement is part of the import: kept without the 1 cent an attach costs.
+  const { entry } = await keepStatement(env, userId, found.record.dba_account, upload.cid, got.statement, async () => {});
+  return json({ ...upload, cost_cents: upload.cost_cents + fee, import_cost_cents: fee, provenance: statementView(entry), dba_cost_microdollars: got.dbaCost }, 201);
+});

@@ -1,0 +1,53 @@
+# Imports
+
+A publisher can import a file from their **GitHub** repository, **OneDrive or SharePoint** drive,
+or **Google Drive** into HashBin. [devicebasedauth.org](https://devicebasedauth.org) reads one
+fixed version of the file with the publisher's own grant (a commit, an `eTag`, a revision; never
+a moving path) and signs where the bytes came from. HashBin stores the bytes as an ordinary upload
+and keeps that statement on the content, shown on its page under "Where it came from" as fetched
+by devicebasedauth.org ([provenance.md](provenance.md)).
+
+HashBin charges 1 cent for each import plus the usual upload price, and 1 cent for each setup step.
+devicebasedauth.org charges its import fee (cents of a cent per file) to the publisher's
+devicebasedauth.org balance. The vendor account must be connected on devicebasedauth.org first
+(its GitHub App, Microsoft or Google connection).
+
+## Setting up a source
+
+The HashBin account must be linked to devicebasedauth.org (Settings, or
+`POST /api/auth/dba/link/start`).
+
+1. `PUT /api/imports/<vendor>` (a session of the account itself) with `resources`, the
+   devicebasedauth.org resources the source may read, and optionally `lifetime_days` (1–30,
+   default 30):
+   - `github`: `repo:<repository id>`, optionally narrowed with `path:<glob>` and `ref:<ref>`;
+   - `microsoft`: `drive:<drive id>` or `drive:<drive id>/path:<glob>`;
+   - `google`: `file:<file id>` for each file.
+   The answer is `202` with an `approval_url`.
+2. Approve it on devicebasedauth.org: a credential for HashBin that may only read those resources
+   (`github:contents:read`, `ms:files:read` or `google:drive:read`). Only the linked
+   devicebasedauth.org account can approve it.
+3. `POST /api/imports/<vendor>/finish`. HashBin checks what was approved; the source becomes
+   `active`.
+
+`GET /api/imports` shows each vendor's state; `DELETE /api/imports/<vendor>` stops the source and
+revokes its credential. Changing the resources or lifetime needs a new approval. The credential
+renews itself when imports run in its last week; one left unused past its lifetime, or revoked on
+devicebasedauth.org (checked before every import), needs setting up again.
+
+## Importing
+
+`POST /api/imports/<vendor>/run` (`content:write`) with `source` and optionally
+`retention_months` (1–120, default 1):
+
+| Vendor | `source` |
+|--------|----------|
+| `github` | `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now) |
+| `microsoft` | `drive_id`, `item_id` |
+| `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx` |
+
+The answer is the upload's (`cid`, `url`, `expires_at`, `cost_cents` including the import's cent)
+plus `provenance` (the kept statement) and `dba_cost_microdollars`. Files are limited to 10 MB. A
+file that changed while devicebasedauth.org read it answers `409 import_source_changed`; try
+again. Other refusals from devicebasedauth.org keep its code (for example `forbidden` when the
+file is outside the approved resources).

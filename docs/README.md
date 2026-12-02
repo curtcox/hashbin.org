@@ -13,6 +13,7 @@ finished ones in [`../done/`](../done/).
 | [browser-client-safety.md](browser-client-safety.md) | Browser save flows (hosted approval, DPoP allowances), token lifetimes, shared origins, SRI, migration |
 | [api-keys-setup.md](api-keys-setup.md) | Scoped `hbk_` API keys and their caveats |
 | [devicebasedauth.md](devicebasedauth.md) | devicebasedauth.org device-bound credentials: linking, scopes, device sessions, gated grants, downloads, revocation, routes and setup |
+| [imports.md](imports.md) | Imports: a file from GitHub, OneDrive/SharePoint or Google Drive at a fixed version, with devicebasedauth.org's statement of where it came from |
 | [publish-steps.md](publish-steps.md) | Publish steps: summaries, alt text, translations and keywords written by a model on the publisher's own devicebasedauth.org account |
 | [provenance.md](provenance.md) | Provenance: devicebasedauth.org statements of where content came from (GitHub Actions, commits, Claude, Drive, …), shown on the content page |
 | [api-rate-limiting.md](api-rate-limiting.md) | Buying extra downloads for a file (the rate-limit purchase API) |

@@ -37,22 +37,23 @@ function sealingSecret(env) {
 /** Refuse before any charge or issuer call when this deployment cannot seal step keys. */
 export function requireStepKeys(env) { sealingSecret(env); }
 
-async function sealingKey(env, userId) {
+// `purpose` separates keys sealed for different uses (publish steps, import sources).
+async function sealingKey(env, userId, purpose) {
   const base = await crypto.subtle.importKey('raw', enc.encode(sealingSecret(env)), 'HKDF', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('hashbin publish steps v1'), info: enc.encode(userId) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(purpose), info: enc.encode(userId) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
 /** Encrypt the secret half ({ private_jwk, poll_url?, credential? }) for one account. */
-export async function seal(env, userId, value) {
+export async function seal(env, userId, value, purpose = 'hashbin publish steps v1') {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealingKey(env, userId), enc.encode(JSON.stringify(value)));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealingKey(env, userId, purpose), enc.encode(JSON.stringify(value)));
   return JSON.stringify({ v: 1, iv: b64u(iv), ct: b64u(new Uint8Array(ct)) });
 }
 
-export async function unseal(env, userId, sealed) {
+export async function unseal(env, userId, sealed, purpose = 'hashbin publish steps v1') {
   const { v, iv, ct } = JSON.parse(sealed);
   if (v !== 1) throw new StepError(500, 'steps_state', 'Unknown sealed step key format');
-  return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) }, await sealingKey(env, userId), unb64u(ct))));
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) }, await sealingKey(env, userId, purpose), unb64u(ct))));
 }
 
 /** A fresh key: its thumbprint (public) and the secret half to seal. */
@@ -69,12 +70,16 @@ export const accessGrants = access => [{ actions: [MODELS_ACTION], resources: [a
  * The enrollment request: only the user's linked DBA account can approve it. DBA does not take
  * HashBin as a revocation observer, so HashBin checks the status list before every call.
  */
-export async function enrollmentRequest(secret, access, dbaAccount) {
+export const enrollmentRequest = (secret, access, dbaAccount) =>
+  credentialRequest(secret, { aud: BROKER_AUDIENCE, grants: accessGrants(access), lifetime_seconds: access.lifetime_seconds, name: 'hashbin.org publish steps' }, dbaAccount);
+
+/** An enrollment request for one audience and these grants (publish steps, import sources). */
+export async function credentialRequest(secret, { aud, grants, lifetime_seconds: lifetime, name }, dbaAccount) {
   const { privateKey, publicJwk: jwk } = await keys(secret);
   return signJws({ typ: 'dba-enroll+jwt', jwk }, {
-    iat: Math.floor(Date.now() / 1000), aud: [BROKER_AUDIENCE], grants: accessGrants(access), lifetime_seconds: access.lifetime_seconds,
+    iat: Math.floor(Date.now() / 1000), aud: [aud], grants, lifetime_seconds: lifetime,
     requested_by: 'https://hashbin.org', requested_account: dbaAccount,
-    device: { name: 'hashbin.org publish steps', kind: 'server', key_protection: 'software' }
+    device: { name, kind: 'server', key_protection: 'software' }
   }, privateKey);
 }
 
@@ -130,9 +135,9 @@ export async function pollEnrollment(env, pollUrl) {
 }
 
 const verifiers = new Map();
-function verifier(env) {
-  const key = issuer(env);
-  if (!verifiers.has(key)) verifiers.set(key, createVerifier({ issuer: key, audience: BROKER_AUDIENCE, fetch: (...args) => globalThis.fetch(...args), ...(env.STEPS_STATUS_TTL !== undefined ? { statusTtl: Number(env.STEPS_STATUS_TTL) } : {}) }));
+function verifier(env, audience = BROKER_AUDIENCE) {
+  const key = `${issuer(env)} ${audience}`;
+  if (!verifiers.has(key)) verifiers.set(key, createVerifier({ issuer: issuer(env), audience, fetch: (...args) => globalThis.fetch(...args), ...(env.STEPS_STATUS_TTL !== undefined ? { statusTtl: Number(env.STEPS_STATUS_TTL) } : {}) }));
   return verifiers.get(key);
 }
 
@@ -143,19 +148,28 @@ export function resetStepKeys() { verifiers.clear(); }
  * Verify an issued or renewed credential: the issuer's signature and status, then that it is
  * this key, the user's DBA account, and no more than what was asked.
  */
-export async function verifyCredential(env, credential, expected, previous = null) {
+export function verifyCredential(env, credential, expected, previous = null) {
+  const narrow = g => Array.isArray(g.actions) && g.actions.length > 0 && g.actions.every(a => a === MODELS_ACTION) && Array.isArray(g.resources) && g.resources.length > 0
+    && g.resources.every(r => r === expected.access.resource) && typeof g.limits?.spend_usd_per_month === 'number' && g.limits.spend_usd_per_month >= 0 && g.limits.spend_usd_per_month <= expected.access.budget_usd_per_month;
+  return verifyIssued(env, credential, { audience: BROKER_AUDIENCE, jkt: expected.jkt, dbaAccount: expected.dbaAccount, lifetimeSeconds: expected.access.lifetime_seconds, grantOk: narrow, what: 'these publish steps' }, previous);
+}
+
+/**
+ * Verify an issued or renewed credential for `audience`: the issuer's signature and status, then
+ * that it is this key, the user's DBA account, one audience, every grant passing `grantOk` (no more
+ * than was asked), and the lifetime asked; a renewal keeps its cid and does not end sooner.
+ */
+export async function verifyIssued(env, credential, { audience, jkt, dbaAccount, lifetimeSeconds, grantOk, what }, previous = null) {
   let payload;
-  try { decodeJws(credential, 16384); payload = (await verifier(env).verify(credential)).payload; }
+  try { decodeJws(credential, 16384); payload = (await verifier(env, audience).verify(credential)).payload; }
   catch (e) {
     if (['jwks_unavailable', 'status_unavailable'].includes(e.code)) throw new StepError(503, 'dba_unavailable', 'The credential could not be checked; try again shortly');
     throw new StepError(403, 'invalid_credential', `devicebasedauth.org returned a credential HashBin cannot use (${e.code ?? 'invalid'})`);
   }
-  const narrow = g => Array.isArray(g.actions) && g.actions.length > 0 && g.actions.every(a => a === MODELS_ACTION) && Array.isArray(g.resources) && g.resources.length > 0
-    && g.resources.every(r => r === expected.access.resource) && typeof g.limits?.spend_usd_per_month === 'number' && g.limits.spend_usd_per_month >= 0 && g.limits.spend_usd_per_month <= expected.access.budget_usd_per_month;
-  const ok = payload.acct === expected.dbaAccount && payload.cnf?.jkt === expected.jkt && payload.svc === undefined
-    && Array.isArray(payload.aud) && payload.aud.length === 1 && payload.aud[0] === BROKER_AUDIENCE && Array.isArray(payload.grants) && payload.grants.length > 0 && payload.grants.every(narrow)
-    && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds + 60 && (!previous || (payload.cid === previous.cid && payload.exp >= previous.exp));
-  if (!ok) throw new StepError(403, 'invalid_credential', 'The approved credential does not match these publish steps; set them up again');
+  const ok = payload.acct === dbaAccount && payload.cnf?.jkt === jkt && payload.svc === undefined
+    && Array.isArray(payload.aud) && payload.aud.length === 1 && payload.aud[0] === audience && Array.isArray(payload.grants) && payload.grants.length > 0 && payload.grants.every(grantOk)
+    && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= lifetimeSeconds + 60 && (!previous || (payload.cid === previous.cid && payload.exp >= previous.exp));
+  if (!ok) throw new StepError(403, 'invalid_credential', `The approved credential does not match ${what}; set them up again`);
   return payload;
 }
 

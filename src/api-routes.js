@@ -41,6 +41,7 @@ import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handle
 import { withConventions } from './api/conventions.js';
 import { handleAttachProvenance, handleDeleteProvenance, handleGetProvenance } from './api/content-provenance.js';
 import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
+import { handleDeleteImport, handleFinishImport, handleGetImports, handlePutImport, handleRunImport } from './api/imports.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -148,6 +149,13 @@ const API_ROUTES = [
   { method: 'DELETE', path: '/api/steps', access: SESSION, handler: handleDeleteSteps },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/steps$/, access: 'content:write', handler: (request, env, m) => handleRunSteps(request, env, m[1]), billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/notes$/, access: PUBLIC, handler: (request, env, m) => handleGetNotes(request, env, m[1]) },
+  // Import sources through devicebasedauth.org with proxy-asserted provenance (DBA B17 VX12; src/api/imports.js)
+  { method: 'GET', path: '/api/imports', access: SESSION, handler: handleGetImports },
+  { method: 'PUT', path: /^\/api\/imports\/(github|microsoft|google)$/, access: ACCOUNT_SESSION, sensitive: true, handler: (request, env, m) => handlePutImport(request, env, m[1]), billable: true },
+  { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/finish$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleFinishImport(request, env, m[1]), billable: true },
+  { method: 'DELETE', path: /^\/api\/imports\/(github|microsoft|google)$/, access: SESSION, handler: (request, env, m) => handleDeleteImport(request, env, m[1]) },
+  { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/run$/, access: 'content:write', handler: (request, env, m) => handleRunImport(request, env, m[1]), billable: true },
+
   // devicebasedauth.org provenance statements (DBA B17 VX12; src/api/content-provenance.js)
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/provenance$/, access: 'content:write', handler: (request, env, m) => handleAttachProvenance(request, env, m[1]), billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/provenance$/, access: PUBLIC, handler: (request, env, m) => handleGetProvenance(request, env, m[1]) },
