@@ -7,7 +7,8 @@ tokens on `/mcp`); see `todo/dba_integration.md`.
 
 - **Source:** `packages/verify/src/*.js` (without the `*.test.js` files) in
   [devicebasedauth.org](https://github.com/curtcox/device-based-auth)
-- **Commit:** `0c838065c9adae4947eb49fbfd81fc0d61f231c2` (package version 0.1.0; `microsoft.excel` statements may name a `worksheet`)
+- **Commit:** `0c838065c9adae4947eb49fbfd81fc0d61f231c2` (package version 0.1.0). `grants.js` alone is refreshed unchanged from
+  `6311930426207fc7e5795ef553cba9600b4b7faf` for per-grant minimum waits. Other files retain their original source, including newer provenance fields.
 - **License:** MIT
 
 **Do not edit these files here.** There is one credential evaluator, shared by DBA, its SDK
