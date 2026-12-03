@@ -12,7 +12,9 @@
  *   deployment status whose environment URL is the content.
  * - microsoft `{ drive_id, path }`: the content uploaded to that path of a OneDrive or SharePoint
  *   drive (replacing a file already there).
- * - google `{ file_id }`: the content as a new revision of an existing Drive file.
+ * - google `{ file_id }`: the content as a new revision of an existing Drive file; or
+ *   `{ folder_id, name }`: a new Drive file in that folder (a multipart upload whose metadata
+ *   devicebasedauth.org checks against the `folder:` grant).
  */
 import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer } from '../auth/dba.js';
@@ -57,7 +59,12 @@ export function publishPlan(vendor, target, url) {
     if (!(typeof path === 'string' && /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(path) && path.length <= 255 && !path.split('/').some(p => p === '.' || p === '..'))) bad('target.path is a drive path such as pages/report.html (letters, digits, dots, dashes, underscores)');
     return [{ method: 'PUT', path: `drives/${target.drive_id}/root:/${path}:/content`, body: 'bytes' }];
   }
-  if (!/^[A-Za-z0-9_-]{10,200}$/.test(target.file_id ?? '')) bad('target.file_id is missing or malformed');
+  if (target.folder_id !== undefined) {
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(target.folder_id)) bad('target.folder_id is missing or malformed');
+    if (!text(target.name, 255)) bad('target.name is the new file’s name, 1–255 characters');
+    return [{ method: 'POST', path: 'upload/drive/v3/files?uploadType=multipart', body: 'multipart', metadata: { name: target.name, parents: [target.folder_id] } }];
+  }
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(target.file_id ?? '')) bad('target.file_id or target.folder_id is missing or malformed');
   return [{ method: 'PATCH', path: `upload/drive/v3/files/${target.file_id}?uploadType=media`, body: 'bytes' }];
 }
 
@@ -67,6 +74,22 @@ async function contentOf(env, cid, userId) {
   const metadata = await response.json();
   if (metadata.uploader_id !== userId) throw new StepError(403, 'not_publisher', 'Only the content’s publisher can publish it back');
   return { contentType: String(metadata.content_type || 'application/octet-stream'), size: metadata.size_bytes ?? 0 };
+}
+
+/**
+ * A Drive multipart upload: the JSON metadata part, then the content. The boundary never occurs in
+ * the content, so devicebasedauth.org's strict parse and Drive read the same two parts.
+ */
+export function multipartUpload(metadata, bytes, contentType) {
+  const latin = new TextDecoder('windows-1252').decode(bytes);
+  let boundary;
+  do boundary = `hashbin_${[...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')}`; while (latin.includes(boundary));
+  const enc = new TextEncoder();
+  const parts = [enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${contentType}\r\n\r\n`), bytes, enc.encode(`\r\n--${boundary}--`)];
+  const body = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+  let at = 0;
+  for (const p of parts) { body.set(p, at); at += p.byteLength; }
+  return { body, contentType: `multipart/related; boundary=${boundary}` };
 }
 
 async function bytesOf(env, cid) {
@@ -94,7 +117,7 @@ export const handlePublishBack = guarded(async (request, env, vendor) => {
   const content = await contentOf(env, cid, userId);
   const url = buildContentUrl(env, cid, null, request);
   const plan = publishPlan(vendor, body.target, url);
-  const sendsBytes = plan.some(c => c.body === 'bytes');
+  const sendsBytes = plan.some(c => c.body === 'bytes' || c.body === 'multipart');
   if (sendsBytes && content.size > MAX_BYTES) throw new StepError(413, 'too_large', 'Content over 10 MB cannot be published back');
   const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
   if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
@@ -104,9 +127,11 @@ export const handlePublishBack = guarded(async (request, env, vendor) => {
   const answers = []; let dbaCost = 0;
   for (const step of plan) {
     const path = typeof step.path === 'function' ? step.path(answers.at(-1)?.id) : step.path;
-    const response = step.body === 'bytes'
-      ? await signedFetch(env, found.secret, step.method, `${dbaIssuer(env)}/api/v1/${vendor}/proxy/${path}`, bytes, 25000, content.contentType)
-      : await signedFetch(env, found.secret, step.method, `${dbaIssuer(env)}/api/v1/${vendor}/proxy/${path}`, JSON.stringify(step.body));
+    const to = `${dbaIssuer(env)}/api/v1/${vendor}/proxy/${path}`;
+    const upload = step.body === 'multipart' ? multipartUpload({ ...step.metadata, mimeType: content.contentType.split(';')[0].trim() }, bytes, content.contentType) : null;
+    const response = upload ? await signedFetch(env, found.secret, step.method, to, upload.body, 25000, upload.contentType)
+      : step.body === 'bytes' ? await signedFetch(env, found.secret, step.method, to, bytes, 25000, content.contentType)
+        : await signedFetch(env, found.secret, step.method, to, JSON.stringify(step.body));
     dbaCost += Number(response.headers.get('dba-cost-microdollars') || 0) || 0;
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) {

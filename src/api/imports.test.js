@@ -238,11 +238,27 @@ describe('publish back (DBA B17 VX12)', () => {
     expect(dba.proxied.at(-1).path).toBe('/api/v1/google/proxy/upload/drive/v3/files/1AbCdEfGhIjKlMnOp?uploadType=media');
     expect([...dba.proxied.at(-1).bytes]).toEqual([...FILE]);
 
+    // A new Drive file in a granted folder: a multipart upload, metadata first, the bytes unchanged.
+    await put('google', { publish: ['folder:FOLDER_0123ab'] });
+    await finish('google');
+    dba.proxy = () => Response.json({ id: '1NewFileId0123' });
+    const made = await back('google', { cid, target: { folder_id: 'FOLDER_0123ab', name: 'notes.html' } });
+    expect(await made.json()).toMatchObject({ published: true, file_id: '1NewFileId0123' });
+    const sent = dba.proxied.at(-1);
+    expect(sent.path).toBe('/api/v1/google/proxy/upload/drive/v3/files?uploadType=multipart');
+    const boundary = /^multipart\/related; boundary=(hashbin_[0-9a-f]{32})$/.exec(sent.contentType)[1];
+    const latin = new TextDecoder('windows-1252').decode(sent.bytes);
+    const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'notes.html', parents: ['FOLDER_0123ab'], mimeType: 'text/html' })}\r\n--${boundary}\r\nContent-Type: text/html\r\n\r\n`;
+    expect(latin.startsWith(head)).toBe(true);
+    expect(latin.endsWith(`\r\n--${boundary}--`)).toBe(true);
+    expect([...sent.bytes.subarray(head.length, sent.bytes.length - boundary.length - 6)]).toEqual([...FILE]);
+    expect(() => publishPlan('google', { folder_id: 'FOLDER_0123ab' }, 'https://x')).toThrow();
+
     // An approval with more write power than asked is refused.
     dba.grants = [{ actions: ['google:drive:write'], resources: ['file:1ZyXwVuTsRqPoNmLk'] }];
     await put('google', { publish: ['file:1AbCdEfGhIjKlMnOp'], lifetime_days: 7 });
     expect((await finish('google')).status).toBe(403);
-    for (const [vendor, body] of [['github', { resources: ['repo:1'], publish: ['path:x'] }], ['google', { publish: ['folder:x'] }], ['microsoft', { publish: 'drive:a' }]]) {
+    for (const [vendor, body] of [['github', { resources: ['repo:1'], publish: ['path:x'] }], ['google', { publish: ['folder:a/b'] }], ['microsoft', { publish: 'drive:a' }]]) {
       expect(() => validateImportSettings(vendor, body)).toThrow();
     }
     expect(() => publishPlan('github', { repository_id: '1', sha: SHA, as: 'merge' }, 'https://x')).toThrow();

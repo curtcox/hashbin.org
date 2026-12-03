@@ -47,7 +47,7 @@ devicebasedauth.org (checked before every import), needs setting up again.
 
 | Vendor | `source` |
 |--------|----------|
-| `github` | A file: `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now). A release asset: `repository_id`, `tag` and `asset` (the asset's file name). A Gist: `gist_id`, optionally `revision` (default: the current one) and `file` (needed when the Gist has several files; files over 1 MiB cannot be imported yet) |
+| `github` | A file: `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now). A release asset: `repository_id`, `tag` and `asset` (the asset's file name). A Gist: `gist_id`, optionally `revision` (default: the current one) and `file` (needed when the Gist has several files) |
 | `microsoft` | `drive_id`, `item_id` |
 | `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx`. A photo or video: `picker_session_id` and `media_item_id`, from a Google Photos Picker session (create one through devicebasedauth.org's Google proxy, `POST /api/v1/google/proxy/photospicker/v1/sessions`, and open its `pickerUri`); it is imported in its original form |
 
@@ -93,7 +93,8 @@ devicebasedauth.org's proxy with the import source's credential.
    - `github`: `repo:<repository id>`, optionally narrowed with `environment:<name>`
      (`github:statuses:write` and `github:deployments:write`);
    - `microsoft`: `drive:<drive id>` or `drive:<drive id>/path:<glob>` (`ms:files:write`);
-   - `google`: `file:<file id>` for each existing Drive file (`google:drive:write`).
+   - `google`: `file:<file id>` for each existing Drive file, or `folder:<folder id>` for a folder
+     new files go into (`google:drive:write`).
    `resources` may be empty when `publish` is set.
 2. `POST /api/imports/<vendor>/publish-back` (`content:write`, only for content you published)
    with `cid` and `target`; 1 cent, plus devicebasedauth.org's proxy price for each call:
@@ -103,7 +104,8 @@ devicebasedauth.org's proxy with the import source's credential.
 | `github` | `repository_id`, `sha` (a full commit SHA), `as: "status"`, optionally `context` (default `hashbin`) and `description` | A successful commit status whose link is the content |
 | `github` | `repository_id`, `sha`, `as: "deployment"`, optionally `environment` (default `hashbin`) and `description` | A Deployment of the commit and a successful deployment status whose environment URL is the content (two calls) |
 | `microsoft` | `drive_id`, `path` (such as `pages/report.html`) | The content uploaded to that path, replacing a file already there |
-| `google` | `file_id` | The content as a new revision of that Drive file (Drive files are not created here: create one in Drive and name it) |
+| `google` | `file_id` | The content as a new revision of that Drive file |
+| `google` | `folder_id`, `name` | A new Drive file of that name in that folder, holding the content (a multipart upload; devicebasedauth.org checks the folder against your `folder:` grant). Each call makes another file |
 
 The answer has `url` (the content's address), the vendor's ids (`status_id`, `deployment_id`
 and `deployment_status_id`, `item_id` and `web_url`, or `file_id`), `cost_cents` and

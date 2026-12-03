@@ -158,7 +158,7 @@ const API_ROUTES = [
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/finish$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleFinishImport(request, env, m[1]), billable: true },
   { method: 'DELETE', path: /^\/api\/imports\/(github|microsoft|google)$/, access: SESSION, handler: (request, env, m) => handleDeleteImport(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/run$/, access: 'content:write', handler: (request, env, m) => handleRunImport(request, env, m[1]), billable: true },
-  // Publish back: a commit status or deployment, a OneDrive/SharePoint upload, a Drive revision (src/api/publish-back.js)
+  // Publish back: a commit status or deployment, a OneDrive/SharePoint upload, a Drive revision or new file (src/api/publish-back.js)
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/publish-back$/, access: 'content:write', handler: (request, env, m) => handlePublishBack(request, env, m[1]), billable: true },
   // Living documents: a template a model rewrites from fresh data under an alias (src/api/living.js)
   { method: 'GET', path: '/api/living', access: SESSION, handler: handleGetLiving },

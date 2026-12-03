@@ -66,7 +66,7 @@ const FLAGS = ['gists', 'photos'];
 export const PUBLISH_BACK = Object.freeze({
   github: { actions: ['github:statuses:write', 'github:deployments:write'], resource: /^(?:repo:\d{1,20}|environment:[A-Za-z0-9._ -]{1,255})$/, required: 'repo:', example: 'repo:<repository id>' },
   microsoft: { actions: ['ms:files:write'], resource: /^drive:[A-Za-z0-9!._-]{1,200}(?:\/path:[^\s\0]{1,255})?$/, required: 'drive:', example: 'drive:<drive id>' },
-  google: { actions: ['google:drive:write'], resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }
+  google: { actions: ['google:drive:write'], resource: /^(?:file:[A-Za-z0-9_-]{10,200}|folder:[A-Za-z0-9_-]{10,200})$/, required: '', example: 'file:<file id> or folder:<folder id>' }
 });
 
 /** { resources, gists?, photos?, lifetime_days? } → settings, or a 400. */
