@@ -334,6 +334,7 @@ sections after this one describe the main routes in detail.
 | POST | `/api/imports/{github\|microsoft\|google}/finish` | `account-session` |
 | DELETE | `/api/imports/{github\|microsoft\|google}` | account session |
 | POST | `/api/imports/{github\|microsoft\|google}/run` | `content:write` |
+| POST | `/api/imports/{github\|microsoft\|google}/publish-back` | `content:write` |
 | GET | `/api/imports/syncs` | account session |
 | POST | `/api/imports/{github\|microsoft\|google}/syncs` | `account-session` |
 | DELETE | `/api/imports/syncs/{id}` | account session |

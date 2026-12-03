@@ -176,7 +176,7 @@ export async function verifyIssued(env, credential, { audience, jkt, dbaAccount,
 export const credentialRevoked = (env, uri, idx) => verifier(env).isRevoked({ status: { status_list: { uri, idx } } });
 
 /** One request to devicebasedauth.org with the credential and a DPoP proof; one nonce retry. */
-export async function signedFetch(env, secret, method, url, body, timeoutMs = 25000) {
+export async function signedFetch(env, secret, method, url, body, timeoutMs = 25000, contentType = 'application/json') {
   if (!secret.credential) throw new StepError(409, 'steps_not_active', 'Publish steps have no approved credential');
   if (new URL(url).origin !== issuer(env)) throw new StepError(500, 'steps_state', 'Signed requests go only to devicebasedauth.org');
   const { privateKey, publicJwk: jwk } = await keys(secret);
@@ -186,7 +186,7 @@ export async function signedFetch(env, secret, method, url, body, timeoutMs = 25
     const proof = await createProof({ privateKey, publicJwk: jwk, method, url, credential: secret.credential, ...(nonce ? { nonce } : {}) });
     let response;
     try {
-      response = await globalThis.fetch(url, { method, headers: { authorization: `DBA ${secret.credential}`, dpop: proof, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}), redirect: 'manual', signal });
+      response = await globalThis.fetch(url, { method, headers: { authorization: `DBA ${secret.credential}`, dpop: proof, ...(body !== undefined ? { 'content-type': contentType } : {}) }, ...(body !== undefined ? { body } : {}), redirect: 'manual', signal });
     } catch { throw new StepError(502, 'dba_unavailable', 'devicebasedauth.org could not be reached or did not answer in time'); }
     const challenge = response.headers.get('dpop-nonce');
     if (response.status === 401 && challenge && challenge.length <= 2048 && proofs === 1) { await response.body?.cancel(); nonce = challenge; continue; }

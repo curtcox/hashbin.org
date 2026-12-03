@@ -83,3 +83,29 @@ but a published release). A GitHub push is imported at the pushed commit, a rele
 the sync up, and runs each event once. `GET /api/imports/syncs` shows each sync's `runs`,
 `last_cid` and `last_error`; `DELETE /api/imports/syncs/<id>` stops it (delete the route on
 devicebasedauth.org too, or its deliveries keep being charged there and refused here).
+
+## Publishing back
+
+Content you published can be reported back to where its source lives, through
+devicebasedauth.org's proxy with the import source's credential.
+
+1. Set the source up with `publish`, the resources it may write to (a new approval):
+   - `github`: `repo:<repository id>`, optionally narrowed with `environment:<name>`
+     (`github:statuses:write` and `github:deployments:write`);
+   - `microsoft`: `drive:<drive id>` or `drive:<drive id>/path:<glob>` (`ms:files:write`);
+   - `google`: `file:<file id>` for each existing Drive file (`google:drive:write`).
+   `resources` may be empty when `publish` is set.
+2. `POST /api/imports/<vendor>/publish-back` (`content:write`, only for content you published)
+   with `cid` and `target`; 1 cent, plus devicebasedauth.org's proxy price for each call:
+
+| Vendor | `target` | What happens |
+|--------|----------|--------------|
+| `github` | `repository_id`, `sha` (a full commit SHA), `as: "status"`, optionally `context` (default `hashbin`) and `description` | A successful commit status whose link is the content |
+| `github` | `repository_id`, `sha`, `as: "deployment"`, optionally `environment` (default `hashbin`) and `description` | A Deployment of the commit and a successful deployment status whose environment URL is the content (two calls) |
+| `microsoft` | `drive_id`, `path` (such as `pages/report.html`) | The content uploaded to that path, replacing a file already there |
+| `google` | `file_id` | The content as a new revision of that Drive file (Drive files are not created here: create one in Drive and name it) |
+
+The answer has `url` (the content's address), the vendor's ids (`status_id`, `deployment_id`
+and `deployment_status_id`, `item_id` and `web_url`, or `file_id`), `cost_cents` and
+`dba_cost_microdollars`. Content over 10 MB cannot be uploaded back. A refusal from
+devicebasedauth.org keeps its code, with `completed_calls`; the cent is still charged.

@@ -8,6 +8,7 @@ import { ExpirationIndex } from '../durable-objects/expiration-index.js';
 import { resetStepKeys } from '../services/step-keys.js';
 import { validateImportSettings } from './imports.js';
 import { syncPlan, validateSyncSource } from './import-syncs.js';
+import { publishPlan } from './publish-back.js';
 
 // DBA STATUS B17 VX12 (its GH5, MS13, GO12): a file imported through devicebasedauth.org, stored
 // as an upload, with DBA's proxy-asserted statement kept on the content.
@@ -21,7 +22,7 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 
 /** The import half of a fake devicebasedauth.org, in front of the fixture's issuer. */
 function fakeDba(t) {
-  const d = { enrollments: [], calls: [], revoked: 0, statusUri: `${ISSUER}/status/imports`, statusBytes: new Uint8Array(16), answer: null };
+  const d = { enrollments: [], calls: [], proxied: [], proxy: null, revoked: 0, statusUri: `${ISSUER}/status/imports`, statusBytes: new Uint8Array(16), answer: null };
   const issue = async () => {
     const { header, payload } = d.enrollments.at(-1);
     const at = now();
@@ -40,6 +41,11 @@ function fakeDba(t) {
     }
     if (url.pathname === '/api/v1/enrollments/enr_import0001') return Response.json({ status: 'approved', credential: await issue() });
     if (url.pathname === '/api/v1/self/revoke') { d.revoked++; return Response.json({ revoked: ['x'] }); }
+    if (url.pathname.includes('/proxy/')) {
+      const bytes = init.body instanceof Uint8Array ? init.body : new TextEncoder().encode(init.body ?? '');
+      d.proxied.push({ method: init.method, path: url.pathname + url.search, contentType: headers.get('content-type'), bytes, proof: decodeJws(headers.get('dpop')).payload });
+      return d.proxy ? d.proxy(url, init) : Response.json({ id: d.proxied.length }, { status: 201, headers: { 'dba-cost-microdollars': '20' } });
+    }
     const body = JSON.parse(init.body);
     d.calls.push({ path: url.pathname, body, authorization: headers.get('authorization'), proof: decodeJws(headers.get('dpop')).payload });
     if (d.answer) return d.answer(body);
@@ -168,6 +174,78 @@ describe('Google Photos imports', () => {
     dba.grants = [{ actions: ['google:photos:read'], resources: ['*'] }];
     await put('google', { resources: ['file:1AbCdEfGhIjK'] });
     expect((await finish('google')).status).toBe(403);
+  });
+});
+
+describe('publish back (DBA B17 VX12)', () => {
+  const back = (vendor, body) => t.call(t.session(`/api/imports/${vendor}/publish-back`, { method: 'POST', body: JSON.stringify(body) }));
+
+  it('reports content back as a commit status or a deployment, within the approved publish resources', async () => {
+    await put('github', { resources: ['repo:101'], publish: ['repo:101'] });
+    expect(dba.enrollments[0].payload.grants).toEqual([{ actions: ['github:contents:read'], resources: ['repo:101'] }, { actions: ['github:statuses:write', 'github:deployments:write'], resources: ['repo:101'] }]);
+    expect((await finish('github')).status).toBe(200);
+    const { cid, url } = await (await run('github', { source })).json();
+
+    const before = await balance();
+    const status = await back('github', { cid, target: { repository_id: '101', sha: SHA, as: 'status' } });
+    expect(status.status, await status.clone().text()).toBe(200);
+    expect(await status.json()).toMatchObject({ published: true, url, status_id: 1, cost_cents: 1, dba_cost_microdollars: 20 });
+    expect(before - await balance()).toBe(1);
+    const call = dba.proxied[0];
+    expect(call).toMatchObject({ method: 'POST', path: `/api/v1/github/proxy/repositories/101/statuses/${SHA}`, proof: { htm: 'POST', htu: `${ISSUER}/api/v1/github/proxy/repositories/101/statuses/${SHA}` } });
+    expect(JSON.parse(new TextDecoder().decode(call.bytes))).toEqual({ state: 'success', target_url: url, context: 'hashbin', description: 'Published on HashBin' });
+
+    const deployed = await back('github', { cid, target: { repository_id: '101', sha: SHA, as: 'deployment', environment: 'docs' } });
+    expect(await deployed.json()).toMatchObject({ deployment_id: 2, deployment_status_id: 3 });
+    expect(dba.proxied.slice(1).map(c => c.path)).toEqual(['/api/v1/github/proxy/repositories/101/deployments', '/api/v1/github/proxy/repositories/101/deployments/2/statuses']);
+    expect(JSON.parse(new TextDecoder().decode(dba.proxied[2].bytes))).toMatchObject({ state: 'success', environment_url: url, environment: 'docs' });
+
+    // A refusal from devicebasedauth.org keeps its code; the cent is charged.
+    dba.proxy = () => Response.json({ error: 'not granted', code: 'forbidden' }, { status: 403 });
+    const refused = await back('github', { cid, target: { repository_id: '202', sha: SHA, as: 'status' } });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: 'forbidden', completed_calls: 0 });
+    expect((await back('github', { cid, target: { repository_id: '101', sha: 'main', as: 'status' } })).status).toBe(400);
+    expect((await back('github', { cid: 'nope', target: { repository_id: '101', sha: SHA, as: 'status' } })).status).toBe(404);
+  });
+
+  it('uploads the bytes unchanged to OneDrive or as a Drive revision, and needs publish resources', async () => {
+    await put('github', { resources: ['repo:101'] }); await finish('github');
+    await put('microsoft', { resources: ['drive:b!abc'] });
+    await finish('microsoft');
+    const ran = await run('github', { source });
+    expect(ran.status, await ran.clone().text()).toBe(201);
+    const { cid } = await ran.json();
+    expect((await back('microsoft', { cid, target: { drive_id: 'b!abc', path: 'pages/notes.html' } })).status).toBe(409);
+
+    await put('microsoft', { resources: ['drive:b!abc'], publish: ['drive:b!abc/path:pages/*'] });
+    expect(dba.enrollments.at(-1).payload.grants.at(-1)).toEqual({ actions: ['ms:files:write'], resources: ['drive:b!abc/path:pages/*'] });
+    await finish('microsoft');
+    dba.proxy = () => Response.json({ id: 'itm9', webUrl: 'https://contoso.sharepoint.com/pages/notes.html', eTag: '"{X},1"' }, { status: 201 });
+    const uploaded = await back('microsoft', { cid, target: { drive_id: 'b!abc', path: 'pages/notes.html' } });
+    expect(uploaded.status, await uploaded.clone().text()).toBe(200);
+    expect(await uploaded.json()).toMatchObject({ item_id: 'itm9', web_url: 'https://contoso.sharepoint.com/pages/notes.html' });
+    expect(dba.proxied.at(-1)).toMatchObject({ method: 'PUT', path: '/api/v1/microsoft/proxy/drives/b!abc/root:/pages/notes.html:/content', contentType: 'text/html' });
+    expect([...dba.proxied.at(-1).bytes]).toEqual([...FILE]);
+    expect((await back('microsoft', { cid, target: { drive_id: 'b!abc', path: '../x' } })).status).toBe(400);
+
+    await put('google', { publish: ['file:1AbCdEfGhIjKlMnOp'] });
+    expect(dba.enrollments.at(-1).payload.grants).toEqual([{ actions: ['google:drive:write'], resources: ['file:1AbCdEfGhIjKlMnOp'] }]);
+    await finish('google');
+    dba.proxy = () => Response.json({ id: '1AbCdEfGhIjKlMnOp' });
+    const revised = await back('google', { cid, target: { file_id: '1AbCdEfGhIjKlMnOp' } });
+    expect(await revised.json()).toMatchObject({ published: true, file_id: '1AbCdEfGhIjKlMnOp' });
+    expect(dba.proxied.at(-1).path).toBe('/api/v1/google/proxy/upload/drive/v3/files/1AbCdEfGhIjKlMnOp?uploadType=media');
+    expect([...dba.proxied.at(-1).bytes]).toEqual([...FILE]);
+
+    // An approval with more write power than asked is refused.
+    dba.grants = [{ actions: ['google:drive:write'], resources: ['file:1ZyXwVuTsRqPoNmLk'] }];
+    await put('google', { publish: ['file:1AbCdEfGhIjKlMnOp'], lifetime_days: 7 });
+    expect((await finish('google')).status).toBe(403);
+    for (const [vendor, body] of [['github', { resources: ['repo:1'], publish: ['path:x'] }], ['google', { publish: ['folder:x'] }], ['microsoft', { publish: 'drive:a' }]]) {
+      expect(() => validateImportSettings(vendor, body)).toThrow();
+    }
+    expect(() => publishPlan('github', { repository_id: '1', sha: SHA, as: 'merge' }, 'https://x')).toThrow();
   });
 });
 

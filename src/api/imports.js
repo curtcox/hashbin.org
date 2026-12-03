@@ -59,6 +59,16 @@ export function vendorOf(name) {
 const EXTRAS = Object.freeze({ github: { flag: 'gists', action: 'github:gists:read' }, google: { flag: 'photos', action: 'google:photos:read' } });
 const FLAGS = ['gists', 'photos'];
 
+/**
+ * Publish back (src/api/publish-back.js): the write actions a source may also hold, on `publish`
+ * resources of these shapes.
+ */
+export const PUBLISH_BACK = Object.freeze({
+  github: { actions: ['github:statuses:write', 'github:deployments:write'], resource: /^(?:repo:\d{1,20}|environment:[A-Za-z0-9._ -]{1,255})$/, required: 'repo:', example: 'repo:<repository id>' },
+  microsoft: { actions: ['ms:files:write'], resource: /^drive:[A-Za-z0-9!._-]{1,200}(?:\/path:[^\s\0]{1,255})?$/, required: 'drive:', example: 'drive:<drive id>' },
+  google: { actions: ['google:drive:write'], resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }
+});
+
 /** { resources, gists?, photos?, lifetime_days? } → settings, or a 400. */
 export function validateImportSettings(vendor, body) {
   const v = vendorOf(vendor);
@@ -69,29 +79,38 @@ export function validateImportSettings(vendor, body) {
     if (typeof on !== 'boolean' || (on && extra?.flag !== flag)) throw new StepError(400, `invalid_${flag}`, `${flag} is true or false, and only for ${flag === 'gists' ? 'github' : 'google'}`);
   }
   const chosen = extra && body?.[extra.flag] === true;
-  const none = chosen && Array.isArray(resources) && resources.length === 0;
+  const publish = body?.publish ?? [];
+  const p = PUBLISH_BACK[vendor];
+  if (!Array.isArray(publish) || publish.length > 20 || !publish.every(r => typeof r === 'string' && p.resource.test(r)) || new Set(publish).size !== publish.length || (publish.length && !publish.some(r => r.startsWith(p.required)))) {
+    throw new StepError(400, 'invalid_publish', `publish must be up to 20 distinct ${vendor} resources to publish back to, at least one ${p.example}`);
+  }
+  const none = (chosen || publish.length > 0) && Array.isArray(resources) && resources.length === 0;
   if (!none && (!Array.isArray(resources) || !resources.length || resources.length > 20 || !resources.every(r => typeof r === 'string' && v.resource.test(r)) || new Set(resources).size !== resources.length || !resources.some(r => r.startsWith(v.required)))) {
-    throw new StepError(400, 'invalid_resources', `resources must be 1–20 distinct ${vendor} resources, at least one ${v.example}${extra ? ` (or none with ${extra.flag}: true)` : ''}`);
+    throw new StepError(400, 'invalid_resources', `resources must be 1–20 distinct ${vendor} resources, at least one ${v.example}${extra ? ` (or none with ${extra.flag}: true` : ' (or none'} or with publish)`);
   }
   const days = body.lifetime_days ?? 30;
   if (!Number.isInteger(days) || days < 1 || days > 30) throw new StepError(400, 'invalid_lifetime', 'lifetime_days must be 1–30');
-  return { resources: [...resources].sort(), ...(chosen ? { [extra.flag]: true } : {}), lifetime_days: days };
+  return { resources: [...resources].sort(), ...(chosen ? { [extra.flag]: true } : {}), ...(publish.length ? { publish: [...publish].sort() } : {}), lifetime_days: days };
 }
 
 const extraOf = (vendor, settings) => (EXTRAS[vendor] && settings[EXTRAS[vendor].flag] === true ? EXTRAS[vendor] : null);
 
 const grantsFor = (vendor, settings) => [
   ...(settings.resources.length ? [{ actions: [IMPORT_VENDORS[vendor].action], resources: settings.resources }] : []),
-  ...(extraOf(vendor, settings) ? [{ actions: [extraOf(vendor, settings).action], resources: ['*'] }] : [])
+  ...(extraOf(vendor, settings) ? [{ actions: [extraOf(vendor, settings).action], resources: ['*'] }] : []),
+  ...(settings.publish?.length ? [{ actions: [...PUBLISH_BACK[vendor].actions], resources: settings.publish }] : [])
 ];
 
 function expected(vendor, record) {
   const v = IMPORT_VENDORS[vendor];
   const asked = new Set(record.settings.resources);
   const extra = extraOf(vendor, record.settings);
+  const publish = new Set(record.settings.publish ?? []);
+  const writes = new Set(PUBLISH_BACK[vendor].actions);
   return { audience: v.audience, jkt: record.jkt, dbaAccount: record.dba_account, lifetimeSeconds: record.settings.lifetime_days * 86400, what: 'this import source',
     grantOk: g => Array.isArray(g.actions) && g.actions.length > 0 && Array.isArray(g.resources) && g.resources.length > 0 &&
-      ((g.actions.every(a => a === v.action) && g.resources.every(r => asked.has(r))) || (extra !== null && g.actions.every(a => a === extra.action) && g.resources.every(r => r === '*'))) };
+      ((g.actions.every(a => a === v.action) && g.resources.every(r => asked.has(r))) || (extra !== null && g.actions.every(a => a === extra.action) && g.resources.every(r => r === '*'))
+        || (publish.size > 0 && g.actions.every(a => writes.has(a)) && g.resources.every(r => publish.has(r)))) };
 }
 
 export async function charge(env, auth, cents, requestId) {
@@ -173,7 +192,7 @@ export const handleDeleteImport = guarded(async (request, env, vendor) => {
 });
 
 /** An active credential, renewed inside its last week; null with the reason when unusable. */
-async function usable(env, userId, vendor, record) {
+export async function usable(env, userId, vendor, record) {
   if (record?.state !== 'active') return { reason: 'import_not_active' };
   const now = Math.floor(Date.now() / 1000);
   const stop = async (state, error) => { await putConfig(env, userId, vendor, { ...record, state, last_error: error, updated_at: Date.now() }); return { reason: state === 'revoked' ? 'credential_revoked' : 'credential_expired' }; };
