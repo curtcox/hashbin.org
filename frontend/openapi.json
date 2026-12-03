@@ -2323,6 +2323,12 @@
       "handler": "handler"
     },
     {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/upload$",
+      "methods": "POST",
+      "access": "content:write",
+      "handler": "handler"
+    },
+    {
       "pattern": "^\\/api\\/content\\/([^/]+)\\/exists$",
       "methods": "GET",
       "access": "public",

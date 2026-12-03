@@ -136,6 +136,7 @@ const API_ROUTES = [
 
   // Content
   { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/upload$/, access: 'content:write', handler: (request, env, m) => handleUploadContent(request, env, null, m[1]), billable: true },
   { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },

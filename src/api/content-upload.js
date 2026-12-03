@@ -7,7 +7,7 @@ import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { MAX_UPLOAD_BYTES, uploadTooLargeResponse } from '../utils/upload-limits.js';
 import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
-import { generate256tHash, isInlineContent } from '../utils/hash256t.js';
+import { generate256tHash, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
@@ -17,7 +17,7 @@ import { runAutoSteps } from './publish-steps.js';
  * POST /api/content
  * Upload content with payment from balance
  */
-export async function handleUploadContent(request, env, publishContext = null) {
+export async function handleUploadContent(request, env, publishContext = null, expectedCid = null) {
   // Only the internal publish handler supplies this context, after verifying the original
   // request and its approval. Its proof is bound to /api/publish, not this rewritten URL.
   const authResult = publishContext?.verifiedAuth ?? await authenticate(request, env);
@@ -38,6 +38,9 @@ export async function handleUploadContent(request, env, publishContext = null) {
   try {
     const url = new URL(request.url);
     const requestContentType = request.headers.get('content-type') || '';
+    if (expectedCid !== null && (!validate256tCID(expectedCid) || requestContentType.includes('multipart/form-data'))) {
+      return Response.json({ error: 'invalid_bound_upload', message: 'Use a valid CID and the exact raw file bytes' }, { status: 400 });
+    }
     const isOAuthPublish = authResult.user.authMethod === 'oauth';
     const caveats = authResult.user.caveats || {};
     const spender = spenderOf(authResult);
@@ -130,6 +133,11 @@ export async function handleUploadContent(request, env, publishContext = null) {
 
     // Calculate actual 256t hash
     const hash_256t = await generate256tHash(contentData);
+    // Check before price, balance, content lookup, debit or storage. An online approval
+    // may already be consumed, but substituted bytes can never become a paid effect.
+    if (expectedCid !== null && hash_256t !== expectedCid) {
+      return Response.json({ error: 'cid_mismatch', message: 'Upload bytes do not match the requested CID' }, { status: 400 });
+    }
     
     // Check if this is inline content (≤64 bytes)
     const isInline = isInlineContent(hash_256t);

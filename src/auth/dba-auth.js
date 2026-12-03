@@ -21,6 +21,7 @@
 import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, PUBLIC, SESSION } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+import { uploadResource } from './upload-resource.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
@@ -155,7 +156,7 @@ export async function validateDbaCredential(request, env) {
   const online = [];
   for (const action of DBA_ACTIONS) {
     const scope = action.slice(DBA_NAMESPACE.length + 1);
-    const decision = verifier.decide(payload, { action }, { request, proof, confirmation });
+    const decision = verifier.decide(payload, { action, ...(scope === 'content:write' ? { resource: uploadResource(request) } : {}) }, { request, proof, confirmation });
     if (decision.allow) offline.push(scope);
     else if (decision.online_required) online.push(scope);
   }
@@ -249,7 +250,7 @@ export async function authorizeDbaOnline(request, env, authResult, access) {
   }
   let result;
   try {
-    result = await verifier.verifyOnline(request, { action: `${DBA_NAMESPACE}:${scope}` });
+    result = await verifier.verifyOnline(request, { action: `${DBA_NAMESPACE}:${scope}`, ...(scope === 'content:write' ? { resource: uploadResource(request) } : {}) });
   } catch (_error) {
     return json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'Could not reach devicebasedauth.org for an online check' }, 503);
   }

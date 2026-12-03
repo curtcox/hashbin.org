@@ -8,6 +8,7 @@ import { createPkceChallenge, signOAuthJwt, verifyOAuthJwt } from './auth/oauth.
 import { handleOAuthAuthorize, handleOAuthToken, handleDPoPNonce, handleRevokeAllAuthorizations, handleOAuthRevoke } from './api/oauth.js';
 import { handlePublish } from './api/publish.js';
 import { handleUploadContent } from './api/content-upload.js';
+import { handleApiRoutes } from './api-routes.js';
 import { ApplicationRegistry } from './durable-objects/application-registry.js';
 import { UserProfile } from './durable-objects/user-profile.js';
 
@@ -210,6 +211,22 @@ describe('browser client safety', () => {
     expect(response.status).toBe(409);
     expect(writes).toHaveLength(0);
     expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(1000);
+  });
+
+  it('CID-bound uploads reject substituted raw bytes and multipart before any storage or charge', async () => {
+    const body = 'PRACTICE '.repeat(10), cid = await generate256tHash(new TextEncoder().encode(body));
+    const call = (body, type = 'text/plain') => {
+      const request = new Request(`https://hashbin.test/api/content/${cid}/upload?retention_months=1&max_cost_cents=1`,
+        { method: 'POST', headers: { ...session, 'content-type': type }, body });
+      return handleApiRoutes(new URL(request.url), request, env, {});
+    };
+    expect((await call('DIFFERENT '.repeat(10))).status).toBe(400);
+    expect((await call(body, 'multipart/form-data; boundary=unused')).status).toBe(400);
+    expect(writes).toHaveLength(0); expect(env.CONTENT_BUCKET.put).not.toHaveBeenCalled();
+    expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(1000);
+    const stored = await call(body);
+    expect(stored.status).toBe(201); expect((await stored.json()).cid).toBe(cid);
+    expect(writes).toHaveLength(1); expect(env.CONTENT_BUCKET.put).toHaveBeenCalledTimes(1);
   });
 
   it('binds a single-use approval to exact bytes, type, user, retention and price', async () => {

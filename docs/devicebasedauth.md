@@ -167,3 +167,5 @@ account's own sign-in only.
   `POST /api/v1/audiences/hashbin.org/webhook-test`).
 - Durable Objects: `DBA_LINKS` (DbaLink, backed up), `DBA_REVOCATIONS` (DbaRevocations) and
   `DBA_REPLAY` (DbaReplayCache).
+
+CID-limited raw publishing and gate resource binding: [CID-bound uploads](cid-bound-upload.md).
