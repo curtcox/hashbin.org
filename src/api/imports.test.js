@@ -314,7 +314,7 @@ describe('import syncs (DBA B17 VX12 sync)', () => {
     expect((await create({ source, alias: 'notes' })).status).toBe(409);
     await put('github', { resources: ['repo:101'] }); await finish('github');
     expect((await create({ source, alias: 'notes' })).status).toBe(404);
-    for (const [vendor, src] of [['github', { ...source, sha: SHA }], ['github', { repository_id: '101', path: 'a' }], ['microsoft', { drive_id: 'b!x' }], ['google', { file_id: 'short' }]]) {
+    for (const [vendor, src] of [['github', { ...source, sha: SHA }], ['github', { repository_id: '101', path: 'a' }], ['microsoft', { drive_id: 'b!x' }], ['microsoft', { drive_id: 'b!x', item_id: '01ABC', worksheet: 'Sheet1' }], ['microsoft', { drive_id: 'b!x', item_id: '01ABC', format: 'pdf', worksheet: 'Sheet1' }], ['microsoft', { drive_id: 'b!x', item_id: '01ABC', format: 'csv' }], ['google', { file_id: 'short' }]]) {
       expect(() => validateSyncSource(vendor, src)).toThrow();
     }
     const sync = { vendor: 'github', source };
@@ -325,6 +325,7 @@ describe('import syncs (DBA B17 VX12 sync)', () => {
     expect(syncPlan(ms, { event: 'updated', item: { id: '01XYZ' } })).toEqual({ skip: 'other_item' });
     expect(syncPlan(ms, { event: 'updated', item: { id: '01ABC', deleted: true } })).toEqual({ skip: 'deleted' });
     expect(syncPlan(ms, { event: 'updated', item: { id: '01ABC' } })).toEqual({ source: ms.source });
+    expect(validateSyncSource('microsoft', { drive_id: 'b!x', item_id: '01ABC', format: 'csv', worksheet: 'Open incidents', extra: 1 })).toEqual({ drive_id: 'b!x', item_id: '01ABC', format: 'csv', worksheet: 'Open incidents' });
     const rel = { vendor: 'github', source: validateSyncSource('github', { repository_id: '101', asset: 'site.zip' }) };
     expect(rel.source).toEqual({ repository_id: '101', asset: 'site.zip' });
     expect(() => validateSyncSource('github', { repository_id: '101', asset: 'site.zip', ref: 'main' })).toThrow();

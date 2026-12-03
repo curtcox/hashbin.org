@@ -8,8 +8,9 @@ so the alias always shows the latest version and every earlier version stays whe
 A run:
 
 1. Reads the **data** file, if you named one, through your import source on devicebasedauth.org
-   ([imports](imports.md)): a GitHub file at a branch or tag, a OneDrive/SharePoint item, a Drive
-   file, or a Google Sheet exported as CSV. The data must be text, at most 256 KiB.
+   ([imports](imports.md)): a GitHub file at a branch or tag, a OneDrive/SharePoint item, one
+   worksheet of an Excel workbook as CSV, a Drive file, or a Google Sheet exported as CSV. The data
+   must be text, at most 256 KiB.
 2. Sends your **template** (without its front matter) and the data to the model you chose for
    [publish steps](publish-steps.md), through devicebasedauth.org's model broker, on your provider
    link and within that credential's monthly budget. The template and data go as data, never as
@@ -66,7 +67,8 @@ It checks everything before charging:
 At most 20 living documents per account.
 
 `data.source` takes the same forms as a [sync](imports.md#keeping-a-file-current-syncs): `{ repository_id, path, ref }`,
-`{ drive_id, item_id }`, or `{ file_id, format? }`, with `"format": "csv"` for a Sheet.
+`{ drive_id, item_id }` (add `"format": "csv", "worksheet": "<sheet name>"` for an Excel
+workbook), or `{ file_id, format? }`, with `"format": "csv"` for a Sheet.
 
 A run answers `201` with `{ published, id, alias, cid, content_type, cost_cents,
 dba_cost_microdollars, data_provenance? }`. `data_provenance` is devicebasedauth.org's signed
@@ -95,7 +97,8 @@ the run continues on HashBin after the job hangs up. The next run sees the resul
 
 ## Limits
 
-- Microsoft Excel workbooks are read as `.xlsx` bytes, which a living document refuses. Keep the
-  data as a CSV file in OneDrive/SharePoint, or use a Google Sheet.
+- An Excel worksheet is read as its used range, values only (what the cells show, not their
+  formulas), and Microsoft's answer for it must fit in 256 KiB. A whole `.xlsx` workbook without
+  `format` is binary, which a living document refuses.
 - The model writes at most 8192 tokens, so the whole document must fit in one answer.
 - Nothing here has run against live vendors yet.

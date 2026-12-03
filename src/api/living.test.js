@@ -199,6 +199,8 @@ describe('living documents (DBA B17 VX12)', () => {
     await refused({ alias: 'incidents', template_cid: 'missing-cid' }, 'template_not_found');
     await refused({ alias: 'incidents', template_cid: plain }, 'missing_prompt');
     await refused({ alias: 'incidents', template_cid: template, data: { vendor: 'microsoft', source: { drive_id: 'b!x', item_id: 'item1' } } }, 'import_not_active');
+    await refused({ alias: 'incidents', template_cid: template, data: { vendor: 'microsoft', source: { drive_id: 'b!x', item_id: 'item1', format: 'csv', worksheet: 'Open incidents' } } }, 'import_not_active');
+    await refused({ alias: 'incidents', template_cid: template, data: { vendor: 'microsoft', source: { drive_id: 'b!x', item_id: 'item1', format: 'csv' } } }, 'invalid_source');
     await refused({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source: { repository_id: '101', asset: 'notes.csv' } } }, 'invalid_data');
     await refused({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source, extra: 1 } }, 'invalid_data');
     expect(await balance()).toBe(before);

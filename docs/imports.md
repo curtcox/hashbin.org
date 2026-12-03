@@ -48,7 +48,7 @@ devicebasedauth.org (checked before every import), needs setting up again.
 | Vendor | `source` |
 |--------|----------|
 | `github` | A file: `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now). A release asset: `repository_id`, `tag` and `asset` (the asset's file name). A Gist: `gist_id`, optionally `revision` (default: the current one) and `file` (needed when the Gist has several files) |
-| `microsoft` | `drive_id`, `item_id` |
+| `microsoft` | `drive_id`, `item_id`; for one worksheet of an Excel workbook as CSV, also `"format": "csv"` and `worksheet` (the sheet's name). The CSV holds the sheet's used range, values only, and the statement names the worksheet |
 | `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx`. A photo or video: `picker_session_id` and `media_item_id`, from a Google Photos Picker session (create one through devicebasedauth.org's Google proxy, `POST /api/v1/google/proxy/photospicker/v1/sessions`, and open its `pickerUri`); it is imported in its original form |
 
 The answer is the upload's (`cid`, `url`, `expires_at`, `cost_cents` including the import's cent)

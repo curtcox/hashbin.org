@@ -53,7 +53,10 @@ export function validateSyncSource(vendor, source) {
   }
   if (vendor === 'microsoft') {
     if (!text(source.drive_id, 200) || !text(source.item_id, 200)) bad('A Microsoft sync needs drive_id and item_id');
-    return { drive_id: source.drive_id, item_id: source.item_id };
+    // One worksheet of an Excel workbook, read as CSV by devicebasedauth.org (which checks the name).
+    const sheet = source.format !== undefined || source.worksheet !== undefined;
+    if (sheet && (source.format !== 'csv' || typeof source.worksheet !== 'string' || !/^\P{Cc}{1,31}$/u.test(source.worksheet))) bad('An Excel worksheet is read with "format": "csv" and worksheet (its name)');
+    return { drive_id: source.drive_id, item_id: source.item_id, ...(sheet ? { format: 'csv', worksheet: source.worksheet } : {}) };
   }
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(source.file_id ?? '') || (source.format !== undefined && !text(source.format, 20))) bad('A Google sync needs file_id (and format for Docs, Sheets and Slides)');
   return { file_id: source.file_id, ...(source.format ? { format: source.format } : {}) };
