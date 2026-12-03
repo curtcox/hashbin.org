@@ -110,6 +110,11 @@ export class DisputeRecord {
         return await this.updateDispute(request);
       }
 
+      // POST /triage - Keep the moderation verdict (src/services/dispute-triage.js)
+      if (method === 'POST' && url.pathname === '/triage') {
+        return await this.recordTriage(request);
+      }
+
       // GET /can-dispute - Check if can create new dispute
       if (method === 'GET' && url.pathname === '/can-dispute') {
         return await this.canDispute();
@@ -473,6 +478,26 @@ export class DisputeRecord {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
+  }
+
+  /**
+   * Keep a moderation verdict on the dispute it was made for, if that dispute is still open.
+   */
+  async recordTriage(request) {
+    const { dispute_id, triage } = await request.json();
+    const active = await this.state.storage.get('active_dispute');
+    if (!active || active.dispute_id !== dispute_id || !triage || typeof triage !== 'object') {
+      return new Response(JSON.stringify({ recorded: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    active.triage = triage;
+    await this.state.storage.put('active_dispute', active);
+    const history = await this.state.storage.get('dispute_history') || [];
+    const index = history.findIndex(d => d.dispute_id === dispute_id);
+    if (index >= 0) {
+      history[index] = { ...history[index], triage };
+      await this.state.storage.put('dispute_history', history);
+    }
+    return new Response(JSON.stringify({ recorded: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 
   /**

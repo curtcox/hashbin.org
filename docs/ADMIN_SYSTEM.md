@@ -263,6 +263,18 @@ with the legacy token, kept only in that tab's session storage), review open dis
 them under review, deny them (content restored), or uphold them (content taken down). The
 repeat-infringer list is on the same page. Everything below is the equivalent API.
 
+**Moderation triage.** With the `DBA_MODERATION_KEY` secret (a devicebasedauth.org API key of
+HashBin's own DBA account, scope `models:invoke`), each new dispute of text content is screened
+after the dispute is filed with OpenAI's free moderation through DBA's
+`POST /api/v1/openai/moderations` (10 µ$ from that account's balance; up to the first 96 KiB). The
+verdict is kept on the dispute as `triage` (`screened`, `flagged`, `refused` categories, or the
+`reason` it could not be screened), shown only to admins: flagged disputes sort right after
+intimate-image reports, and a `sexual/minors` flag raises a critical `dispute_triage` alert. It
+is advisory: nothing is removed or restored without an admin's decision. Images, other binary
+content and alias disputes are not screened. It needs DBA's operator payer, which is off until
+DBA's own OpenAI organization is registered (DBA answers 409 `payer_not_available` until then,
+recorded as the reason).
+
 The dispute endpoints need `admin:disputes` (takedowns `admin:takedown`): the admin's session
 or an admin key with that scope.
 

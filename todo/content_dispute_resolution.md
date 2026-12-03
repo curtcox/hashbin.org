@@ -152,6 +152,13 @@ All conditions trigger escalation:
 
 ## AI Service Configuration
 
+**Update (2026-12-03, STATUS B23):** the first AI call is now OpenAI's free moderation through
+devicebasedauth.org (`src/services/dispute-triage.js`, `DBA_MODERATION_KEY`; see
+`docs/ADMIN_SYSTEM.md` → Content Moderation), replacing OpenRouter for that call. Its verdict only
+orders the admin queue and raises a critical alert for child-safety flags; it decides nothing.
+A model review that approves or rejects (Tier 2 below) is not built; if built, it should use
+DBA's broker rather than OpenRouter.
+
 | Setting | Value | Description |
 |---------|-------|-------------|
 | Service | OpenRouter | Unified API for multiple models |

@@ -32,12 +32,16 @@ function showError(message) {
   errorEl.classList.remove('hidden');
 }
 
-// Intimate image reports must be decided within 48 hours, so they come first, earliest due first
+const flagged = dispute => dispute.triage?.screened === true && dispute.triage.flagged === true;
+
+// Intimate image reports must be decided within 48 hours, so they come first, earliest due first;
+// then disputes whose content moderation flagged (src/services/dispute-triage.js)
 function byUrgency(a, b) {
   const aNcii = a.claim_type === NCII_CLAIM_TYPE;
   const bNcii = b.claim_type === NCII_CLAIM_TYPE;
   if (aNcii !== bNcii) return aNcii ? -1 : 1;
   if (aNcii) return new Date(a.removal_due_at) - new Date(b.removal_due_at);
+  if (flagged(a) !== flagged(b)) return flagged(a) ? -1 : 1;
   return new Date(b.created_at) - new Date(a.created_at);
 }
 
@@ -60,6 +64,13 @@ function renderNcii(dispute) {
   `;
 }
 
+function renderTriage(triage) {
+  if (!triage) return '';
+  if (!triage.screened) return `<dt>Moderation</dt><dd>Not screened (${escapeHtml(triage.reason || 'unknown')})</dd>`;
+  const verdict = triage.flagged ? `<strong>Flagged: ${escapeHtml(triage.refused.join(', '))}</strong>` : 'Nothing flagged';
+  return `<dt>Moderation</dt><dd>${verdict} <span class="form-text">(${escapeHtml(triage.model || 'moderation')}, advisory)</span></dd>`;
+}
+
 function renderDispute(dispute) {
   const contact = dispute.submitter_contact || dispute.contact || {};
   const isNcii = dispute.claim_type === NCII_CLAIM_TYPE;
@@ -77,6 +88,7 @@ function renderDispute(dispute) {
         <dt>Reference</dt><dd><code>${escapeHtml(dispute.dispute_id)}</code></dd>
         <dt>Filed</dt><dd>${escapeHtml(formatDisputeDate(dispute.created_at))}</dd>
         ${renderNcii(dispute)}
+        ${renderTriage(dispute.triage)}
         <dt>Reporter</dt><dd class="admin-contact">${escapeHtml(contact.type || '')}: ${escapeHtml(contact.value || '(none)')}</dd>
       </dl>
       ${isNcii ? '<p class="form-text">Private report: never repeat its details in the resolution reason. Upholding removes every copy, since identical files share this CID.</p>' : ''}

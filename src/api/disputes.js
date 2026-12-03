@@ -6,6 +6,7 @@
 import { hashIP } from '../utils/ip-hash.js';
 import { NCII_CLAIM_TYPE } from '../durable-objects/dispute-record.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
+import { triageDispute } from '../services/dispute-triage.js';
 
 // Intimate-image reports are seen only by administrators: the explanation, links and
 // statement can identify the person shown, and the uploader must not learn who reported
@@ -172,6 +173,9 @@ export async function handleCreateDispute(request, env) {
     }
 
     if (isNcii) await alertNciiReport(env, data.cid, disputeData.dispute);
+    // First tier of triage: moderation orders the admin queue, after the answer
+    const triage = triageDispute(env, data.cid, contentMetadata.content_type, disputeData.dispute);
+    if (request.waitUntil) request.waitUntil(triage); else await triage;
 
     return new Response(JSON.stringify(disputeData), {
       status: 201,
@@ -331,6 +335,8 @@ export async function handleGetContentDisputes(request, env, cid, userId = null)
     const disputes = historyData.disputes.map(dispute => {
       const filtered = { ...dispute };
       delete filtered.submitter_ip_hash;
+      // Moderation verdicts are for administrators only (src/services/dispute-triage.js)
+      delete filtered.triage;
 
       if (dispute.claim_type === NCII_CLAIM_TYPE) {
         for (const field of NCII_PRIVATE_FIELDS) delete filtered[field];
