@@ -5,6 +5,8 @@
  * `invokeRoute`) as the caller already verified on /mcp, so it needs that route's own scope and
  * keeps its caveats, spend cap and price: a tool can do no more than the API.
  */
+import { calculateRetentionCost } from '../utils/pricing.js';
+
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const CID = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$', description: 'Content identifier' };
 const ALIAS = { type: 'string', pattern: '^[A-Za-z0-9._-]{1,63}$', description: 'Personal alias name' };
@@ -13,6 +15,13 @@ const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 /** Largest text `publish` takes, in UTF-8 bytes; bigger files go through POST /api/content. */
 export const MCP_PUBLISH_MAX_BYTES = 256 * 1024;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
+/**
+ * devicebasedauth.org's J8 dry run over MCP (its spec/conventions.md): a tools/call with this
+ * `_meta` key true is quoted, never run. Only tools with `dryRun` answer it (marked `dry_run` in
+ * the catalog); any other tool refuses it, so a quote can never become a real call.
+ */
+export const DRY_RUN_META = 'org.devicebasedauth/dry_run';
+const INLINE_BYTES = 64;
 
 export const MCP_TOOLS = [
   { name: 'balance', title: 'Balance', description: 'Read your Hashbin balance in cents and integer micro-dollars. Requires balance:read.', inputSchema: object(), annotations: read, scope: 'balance:read', thirdParty: [], call: (a, invoke) => invoke('GET', '/api/balance') },
@@ -25,6 +34,12 @@ export const MCP_TOOLS = [
       const bytes = new TextEncoder().encode(a.content);
       if (bytes.length > MCP_PUBLISH_MAX_BYTES) return Response.json({ error: 'content_too_large', message: `publish takes at most ${MCP_PUBLISH_MAX_BYTES} bytes; use POST /api/content` }, { status: 413 });
       return invoke('POST', `/api/content?retention_months=${a.retention_months ?? 1}`, { body: bytes, headers: { 'content-type': `${a.content_type ?? 'text/plain'}; charset=utf-8` } });
+    },
+    // The upload's price, as the upload route computes it; an app's retention cap can only lower it.
+    dryRun: a => {
+      const size = new TextEncoder().encode(a.content).length;
+      if (size > MCP_PUBLISH_MAX_BYTES) return { error: 'content_too_large', message: `publish takes at most ${MCP_PUBLISH_MAX_BYTES} bytes; use POST /api/content` };
+      return { operation: 'publish', price_microdollars: (size <= INLINE_BYTES ? 0 : calculateRetentionCost(size, a.retention_months ?? 1)) * 10000 };
     }
   },
   {
@@ -68,7 +83,7 @@ export const MCP_ACCESS = ['balance:read', 'account:read', ...new Set(MCP_TOOLS.
 export function toolCatalog() {
   return {
     format: 'dba-tools/1', site: 'hashbin.org', mcp_url: 'https://hashbin.org/mcp',
-    tools: MCP_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations, securitySchemes: [{ type: 'oauth2', ...(t.scope ? { scopes: [t.scope] } : {}) }], third_party_content: t.thirdParty })),
+    tools: MCP_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations, securitySchemes: [{ type: 'oauth2', ...(t.scope ? { scopes: [t.scope] } : {}) }], third_party_content: t.thirdParty, ...(t.dryRun ? { dry_run: true } : {}) })),
     removed: []
   };
 }
@@ -88,9 +103,10 @@ function argumentProblem(schema, args) {
 
 /**
  * Stateless MCP, using the route's already-verified identity. `invoke(method, path, init)` runs an
- * API route in-process with that identity; money headers from paid tools are passed on.
+ * API route in-process with that identity; money headers from paid tools are passed on. `may(scope)`
+ * says whether the caller holds a scope (for dry runs, which run no route).
  */
-export async function handleMcp(request, _env, invoke) {
+export async function handleMcp(request, _env, invoke, may = () => false) {
   const raw = await request.arrayBuffer();
   if (raw.byteLength > MAX_MESSAGE_BYTES) return Response.json({ error: 'Request too large', code: 'request_too_large' }, { status: 413 });
   let message;
@@ -106,6 +122,7 @@ export async function handleMcp(request, _env, invoke) {
   const args = message.params.arguments ?? {};
   const problem = argumentProblem(tool.inputSchema, args);
   if (problem) return result({ content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_arguments', message: problem }) }], isError: true });
+  if (message.params?._meta?.[DRY_RUN_META] === true) return result(await dryRun(tool, args, invoke, may));
   const response = await tool.call(args, invoke);
   let body;
   try { body = await response.json(); } catch { body = { error: 'unexpected_response', status: response.status }; }
@@ -113,4 +130,20 @@ export async function handleMcp(request, _env, invoke) {
   const headers = {};
   for (const name of ['X-Cost-Microdollars', 'X-Balance-Microdollars']) if (response.headers.has(name)) headers[name] = response.headers.get(name);
   return result({ content: [{ type: 'text', text: JSON.stringify(body) }], isError: !response.ok }, headers);
+}
+
+/** A dry run's tool result: the quote with the caller's balance when it may read it, or why not. */
+async function dryRun(tool, args, invoke, may) {
+  const refuse = (error, message) => ({ content: [{ type: 'text', text: JSON.stringify({ error, message }) }], isError: true });
+  if (!tool.dryRun) return refuse('dry_run_unsupported', `${tool.name} cannot be quoted without running it`);
+  if (tool.scope && !may(tool.scope)) return refuse('insufficient_scope', `${tool.name} requires ${tool.scope}`);
+  const quote = tool.dryRun(args);
+  if (quote.error) return refuse(quote.error, quote.message);
+  const answer = { dry_run: true, ...quote };
+  if (may('balance:read')) {
+    const response = await invoke('GET', '/api/balance');
+    const body = response.ok ? await response.json().catch(() => null) : null;
+    if (Number.isFinite(body?.balance_cents)) Object.assign(answer, { balance_microdollars: Math.round(body.balance_cents * 10000), sufficient: body.balance_cents * 10000 >= quote.price_microdollars });
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(answer) }], structuredContent: answer, isError: false };
 }

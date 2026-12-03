@@ -58,7 +58,7 @@ import { handleLeakedKeys } from './api/leaked-keys.js';
 const API_ROUTES = [
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
-  { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init)) },
+  { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init), scope => !checkAccess(request.auth, [scope], () => true)) },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },

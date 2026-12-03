@@ -83,6 +83,24 @@ describe('MCP tools', () => {
     expect((await tool(token, 'get_content', { cid: first.value.cid })).value).toMatchObject({ deleted_by: 'uploader', deleted_at: expect.any(String) });
   });
 
+  it('a dry run of publish quotes it through /mcp and publishes nothing', async () => {
+    const token = await connectorToken(['hashbin:content:write', 'hashbin:uploads:read', 'hashbin:balance:read']);
+    const response = await t.call(new Request('http://localhost:8787/mcp', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish', arguments: { content: 'y'.repeat(4096) }, _meta: { 'org.devicebasedauth/dry_run': true } } })
+    }));
+    const { result } = await response.json();
+    expect(result.isError).toBe(false);
+    expect(result.structuredContent).toMatchObject({ dry_run: true, operation: 'publish', price_microdollars: expect.any(Number), balance_microdollars: expect.any(Number) });
+    expect((await tool(token, 'list_uploads', { limit: 10 })).value.total_count).toBe(0);
+    const noBalance = await connectorToken(['hashbin:content:write']);
+    const quoted = await t.call(new Request('http://localhost:8787/mcp', {
+      method: 'POST', headers: { Authorization: `Bearer ${noBalance}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'publish', arguments: { content: 'y'.repeat(4096) }, _meta: { 'org.devicebasedauth/dry_run': true } } })
+    }));
+    expect((await quoted.json()).result.structuredContent.balance_microdollars).toBeUndefined();
+  });
+
   it('needs each route\'s own scope, and /mcp needs at least one tool scope', async () => {
     const writer = await connectorToken(['hashbin:content:write']);
     for (const [name, args] of [['balance'], ['list_uploads'], ['list_aliases'], ['delete_content', { cid: 'abc' }], ['set_alias', { name: 'notes', cid: 'abc' }]]) {
