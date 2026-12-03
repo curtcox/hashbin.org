@@ -46,7 +46,8 @@ function fakeDba(t) {
     const file = d.file ?? FILE;
     const statement = await signProvenance({ iss: ISSUER, aud: body.site, sub: DBA_ACCOUNT, jti: `prv_${String(++n).padStart(16, '0')}`, iat: now(),
       content: { sha256: hex(await crypto.subtle.digest('SHA-256', file)), size: file.length, media_type: 'text/html' },
-      source: { kind: 'github.commit', asserted_by: 'proxy', repository: 'acme/site', repository_id: '101', sha: SHA, path: body.source.path, ref: 'main' } }, t.signer);
+      source: body.source.gist_id ? { kind: 'github.gist', asserted_by: 'proxy', gist_id: body.source.gist_id, revision: SHA, path: body.source.file }
+        : { kind: 'github.commit', asserted_by: 'proxy', repository: 'acme/site', repository_id: '101', sha: SHA, path: body.source.path, ref: 'main' } }, t.signer);
     return new Response(file, { headers: { 'content-type': 'text/html', 'dba-provenance': statement, 'dba-cost-microdollars': '50' } });
   });
   return d;
@@ -121,9 +122,28 @@ describe('import sources (DBA B17 VX12)', () => {
     for (const [vendor, body] of [['github', { resources: ['path:x'] }], ['google', { resources: ['drive:x'] }], ['microsoft', { resources: ['drive:a', 'drive:a'] }], ['google', { resources: ['file:1AbCdEfGhIjK'], lifetime_days: 31 }]]) {
       expect(() => validateImportSettings(vendor, body)).toThrow();
     }
+    expect(() => validateImportSettings('google', { resources: [], gists: true })).toThrow();
+    expect(validateImportSettings('github', { gists: true })).toEqual({ resources: [], gists: true, lifetime_days: 30 });
     expect((await t.call(t.session('/api/imports/dropbox', { method: 'PUT', body: '{}' }))).status).toBe(404);
     expect((await t.call(t.session('/api/imports/github', { method: 'DELETE' }))).status).toBe(200);
     expect(dba.revoked).toBe(1);
+  });
+});
+
+describe('Gist and release imports', () => {
+  it('asks DBA to read Gists only when chosen, and refuses Gist grants otherwise', async () => {
+    await put('github', { resources: ['repo:101'], gists: true });
+    expect(dba.enrollments[0].payload.grants).toEqual([{ actions: ['github:contents:read'], resources: ['repo:101'] }, { actions: ['github:gists:read'], resources: ['*'] }]);
+    expect((await finish('github')).status).toBe(200);
+    const gist = { gist_id: 'abc123', file: 'notes.md' };
+    const imported = await run('github', { source: gist });
+    expect(imported.status, await imported.clone().text()).toBe(201);
+    expect((await imported.json()).provenance).toMatchObject({ kind: 'github.gist', source_verified: true, source: { gist_id: 'abc123', path: 'notes.md' } });
+    expect(dba.calls.at(-1).body.source).toEqual(gist);
+
+    dba.grants = [{ actions: ['github:gists:read'], resources: ['*'] }];
+    await put('github', { resources: ['repo:101'] });
+    expect((await finish('github')).status).toBe(403);
   });
 });
 
@@ -187,5 +207,12 @@ describe('import syncs (DBA B17 VX12 sync)', () => {
     expect(syncPlan(ms, { event: 'updated', item: { id: '01XYZ' } })).toEqual({ skip: 'other_item' });
     expect(syncPlan(ms, { event: 'updated', item: { id: '01ABC', deleted: true } })).toEqual({ skip: 'deleted' });
     expect(syncPlan(ms, { event: 'updated', item: { id: '01ABC' } })).toEqual({ source: ms.source });
+    const rel = { vendor: 'github', source: validateSyncSource('github', { repository_id: '101', asset: 'site.zip' }) };
+    expect(rel.source).toEqual({ repository_id: '101', asset: 'site.zip' });
+    expect(() => validateSyncSource('github', { repository_id: '101', asset: 'site.zip', ref: 'main' })).toThrow();
+    expect(syncPlan(rel, { event: 'push', repository_id: '101', ref: 'refs/heads/main' })).toEqual({ skip: 'not_release' });
+    expect(syncPlan(rel, { event: 'release', action: 'deleted', repository_id: '101', tag_name: 'v2' })).toEqual({ skip: 'other_action' });
+    expect(syncPlan(rel, { event: 'release', action: 'published', repository_id: '102', tag_name: 'v2' })).toEqual({ skip: 'other_repository' });
+    expect(syncPlan(rel, { event: 'release', action: 'published', repository_id: '101', tag_name: 'v2' })).toEqual({ source: { repository_id: '101', asset: 'site.zip', tag: 'v2' } });
   });
 });

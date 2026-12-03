@@ -7,7 +7,7 @@ tokens on `/mcp`); see `todo/dba_integration.md`.
 
 - **Source:** `packages/verify/src/*.js` (without the `*.test.js` files) in
   [devicebasedauth.org](https://github.com/curtcox/device-based-auth)
-- **Commit:** `662871cc33c8021f0754a74e808258a1daebae09` (package version 0.1.0; adds the vendor event site-event types)
+- **Commit:** `a7b03d4cbe53c627a1919a7cb2be240030e9a012` (package version 0.1.0; `github.gist` statements may name a `path`)
 - **License:** MIT
 
 **Do not edit these files here.** There is one credential evaluator, shared by DBA, its SDK

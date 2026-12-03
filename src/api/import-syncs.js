@@ -42,7 +42,12 @@ export function validateSyncSource(vendor, source) {
   const bad = message => { throw new StepError(400, 'invalid_source', message); };
   if (!source || typeof source !== 'object' || Array.isArray(source)) bad('source must name the file');
   if (vendor === 'github') {
-    if (!/^\d{1,20}$/.test(source.repository_id ?? '') || typeof source.path !== 'string' || !source.path || source.path.length > 255 || !text(source.ref, 200)) bad('A GitHub sync needs repository_id, path and ref (a branch or tag)');
+    if (source.asset !== undefined) {
+      // A release sync: each published release's asset of this name.
+      if (!/^\d{1,20}$/.test(source.repository_id ?? '') || typeof source.asset !== 'string' || !/^[^\0/\\]{1,255}$/.test(source.asset) || Object.keys(source).some(k => k !== 'repository_id' && k !== 'asset')) bad('A GitHub release sync needs repository_id and asset only');
+      return { repository_id: source.repository_id, asset: source.asset };
+    }
+    if (!/^\d{1,20}$/.test(source.repository_id ?? '') || typeof source.path !== 'string' || !source.path || source.path.length > 255 || !text(source.ref, 200)) bad('A GitHub sync needs repository_id, path and ref (a branch or tag), or repository_id and a release asset');
     if (source.sha !== undefined) bad('A sync follows a ref; leave sha out');
     return { repository_id: source.repository_id, path: source.path, ref: source.ref };
   }
@@ -63,6 +68,12 @@ export function syncPlan(sync, data) {
   const src = sync.source;
   if (sync.vendor === 'github') {
     if (d.repository_id !== undefined && String(d.repository_id) !== src.repository_id) return { skip: 'other_repository' };
+    if (src.asset !== undefined) {
+      if (d.event !== 'release') return { skip: 'not_release' };
+      if (!['published', 'released'].includes(d.action)) return { skip: 'other_action' };
+      if (typeof d.tag_name !== 'string' || !/^(?!\/)[^\s\0~^:?*[\\]{1,120}$/.test(d.tag_name)) return { skip: 'no_tag' };
+      return { source: { ...src, tag: d.tag_name } };
+    }
     if (d.ref !== undefined) {
       const refs = src.ref.startsWith('refs/') ? [src.ref] : [src.ref, `refs/heads/${src.ref}`, `refs/tags/${src.ref}`];
       if (!refs.includes(d.ref)) return { skip: 'other_ref' };

@@ -20,12 +20,16 @@ The HashBin account must be linked to devicebasedauth.org (Settings, or
 1. `PUT /api/imports/<vendor>` (a session of the account itself) with `resources`, the
    devicebasedauth.org resources the source may read, and optionally `lifetime_days` (1–30,
    default 30):
-   - `github`: `repo:<repository id>`, optionally narrowed with `path:<glob>` and `ref:<ref>`;
+   - `github`: `repo:<repository id>`, optionally narrowed with `path:<glob>` and `ref:<ref>`
+     (release assets need the tag's `ref:refs/tags/<tag>` when refs are narrowed); add
+     `"gists": true` to import Gists too (with no `resources` for Gists only);
    - `microsoft`: `drive:<drive id>` or `drive:<drive id>/path:<glob>`;
    - `google`: `file:<file id>` for each file.
    The answer is `202` with an `approval_url`.
 2. Approve it on devicebasedauth.org: a credential for HashBin that may only read those resources
-   (`github:contents:read`, `ms:files:read` or `google:drive:read`). Only the linked
+   (`github:contents:read`, plus `github:gists:read` for Gists, `ms:files:read` or
+   `google:drive:read`). Gists are read with the GitHub account you connected on
+   devicebasedauth.org, so connect GitHub there first. Only the linked
    devicebasedauth.org account can approve it.
 3. `POST /api/imports/<vendor>/finish`. HashBin checks what was approved; the source becomes
    `active`.
@@ -42,7 +46,7 @@ devicebasedauth.org (checked before every import), needs setting up again.
 
 | Vendor | `source` |
 |--------|----------|
-| `github` | `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now) |
+| `github` | A file: `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now). A release asset: `repository_id`, `tag` and `asset` (the asset's file name). A Gist: `gist_id`, optionally `revision` (default: the current one) and `file` (needed when the Gist has several files; files over 1 MiB cannot be imported yet) |
 | `microsoft` | `drive_id`, `item_id` |
 | `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx` |
 
@@ -61,17 +65,20 @@ repoints the alias.
 1. Set up the vendor's import source (above) and buy the personal alias.
 2. `POST /api/imports/<vendor>/syncs` (signed in) with `source`, `alias` and optionally
    `retention_months`; 1 cent. The source is the one `run` takes, except that a GitHub sync
-   follows a `ref` (a branch or tag) and takes no `sha`. The answer has the sync's `id` and its
+   follows a `ref` (a branch or tag) and takes no `sha`, or follows releases with
+   `{ repository_id, asset }` (each published release's asset of that name). Gists send no
+   events, so they cannot be synced. The answer has the sync's `id` and its
    `route_destination`.
 3. On devicebasedauth.org, create an event route with that destination:
    `POST /api/v1/github/routes` with `{ "events": ["push"], "filters": { "repository_ids":
    ["<id>"], "refs": ["refs/heads/main"] }, "destination": { "kind": "hashbin", "sync_id":
-   "syn_…" } }`, or a Microsoft or Google watch route on the file. devicebasedauth.org charges
+   "syn_…" } }` (`"events": ["release"]` for a release sync), or a Microsoft or Google watch
+   route on the file. devicebasedauth.org charges
    its event price per delivery.
 
 Each event costs what an import costs here (1 cent plus the upload), and is skipped for free when
-it is about another repository, ref or file, or a deletion. A GitHub push is imported at the
-pushed commit. HashBin accepts only events signed by devicebasedauth.org for the account that set
+it is about another repository, ref or file, or a deletion (a release sync skips everything
+but a published release). A GitHub push is imported at the pushed commit, a release at its tag. HashBin accepts only events signed by devicebasedauth.org for the account that set
 the sync up, and runs each event once. `GET /api/imports/syncs` shows each sync's `runs`,
 `last_cid` and `last_error`; `DELETE /api/imports/syncs/<id>` stops it (delete the route on
 devicebasedauth.org too, or its deliveries keep being charged there and refused here).
