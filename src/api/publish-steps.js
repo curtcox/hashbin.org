@@ -22,7 +22,7 @@ const RENEW_WITHIN_S = 7 * 86400;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
 const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
-const getConfig = async (env, userId) => (await call(env, userId, '/steps/config')).config;
+export const getConfig = async (env, userId) => (await call(env, userId, '/steps/config')).config;
 const putConfig = (env, userId, record) => call(env, userId, '/steps/config', 'PUT', record);
 const sameAccess = (a, b) => JSON.stringify(accessOf(a)) === JSON.stringify(accessOf(b));
 
@@ -112,7 +112,7 @@ export const handleDeleteSteps = guarded(async (request, env) => {
 });
 
 /** An active credential, renewed inside its last week; null with the reason when unusable. */
-async function usable(env, userId, record) {
+export async function usable(env, userId, record) {
   if (record?.state !== 'active') return { reason: 'steps_not_active' };
   const now = Math.floor(Date.now() / 1000);
   const stop = async (state, error) => { await putConfig(env, userId, { ...record, state, last_error: error, updated_at: Date.now() }); return { reason: state === 'revoked' ? 'credential_revoked' : 'credential_expired' }; };
@@ -132,7 +132,7 @@ async function usable(env, userId, record) {
   return { record, secret };
 }
 
-async function contentBytes(env, cid) {
+export async function contentBytes(env, cid) {
   if (isInlineContent(cid)) return extractInlineContent(cid);
   const object = await env.CONTENT_BUCKET.get(cid);
   if (!object) throw new StepError(404, 'content_not_found', 'The content is not stored');

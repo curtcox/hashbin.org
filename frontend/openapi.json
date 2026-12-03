@@ -1275,6 +1275,54 @@
         }
       }
     },
+    "/api/living": {
+      "get": {
+        "summary": "",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "post": {
+        "summary": "",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
     "/api/imports/syncs": {
       "get": {
         "summary": "",
@@ -2358,6 +2406,18 @@
     },
     {
       "pattern": "^\\/api\\/imports\\/(github|microsoft|google)\\/publish-back$",
+      "methods": "POST",
+      "access": "content:write",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/living\\/([^/]+)$",
+      "methods": "DELETE",
+      "access": "session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/living\\/([^/]+)\\/run$",
       "methods": "POST",
       "access": "content:write",
       "handler": "handler"

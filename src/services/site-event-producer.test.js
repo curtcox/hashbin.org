@@ -9,7 +9,7 @@ let t, dbaCalls, posts, tokenAnswer;
 const profile = () => t.env.USER_PROFILES.get('alice');
 const internal = (path, body) => profile().fetch(new Request(`https://internal${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
 const consent = async (types, version = 1, account = DBA_ACCOUNT) => t.call(new Request(`${ORIGIN}/api/dba/events`, { method: 'POST', body: await t.signEvent({ type: 'events.consent', account, types, version }) }));
-const upload = id => internal('/uploads', { content_hash: `cid_${id}`, size_bytes: 1234, payment_id: `pay-${id}` });
+const upload = (id, extra = {}) => internal('/uploads', { content_hash: `cid_${id}`, size_bytes: 1234, payment_id: `pay-${id}`, ...extra });
 const balance = async () => (await (await internal('/balance')).json()).balance_cents;
 const staged = async () => [...(await profile().state.storage.list({ prefix: 'evout:' })).values()];
 
@@ -52,6 +52,9 @@ describe('HashBin site events (DBA B11 J7)', () => {
     await profile().state.storage.delete('evout:upload_payb');
     await upload('b');
     expect(await balance()).toBe(before - SITE_EVENT_PRICE_CENTS);
+    // A sync or living document's upload names the alias it publishes for (DBA B17 VX12).
+    await upload('c', { alias: 'weekly' });
+    expect((await staged()).find(m => m.jti === 'upload_payc').data).toMatchObject({ cid: 'cid_c', alias: 'weekly' });
   });
 
   it('delivers from the alarm with a DBA token and records the fee in balance history', async () => {

@@ -247,7 +247,7 @@ export async function fetchImport(env, secret, vendor, source) {
  * Import one file for `auth`'s user and keep DBA's statement on it: `{ body }` with the upload's
  * answer, or `{ response }` when the upload refused. Shared by /run and import syncs.
  */
-export async function runImport(env, auth, vendor, source, retention, base, waitUntil) {
+export async function runImport(env, auth, vendor, source, retention, base, waitUntil, alias) {
   const userId = auth.user.userId;
   const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
   if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
@@ -256,7 +256,7 @@ export async function runImport(env, auth, vendor, source, retention, base, wait
   if (!got.bytes.byteLength) throw new StepError(400, 'empty_file', 'The file is empty');
   // Stored as an ordinary upload by this caller, at the usual price.
   const uploadUrl = new URL(`/api/content?retention_months=${retention}`, base);
-  const uploaded = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers: { 'content-type': got.contentType }, body: got.bytes }), env, { verifiedAuth: auth, waitUntil });
+  const uploaded = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers: { 'content-type': got.contentType }, body: got.bytes }), env, { verifiedAuth: auth, waitUntil, alias });
   if (!uploaded.ok) return { response: uploaded };
   const upload = await uploaded.json();
   // The statement is part of the import: kept without the 1 cent an attach costs.

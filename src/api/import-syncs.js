@@ -164,7 +164,7 @@ export const handleSyncEvent = guarded(async (request, env, id) => {
 
   const auth = { authenticated: true, user: { userId, authMethod: 'import_sync' } };
   let ran;
-  try { ran = await runImport(env, auth, sync.vendor, plan.source, sync.retention_months, request.url, request.waitUntil); }
+  try { ran = await runImport(env, auth, sync.vendor, plan.source, sync.retention_months, request.url, request.waitUntil, sync.alias); }
   catch (e) {
     if (!(e instanceof StepError)) throw e;
     await note(env, userId, id, { last_error: { code: e.code, message: e.message, at: Date.now() }, ...(e.status >= 500 ? { release: event.jti } : {}) });

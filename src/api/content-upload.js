@@ -302,7 +302,8 @@ export async function handleUploadContent(request, env, publishContext = null) {
             app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
             grant_id: authResult.user.oauth?.grantId || null,
             size_bytes: size_bytes,
-            payment_id: transactionId
+            payment_id: transactionId,
+            alias: publishContext?.alias
           })
         })
       );
@@ -417,7 +418,8 @@ export async function handleUploadContent(request, env, publishContext = null) {
           app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
           grant_id: authResult.user.oauth?.grantId || null,
           size_bytes: size_bytes,
-          payment_id: transactionId
+          payment_id: transactionId,
+          alias: publishContext?.alias
         })
       })
     );

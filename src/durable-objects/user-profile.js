@@ -537,7 +537,9 @@ export class UserProfile {
       grant_id: data.grant_id || null,
       uploaded_at: new Date().toISOString(),
       size_bytes: data.size_bytes,
-      payment_id: data.payment_id || null
+      payment_id: data.payment_id || null,
+      // A sync or living document publishing for an alias; its content.published event names it.
+      ...(typeof data.alias === 'string' && data.alias ? { alias: data.alias.slice(0, 100) } : {})
     };
 
     profile.uploads.push(upload);

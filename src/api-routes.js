@@ -43,6 +43,7 @@ import { handleAttachProvenance, handleDeleteProvenance, handleGetProvenance } f
 import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
 import { handleDeleteImport, handleFinishImport, handleGetImports, handlePutImport, handleRunImport } from './api/imports.js';
 import { handlePublishBack } from './api/publish-back.js';
+import { handleCreateLiving, handleDeleteLiving, handleGetLiving, handleRunLiving } from './api/living.js';
 import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } from './api/import-syncs.js';
 
 /**
@@ -159,6 +160,11 @@ const API_ROUTES = [
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/run$/, access: 'content:write', handler: (request, env, m) => handleRunImport(request, env, m[1]), billable: true },
   // Publish back: a commit status or deployment, a OneDrive/SharePoint upload, a Drive revision (src/api/publish-back.js)
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/publish-back$/, access: 'content:write', handler: (request, env, m) => handlePublishBack(request, env, m[1]), billable: true },
+  // Living documents: a template a model rewrites from fresh data under an alias (src/api/living.js)
+  { method: 'GET', path: '/api/living', access: SESSION, handler: handleGetLiving },
+  { method: 'POST', path: '/api/living', access: ACCOUNT_SESSION, handler: handleCreateLiving, billable: true },
+  { method: 'DELETE', path: /^\/api\/living\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleDeleteLiving(request, env, m[1]) },
+  { method: 'POST', path: /^\/api\/living\/([^/]+)\/run$/, access: 'content:write', handler: (request, env, m) => handleRunLiving(request, env, m[1]), billable: true },
   // Import syncs: a devicebasedauth.org event route re-imports into an alias (src/api/import-syncs.js)
   { method: 'GET', path: '/api/imports/syncs', access: SESSION, handler: handleGetSyncs },
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/syncs$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleCreateSync(request, env, m[1]), billable: true },

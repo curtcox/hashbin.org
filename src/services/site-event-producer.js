@@ -76,7 +76,7 @@ export async function stageSiteEvent(object, { type, jti, data, dbaAccount }) {
 /** After an upload is recorded: content.published, and a content.expiring reminder when consented. */
 export async function stageContentPublished(object, upload) {
   const jti = `upload_${(upload.payment_id || crypto.randomUUID()).replace(/[^A-Za-z0-9]/g, '')}`;
-  const staged = await stageSiteEvent(object, { type: 'content.published', jti, data: { cid: upload.content_hash, size_bytes: upload.size_bytes } });
+  const staged = await stageSiteEvent(object, { type: 'content.published', jti, data: { cid: upload.content_hash, size_bytes: upload.size_bytes, ...(upload.alias ? { alias: upload.alias } : {}) } });
   await rememberExpiry(object, upload.content_hash);
   return staged;
 }
