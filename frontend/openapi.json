@@ -34,10 +34,15 @@
     },
     "/mcp": {
       "post": {
-        "summary": "Mcp",
+        "summary": "r",
         "x-access": [
           "balance:read",
-          "account:read"
+          "account:read",
+          "content:write",
+          "uploads:read",
+          "aliases:read",
+          "aliases:write",
+          "content:delete"
         ],
         "security": [
           {

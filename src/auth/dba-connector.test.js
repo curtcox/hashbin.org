@@ -58,11 +58,16 @@ describe('connector tokens on /mcp', () => {
     expect(profile.dba_credentials || []).toEqual([]);
   });
 
-  it('needs balance:read for /mcp', async () => {
+  it('needs a tool scope for /mcp, and balance:read for the balance tool', async () => {
     await t.link('alice');
-    const response = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:content:write'] }])));
-    expect(response.status).toBe(403);
-    expect((await response.json()).error).toBe('insufficient_scope');
+    const refused = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:suppliers:read'] }])));
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toBe('insufficient_scope');
+    const writer = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:content:write'] }])));
+    expect(writer.status).toBe(200);
+    const { result } = await writer.json();
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text).error).toBe('insufficient_scope');
   });
 
   it('refuses a DBA account that is not linked here', async () => {

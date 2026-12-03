@@ -39,6 +39,23 @@ spec/credential.md §6d) for audience `hashbin.org` with only HashBin's grant.
 - It is never a session, never decided online, and has no device key; revoking the connection
   at DBA (status list or webhook) ends it like any credential.
 
+`/mcp` takes any credential holding one of its tools' scopes. Each tool runs the ordinary API route
+as that caller, so it needs the route's own scope and keeps its caveats, spend cap and price
+(paid tools answer `X-Cost-Microdollars` like the route). The catalog is
+[`/mcp/tools.json`](../frontend/mcp/tools.json):
+
+| Tool | Scope | Route | Hints |
+|------|-------|-------|-------|
+| `balance` | `balance:read` (or `account:read`) | `GET /api/balance` | read-only |
+| `publish` | `content:write` | `POST /api/content` (text up to 256 KiB: plain, Markdown, HTML, CSV, JSON) | paid, not idempotent |
+| `list_uploads` | `uploads:read` | `GET /api/user/uploads` | read-only |
+| `get_content` | any tool scope | `GET /api/content/:cid` | read-only |
+| `list_aliases` | `aliases:read` | `GET /api/user/aliases` | read-only |
+| `set_alias` | `aliases:write` | `PUT /api/user/aliases/personal/:name` | destructive (replaces the target) |
+| `delete_content` | `content:delete` | `DELETE /api/content/:cid` | destructive |
+
+Buying or renewing an alias stays outside MCP.
+
 ## What a credential may do
 
 - **Scopes.** Each `hashbin:<scope>` action its grants allow right now (time windows, places,

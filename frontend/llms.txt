@@ -4,8 +4,10 @@ Pay to publish content addressed by a 256t hash; download published content for 
 
 - API reference: https://hashbin.org/docs/api
 - OpenAPI: https://hashbin.org/openapi.json (exact routes plus x-route-patterns for regex routes)
-- MCP: https://hashbin.org/mcp (stateless JSON-RPC; balance tool; bring a balance:read API key, DBA credential,
-  or a devicebasedauth.org connector token: metadata at https://hashbin.org/.well-known/oauth-protected-resource/mcp)
+- MCP: https://hashbin.org/mcp (stateless JSON-RPC; tools balance, publish, list_uploads, get_content, list_aliases,
+  set_alias, delete_content, each needing its API route's scope; catalog at https://hashbin.org/mcp/tools.json; bring
+  an API key, DBA credential or devicebasedauth.org connector token: metadata at
+  https://hashbin.org/.well-known/oauth-protected-resource/mcp)
 - Discovery: https://hashbin.org/.well-known/dba-site.json
 - Account linking: https://hashbin.org/account#dba
 - Deposit: https://hashbin.org/deposit.html

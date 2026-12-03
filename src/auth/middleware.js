@@ -435,6 +435,14 @@ export function authenticate(request, env) {
   return authCache.get(request);
 }
 
+/**
+ * Give an in-process request (an MCP tool's call to an API route) the caller already verified on
+ * the outer request. Its proof was bound to the outer URL, so it is not checked again.
+ */
+export function shareAuthentication(request, authResult) {
+  authCache.set(request, Promise.resolve(authResult));
+}
+
 async function authenticateUncached(request, env) {
   const auth = extractAuth(request);
   const isLocalMode = env.ENVIRONMENT === 'local';

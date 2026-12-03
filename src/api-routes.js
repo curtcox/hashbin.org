@@ -6,7 +6,7 @@
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
-import { handleMcp } from './api/mcp.js';
+import { MCP_ACCESS, handleMcp } from './api/mcp.js';
 import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
@@ -28,7 +28,7 @@ import { handleCreateDeveloperApp, handleListDeveloperApps, handleUpdateDevelope
 import { handleGetOAuthAuthorizePage } from './api/oauth-consent-page.js';
 import { handleDeveloperAppSafety } from './api/app-safety.js';
 import { handleDeveloperRun, handleAdminRun, handleRefreshRunCost } from './api/run-origin.js';
-import { authenticate, requireAuth } from './auth/middleware.js';
+import { authenticate, requireAuth, shareAuthentication } from './auth/middleware.js';
 import { handlePublish, handlePublishApp } from './api/publish.js';
 import { ACCOUNT_SESSION, ADMIN_SESSION, PUBLIC, SESSION, checkAccess, isSessionAuth } from './auth/scopes.js';
 import { authorizeDbaOnline } from './auth/dba-auth.js';
@@ -56,7 +56,8 @@ import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } f
  */
 const API_ROUTES = [
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
-  { method: 'POST', path: '/mcp', access: ['balance:read', 'account:read'], handler: handleMcp },
+  // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
+  { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init)) },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
   { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
@@ -240,6 +241,27 @@ function matchRoute(route, method, pathname) {
   if (!methods.includes(method)) return null;
   if (typeof route.path === 'string') return route.path === pathname ? [pathname] : null;
   return pathname.match(route.path);
+}
+
+/**
+ * Run one API route in-process for an MCP tool, as the caller already verified on `outer`: the
+ * route's own access (and any online DBA check) applies, so a tool can do no more than the API.
+ */
+async function invokeRoute(outer, env, method, path, { body, headers } = {}) {
+  const url = new URL(path, outer.url);
+  const route = API_ROUTES.find(candidate => candidate.path !== MCP_PATH && matchRoute(candidate, method, url.pathname));
+  if (!route) return Response.json({ error: 'Not Found' }, { status: 404 });
+  const match = matchRoute(route, method, url.pathname);
+  const request = new Request(url, { method, headers, body });
+  shareAuthentication(request, outer.auth);
+  const online = await authorizeDbaOnline(outer, env, outer.auth, route.access);
+  if (online) return online;
+  const denied = checkAccess(outer.auth, route.access, () => requireAuth(outer.auth));
+  if (denied) return denied;
+  request.auth = outer.auth;
+  request.waitUntil = outer.waitUntil;
+  if (route.access !== PUBLIC || isSessionAuth(outer.auth)) request.user = outer.auth.user;
+  return withConventions(await route.handler(request, env, match), route.billable);
 }
 
 /**

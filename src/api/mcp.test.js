@@ -11,3 +11,11 @@ it('lists tools with all four hints and matches frontend/mcp/tools.json (npm run
   expect(JSON.parse(await readFile(new URL('../../frontend/mcp/tools.json', import.meta.url), 'utf8'))).toEqual(catalog);
   expect(catalog.tools.map(t => t.name)).toEqual(tools.map(t => t.name));
 });
+
+it('marks only reads as read-only and the replacing or deleting tools as destructive', () => {
+  const hints = Object.fromEntries(toolCatalog().tools.map(t => [t.name, t.annotations]));
+  expect(Object.keys(hints)).toEqual(['balance', 'publish', 'list_uploads', 'get_content', 'list_aliases', 'set_alias', 'delete_content']);
+  for (const name of ['balance', 'list_uploads', 'get_content', 'list_aliases']) expect(hints[name]).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  expect(hints.publish).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
+  for (const name of ['set_alias', 'delete_content']) expect(hints[name]).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+});
