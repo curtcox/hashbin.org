@@ -7,7 +7,7 @@ tokens on `/mcp`); see `todo/dba_integration.md`.
 
 - **Source:** `packages/verify/src/*.js` (without the `*.test.js` files) in
   [devicebasedauth.org](https://github.com/curtcox/device-based-auth)
-- **Commit:** `0c838065c9adae4947eb49fbfd81fc0d61f231c2` (package version 0.1.0; `microsoft.excel` statements may name a `worksheet`)
+- **Commit:** `5a63cad0bf43c87eeddea8ae7f686d2a8a94ea29` (package version 0.1.0; adds `leaked-keys+jwt` notices, spec/leaked-keys.md)
 - **License:** MIT
 
 **Do not edit these files here.** There is one credential evaluator, shared by DBA, its SDK

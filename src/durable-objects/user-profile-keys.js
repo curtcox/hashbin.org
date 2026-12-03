@@ -4,6 +4,7 @@
  */
 import { downloadBudget, validDownloadCaps } from '../utils/download-budget.js';
 import { caveatsNarrower } from '../auth/scopes.js';
+import { stageSiteEvent } from '../services/site-event-producer.js';
 
 // Maximum API keys per user
 const MAX_API_KEYS = 25;
@@ -431,5 +432,25 @@ export const keyMethods = {
     key.usage_count = (key.usage_count || 0) + 1;
     await this.state.storage.put('profile', profile);
     return Response.json({ success: true });
+  },
+  /**
+   * A key GitHub's secret scanning found in public (DBA GH8, src/api/leaked-keys.js): revoked when
+   * live and its digest matches, with the place it was found; the owner hears through a
+   * consented `credential.revoked` site event. → { label, revoked }
+   */
+  async leakedKey({ kind, key_id: keyId, key_hash: keyHash, url }) {
+    const profile = await this.state.storage.get('profile');
+    const key = (kind === 'admin' ? profile?.admin_keys : profile?.api_keys)?.find(entry => entry.key_id === keyId);
+    if (!key || key.key_hash !== keyHash) return Response.json({ label: 'false_positive', revoked: false });
+    if (key.revoked_at) return Response.json({ label: 'true_positive', revoked: false });
+    key.revoked_at = new Date().toISOString();
+    key.revoked_reason = 'leaked';
+    if (typeof url === 'string' && url.startsWith('https://github.com/')) key.leaked_url = url.slice(0, 300);
+    profile.updated_at = key.revoked_at;
+    await this.state.storage.put('profile', profile);
+    try {
+      await stageSiteEvent(this, { type: 'credential.revoked', jti: `leak-${keyId}`, data: { key_id: keyId, kind: kind === 'admin' ? 'admin_key' : 'api_key', reason: 'leaked', ...(key.leaked_url ? { url: key.leaked_url } : {}) } });
+    } catch (error) { console.error('Site event staging skipped', error.message); }
+    return Response.json({ label: 'true_positive', revoked: true });
   },
 };

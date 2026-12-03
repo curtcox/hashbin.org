@@ -45,6 +45,7 @@ import { handleDeleteImport, handleFinishImport, handleGetImports, handlePutImpo
 import { handlePublishBack } from './api/publish-back.js';
 import { handleCreateLiving, handleDeleteLiving, handleGetLiving, handleRunLiving } from './api/living.js';
 import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } from './api/import-syncs.js';
+import { handleLeakedKeys } from './api/leaked-keys.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -171,6 +172,8 @@ const API_ROUTES = [
   { method: 'POST', path: /^\/api\/imports\/(github|microsoft|google)\/syncs$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleCreateSync(request, env, m[1]), billable: true },
   { method: 'DELETE', path: /^\/api\/imports\/syncs\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleDeleteSync(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/imports\/sync\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleSyncEvent(request, env, m[1]) },
+  // DBA GH8: leaked keys found by GitHub secret scanning, forwarded by devicebasedauth.org.
+  { method: 'POST', path: '/api/dba/leaked-keys', access: PUBLIC, handler: handleLeakedKeys },
 
   // devicebasedauth.org provenance statements (DBA B17 VX12; src/api/content-provenance.js)
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/provenance$/, access: 'content:write', handler: (request, env, m) => handleAttachProvenance(request, env, m[1]), billable: true },

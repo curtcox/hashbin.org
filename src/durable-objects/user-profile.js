@@ -300,6 +300,10 @@ export class UserProfile {
         return await this.recordAdminKeyUse(adminKeyMatch[1]);
       }
 
+      if (url.pathname === '/leaked-key' && method === 'POST') {
+        return await this.leakedKey(await request.json());
+      }
+
       if (url.pathname === '/oauth/codes/redeem' && method === 'POST') {
         return await this.redeemOAuthCode(await request.json());
       }
