@@ -24,12 +24,13 @@ The HashBin account must be linked to devicebasedauth.org (Settings, or
      (release assets need the tag's `ref:refs/tags/<tag>` when refs are narrowed); add
      `"gists": true` to import Gists too (with no `resources` for Gists only);
    - `microsoft`: `drive:<drive id>` or `drive:<drive id>/path:<glob>`;
-   - `google`: `file:<file id>` for each file.
+   - `google`: `file:<file id>` for each file; add `"photos": true` to import photos and videos
+     picked in Google Photos (with no `resources` for Photos only).
    The answer is `202` with an `approval_url`.
 2. Approve it on devicebasedauth.org: a credential for HashBin that may only read those resources
    (`github:contents:read`, plus `github:gists:read` for Gists, `ms:files:read` or
-   `google:drive:read`). Gists are read with the GitHub account you connected on
-   devicebasedauth.org, so connect GitHub there first. Only the linked
+   `google:drive:read`, plus `google:photos:read` for Photos). Gists and Photos are read with
+   the GitHub or Google account you connected on devicebasedauth.org, so connect it there first. Only the linked
    devicebasedauth.org account can approve it.
 3. `POST /api/imports/<vendor>/finish`. HashBin checks what was approved; the source becomes
    `active`.
@@ -48,7 +49,7 @@ devicebasedauth.org (checked before every import), needs setting up again.
 |--------|----------|
 | `github` | A file: `repository_id`, `path`, and `sha` or `ref` (devicebasedauth.org reads the commit `ref` points to now). A release asset: `repository_id`, `tag` and `asset` (the asset's file name). A Gist: `gist_id`, optionally `revision` (default: the current one) and `file` (needed when the Gist has several files; files over 1 MiB cannot be imported yet) |
 | `microsoft` | `drive_id`, `item_id` |
-| `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx` |
+| `google` | `file_id`, and for Docs, Sheets and Slides a `format`: Docs `pdf`, `html`, `markdown`, `text` or `docx`; Sheets `csv`, `pdf` or `xlsx`; Slides `pdf` or `pptx`. A photo or video: `picker_session_id` and `media_item_id`, from a Google Photos Picker session (create one through devicebasedauth.org's Google proxy, `POST /api/v1/google/proxy/photospicker/v1/sessions`, and open its `pickerUri`); it is imported in its original form |
 
 The answer is the upload's (`cid`, `url`, `expires_at`, `cost_cents` including the import's cent)
 plus `provenance` (the kept statement) and `dba_cost_microdollars`. Files are limited to 10 MB. A
@@ -66,8 +67,8 @@ repoints the alias.
 2. `POST /api/imports/<vendor>/syncs` (signed in) with `source`, `alias` and optionally
    `retention_months`; 1 cent. The source is the one `run` takes, except that a GitHub sync
    follows a `ref` (a branch or tag) and takes no `sha`, or follows releases with
-   `{ repository_id, asset }` (each published release's asset of that name). Gists send no
-   events, so they cannot be synced. The answer has the sync's `id` and its
+   `{ repository_id, asset }` (each published release's asset of that name). Gists and
+   Photos send no events, so they cannot be synced. The answer has the sync's `id` and its
    `route_destination`.
 3. On devicebasedauth.org, create an event route with that destination:
    `POST /api/v1/github/routes` with `{ "events": ["push"], "filters": { "repository_ids":

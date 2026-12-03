@@ -47,6 +47,7 @@ function fakeDba(t) {
     const statement = await signProvenance({ iss: ISSUER, aud: body.site, sub: DBA_ACCOUNT, jti: `prv_${String(++n).padStart(16, '0')}`, iat: now(),
       content: { sha256: hex(await crypto.subtle.digest('SHA-256', file)), size: file.length, media_type: 'text/html' },
       source: body.source.gist_id ? { kind: 'github.gist', asserted_by: 'proxy', gist_id: body.source.gist_id, revision: SHA, path: body.source.file }
+        : body.source.media_item_id ? { kind: 'google.photos', asserted_by: 'proxy', media_item_id: body.source.media_item_id }
         : { kind: 'github.commit', asserted_by: 'proxy', repository: 'acme/site', repository_id: '101', sha: SHA, path: body.source.path, ref: 'main' } }, t.signer);
     return new Response(file, { headers: { 'content-type': 'text/html', 'dba-provenance': statement, 'dba-cost-microdollars': '50' } });
   });
@@ -124,6 +125,9 @@ describe('import sources (DBA B17 VX12)', () => {
     }
     expect(() => validateImportSettings('google', { resources: [], gists: true })).toThrow();
     expect(validateImportSettings('github', { gists: true })).toEqual({ resources: [], gists: true, lifetime_days: 30 });
+    expect(validateImportSettings('google', { photos: true })).toEqual({ resources: [], photos: true, lifetime_days: 30 });
+    expect(() => validateImportSettings('github', { resources: ['repo:1'], photos: true })).toThrow();
+    expect(() => validateImportSettings('google', { photos: 'yes' })).toThrow();
     expect((await t.call(t.session('/api/imports/dropbox', { method: 'PUT', body: '{}' }))).status).toBe(404);
     expect((await t.call(t.session('/api/imports/github', { method: 'DELETE' }))).status).toBe(200);
     expect(dba.revoked).toBe(1);
@@ -144,6 +148,26 @@ describe('Gist and release imports', () => {
     dba.grants = [{ actions: ['github:gists:read'], resources: ['*'] }];
     await put('github', { resources: ['repo:101'] });
     expect((await finish('github')).status).toBe(403);
+  });
+});
+
+describe('Google Photos imports', () => {
+  it('asks DBA to read picked photos only when chosen, and cannot sync them', async () => {
+    await put('google', { photos: true });
+    expect(dba.enrollments[0].payload.grants).toEqual([{ actions: ['google:photos:read'], resources: ['*'] }]);
+    expect((await finish('google')).status).toBe(200);
+    const photo = { picker_session_id: 'ses1', media_item_id: 'p2' };
+    const imported = await run('google', { source: photo });
+    expect(imported.status, await imported.clone().text()).toBe(201);
+    expect((await imported.json()).provenance).toMatchObject({ kind: 'google.photos', source_verified: true, source: { media_item_id: 'p2' } });
+    expect(dba.calls.at(-1).body.source).toEqual(photo);
+    const sync = await t.call(t.session('/api/imports/google/syncs', { method: 'POST', body: JSON.stringify({ source: photo, alias: 'pics' }) }));
+    expect(sync.status).toBe(400);
+    expect((await sync.json()).message).toMatch(/file_id/);
+
+    dba.grants = [{ actions: ['google:photos:read'], resources: ['*'] }];
+    await put('google', { resources: ['file:1AbCdEfGhIjK'] });
+    expect((await finish('google')).status).toBe(403);
   });
 });
 

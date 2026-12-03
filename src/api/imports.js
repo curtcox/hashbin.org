@@ -51,35 +51,47 @@ export function vendorOf(name) {
   return vendor;
 }
 
-/** Reading Gists (GitHub only): no resources, and DBA uses the account's GitHub user token. */
-const GIST_ACTION = 'github:gists:read';
+/**
+ * Sources outside the vendor's resources, chosen with a flag: Gists (GitHub, read with the
+ * account's GitHub user token) and photos picked in a Photos Picker session (Google). Their grant
+ * names no resources.
+ */
+const EXTRAS = Object.freeze({ github: { flag: 'gists', action: 'github:gists:read' }, google: { flag: 'photos', action: 'google:photos:read' } });
+const FLAGS = ['gists', 'photos'];
 
-/** { resources, gists?, lifetime_days? } → settings, or a 400. */
+/** { resources, gists?, photos?, lifetime_days? } → settings, or a 400. */
 export function validateImportSettings(vendor, body) {
   const v = vendorOf(vendor);
+  const extra = EXTRAS[vendor];
   const resources = body?.resources ?? [];
-  const gists = body?.gists ?? false;
-  if (typeof gists !== 'boolean' || (gists && vendor !== 'github')) throw new StepError(400, 'invalid_gists', 'gists is true or false, and only for github');
-  const none = gists && Array.isArray(resources) && resources.length === 0;
+  for (const flag of FLAGS) {
+    const on = body?.[flag] ?? false;
+    if (typeof on !== 'boolean' || (on && extra?.flag !== flag)) throw new StepError(400, `invalid_${flag}`, `${flag} is true or false, and only for ${flag === 'gists' ? 'github' : 'google'}`);
+  }
+  const chosen = extra && body?.[extra.flag] === true;
+  const none = chosen && Array.isArray(resources) && resources.length === 0;
   if (!none && (!Array.isArray(resources) || !resources.length || resources.length > 20 || !resources.every(r => typeof r === 'string' && v.resource.test(r)) || new Set(resources).size !== resources.length || !resources.some(r => r.startsWith(v.required)))) {
-    throw new StepError(400, 'invalid_resources', `resources must be 1–20 distinct ${vendor} resources, at least one ${v.example}${vendor === 'github' ? ' (or none with gists: true)' : ''}`);
+    throw new StepError(400, 'invalid_resources', `resources must be 1–20 distinct ${vendor} resources, at least one ${v.example}${extra ? ` (or none with ${extra.flag}: true)` : ''}`);
   }
   const days = body.lifetime_days ?? 30;
   if (!Number.isInteger(days) || days < 1 || days > 30) throw new StepError(400, 'invalid_lifetime', 'lifetime_days must be 1–30');
-  return { resources: [...resources].sort(), ...(gists ? { gists: true } : {}), lifetime_days: days };
+  return { resources: [...resources].sort(), ...(chosen ? { [extra.flag]: true } : {}), lifetime_days: days };
 }
+
+const extraOf = (vendor, settings) => (EXTRAS[vendor] && settings[EXTRAS[vendor].flag] === true ? EXTRAS[vendor] : null);
 
 const grantsFor = (vendor, settings) => [
   ...(settings.resources.length ? [{ actions: [IMPORT_VENDORS[vendor].action], resources: settings.resources }] : []),
-  ...(settings.gists ? [{ actions: [GIST_ACTION], resources: ['*'] }] : [])
+  ...(extraOf(vendor, settings) ? [{ actions: [extraOf(vendor, settings).action], resources: ['*'] }] : [])
 ];
 
 function expected(vendor, record) {
   const v = IMPORT_VENDORS[vendor];
   const asked = new Set(record.settings.resources);
+  const extra = extraOf(vendor, record.settings);
   return { audience: v.audience, jkt: record.jkt, dbaAccount: record.dba_account, lifetimeSeconds: record.settings.lifetime_days * 86400, what: 'this import source',
     grantOk: g => Array.isArray(g.actions) && g.actions.length > 0 && Array.isArray(g.resources) && g.resources.length > 0 &&
-      ((g.actions.every(a => a === v.action) && g.resources.every(r => asked.has(r))) || (record.settings.gists === true && g.actions.every(a => a === GIST_ACTION) && g.resources.every(r => r === '*'))) };
+      ((g.actions.every(a => a === v.action) && g.resources.every(r => asked.has(r))) || (extra !== null && g.actions.every(a => a === extra.action) && g.resources.every(r => r === '*'))) };
 }
 
 export async function charge(env, auth, cents, requestId) {
