@@ -25,3 +25,17 @@ use Bearer auth. AI clients authorize through devicebasedauth.org and get an hou
 connector token (svc "connector"), accepted only on /mcp for a linked account. Do not embed an account API key in a public page.
 
 Cross-site conventions: https://github.com/curtcox/device-based-auth/blob/main/spec/conventions.md
+
+## GitHub
+
+- Actions, no stored secret: a devicebasedauth.org trust policy for the repository lets a job exchange its OIDC token
+  for a short-lived credential (curtcox/dba-actions/setup-dba, then `dba curl` to /api/content). The
+  curtcox/dba-actions/hashbin-publish action publishes a file and attaches a DBA-signed provenance statement
+  naming the repository, commit, ref, workflow and run (POST /api/content/{id}/provenance; GET is public and the
+  content page shows it).
+- Imports: devicebasedauth.org can import a file at a commit, a release asset or a Gist revision with a
+  proxy-asserted provenance statement.
+- Leaked keys: GitHub secret scanning reports hbk_ and hba_ keys to devicebasedauth.org, which forwards them to
+  POST /api/dba/leaked-keys; a matching key is revoked and its owner told (a leaked admin key also raises a
+  critical alert). Free.
+- Guide: https://devicebasedauth.org/docs/github.html
