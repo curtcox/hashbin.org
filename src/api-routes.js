@@ -15,6 +15,7 @@ import { handleCreateDeposit, handleCalculateRetention, handleCreateDonation } f
 import { handleLocalDevDeposit } from './api/local-payments.js';
 import { handleGetContent, handleCheckContentExists, handleExtendContent } from './api/content.js';
 import { handleUploadContent } from './api/content-upload.js';
+import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
@@ -136,6 +137,8 @@ const API_ROUTES = [
 
   // Content
   { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'content:write', handler: handleUploadOperation, billable: true },
+  { method: 'GET', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'uploads:read', handler: handleUploadOperation },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/upload$/, access: 'content:write', handler: (request, env, m) => handleUploadContent(request, env, null, m[1]), billable: true },
   { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },

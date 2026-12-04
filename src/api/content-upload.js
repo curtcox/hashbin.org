@@ -41,7 +41,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     if (expectedCid !== null && (!validate256tCID(expectedCid) || requestContentType.includes('multipart/form-data'))) {
       return Response.json({ error: 'invalid_bound_upload', message: 'Use a valid CID and the exact raw file bytes' }, { status: 400 });
     }
-    const isOAuthPublish = authResult.user.authMethod === 'oauth';
+    const isOAuthPublish = authResult.user.authMethod === 'oauth' && !publishContext?.boundOperation;
     const caveats = authResult.user.caveats || {};
     const spender = spenderOf(authResult);
 
@@ -152,6 +152,10 @@ export async function handleUploadContent(request, env, publishContext = null, e
     const cost_cents = isInline ? 0 : calculateRetentionCost(size_bytes, retention_months);
     if (maxCost !== null && cost_cents > maxCost) {
       return Response.json({ error: 'max_cost_exceeded', cost_cents, max_cost_cents: maxCost }, { status: 409 });
+    }
+    if (publishContext?.beforeMutation) {
+      const stopped = await publishContext.beforeMutation();
+      if (stopped) return stopped;
     }
     if (isInline) {
       const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
@@ -463,7 +467,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
     // the answer: they call a model, and the upload does not wait for them.
     const later = publishContext?.waitUntil || request.waitUntil;
-    if (later) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
+    if (later && !publishContext?.boundOperation) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
 
     return new Response(
       JSON.stringify({

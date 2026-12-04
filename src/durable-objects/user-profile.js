@@ -16,6 +16,7 @@ import { dbaMethods } from './user-profile-dba.js';
 import { stepsMethods } from './user-profile-steps.js';
 import { provenanceMethods } from './user-profile-provenance.js';
 import { importsMethods } from './user-profile-imports.js';
+import { handleUploadOperations } from './upload-operations.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -94,6 +95,7 @@ export class UserProfile {
     const method = request.method;
 
     try {
+      if (url.pathname.startsWith('/upload-operations/') && method === 'POST') return await handleUploadOperations(this, request);
       if ((url.pathname === '/aliases' || url.pathname.startsWith('/aliases/')) &&
         !['/aliases/index', '/aliases/count-change', '/aliases/purchase-limit', '/aliases/close', '/aliases/can-act', '/aliases/move'].includes(url.pathname)) return await handlePersonalAliases(this, request);
       if (url.pathname === '/aliases/move' && method === 'POST') {

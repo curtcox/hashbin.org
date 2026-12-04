@@ -2323,6 +2323,18 @@
       "handler": "handler"
     },
     {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/operations\\/([^/]+)$",
+      "methods": "POST",
+      "access": "content:write",
+      "handler": "handleUploadOperation"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/operations\\/([^/]+)$",
+      "methods": "GET",
+      "access": "uploads:read",
+      "handler": "handleUploadOperation"
+    },
+    {
       "pattern": "^\\/api\\/content\\/([^/]+)\\/upload$",
       "methods": "POST",
       "access": "content:write",

@@ -169,3 +169,5 @@ account's own sign-in only.
   `DBA_REPLAY` (DbaReplayCache).
 
 CID-limited raw publishing and gate resource binding: [CID-bound uploads](cid-bound-upload.md).
+
+Exact paid operation identity and durable dispatch claims: [Upload operations](upload-operations.md).

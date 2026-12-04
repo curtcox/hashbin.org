@@ -313,6 +313,8 @@ sections after this one describe the main routes in detail.
 | POST | `/api/balance/dev-deposit` | account session |
 | POST | `/api/payments/calculate` | public |
 | POST | `/api/content` | `content:write` |
+| POST | `/api/content/{id}/operations/{id}` | `content:write` |
+| GET | `/api/content/{id}/operations/{id}` | `uploads:read` |
 | POST | `/api/content/{id}/upload` | `content:write` |
 | POST | `/api/content/rate-limit/purchase` | `ratelimit:purchase` |
 | GET | `/api/content/{id}/exists` | public |
