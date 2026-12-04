@@ -244,6 +244,10 @@ sections after this one describe the main routes in detail.
 
 | Method | Path | Access |
 |--------|------|--------|
+| GET | `/api/account/circle` | account session |
+| POST | `/api/account/circle/prepare` | `account-session` |
+| POST | `/api/account/circle/activate` | `circle:manage` |
+| POST | `/api/account/circle/check` | account session |
 | GET | `/.well-known/jwks.json` | public |
 | POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |

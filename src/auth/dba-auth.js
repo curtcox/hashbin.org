@@ -21,6 +21,8 @@
 import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, PUBLIC, SESSION } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+import { authorizeAccountCircle } from './circle-binding.js';
+import { circleResource } from '../utils/circle-binding.js';
 import { uploadResource } from './upload-resource.js';
 import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
 
@@ -157,7 +159,7 @@ export async function validateDbaCredential(request, env) {
   const online = [];
   for (const action of DBA_ACTIONS) {
     const scope = action.slice(DBA_NAMESPACE.length + 1);
-    const resource = ['content:write', 'uploads:read'].includes(scope) ? uploadOperationResource(operationFromRequest(request)) : undefined;
+    const resource = scope === 'circle:manage' && (profile.circle_draft || profile.circle_binding) ? circleResource(profile.circle_draft || profile.circle_binding) : ['content:write', 'uploads:read'].includes(scope) ? uploadOperationResource(operationFromRequest(request)) : undefined;
     const decision = verifier.decide(payload, { action, resource: resource ?? (scope === 'content:write' ? uploadResource(request) : undefined) }, { request, proof, confirmation });
     if (decision.allow) offline.push(scope);
     else if (decision.online_required) online.push(scope);
@@ -243,9 +245,12 @@ function onlineScopeFor(user, access) {
  */
 export async function authorizeDbaOnline(request, env, authResult, access) {
   const user = authResult?.authenticated ? authResult.user : null;
+  const circle = await authorizeAccountCircle(request, env, authResult, access);
+  if (circle.handled) return circle.response;
   if (user?.authMethod !== 'dba') return null;
   const scope = onlineScopeFor(user, access);
   if (!scope) return null;
+  if (scope === 'circle:manage' && new URL(request.url).pathname === '/api/account/circle/activate') { user.scopes = [...user.scopes, scope]; return null; }
   const verifier = dbaVerifier(env);
   if (!env?.DBA_API_KEY || !verifier) {
     return json({ error: 'online_required', code: 'online_required', message: `This devicebasedauth.org grant for ${DBA_NAMESPACE}:${scope} needs an online check, which hashbin.org has not enabled` }, 403);

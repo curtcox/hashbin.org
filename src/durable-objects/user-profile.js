@@ -7,7 +7,7 @@ import { handleDownloadBudget, flushDownloadOutbox } from './download-budget.js'
 import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents, stageAliasExpiring } from '../services/site-event-producer.js';
 import { pruneDownloadLeases } from './download-leases.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { handleBackupRequest, registerForBackup, RESTORE_PATH } from '../utils/backup.js';
 import { handlePersonalAliases, maintainPersonalAliases, countAliasChange } from './personal-aliases.js';
 import { keyMethods } from './user-profile-keys.js';
 import { oauthMethods } from './user-profile-oauth.js';
@@ -16,6 +16,8 @@ import { dbaMethods } from './user-profile-dba.js';
 import { stepsMethods } from './user-profile-steps.js';
 import { provenanceMethods } from './user-profile-provenance.js';
 import { importsMethods } from './user-profile-imports.js';
+import { handleCircleBinding } from './circle-binding.js';
+import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
 
 export class UserProfile {
@@ -26,13 +28,17 @@ export class UserProfile {
   }
 
   async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) {
-      if (request.method === 'POST' && backupResponse.ok) await this.state.storage.setAlarm?.(Date.now() + 1000);
-      return backupResponse;
-    }
-
-    const operation = this.profileQueue.then(() => this.handleRequest(request));
+    const operation = this.profileQueue.then(async () => {
+      // Restore and account moves must meet the same serialized boundary as binding.
+      if (new URL(request.url).pathname === RESTORE_PATH && request.method === 'POST' &&
+        circleRequired((await this.state.storage.get('profile'))?.circle_binding)) return circleRefusal('circle_restore_locked', 409);
+      const backupResponse = await handleBackupRequest(this.state, request);
+      if (backupResponse) {
+        if (request.method === 'POST' && backupResponse.ok) await this.state.storage.setAlarm?.(Date.now() + 1000);
+        return backupResponse;
+      }
+      return this.handleRequest(request);
+    });
     this.profileQueue = operation.catch(() => {});
     const response = await operation;
     await this.ensureBackupRegistration();
@@ -95,6 +101,7 @@ export class UserProfile {
     const method = request.method;
 
     try {
+      if (url.pathname === '/circle' || url.pathname.startsWith('/circle/')) return await handleCircleBinding(this, request);
       if (url.pathname.startsWith('/upload-operations/') && method === 'POST') return await handleUploadOperations(this, request);
       if ((url.pathname === '/aliases' || url.pathname.startsWith('/aliases/')) &&
         !['/aliases/index', '/aliases/count-change', '/aliases/purchase-limit', '/aliases/close', '/aliases/can-act', '/aliases/move'].includes(url.pathname)) return await handlePersonalAliases(this, request);
@@ -114,6 +121,7 @@ export class UserProfile {
       if (url.pathname === '/aliases/close' && method === 'POST') {
         const profile = await this.state.storage.get('profile');
         if (!profile) return Response.json({ closed: true });
+        if (circleRequired(profile.circle_binding)) return circleRefusal('circle_move_locked', 409);
         profile.aliases_closing = true;
         await this.state.storage.put('profile', profile);
         return Response.json({ closed: true });

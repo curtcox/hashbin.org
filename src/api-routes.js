@@ -3,6 +3,7 @@
  * /.well-known/oauth-protected-resource request reaches handleApiRoutes from the fetch handler
  * in src/index.js.
  */
+import { handleCircle } from './api/circle-binding.js';
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
@@ -56,6 +57,10 @@ import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } f
  * (src/auth/agent-traffic.js; every admin change is sensitive too).
  */
 const API_ROUTES = [
+  { method: 'GET', path: '/api/account/circle', access: SESSION, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/prepare', access: ACCOUNT_SESSION, sensitive: true, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/activate', access: 'circle:manage', sensitive: true, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/check', access: SESSION, handler: handleCircle },
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
   { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init)) },

@@ -11,6 +11,106 @@
     }
   ],
   "paths": {
+    "/api/account/circle": {
+      "get": {
+        "summary": "Circle",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/prepare": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/activate": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "circle:manage",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/check": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
     "/.well-known/jwks.json": {
       "get": {
         "summary": "Site Event Jwks",

@@ -2,6 +2,8 @@
  * POST /api/content/upload: hashes, prices and stores content, debiting the uploader's
  * balance (or the credential's spend limit). Re-uploading existing bytes extends them.
  */
+import { admitCircle } from '../auth/circle-binding.js';
+import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
@@ -153,6 +155,8 @@ export async function handleUploadContent(request, env, publishContext = null, e
     if (maxCost !== null && cost_cents > maxCost) {
       return Response.json({ error: 'max_cost_exceeded', cost_cents, max_cost_cents: maxCost }, { status: 409 });
     }
+    const circleDenied = await admitCircle(request, env, authResult, 'content:write', uploadOperationResource(operationFromRequest(request)));
+    if (circleDenied) return circleDenied;
     if (publishContext?.beforeMutation) {
       const stopped = await publishContext.beforeMutation();
       if (stopped) return stopped;

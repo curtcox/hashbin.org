@@ -14,6 +14,7 @@
  * See todo/clerk_remaining.md (CL12-CL13).
  */
 
+import { circleRequired } from '../utils/circle-binding.js';
 import { BACKUP_PATH, RESTORE_PATH } from '../utils/backup.js';
 
 const OUTBOX_PREFIX = 'download-outbox:';
@@ -122,6 +123,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
 
   const newEntries = await readEntries(env, 'USER_PROFILES', to);
   const current = newEntries.profile;
+  if (circleRequired(old.circle_binding) || circleRequired(current?.circle_binding)) throw new Error('Circle protection must finish its announced release before moving either account');
 
   if (!resuming) {
     if (current?.migrated_from !== from && !isFresh(current, await readEntries(env, 'PAYMENT_RECORDS', to))) {
@@ -131,12 +133,12 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
       throw new Error(`${from} has download accounting still being delivered; try again in a few minutes`);
     }
 
-    if (!dryRun && env.ALIAS_RECORDS && !old.alias_move_to) {
+    if (!dryRun && !old.alias_move_to) {
       const frozen = await stub(env, 'USER_PROFILES', from).fetch(new Request('https://move/aliases/close', { method: 'POST' }));
       if (!frozen.ok) throw new Error('Could not freeze alias changes for account move');
       oldEntries = await readEntries(env, 'USER_PROFILES', from);
       const aliasNamesToSettle = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
-      for (const name of aliasNamesToSettle) {
+      for (const name of env.ALIAS_RECORDS ? aliasNamesToSettle : []) {
         const settled = await stub(env, 'ALIAS_RECORDS', `alias:${name}`).fetch(new Request('https://move/settle', {
           method: 'POST', body: JSON.stringify({ name, admin: true })
         }));

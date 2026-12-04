@@ -23,6 +23,8 @@ function envForDeletedContent() {
         idFromName: n => n,
         get: () => ({
           fetch: async request => {
+            if (new URL(request.url).pathname === '/circle') return Response.json({ account_id: 'user_1', binding: null });
+            if (new URL(request.url).pathname === '/circle/admit') return Response.json({ admitted: true });
             if (new URL(request.url).pathname === '/balance/debit') debit();
             return Response.json({ balance_cents: 10000 });
           }
