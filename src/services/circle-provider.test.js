@@ -15,6 +15,7 @@ it('uses a fixed original issuer, no redirect following and bounded operator-onl
 });
 
 it.each([
+  () => Response.json({ dry_run: true, op: 'trust_change', price_microdollars: 100 }, { status: 201 }),
   () => new Response(null, { status: 302, headers: { Location: 'https://other.invalid' } }),
   () => new Response('{', { status: 200 }),
   () => Response.json([]),

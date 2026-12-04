@@ -80,6 +80,17 @@ describe('local-only circle setup', () => {
     expect(sent.body.resource).toBe(circleResource(draft));
   });
 
+  it.each(['released', 'n', 'min_wait_s', 'receiving_approver_count', 'approval_authority_count'])('keeps malformed initial %s receipts pending', async field => {
+    const status = receipt();
+    const policy = { account: DBA_ACCOUNT, checked_at: status.checked_at, gate: { id: gate, state: 'active', n: 2, min_wait_s: 15,
+      receiving_approver_count: 2, approval_authority_count: 2 }, pending_change: null, pending_notice: null };
+    if (field === 'released') { status.binding.state = 'released'; status.binding.released_at = status.checked_at; }
+    else policy.gate[field] = String(policy.gate[field]);
+    provider.bind = { allow: true, account: DBA_ACCOUNT, expires_in: 0, circle_binding: status.binding, circle_policy: policy };
+    expect((await activate()).status).toBe(503);
+    expect((await t.env.USER_PROFILES.get('alice').state.storage.get('profile')).circle_binding.state).toBe('pending');
+  });
+
   it('keeps lost activation pending across restart and recovers through status without binding again', async () => {
     provider.bind = new Error('invented lost reply');
     expect((await activate()).status).toBe(503);

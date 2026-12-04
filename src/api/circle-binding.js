@@ -53,7 +53,8 @@ export async function handleCircle(request, env) {
     const policy = result.circle_policy;
     const status = { account: result.account, binding: result.circle_binding, checked_at: policy?.checked_at };
     const pending = (await claimed.json()).binding;
-    if (result.expires_in !== 0 || !providerBindingMatches(pending, status) || policy?.account !== row.account || policy?.gate?.id !== row.gate ||
+    if (result.expires_in !== 0 || status.binding?.state !== 'active' || !providerBindingMatches(pending, status) || policy?.account !== row.account || policy?.gate?.id !== row.gate ||
+      !['n', 'min_wait_s', 'receiving_approver_count', 'approval_authority_count'].every(key => Number.isSafeInteger(policy.gate[key])) ||
       policy.gate.state !== 'active' || policy.gate.n < 2 || policy.gate.min_wait_s < 15 || policy.gate.receiving_approver_count < policy.gate.n ||
       policy.gate.approval_authority_count < policy.gate.n || policy.pending_change !== null || policy.pending_notice !== null) return circleRefusal('circle_binding_unconfirmed', 503);
     return circleProfile(env, user.userId, 'record', { id: row.id, result: status });

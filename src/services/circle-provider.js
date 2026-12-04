@@ -20,7 +20,7 @@ export async function circleProvider(env, path, body, issuer = dbaIssuer(env)) {
     value = JSON.parse(new TextDecoder().decode(bytes));
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object');
   } catch { throw new CircleProviderError('circle_provider_unavailable'); }
-  if (!response.ok) throw new CircleProviderError(response.status === 404 ? 'circle_status_unknown' : 'circle_provider_unavailable');
+  if (response.status !== 200) throw new CircleProviderError(response.status === 404 ? 'circle_status_unknown' : 'circle_provider_unavailable');
   return value;
 }
 
