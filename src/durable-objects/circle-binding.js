@@ -12,7 +12,7 @@ export async function handleCircleBinding(owner, request) {
     if (!circleGate(body.gate) || body.account !== profile.dba_link?.account || typeof body.issuer !== 'string' ||
       !Number.isSafeInteger(body.price_microdollars) || body.price_microdollars < 0 || !/^[A-Za-z0-9:_-]{1,128}$/.test(profile.user_id)) return circleRefusal('invalid_circle_binding', 400);
     const saved = profile.circle_draft;
-    profile.circle_draft = { version: 1, id: saved?.gate === body.gate && saved?.account === body.account && saved?.issuer === body.issuer ? saved.id : crypto.randomUUID(),
+    profile.circle_draft = { version: 1, id: saved?.id !== current?.id && saved?.gate === body.gate && saved?.account === body.account && saved?.issuer === body.issuer ? saved.id : crypto.randomUUID(),
       account: body.account, issuer: body.issuer, gate: body.gate, service_account: profile.user_id,
       scopes: [...CIRCLE_SCOPES], price_microdollars: body.price_microdollars };
   } else if (action === 'claim') {

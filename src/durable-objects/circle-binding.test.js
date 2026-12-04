@@ -59,6 +59,10 @@ describe('account-owned circle binding', () => {
     f.restart();
     expect((await f.call('circle/record', { id: f.draft.id, result: active })).status).toBe(409);
     expect((await f.call('circle/admit', { binding: null, scope: 'content:write' })).status).toBe(200);
+    const prepared = await (await f.call('circle/prepare', { gate, issuer: 'https://dba.test', account, price_microdollars: 100 })).json();
+    expect(prepared.draft.id).not.toBe(f.draft.id);
+    const repeated = await (await f.call('circle/prepare', { gate, issuer: 'https://dba.test', account, price_microdollars: 100 })).json();
+    expect(repeated.draft.id).toBe(prepared.draft.id);
   });
 
   it('retains protection across ordinary profile writes, unlink, relink, move and restore', async () => {

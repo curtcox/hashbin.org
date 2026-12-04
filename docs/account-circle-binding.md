@@ -75,6 +75,7 @@ current backups, including bindings.
 
 ## Verification and remaining work
 
+Provider requests use manual redirect handling and reject non-success replies before trusting JSON.
 Unit tests exercise exact consent, provider identity/time/status substitution, failed writes,
 lost replies, cold state, stale admission, relinking, moves/restores and alternate credentials.
 The P2PMFA pinned four-Worker scenario supplies actual OIDC, binding, quorum/wait and bypass

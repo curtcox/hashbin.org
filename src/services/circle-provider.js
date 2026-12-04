@@ -10,7 +10,7 @@ export async function circleProvider(env, path, body, issuer = dbaIssuer(env)) {
   let response, value;
   try {
     response = await fetch(`${issuer}/api/v1/service-circles/${path}`, { method: 'POST', headers: { Authorization: `ApiKey ${env.DBA_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(15000) });
+      body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(15000) });
     const reader = response.body.getReader(), chunks = []; let size = 0;
     for (;;) {
       const { done, value: bytes } = await reader.read(); if (done) break;

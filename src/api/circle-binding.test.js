@@ -38,6 +38,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', async (url, init) => {
     const path = String(url);
     if (!path.includes('/service-circles/')) return originalFetch(url, init);
+    if (!path.endsWith('/bind')) expect(init.redirect).toBe('manual');
     provider.calls.push({ url: path, body: JSON.parse(init.body) });
     if (path.endsWith('bind?dry_run=1')) return Response.json({ dry_run: true, op: 'trust_change', price_microdollars: 100 });
     const value = path.endsWith('/status') ? provider.status : provider.bind;
