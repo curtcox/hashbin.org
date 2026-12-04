@@ -10,7 +10,7 @@ account. No production activation or P2PMFA staged-call acceptance is claimed.
 2. `POST /api/account/circle/prepare` with `{ "gate": "gate_…" }` obtains the current DBA bind
    quote and saves an exact draft: HashBin account, original DBA account/issuer, gate, binding
    UUID and protected scopes. Repeating the same preparation preserves its identity.
-3. Review that exact account, gate and price. Enroll a DBA device with
+3. Open `/circle.html` with the account’s own sign-in to prepare or restore the draft, then save or copy its public setup JSON. The file has identifiers and the quoted fee, never credentials, keys or a private roster. DBA device sessions cannot prepare it. Review that exact account, gate and price. Enroll a DBA device with
    `hashbin:circle:manage` for the returned `service-circle:<binding>:<gate>:<account>` resource.
 4. Explicitly `POST /api/account/circle/activate` using that device's credential and a fresh
    DPoP proof. Body: `binding`, `expected_account` (the HashBin ID), `consent: true` and
@@ -34,14 +34,24 @@ using the operator key. It can confirm a lost successful activation without anot
 and record a completed announced release. Missing status, 404, timeout, stale time, changed
 identity or failed local writes leave the barrier in place. Pending is protective, including
 across a cold restart. There is no local cancel/reset endpoint for a pending or active binding.
-An interrupted activation that never reached DBA may be explicitly retried with the same
-binding and a fresh exact permission; an exhausted management grant must be replaced.
+The P2PMFA app never retries an attempted activation automatically. An unresolved pending binding
+requires original-account status review; preparing another draft cannot reset it.
 
 Only DBA's authenticated original binding status can mark it released. Starting a release in
 DBA does not release HashBin early: the full announced day remains enforced, including after
 alarm delay. Canceling the change keeps the binding active. A later outage cannot erase the
 saved barrier. Release records cannot regress to active or change their original creation or
 release time. The service retains the record in the profile; future activation gets a new UUID.
+
+For delegated app review, `hashbin:circle:read` reads only an exact attachment via
+`GET /api/account/circle/:binding?expected_account=:account`. Adding `/review` contacts
+the original DBA status endpoint and returns the exact release announcement or full-day deadline
+without changing saved enforcement. `hashbin:circle:check` alone permits an explicit
+`POST /api/account/circle/:binding/check?expected_account=:account`, with body
+`{binding,expected_account}`, to record that original status. All three use the exact
+`service-circle:<binding>:<gate>:<account>` resource. Neither scope grants session, management,
+publishing, release-request or release-cancellation powers. Unrelated changes are never labelled
+as this attachment's release. Missing or malformed provider release metadata fails closed.
 
 ## Every credential meets the barrier
 
@@ -79,6 +89,6 @@ Provider requests use manual redirect handling and reject non-success replies be
 Unit tests exercise exact consent, provider identity/time/status substitution, failed writes,
 lost replies, cold state, stale admission, relinking, moves/restores and alternate credentials.
 The P2PMFA pinned four-Worker scenario supplies actual OIDC, binding, quorum/wait and bypass
-acceptance. Production merge/deployment, a user-facing setup/release review screen, real-device
+acceptance. The own-account handoff page is built. Production merge/deployment, joined app setup/release review acceptance, real-device
 and staged-call checks remain. Other protected actions need their own explicitly chosen scopes
 and exact approval subjects before they can be offered.

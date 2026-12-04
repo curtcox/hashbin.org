@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Account circle · HashBin</title>
+  <link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+  <header class="nav-header"></header>
+  <main class="container" style="max-width:48rem;padding:2rem 1rem">
+    <a href="/account.html">Back to account settings</a>
+    <h1>Prepare your account circle</h1>
+    <p>This checkpoint is available on a local test server only.</p>
+    <p>Circle protection will require your chosen people and a wait before publishing or extending retention from this account. Other sign-ins and API keys cannot skip it. It does not protect other spending or other accounts.</p>
+    <p>Removing protection requires an announced full day in your original DBA circle. Stopping P2PMFA sharing does not remove this protection.</p>
+    <p>First link DBA in <a href="/account.html">account settings</a>. Use this account's own sign-in to prepare; a delegated app or DBA device session cannot prepare for you.</p>
+    <form id="circle-form">
+      <label for="circle-gate">Your DBA circle gate ID</label>
+      <input id="circle-gate" autocomplete="off" spellcheck="false" required>
+      <button class="btn" type="submit">Prepare a draft and price</button>
+    </form>
+    <p id="circle-status" role="status"></p>
+    <section id="circle-review" hidden>
+      <h2>Review this exact account</h2>
+      <dl id="circle-details"></dl>
+      <p>Preparing does not turn on protection or charge the binding fee. Save this draft, open P2PMFA, and review it there. Turning on protection is a separate consent and DBA approval.</p>
+      <p>This file contains account and circle identifiers. It has no password, credential, pair key or private roster. Keep it with your account records.</p>
+      <label for="circle-draft">Public draft to copy into P2PMFA</label>
+      <textarea id="circle-draft" readonly rows="12" style="width:100%"></textarea>
+      <button id="circle-download" class="btn" type="button">Save the setup draft</button>
+      <a class="btn" href="https://app.p2pmfa.org/#/account-circle" rel="noopener noreferrer" target="_blank">Open P2PMFA account circle setup</a>
+    </section>
+    <p>To request or cancel removal, use your original <a href="https://devicebasedauth.org/app.html#circle" rel="noopener noreferrer" target="_blank">DBA circle dashboard</a>. P2PMFA can review timing, but cannot ask for release, approve it or shorten the wait.</p>
+  </main>
+  <script type="module" src="/js/circle-setup.js"></script>
+</body>
+</html>

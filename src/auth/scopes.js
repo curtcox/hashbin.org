@@ -12,6 +12,8 @@ import { COST_POLICY } from '../utils/cost-policy.js';
  */
 
 export const USER_SCOPES = {
+  'circle:read': 'Read one exact saved circle attachment and its release timing, without publishing or changes.',
+  'circle:check': 'Update one exact attachment from original DBA status; cannot request release or skip its wait.',
   'circle:manage': 'Consent to an exact account-owned circle binding. Requires a DBA device; does not grant publishing or release.',
   'aliases:read': 'Read your personal aliases and owned global aliases.',
   'aliases:write': 'Change your alias values and renewal settings; delete personal aliases.',

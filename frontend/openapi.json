@@ -2257,6 +2257,24 @@
   },
   "x-route-patterns": [
     {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})$",
+      "methods": "GET",
+      "access": "circle:read",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})\\/review$",
+      "methods": "GET",
+      "access": "circle:read",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})\\/check$",
+      "methods": "POST",
+      "access": "circle:check",
+      "handler": "handler"
+    },
+    {
       "pattern": "^\\/\\.well-known\\/oauth-protected-resource(\\/mcp)?$",
       "methods": "GET",
       "access": "public",

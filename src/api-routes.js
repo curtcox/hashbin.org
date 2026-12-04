@@ -3,6 +3,7 @@
  * /.well-known/oauth-protected-resource request reaches handleApiRoutes from the fetch handler
  * in src/index.js.
  */
+import { handleCircleAttachment } from './api/circle-review.js';
 import { handleCircle } from './api/circle-binding.js';
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
@@ -57,6 +58,9 @@ import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } f
  * (src/auth/agent-traffic.js; every admin change is sensitive too).
  */
 const API_ROUTES = [
+  { method: 'GET', path: /^\/api\/account\/circle\/([0-9a-f-]{36})$/, access: 'circle:read', handler: (request, env, m) => handleCircleAttachment(request, env, m[1]) },
+  { method: 'GET', path: /^\/api\/account\/circle\/([0-9a-f-]{36})\/review$/, access: 'circle:read', handler: (request, env, m) => handleCircleAttachment(request, env, m[1], 'review') },
+  { method: 'POST', path: /^\/api\/account\/circle\/([0-9a-f-]{36})\/check$/, access: 'circle:check', handler: (request, env, m) => handleCircleAttachment(request, env, m[1], 'check') },
   { method: 'GET', path: '/api/account/circle', access: SESSION, handler: handleCircle },
   { method: 'POST', path: '/api/account/circle/prepare', access: ACCOUNT_SESSION, sensitive: true, handler: handleCircle },
   { method: 'POST', path: '/api/account/circle/activate', access: 'circle:manage', sensitive: true, handler: handleCircle },

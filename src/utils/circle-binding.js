@@ -21,3 +21,13 @@ export function providerBindingMatches(saved, result, now = Date.now()) {
     (row.state === 'active' && row.released_at === null || row.state === 'released' &&
       Number.isSafeInteger(row.released_at) && row.released_at >= row.created_at && row.released_at <= result.checked_at);
 }
+
+
+/** Evaluate read/check grants against the original exact attachment resource. */
+export function circleRequestResource(request, profile, scope) {
+  if (!['circle:read', 'circle:check', 'circle:manage'].includes(scope)) return undefined;
+  if (scope === 'circle:manage') return profile.circle_draft || profile.circle_binding ? circleResource(profile.circle_draft || profile.circle_binding) : undefined;
+  const match = /^\/api\/account\/circle\/([0-9a-f-]{36})(?:\/(review|check))?$/.exec(new URL(request.url).pathname);
+  const row = match && [profile.circle_binding, profile.circle_draft].find(value => value?.id === match[1]);
+  return row ? circleResource(row) : undefined;
+}

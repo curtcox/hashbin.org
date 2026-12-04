@@ -244,6 +244,9 @@ sections after this one describe the main routes in detail.
 
 | Method | Path | Access |
 |--------|------|--------|
+| GET | `/api/account/circle/{[0-9a-f-]{36}}` | `circle:read` |
+| GET | `/api/account/circle/{[0-9a-f-]{36}}/review` | `circle:read` |
+| POST | `/api/account/circle/{[0-9a-f-]{36}}/check` | `circle:check` |
 | GET | `/api/account/circle` | account session |
 | POST | `/api/account/circle/prepare` | `account-session` |
 | POST | `/api/account/circle/activate` | `circle:manage` |
