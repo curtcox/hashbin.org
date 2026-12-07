@@ -2,12 +2,14 @@
  * POST /api/content/upload: hashes, prices and stores content, debiting the uploader's
  * balance (or the credential's spend limit). Re-uploading existing bytes extends them.
  */
+import { admitCircle } from '../auth/circle-binding.js';
+import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { MAX_UPLOAD_BYTES, uploadTooLargeResponse } from '../utils/upload-limits.js';
 import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
-import { generate256tHash, isInlineContent } from '../utils/hash256t.js';
+import { generate256tHash, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
@@ -17,7 +19,7 @@ import { runAutoSteps } from './publish-steps.js';
  * POST /api/content
  * Upload content with payment from balance
  */
-export async function handleUploadContent(request, env, publishContext = null) {
+export async function handleUploadContent(request, env, publishContext = null, expectedCid = null) {
   // Only the internal publish handler supplies this context, after verifying the original
   // request and its approval. Its proof is bound to /api/publish, not this rewritten URL.
   const authResult = publishContext?.verifiedAuth ?? await authenticate(request, env);
@@ -38,7 +40,10 @@ export async function handleUploadContent(request, env, publishContext = null) {
   try {
     const url = new URL(request.url);
     const requestContentType = request.headers.get('content-type') || '';
-    const isOAuthPublish = authResult.user.authMethod === 'oauth';
+    if (expectedCid !== null && (!validate256tCID(expectedCid) || requestContentType.includes('multipart/form-data'))) {
+      return Response.json({ error: 'invalid_bound_upload', message: 'Use a valid CID and the exact raw file bytes' }, { status: 400 });
+    }
+    const isOAuthPublish = authResult.user.authMethod === 'oauth' && !publishContext?.boundOperation;
     const caveats = authResult.user.caveats || {};
     const spender = spenderOf(authResult);
 
@@ -130,6 +135,11 @@ export async function handleUploadContent(request, env, publishContext = null) {
 
     // Calculate actual 256t hash
     const hash_256t = await generate256tHash(contentData);
+    // Check before price, balance, content lookup, debit or storage. An online approval
+    // may already be consumed, but substituted bytes can never become a paid effect.
+    if (expectedCid !== null && hash_256t !== expectedCid) {
+      return Response.json({ error: 'cid_mismatch', message: 'Upload bytes do not match the requested CID' }, { status: 400 });
+    }
     
     // Check if this is inline content (≤64 bytes)
     const isInline = isInlineContent(hash_256t);
@@ -144,6 +154,12 @@ export async function handleUploadContent(request, env, publishContext = null) {
     const cost_cents = isInline ? 0 : calculateRetentionCost(size_bytes, retention_months);
     if (maxCost !== null && cost_cents > maxCost) {
       return Response.json({ error: 'max_cost_exceeded', cost_cents, max_cost_cents: maxCost }, { status: 409 });
+    }
+    const circleDenied = await admitCircle(request, env, authResult, 'content:write', uploadOperationResource(operationFromRequest(request)));
+    if (circleDenied) return circleDenied;
+    if (publishContext?.beforeMutation) {
+      const stopped = await publishContext.beforeMutation();
+      if (stopped) return stopped;
     }
     if (isInline) {
       const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
@@ -455,7 +471,7 @@ export async function handleUploadContent(request, env, publishContext = null) {
     // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
     // the answer: they call a model, and the upload does not wait for them.
     const later = publishContext?.waitUntil || request.waitUntil;
-    if (later) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
+    if (later && !publishContext?.boundOperation) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
 
     return new Response(
       JSON.stringify({

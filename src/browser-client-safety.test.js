@@ -8,6 +8,8 @@ import { createPkceChallenge, signOAuthJwt, verifyOAuthJwt } from './auth/oauth.
 import { handleOAuthAuthorize, handleOAuthToken, handleDPoPNonce, handleRevokeAllAuthorizations, handleOAuthRevoke } from './api/oauth.js';
 import { handlePublish } from './api/publish.js';
 import { handleUploadContent } from './api/content-upload.js';
+import { handleApiRoutes } from './api-routes.js';
+import { uploadOperationResource } from './utils/upload-operation.js';
 import { ApplicationRegistry } from './durable-objects/application-registry.js';
 import { UserProfile } from './durable-objects/user-profile.js';
 
@@ -210,6 +212,57 @@ describe('browser client safety', () => {
     expect(response.status).toBe(409);
     expect(writes).toHaveLength(0);
     expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(1000);
+  });
+
+  it('CID-bound uploads reject substituted raw bytes and multipart before any storage or charge', async () => {
+    const body = 'PRACTICE '.repeat(10), cid = await generate256tHash(new TextEncoder().encode(body));
+    const call = (body, type = 'text/plain') => {
+      const request = new Request(`https://hashbin.test/api/content/${cid}/upload?retention_months=1&max_cost_cents=1`,
+        { method: 'POST', headers: { ...session, 'content-type': type }, body });
+      return handleApiRoutes(new URL(request.url), request, env, {});
+    };
+    expect((await call('DIFFERENT '.repeat(10))).status).toBe(400);
+    expect((await call(body, 'multipart/form-data; boundary=unused')).status).toBe(400);
+    expect(writes).toHaveLength(0); expect(env.CONTENT_BUCKET.put).not.toHaveBeenCalled();
+    expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(1000);
+    const stored = await call(body);
+    expect(stored.status).toBe(201); expect((await stored.json()).cid).toBe(cid);
+    expect(writes).toHaveLength(1); expect(env.CONTENT_BUCKET.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('durable upload operations bind all parameters and never repeat storage or debit after success or uncertainty', async () => {
+    const body = 'PRACTICE '.repeat(10), cid = await generate256tHash(new TextEncoder().encode(body));
+    const descriptor = { id: crypto.randomUUID(), cid, retention_months: 1, max_cost_cents: 1, content_type: 'text/plain' };
+    const waitUntil = vi.fn();
+    const call = (method, change = {}, text = body, user = 'safety_user') => {
+      const path = uploadOperationResource({ ...descriptor, ...change });
+      const request = new Request(`https://hashbin.test${path}&expected_account=safety_user`, {
+        method, headers: { ...session, authorization: `LocalDev ${user}` }, ...(method === 'POST' ? { body: text } : {})
+      });
+      return handleApiRoutes(new URL(request.url), request, env, { waitUntil });
+    };
+    expect((await (await call('GET')).json()).operation).toBeNull();
+    expect((await call('POST', {}, 'different bytes')).status).toBe(400);
+    expect((await (await call('GET')).json()).operation).toBeNull();
+    const concurrent = await Promise.all([call('POST'), call('POST')]);
+    expect(concurrent.map(r => r.status).sort()).toEqual([201, 409]); expect(writes).toHaveLength(1);
+    const saved = await (await call('GET')).json();
+    expect(saved).toMatchObject({ account_id: 'safety_user', operation: { ...descriptor, state: 'stored', receipt: { cost_cents: 1, cid, size_bytes: body.length } } });
+    expect(saved.operation).not.toHaveProperty('claim');
+    for (const change of [{ retention_months: 2 }, { max_cost_cents: 2 }, { content_type: 'application/json' }]) expect((await call('GET', change)).status).toBe(409);
+    expect((await call('GET', {}, body, 'another_user')).status).toBe(409);
+    expect((await call('POST')).status).toBe(409); expect(writes).toHaveLength(1);
+    expect(waitUntil).not.toHaveBeenCalled();
+    const owner = env.USER_PROFILES.get('safety_user'), put = owner.state.storage.put;
+    owner.state.storage.put = async (key, value) => {
+      if (key === 'upload-operations' && value.some(row => row.descriptor.id !== descriptor.id && row.state === 'stored')) throw new Error('invented lost receipt commit');
+      return put(key, value);
+    };
+    const another = { id: crypto.randomUUID() };
+    expect((await call('POST', another)).status).toBe(503);
+    expect((await (await call('GET', another)).json()).operation.state).toBe('unconfirmed');
+    expect((await call('POST', another)).status).toBe(409); expect(writes).toHaveLength(2);
+    expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(998);
   });
 
   it('binds a single-use approval to exact bytes, type, user, retention and price', async () => {

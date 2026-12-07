@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { moveAccount } from './account-move.js';
+import { UserProfile } from '../durable-objects/user-profile.js';
 import { handleBackupRequest } from '../utils/backup.js';
 
 // Objects that serve only the real backup/restore paths, over an in-memory store
-function namespace() {
+function namespace(profiles = false) {
   const objects = new Map();
   const object = (name) => {
     if (!objects.has(name)) {
       const data = new Map();
       const storage = {
+        get: async key => structuredClone(data.get(key)),
         list: async () => new Map(data),
         put: async (key, value) => { if (typeof key === 'string') data.set(key, value); else for (const [k, v] of Object.entries(key)) data.set(k, v); },
         deleteAll: async () => data.clear()
       };
-      objects.set(name, { data, fetch: async (request) => (await handleBackupRequest({ storage }, request)) || new Response(null, { status: 404 }) });
+      const profile = profiles ? new UserProfile({ storage }, {}) : null;
+      objects.set(name, { data, fetch: request => profile ? profile.fetch(request) : handleBackupRequest({ storage }, request) });
     }
     return objects.get(name);
   };
@@ -28,7 +31,7 @@ describe('moveAccount', () => {
   let env;
 
   beforeEach(() => {
-    env = { USER_PROFILES: namespace(), PAYMENT_RECORDS: namespace(), CONTENT_METADATA: namespace(),
+    env = { USER_PROFILES: namespace(true), PAYMENT_RECORDS: namespace(), CONTENT_METADATA: namespace(),
       SUPPLIER_REGISTRY: namespace(), APPLICATION_REGISTRY: namespace() };
     env.USER_PROFILES.data(OLD).set('profile', {
       user_id: OLD, providers: ['google'], balance_cents: 4309, total_deposited_cents: 4596, deleted_at: null,

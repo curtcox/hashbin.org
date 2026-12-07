@@ -26,6 +26,7 @@ export const COST_POLICY = Object.freeze({
   maxRetentionMonths: 120,
   newAccountDepositCapCents: 2000,
   inlineUploadsPerHour: 60,
+  uploadOperationsPerAccount: 100,
   aliasChangesPerDay: 100,
   personalAliasesPerAccount: 1000,
   aliasSalesAlertDailyCents: 5000,

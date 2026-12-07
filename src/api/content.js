@@ -3,6 +3,7 @@
  * local-development downloads are in content-download.js.
  */
 
+import { admitCircle, extensionResource } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
@@ -239,6 +240,10 @@ export async function handleExtendContent(request, env, cid) {
       );
     }
 
+    if (data.max_cost_cents !== undefined && (!Number.isSafeInteger(data.max_cost_cents) || data.max_cost_cents < 0)) return Response.json({ error: 'invalid_max_cost' }, { status: 400 });
+    if (data.max_cost_cents !== undefined && cost_cents > data.max_cost_cents) return Response.json({ error: 'max_cost_exceeded' }, { status: 409 });
+    const circleDenied = await admitCircle(request, env, authResult, 'content:extend', extensionResource(cid, data));
+    if (circleDenied) return circleDenied;
     // Debit balance if needed
     let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
 

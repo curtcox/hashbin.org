@@ -244,6 +244,13 @@ sections after this one describe the main routes in detail.
 
 | Method | Path | Access |
 |--------|------|--------|
+| GET | `/api/account/circle/{[0-9a-f-]{36}}` | `circle:read` |
+| GET | `/api/account/circle/{[0-9a-f-]{36}}/review` | `circle:read` |
+| POST | `/api/account/circle/{[0-9a-f-]{36}}/check` | `circle:check` |
+| GET | `/api/account/circle` | account session |
+| POST | `/api/account/circle/prepare` | `account-session` |
+| POST | `/api/account/circle/activate` | `circle:manage` |
+| POST | `/api/account/circle/check` | account session |
 | GET | `/.well-known/jwks.json` | public |
 | POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
@@ -313,6 +320,9 @@ sections after this one describe the main routes in detail.
 | POST | `/api/balance/dev-deposit` | account session |
 | POST | `/api/payments/calculate` | public |
 | POST | `/api/content` | `content:write` |
+| POST | `/api/content/{id}/operations/{id}` | `content:write` |
+| GET | `/api/content/{id}/operations/{id}` | `uploads:read` |
+| POST | `/api/content/{id}/upload` | `content:write` |
 | POST | `/api/content/rate-limit/purchase` | `ratelimit:purchase` |
 | GET | `/api/content/{id}/exists` | public |
 | GET | `/api/content/{id}/rate-limit` | public |

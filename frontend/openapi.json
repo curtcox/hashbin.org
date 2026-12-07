@@ -11,6 +11,106 @@
     }
   ],
   "paths": {
+    "/api/account/circle": {
+      "get": {
+        "summary": "Circle",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/prepare": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "account-session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/activate": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "circle:manage",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
+    "/api/account/circle/check": {
+      "post": {
+        "summary": "Circle",
+        "x-access": "session",
+        "security": [
+          {
+            "AccountCredential": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
     "/.well-known/jwks.json": {
       "get": {
         "summary": "Site Event Jwks",
@@ -2178,6 +2278,24 @@
   },
   "x-route-patterns": [
     {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})$",
+      "methods": "GET",
+      "access": "circle:read",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})\\/review$",
+      "methods": "GET",
+      "access": "circle:read",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/account\\/circle\\/([0-9a-f-]{36})\\/check$",
+      "methods": "POST",
+      "access": "circle:check",
+      "handler": "handler"
+    },
+    {
       "pattern": "^\\/\\.well-known\\/oauth-protected-resource(\\/mcp)?$",
       "methods": "GET",
       "access": "public",
@@ -2341,6 +2459,24 @@
       "pattern": "^\\/api\\/account\\/authorizations\\/([^/]+)$",
       "methods": "PATCH",
       "access": "account-session",
+      "handler": "handler"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/operations\\/([^/]+)$",
+      "methods": "POST",
+      "access": "content:write",
+      "handler": "handleUploadOperation"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/operations\\/([^/]+)$",
+      "methods": "GET",
+      "access": "uploads:read",
+      "handler": "handleUploadOperation"
+    },
+    {
+      "pattern": "^\\/api\\/content\\/([^/]+)\\/upload$",
+      "methods": "POST",
+      "access": "content:write",
       "handler": "handler"
     },
     {

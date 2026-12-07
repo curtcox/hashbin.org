@@ -3,6 +3,8 @@
  * /.well-known/oauth-protected-resource request reaches handleApiRoutes from the fetch handler
  * in src/index.js.
  */
+import { handleCircleAttachment } from './api/circle-review.js';
+import { handleCircle } from './api/circle-binding.js';
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
@@ -15,6 +17,7 @@ import { handleCreateDeposit, handleCalculateRetention, handleCreateDonation } f
 import { handleLocalDevDeposit } from './api/local-payments.js';
 import { handleGetContent, handleCheckContentExists, handleExtendContent } from './api/content.js';
 import { handleUploadContent } from './api/content-upload.js';
+import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
@@ -56,6 +59,13 @@ import { handleLeakedKeys } from './api/leaked-keys.js';
  * (src/auth/agent-traffic.js; every admin change is sensitive too).
  */
 const API_ROUTES = [
+  { method: 'GET', path: /^\/api\/account\/circle\/([0-9a-f-]{36})$/, access: 'circle:read', handler: (request, env, m) => handleCircleAttachment(request, env, m[1]) },
+  { method: 'GET', path: /^\/api\/account\/circle\/([0-9a-f-]{36})\/review$/, access: 'circle:read', handler: (request, env, m) => handleCircleAttachment(request, env, m[1], 'review') },
+  { method: 'POST', path: /^\/api\/account\/circle\/([0-9a-f-]{36})\/check$/, access: 'circle:check', handler: (request, env, m) => handleCircleAttachment(request, env, m[1], 'check') },
+  { method: 'GET', path: '/api/account/circle', access: SESSION, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/prepare', access: ACCOUNT_SESSION, sensitive: true, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/activate', access: 'circle:manage', sensitive: true, handler: handleCircle },
+  { method: 'POST', path: '/api/account/circle/check', access: SESSION, handler: handleCircle },
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
   { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init), scope => !checkAccess(request.auth, [scope], () => true)) },
@@ -137,6 +147,9 @@ const API_ROUTES = [
 
   // Content
   { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'content:write', handler: handleUploadOperation, billable: true },
+  { method: 'GET', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'uploads:read', handler: handleUploadOperation },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/upload$/, access: 'content:write', handler: (request, env, m) => handleUploadContent(request, env, null, m[1]), billable: true },
   { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },

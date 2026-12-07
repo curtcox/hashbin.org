@@ -50,6 +50,8 @@ describe('Content API third-party publishing', () => {
     const env = {
       USER_PROFILES: createDurableObjectBinding(async (request) => {
         const url = new URL(request.url);
+        if (url.pathname === '/circle') return Response.json({ account_id: 'oauth_user', binding: null });
+        if (url.pathname === '/circle/admit') return Response.json({ admitted: true });
         if (url.pathname === '/inline-upload') return Response.json({ remaining: 59 });
         if (url.pathname === '/balance') {
           return new Response(JSON.stringify({ balance_cents: 2500 }), {

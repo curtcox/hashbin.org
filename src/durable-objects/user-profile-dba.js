@@ -5,6 +5,7 @@ import { stageLinkRemoved } from '../services/site-event-producer.js';
  * UserProfile.prototype (user-profile.js), so `this` is the Durable Object.
  */
 
+import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { findSpender } from '../utils/credential-spend.js';
 
 // Storage key of a devicebasedauth.org link in progress (outside the profile; single use)
@@ -42,6 +43,7 @@ export const dbaMethods = {
     if (!profile) return Response.json({ error: 'Profile not found' }, { status: 404 });
     if (pathname === '/dba/link' && method === 'PUT') {
       const data = await request.json();
+      if (circleRequired(profile.circle_binding) && data.account !== profile.circle_binding.account) return circleRefusal('circle_link_locked', 409);
       if (typeof data.account !== 'string' || !data.account) return Response.json({ error: 'invalid_request' }, { status: 400 });
       if (profile.deleted_at) return Response.json({ error: 'account_closed' }, { status: 403 });
       // Spending records belong to the linked DBA account; a different account starts fresh.
@@ -84,6 +86,7 @@ export const dbaMethods = {
     }
     if (pathname === '/dba/link' && method === 'DELETE') {
       const data = await request.json().catch(() => ({}));
+      if (circleRequired(profile.circle_binding)) return circleRefusal('circle_link_locked', 409);
       const link = profile.dba_link;
       if (!link || (data.account && data.account !== link.account)) return Response.json({ unlinked: null });
       delete profile.dba_link;
