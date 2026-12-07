@@ -7,9 +7,9 @@ tokens on `/mcp`); see `todo/dba_integration.md`.
 
 - **Source:** `packages/verify/src/*.js` (without the `*.test.js` files) in
   [devicebasedauth.org](https://github.com/curtcox/device-based-auth)
-- **Commit:** `5a63cad0bf43c87eeddea8ae7f686d2a8a94ea29` (package version 0.1.0; adds `leaked-keys+jwt` notices, spec/leaked-keys.md).
-  `grants.js` alone is refreshed unchanged from `6311930426207fc7e5795ef553cba9600b4b7faf` for per-grant minimum waits.
-  `verifier.js` is copied unchanged from `ce3d7ec523c1c651fc92f53372adfb691cff5cda` for service-circle binding and enforcement.
+- **Commit:** `cf8ba8d8efe62d3a18e832b0f6a0ccbbe80ee883` (package version 0.1.0; device-based-auth `main`
+  with B19 service circles and per-grant minimum waits, frame 1.5; adds `dbsc.js` and the
+  `digital_credential` gate kind). All files are copied unchanged from this commit.
 - **License:** MIT
 
 **Do not edit these files here.** There is one credential evaluator, shared by DBA, its SDK

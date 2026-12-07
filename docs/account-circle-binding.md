@@ -24,7 +24,7 @@ account. No production activation or P2PMFA staged-call acceptance is claimed.
 Preparation/activation require `ENVIRONMENT=local`; production returns 404. Set `DBA_API_KEY`
 to a funded verifier key owned by HashBin's registered audience operator. The vendored verifier
 forwards `service_circle` to DBA's binding/authorization endpoints. It is copied unchanged
-from DBA checkpoint `ce3d7ec523c1c651fc92f53372adfb691cff5cda`.
+from device-based-auth `main` at `cf8ba8d8efe62d3a18e832b0f6a0ccbbe80ee883` (B19 circles, frame 1.5).
 
 ## Recovery and release
 
