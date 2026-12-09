@@ -129,6 +129,88 @@ function centeredPopupFeatures(width = 560, height = 720) {
   return `popup=yes,width=${width},height=${height},left=${left},top=${top}`;
 }
 
+// Self-hosted 256t content: a site serves copies of CIDs it needs as <baseUrl>/<cid> and lists
+// them in a manifest. Listed CIDs are fetched there first; a miss, network error or byte mismatch
+// falls back to the content host, so a self-hosted copy can never change what a CID means.
+export const SELF_HOSTED_FORMAT = '256t-self-hosted/v1';
+const SELF_HOSTED_MAX_MANIFEST_BYTES = 1024 * 1024;
+const CID_PATTERN = /^[A-Za-z0-9_-]{8,94}$/;
+
+/** The CIDs in a self-hosted manifest ({ format, cids } or a bare array). Throws if it is malformed. */
+export function parseSelfHostedManifest(value) {
+  const cids = Array.isArray(value) ? value : value?.format === SELF_HOSTED_FORMAT ? value.cids : null;
+  if (!Array.isArray(cids) || !cids.every(cid => typeof cid === 'string' && CID_PATTERN.test(cid))) {
+    throw new Error(`Self-hosted manifest must be ${SELF_HOSTED_FORMAT} with a cids array of 256t CIDs.`);
+  }
+  return new Set(cids);
+}
+
+/**
+ * A self-hosted content source. Options: { manifestUrl } (files beside it unless baseUrl is given),
+ * or { baseUrl, cids }. Relative URLs resolve against the page.
+ */
+export function createSelfHostedContent({ baseUrl, cids, manifestUrl, fetch: fetchImpl } = {}) {
+  const page = typeof location === 'undefined' ? undefined : location.href;
+  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  const manifest = manifestUrl ? new URL(manifestUrl, page).href : null;
+  if (!manifest && !cids) throw new Error('Self-hosted content needs manifestUrl or cids.');
+  const base = new URL(baseUrl ?? './', manifest || page).href.replace(/\/?$/, '/');
+  let listed = cids ? Promise.resolve(parseSelfHostedManifest(cids)) : null;
+  async function load() {
+    const response = await doFetch(manifest, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`Self-hosted manifest failed (${response.status}).`);
+    const text = await response.text();
+    if (text.length > SELF_HOSTED_MAX_MANIFEST_BYTES) throw new Error('Self-hosted manifest is too large.');
+    return parseSelfHostedManifest(JSON.parse(text));
+  }
+  return Object.freeze({
+    baseUrl: base,
+    url: cid => base + cid,
+    /** Whether the manifest lists the CID. An unreadable manifest lists nothing and is retried next time. */
+    async has(cid) {
+      listed ||= load().catch(error => { listed = null; console.warn?.(error.message); return new Set(); });
+      return (await listed).has(cid);
+    }
+  });
+}
+
+function selfHostedSource(option, fetchImpl) {
+  if (!option) return null;
+  return typeof option.has === 'function' ? option : createSelfHostedContent({ fetch: fetchImpl, ...option });
+}
+
+function contentHostUrl(contentBaseUrl, cid, { extension = null, download = false } = {}) {
+  const suffix = extension ? `.${String(extension).replace(/^\./, '')}` : '';
+  const url = new URL(`${contentBaseUrl.replace(/\/$/, '')}/${cid}${suffix}`);
+  if (download) url.searchParams.set('download', 'true');
+  return url.toString();
+}
+
+async function retrieveVerified(cid, { fetch: fetchImpl, selfHosted, contentUrl }) {
+  if (!fetchImpl) throw new Error('fetch is unavailable.');
+  if (selfHosted && await selfHosted.has(cid)) {
+    try {
+      const response = await fetchImpl(selfHosted.url(cid));
+      if (response.ok && await verifyCID(cid, await response.clone().arrayBuffer())) return response;
+    } catch (_error) {
+      // Fall back to the content host.
+    }
+  }
+  const response = await fetchImpl(contentUrl);
+  if (!response.ok) throw new Error(`Failed to retrieve content (${response.status}).`);
+  if (!await verifyCID(cid, await response.clone().arrayBuffer())) throw new Error('Retrieved content does not match CID.');
+  return response;
+}
+
+/**
+ * Retrieves verified content without a configured client: self-hosted copy first when listed, then
+ * the content host. Options: { selfHosted, contentBaseUrl, fetch, extension, download }.
+ */
+export async function retrieveContent(cid, { selfHosted, contentBaseUrl = 'https://256t.us', fetch: fetchImpl, ...options } = {}) {
+  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  return retrieveVerified(cid, { fetch: doFetch, selfHosted: selfHostedSource(selfHosted, doFetch), contentUrl: contentHostUrl(contentBaseUrl, cid, options) });
+}
+
 export class HashBinClient {
   constructor({
     clientId,
@@ -137,7 +219,8 @@ export class HashBinClient {
     contentBaseUrl = 'https://256t.us',
     storage,
     transactionStorage,
-    fetch: fetchImpl
+    fetch: fetchImpl,
+    selfHosted
   } = {}) {
     if (!clientId) {
       throw new Error('clientId is required');
@@ -155,6 +238,7 @@ export class HashBinClient {
     this.memoryTransactions = !this.transactionStorage;
     this.transactionStorage ||= memoryStorage();
     this.fetch = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+    this.selfHosted = selfHostedSource(selfHosted, this.fetch);
   }
 
   async getDPoPKey() {
@@ -630,28 +714,13 @@ export class HashBinClient {
     return result;
   }
 
-  getContentUrl(cid, { extension = null, download = false } = {}) {
-    const suffix = extension ? `.${String(extension).replace(/^\./, '')}` : '';
-    const url = new URL(`${this.contentBaseUrl}/${cid}${suffix}`);
-    if (download) {
-      url.searchParams.set('download', 'true');
-    }
-    return url.toString();
+  getContentUrl(cid, options) {
+    return contentHostUrl(this.contentBaseUrl, cid, options);
   }
 
+  /** Verified content: the self-hosted copy when the site lists one and it matches, else the content host. */
   async retrieve(cid, options = {}) {
-    if (!this.fetch) {
-      throw new Error('fetch is unavailable.');
-    }
-
-    const response = await this.fetch(this.getContentUrl(cid, options));
-    if (!response.ok) {
-      throw new Error(`Failed to retrieve content (${response.status}).`);
-    }
-
-    const bytes = await response.clone().arrayBuffer();
-    if (!await verifyCID(cid, bytes)) throw new Error('Retrieved content does not match CID.');
-    return response;
+    return retrieveVerified(cid, { fetch: this.fetch, selfHosted: this.selfHosted, contentUrl: this.getContentUrl(cid, options) });
   }
 }
 
@@ -915,6 +984,10 @@ export const hashbin = {
   publish,
   getContentUrl,
   retrieve,
+  retrieveContent,
+  createSelfHostedContent,
+  parseSelfHostedManifest,
+  SELF_HOSTED_FORMAT,
   getTokens,
   clearTokens
 };
