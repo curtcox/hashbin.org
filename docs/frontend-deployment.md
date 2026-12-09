@@ -54,7 +54,7 @@ release, follow [AGENTS.md](../AGENTS.md#generated-and-immutable-files). `/publi
 
 The deploy workflow runs `npm run verify:production`. By hand, check that `/health` reports
 the commit, that `/publish` sends its framing headers, and that the newest release's
-`/sdk/v0.6.0/integrity.json` loads. Local Chromium and WebKit tests cover the save protocol,
+`/sdk/v0.7.0/integrity.json` loads. Local Chromium and WebKit tests cover the save protocol,
 but live Clerk sign-in in Safari (with tracking prevention) and Firefox is still an open
 acceptance item in `STATUS.md`.
 

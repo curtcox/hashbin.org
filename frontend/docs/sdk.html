@@ -30,11 +30,11 @@
     <section class="card"><h2>Resolve an alias (v0.5.0)</h2><pre><code>const cid = await client.resolveAlias('my-document');
 const response = await client.retrieve(cid); // Verifies the bytes against the CID.</code></pre><p>Without an allowance this resolves the global name. Authorize <code>aliases:read</code> to use your personal override. Names can change; keep the CID when you need an immutable reference. <a href="/docs/aliases.html">Alias rules, home-page and todo examples</a>. Personal resolution falls back to the global name when no active personal record exists; check the API response’s <code>source</code> if your app requires a personal result. A private mapping does not make CID content private. <a href="/docs/aliases.html#security">Alias security guidance</a>.</p></section>
     <section class="card" id="load"><h2>1. Load and configure</h2>
-      <p>The immutable <a href="/sdk/v0.6.0/hashbin.js">v0.6.0 release</a> has no mutable module dependencies. This tag enforces Subresource Integrity and exposes <code>window.hashbin</code>:</p>
-      <pre><code>&lt;script type="module" src="https://hashbin.org/sdk/v0.6.0/hashbin.js"
-  integrity="sha384-7D/4nLe9A/bjsg1SEKYmndlQBNPg1WLMZBwOyoMRZDRv92cOuz3PgZgdpH4DQACS"
+      <p>The immutable <a href="/sdk/v0.7.0/hashbin.js">v0.7.0 release</a> has no mutable module dependencies. This tag enforces Subresource Integrity and exposes <code>window.hashbin</code>:</p>
+      <pre><code>&lt;script type="module" src="https://hashbin.org/sdk/v0.7.0/hashbin.js"
+  integrity="sha384-K9w0gFkAbvv/pTnPWddDQBOd5GnfO66M7VBaqUXIFrlqbGGOHSKSN3KlMs2WyWC+"
   crossorigin="anonymous"&gt;&lt;/script&gt;</code></pre>
-      <p>Each release's <a href="/sdk/v0.6.0/integrity.json">integrity.json</a> lists SRI and SHA-256 hashes for its files. Offline-first apps can vendor the exact file instead and check it against those hashes in their tests; a vendored copy loads offline and is served by your own verified cache. v0.2.0, v0.3.0, v0.4.0 and v0.5.0 remain available unchanged.</p>
+      <p>Each release's <a href="/sdk/v0.7.0/integrity.json">integrity.json</a> lists SRI and SHA-256 hashes for its files. Offline-first apps can vendor the exact file instead and check it against those hashes in their tests; a vendored copy loads offline and is served by your own verified cache. v0.2.0 through v0.6.0 remain available unchanged.</p>
       <p>Use <code>window.hashbin.createClient()</code> from a following module script after the SDK loads. Pinning requires deliberate upgrades for fixes. For automatic updates, import the latest module instead:</p>
       <pre><code>import { createClient } from 'https://hashbin.org/sdk/hashbin.js';
 
@@ -114,6 +114,16 @@ const bytes = await response.arrayBuffer(); // Already verified before retrieve(
 const valid = await hashbin.verifyCID(saved.cid, bytes);
 if (!valid) throw new Error('Content does not match its CID');</code></pre>
       <p><code>retrieve()</code> reads the complete body, verifies the length prefix and inline bytes up to 64 bytes or SHA-512 above that, then returns a Response. It does not stream unverified content. <code>publish()</code> and <code>save()</code> verify their returned CID. <code>verifyCID(cid, content)</code> accepts strings, Blobs, ArrayBuffers and typed-array views; a false result means the bytes must not be used.</p>
+    </section>
+    <section class="card" id="self-hosted"><h2>Self-hosted content with fallback (v0.7.0)</h2>
+      <p>A site can serve its own copies of the 256t content it depends on, such as gallery examples, so they keep loading when HashBin cannot be reached. Put each file at <code>&lt;dir&gt;/&lt;cid&gt;</code> and list the CIDs in <code>&lt;dir&gt;/index.json</code>:</p>
+      <pre><code>{ "format": "256t-self-hosted/v1", "cids": ["AAAAAAEA…"] }</code></pre>
+      <pre><code>const client = createClient({ clientId, redirectUri, selfHosted: { manifestUrl: '/256t/index.json' } });
+const response = await client.retrieve(cid); // Listed CIDs come from /256t/ first.
+
+// No client needed for read-only pages:
+const same = await hashbin.retrieveContent(cid, { selfHosted: { baseUrl: '/256t/', cids: [cid] } });</code></pre>
+      <p>Only listed CIDs are tried locally. A missing file, network error or bytes that do not match the CID fall back to <code>contentBaseUrl</code>, which is verified as usual, so a self-hosted copy can never change what a CID means. An unreadable or malformed manifest lists nothing and is retried on the next call. <code>getContentUrl()</code> still returns the content-host URL.</p>
     </section>
 
     <section class="card" id="sandbox"><h2>5. Run untrusted code in a sandbox</h2>

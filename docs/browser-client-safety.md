@@ -164,12 +164,12 @@ Prefer one origin per allowance app, run untrusted code with the SDK's `createSa
 and verify restored state and app-code caches. HashBin's hosted approval does not protect
 client drafts, settings or service-worker storage from a compromised sibling app.
 
-Releases under `/sdk/vX.Y.Z/` are immutable; the newest is v0.6.0, and v0.2.0 through v0.5.0
+Releases under `/sdk/vX.Y.Z/` are immutable; the newest is v0.7.0, and v0.2.0 through v0.6.0
 remain. To pin one and enforce its integrity:
 
 ```html
-<script type="module" src="https://hashbin.org/sdk/v0.6.0/hashbin.js"
-  integrity="sha384-7D/4nLe9A/bjsg1SEKYmndlQBNPg1WLMZBwOyoMRZDRv92cOuz3PgZgdpH4DQACS"
+<script type="module" src="https://hashbin.org/sdk/v0.7.0/hashbin.js"
+  integrity="sha384-K9w0gFkAbvv/pTnPWddDQBOd5GnfO66M7VBaqUXIFrlqbGGOHSKSN3KlMs2WyWC+"
   crossorigin="anonymous"></script>
 ```
 
