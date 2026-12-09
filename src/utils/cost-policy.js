@@ -76,6 +76,21 @@ export function identifiedDownloadPriceUc(sizeBytes) {
 export const FUNDED_LEASE_COST_DOLLARS = (8 * COST_POLICY.doPerMillion +
   20 * COST_POLICY.doRowsReadPerMillion + 24 * COST_POLICY.doRowsWrittenPerMillion) / 1e6;
 
+// tally (../tally docs/PLAN.md §7): every charge reaches the meter as whole cents, and settling
+// costs tally at most S = 21 µ$ per settle_amount (10,000 µ$) settled, plus the meter's own row
+// writes here. Card fees are added on top by tally now, so the share revenueKept sets aside
+// (1 - 0.92) is free to cover this; tallyOverheadMicrodollars must stay inside it (tally-overhead.test.js).
+export const TALLY_SETTLEMENT_MICRODOLLARS = 21;
+export const TALLY_SETTLE_AMOUNT_MICRODOLLARS = 10_000;
+export const METER_ROWS_PER_CHARGE = 2;
+
+/** Worst-case tally cost of one charge of `cents`, in µ$ (whole µ$, rounded up). */
+export function tallyOverheadMicrodollars(cents) {
+  if (!Number.isSafeInteger(cents) || cents < 1) throw new Error('Invalid charge');
+  return Math.ceil(cents * 10_000 * TALLY_SETTLEMENT_MICRODOLLARS / TALLY_SETTLE_AMOUNT_MICRODOLLARS) +
+    METER_ROWS_PER_CHARGE * COST_POLICY.doRowsWrittenPerMillion;
+}
+
 /** Bounded joined summary: authentication, debit/history writes and at most 10k receipts. µ$. */
 export function joinedSummaryWorstCostMicrodollars() {
   const p = COST_POLICY;

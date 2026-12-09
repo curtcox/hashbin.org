@@ -107,3 +107,14 @@ HashBin's smallest ledger unit; the worst case is two delivery attempts, each a 
 devicebasedauth.org publish token plus signing, a few Durable Object writes and alarm time —
 well under one cent. The message itself is paid from the owner's subetha balance at subetha's
 price. See =docs/site-events.md=.
+
+* tally's share (2026-12-09)
+
+Money is in tally (../tally), which adds the card cost on top of each top-up, so the 8% that
+=revenueKept= (0.92) sets aside no longer goes to card fees. tally's own cost of a charge is at most
+=ceil(p × 21 / 10,000)= µ$ for settling it (S = 21 µ$ per 10,000 µ$ settled, tally PLAN §7) plus two
+meter row writes here: 23 µ$ on the smallest charge, 1¢ (0.23%). =tallyOverheadMicrodollars= in
+=src/utils/cost-policy.js= computes it, and =src/services/tally-overhead.test.js= checks it fits in
+the 8% for every charge from 1¢ to $10,000, so every floor computed on kept revenue still holds.
+Downloads draw on the meter through the download float, 1¢ at a time, which spreads that 23 µ$ over
+2,500 downloads. No price changed.
