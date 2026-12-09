@@ -5,6 +5,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { UserProfile } from './user-profile.js';
+import { withTally } from '../../test-utils/fake-tally.js';
 
 /**
  * Helper to create mock Durable Object state with in-memory storage
@@ -20,8 +21,11 @@ function createMockState(initialData = {}) {
   return {
     storage: {
       get: async (key) => storage.get(key),
-      put: async (key, value) => storage.set(key, value),
+      put: async (key, value) => typeof key === 'string' ? storage.set(key, value) : Object.entries(key).forEach(([k, v]) => storage.set(k, v)),
       delete: async (key) => storage.delete(key),
+      list: async ({ prefix = '' } = {}) => new Map([...storage].filter(([k]) => k.startsWith(prefix))),
+      getAlarm: async () => null,
+      setAlarm: async () => {},
     },
     blockConcurrencyWhile: async (callback) => await callback(),
   };
@@ -49,11 +53,12 @@ describe('UserProfile Durable Object - P0 Balance Tests', () => {
 
   beforeEach(() => {
     mockState = createMockState();
-    mockEnv = {
-      ENVIRONMENT: 'test',
-    };
+    // Money is in tally: in local mode the seeded balance_cents moves into the fake tally once.
+    mockEnv = { ENVIRONMENT: 'local' };
+    withTally(mockEnv);
     userProfile = new UserProfile(mockState, mockEnv);
   });
+  const post = (path, body) => userProfile.fetch(new Request(`http://test.com${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
 
   // BAL-08: Return 0 for new users
   describe('BAL-08: Return 0 for new users', () => {
@@ -86,44 +91,47 @@ describe('UserProfile Durable Object - P0 Balance Tests', () => {
     });
   });
 
-  // BAL-01: Credit balance on successful deposit
-  describe('BAL-01: Credit balance on successful deposit', () => {
-    it('should increase balance by deposit amount', async () => {
+  // BAL-01: Credits give money back (deposits themselves happen at tally)
+  describe('BAL-01: Credit gives back an undone charge', () => {
+    it('returns unsettled use to the allowance', async () => {
       const profile = createBasicProfile({ balance_cents: 1000 });
       mockState = createMockState({ profile });
       userProfile = new UserProfile(mockState, mockEnv);
+      expect((await post('/balance/debit', { amount_cents: 300 })).status).toBe(200);
 
-      const request = new Request('http://test.com/balance/deposit', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ amount_cents: 5000 }),
-      });
-      
-      const response = await userProfile.fetch(request);
-      
+      const response = await post('/balance/deposit', { amount_cents: 300 });
       expect(response.status).toBe(200);
-      
       const data = await response.json();
-      expect(data.balance_before_cents).toBe(1000);
-      expect(data.balance_after_cents).toBe(6000);
-      expect(data.amount_cents).toBe(5000);
+      expect(data.balance_before_cents).toBe(700);
+      expect(data.balance_after_cents).toBe(1000);
+      expect(data.amount_cents).toBe(300);
+      expect(mockEnv.TALLY.credits).toEqual([]);
+    });
+
+    it('returns settled money by tally service credit to the user\'s tally balance', async () => {
+      const profile = createBasicProfile({ balance_cents: 1000 });
+      mockState = createMockState({ profile });
+      userProfile = new UserProfile(mockState, mockEnv);
+      await post('/balance/debit', { amount_cents: 300 });
+      await userProfile.tallyMeter.flush('local_user_123', { all: true });
+
+      const response = await post('/balance/deposit', { amount_cents: 300, request_id: 'undo-1' });
+      expect(response.status).toBe(200);
+      expect(mockEnv.TALLY.credits).toEqual([{ account: 'local_user_123', amount_microdollars: 3_000_000, reason: 'hashbin refund' }]);
+      expect(mockEnv.TALLY.balance('local_user_123')).toBe(3_000_000);
+      // It is in the user's tally money, to allocate again; the hashbin allowance is unchanged.
+      expect((await response.json()).balance_after_cents).toBe(700);
     });
 
     it('should update total_deposited_cents', async () => {
       const profile = createBasicProfile({ 
-        balance_cents: 1000,
+        balance_cents: 10000,
         total_deposited_cents: 2000 
       });
       mockState = createMockState({ profile });
       userProfile = new UserProfile(mockState, mockEnv);
-
-      const depositRequest = new Request('http://test.com/balance/deposit', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ amount_cents: 5000 }),
-      });
-      
-      await userProfile.fetch(depositRequest);
+      await post('/balance/debit', { amount_cents: 5000 });
+      await post('/balance/deposit', { amount_cents: 5000 });
       
       // Verify by getting balance
       const balanceRequest = new Request('http://test.com/balance', { method: 'GET' });
@@ -350,10 +358,11 @@ describe('UserProfile Durable Object - P0 Balance Tests', () => {
       expect(balanceData.balance_cents).toBe(2000);
     });
 
-    it('should handle multiple deposits correctly', async () => {
-      const profile = createBasicProfile({ balance_cents: 1000 });
+    it('should handle multiple credits correctly', async () => {
+      const profile = createBasicProfile({ balance_cents: 4000 });
       mockState = createMockState({ profile });
       userProfile = new UserProfile(mockState, mockEnv);
+      await post('/balance/debit', { amount_cents: 3000 });
 
       // Make multiple deposits
       for (let i = 0; i < 3; i++) {
@@ -385,9 +394,8 @@ describe('UserProfile Durable Object - P0 Key Management Tests', () => {
 
   beforeEach(() => {
     mockState = createMockState();
-    mockEnv = {
-      ENVIRONMENT: 'test',
-    };
+    mockEnv = { ENVIRONMENT: 'local' };
+    withTally(mockEnv);
     userProfile = new UserProfile(mockState, mockEnv);
   });
 

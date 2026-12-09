@@ -214,12 +214,8 @@ export async function handleGetAdminHealth(request, env) {
       health.services.clerk = 'not_configured';
     }
 
-    // Test Stripe
-    if (env.STRIPE_SECRET_KEY) {
-      health.services.stripe = 'configured';
-    } else {
-      health.services.stripe = 'not_configured';
-    }
+    // Money is in tally: hashbin needs its service key there
+    health.services.tally = env.TALLY_KEY ? 'configured' : 'not_configured';
 
     health.response_times.total_ms = Date.now() - startTime;
 

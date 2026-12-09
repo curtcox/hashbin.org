@@ -3,7 +3,6 @@
  * Content distribution platform using 256t hash-based addressing
  */
 
-import { handleStripeWebhook } from './api/payments.js';
 import { handleDownloadContent } from './api/content-download.js';
 import { applyRateLimit, authenticate } from './auth/middleware.js';
 import { handleOAuthCorsPreflight, withOAuthCors } from './auth/oauth-cors.js';
@@ -49,12 +48,6 @@ export default {
 
     if (request.method === 'OPTIONS' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/mcp')) {
       return handleOAuthCorsPreflight(request, env);
-    }
-
-    // Stripe webhook endpoint (no rate limiting or auth required)
-    // Verified by Stripe signature instead
-    if (url.pathname === '/api/payments/webhook' && request.method === 'POST') {
-      return handleStripeWebhook(request, env);
     }
 
     // Clerk webhook endpoint, verified by its Svix signature

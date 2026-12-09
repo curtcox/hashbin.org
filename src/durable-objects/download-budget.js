@@ -3,6 +3,7 @@ import { findSpender, recordSpend, rollSpend, spendRoomCents } from '../utils/cr
 import { readDownloadLease, downloadLeaseEntries } from './download-leases.js';
 import { stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
+import { funds, give, spend } from './tally.js';
 export { flushDownloadOutbox } from './download-outbox.js';
 
 // Identities that are a credential with its own monthly spending limit (credential-spend.js)
@@ -12,19 +13,28 @@ function outbox(profile, event) {
   profile.download_event_sequence = (profile.download_event_sequence || 0) + 1;
   (profile.download_outbox ||= []).push({ id: crypto.randomUUID(), user_id: profile.user_id, sequence: profile.download_event_sequence, period: new Date().toISOString().slice(0, 7), ...event });
 }
-function moneyMovement(profile, amount, type) {
-  const before = profile.balance_cents || 0;
-  profile.balance_cents = before - amount;
+/**
+ * Moves whole cents between the user's money in tally and the download float: a positive amount
+ * is charged (download_spend), a negative one given back (download_refund). False if tally
+ * refused or could not be reached, and then nothing moved.
+ */
+async function moneyMovement(owner, profile, amount, type) {
+  const moved = amount > 0 ? await spend(owner, profile, amount)
+    : await give(owner, profile, -amount, `download-refund-${profile.user_id}-${crypto.randomUUID()}`, 'download_refund');
+  if (!moved.ok) return false;
+  const before = moved.balance_before_cents ?? null; const after = moved.balance_after_cents ?? null;
   profile.total_spent_cents = (profile.total_spent_cents || 0) + amount;
   outbox(profile, { transaction: { transaction_id: crypto.randomUUID(), user_id: profile.user_id, type,
-    amount_cents: amount, balance_before_cents: before, balance_after_cents: profile.balance_cents } });
+    amount_cents: amount, balance_before_cents: before, balance_after_cents: after } });
+  return true;
 }
-function rollover(profile, b, now) {
+async function rollover(owner, profile, b, now) {
   const day = now.toISOString().slice(0, 10), month = day.slice(0, 7);
   if (month !== b.spend.month) {
-    // Balances use whole cents. Preserve the sub-cent remainder as spending credit.
+    // Money moves in whole cents. Preserve the sub-cent remainder as spending credit; a refund
+    // tally cannot take now stays in the float for the next rollover.
     const refund = Math.floor(b.float_uc / UC);
-    if (refund) { b.float_uc -= refund * UC; moneyMovement(profile, -refund, 'download_refund'); }
+    if (refund && await moneyMovement(owner, profile, -refund, 'download_refund')) b.float_uc -= refund * UC;
     b.spend.month = month;
     b.spend.account.month_uc = 0;
     for (const usage of Object.values(b.spend.keys)) usage.month_uc = 0;
@@ -79,9 +89,15 @@ export async function handleDownloadBudget(owner, request) {
   const data = ['POST', 'PUT', 'DELETE'].includes(method) ? await request.json() : {};
   // Returns from the previous UTC window must be reconciled before rolling it over.
   if (path === '/download/lease' || path === '/download/return') await returnLease(owner, profile, b, data.identity, data, writes, now);
-  rollover(profile, b, now);
+  await rollover(owner, profile, b, now);
+  let debited = 0;
   const reply = async (body, status = 200) => {
-    await saveDownloadBudget(owner, profile, now, writes);
+    try { await saveDownloadBudget(owner, profile, now, writes); }
+    catch (error) {
+      // The charge reached the meter before this save failed: give it back, so nothing is spent.
+      if (debited) await give(owner, profile, debited, null, 'download_spend undone');
+      throw error;
+    }
     return Response.json(body, { status });
   };
   let result;
@@ -90,7 +106,7 @@ export async function handleDownloadBudget(owner, request) {
       if (!validDownloadCaps(data.account)) return Response.json({ error: 'Invalid caps' }, { status: 400 });
       b.account = data.account;
     }
-    result = { account: b.account, keys: b.keys, spend: b.spend, float_uc: b.float_uc, balance_cents: profile.balance_cents };
+    result = { account: b.account, keys: b.keys, spend: b.spend, float_uc: b.float_uc, balance_cents: (await funds(owner, profile)).balance_cents };
   } else if (path === '/download/key-budget' && method === 'PUT') {
     const collection = data.kind === 'oauth' ? profile.oauth_grants : data.kind === 'dba' ? profile.dba_credentials : profile.api_keys;
     if (!collection?.some(k => (k.key_id || k.grant_id || k.credential_id) === data.key_id && !k.revoked_at)) return Response.json({ error: 'Key or grant not found' }, { status: 404 });
@@ -139,7 +155,7 @@ export async function handleDownloadBudget(owner, request) {
       return reply({ ...prior, lease_id: data.request_id, funded: true });
     }
     const usage = identity.k ? (b.spend.keys[identity.k] ||= { day_uc: 0, month_uc: 0 }) : null;
-    let room = (profile.balance_cents || 0) * UC + b.float_uc;
+    let room = (await funds(owner, profile)).balance_cents * UC + b.float_uc;
     // Keys and grants need their own download caps; a DBA credential has them only if set
     // (its grant's spend cap and the account caps bound it either way).
     const ownCaps = identity.k && (identity.kind !== 'dba' || b.keys[identity.k]);
@@ -158,7 +174,8 @@ export async function handleDownloadBudget(owner, request) {
     else if (path === '/download/check') result = { funded: true, expires_at: now.getTime() + 60000 };
     else {
       const debit = Math.max(0, Math.ceil((amount - b.float_uc) / UC));
-      if (debit) { moneyMovement(profile, debit, 'download_spend'); b.float_uc += debit * UC; }
+      if (debit && !await moneyMovement(owner, profile, debit, 'download_spend')) return reply({ funded: false, reason: 'exhausted' });
+      if (debit) { b.float_uc += debit * UC; debited = debit; }
       b.float_uc -= amount;
       b.spend.account.day_uc += amount; b.spend.account.month_uc += amount;
       if (usage) { usage.day_uc += amount; usage.month_uc += amount; }

@@ -1115,7 +1115,7 @@
     },
     "/api/balance/deposit": {
       "post": {
-        "summary": "Create Deposit",
+        "summary": "Money Moved",
         "x-access": "session",
         "security": [
           {
@@ -2528,7 +2528,7 @@
       "pattern": "^\\/api\\/donate\\/cid\\/([^/]+)$",
       "methods": "POST",
       "access": "public",
-      "handler": "handler"
+      "handler": "handleMoneyMoved"
     },
     {
       "pattern": "^\\/api\\/content\\/([^/]+)\\/steps$",

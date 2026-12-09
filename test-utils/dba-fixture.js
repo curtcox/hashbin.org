@@ -10,6 +10,7 @@ import { PaymentRecord } from '../src/durable-objects/payment-record.js';
  */
 
 import { vi } from 'vitest';
+import { withTally } from './fake-tally.js';
 import worker from '../src/index.js';
 import { memoryState } from './alias-fixture.js';
 import { UserProfile } from '../src/durable-objects/user-profile.js';
@@ -81,6 +82,7 @@ export async function setupDba(options = {}) {
   };
   t.signer = await issuerSigner(t.issuerKey);
   t.env = { ENVIRONMENT: 'local', DBA_ISSUER: ISSUER, ...options.env };
+  t.tally = withTally(t.env);
   const getEnv = () => t.env;
   t.env.USER_PROFILES = namespace(UserProfile, getEnv);
   t.env.PAYMENT_RECORDS = namespace(PaymentRecord, getEnv);
@@ -111,6 +113,8 @@ export async function setupDba(options = {}) {
     ...init, headers: { Authorization: `LocalDev ${user}`, 'content-type': 'application/json', ...(init.headers || {}) }
   });
   t.call = request => worker.fetch(request, t.env, {});
+  /** `user`'s money as hashbin shows it (their allowance in the fake tally, less unsettled use). */
+  t.balance = async (user = 'alice') => (await (await t.env.USER_PROFILES.get(user).fetch('https://internal/balance')).json()).balance_cents;
 
   /** Sign a webhook event (spec/events.md) with the issuer key. */
   t.signEvent = (payload, signer = t.signer) => signJws({ typ: 'dba-event+jwt', kid: t.issuerKey.kid },
@@ -148,7 +152,11 @@ export async function setupDba(options = {}) {
     const authorize = new URL((await started.json()).url);
     t.oidc.nonce = authorize.searchParams.get('nonce');
     t.oidc.account = account;
-    return t.call(t.session('/api/auth/dba/link/finish', { method: 'POST', body: JSON.stringify({ code: 'good-code', state: authorize.searchParams.get('state') }) }, user));
+    const linked = await t.call(t.session('/api/auth/dba/link/finish', { method: 'POST', body: JSON.stringify({ code: 'good-code', state: authorize.searchParams.get('state') }) }, user));
+    // Linking makes the DBA account the tally account that pays; in tests the local starting
+    // money follows it (a real local tally keeps it under local_<user>).
+    if (linked.status === 200) t.tally.merge(`local_${user}`, account);
+    return linked;
   };
   return t;
 }

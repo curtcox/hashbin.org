@@ -13,7 +13,7 @@ import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './a
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
-import { handleCreateDeposit, handleCalculateRetention, handleCreateDonation } from './api/payments.js';
+import { handleCalculateRetention, handleMoneyMoved } from './api/retention-quote.js';
 import { handleLocalDevDeposit } from './api/local-payments.js';
 import { handleGetContent, handleCheckContentExists, handleExtendContent } from './api/content.js';
 import { handleUploadContent } from './api/content-upload.js';
@@ -141,7 +141,8 @@ const API_ROUTES = [
   { method: 'GET', path: '/api/dba/summary', access: ['balance:read', 'account:read'], handler: handleDbaSummary },
   { method: 'GET', path: '/api/balance', access: ['balance:read', 'account:read'], handler: handleGetBalance },
   { method: 'GET', path: '/api/balance/history', access: 'transactions:read', handler: handleGetBalanceHistory },
-  { method: 'POST', path: '/api/balance/deposit', access: SESSION, sensitive: true, handler: handleCreateDeposit },
+  // Money is in tally: deposits and donations answer 410 with where to add money (retention-quote.js).
+  { method: 'POST', path: '/api/balance/deposit', access: SESSION, sensitive: true, handler: handleMoneyMoved },
   { method: 'POST', path: '/api/balance/dev-deposit', access: SESSION, handler: handleLocalDevDeposit },
   { method: 'POST', path: '/api/payments/calculate', access: PUBLIC, handler: handleCalculateRetention },
 
@@ -158,7 +159,7 @@ const API_ROUTES = [
   { method: 'GET', path: /^\/api\/content\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetContent(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/extend$/, access: 'content:extend', handler: (request, env, m) => handleExtendContent(request, env, m[1]), billable: true },
   { method: 'DELETE', path: /^\/api\/content\/([^/]+)$/, access: ['content:delete', 'admin:takedown'], handler: (request, env, m) => handleDeleteContent(request, env, m[1]) },
-  { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleCreateDonation(request, env, m[1]) },
+  { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: handleMoneyMoved },
   { method: 'GET', path: '/api/user/uploads', access: 'uploads:read', handler: handleGetUserUploads },
   // Publish-time steps through devicebasedauth.org's model broker (DBA B17 VX10; src/api/publish-steps.js)
   { method: 'GET', path: '/api/steps', access: SESSION, handler: handleGetSteps },

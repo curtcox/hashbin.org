@@ -1,13 +1,16 @@
 import { stageBalanceEvents } from '../services/site-event-producer.js';
 /**
- * UserProfile methods for the balance: reads, deposits, debits and retry receipts. Installed
- * on UserProfile.prototype (user-profile.js), so `this` is the Durable Object.
+ * UserProfile methods for the balance: reads, credits, debits and retry receipts. Installed
+ * on UserProfile.prototype (user-profile.js), so `this` is the Durable Object. The money itself
+ * is in tally (./tally.js): a debit charges the user's hashbin allowance through the meter, and a
+ * credit gives money back (an undone charge, a returned alias offer, an alias sale's proceeds).
  */
 import { findSpender, recordSpend, rollSpend, spendRoomCents } from '../utils/credential-spend.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { checkCaveats } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { stageDownloadOutbox } from './download-outbox.js';
+import { devFund, funds, give, meterOf, settleNow, spend, tallyAccount } from './tally.js';
 
 
 export const balanceMethods = {
@@ -29,21 +32,37 @@ export const balanceMethods = {
       );
     }
 
-    return new Response(
-      JSON.stringify({
-        balance_cents: profile.balance_cents || 0,
-        total_deposited_cents: profile.total_deposited_cents || 0,
-        total_spent_cents: profile.total_spent_cents || 0
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    const money = await funds(this, profile);
+    return Response.json({
+      balance_cents: money.balance_cents,
+      balance_microdollars: money.balance_microdollars,
+      topup_url: money.topup_url,
+      dba_linked: Boolean(money.account),
+      // The last balance kept here before money moved to tally (nothing writes balance_cents any
+      // more), for the owner's opening entry there. It is not spendable.
+      ...(profile.balance_cents > 0 && this.env.ENVIRONMENT !== 'local' ? { pre_tally_balance_cents: profile.balance_cents } : {}),
+      total_deposited_cents: profile.total_deposited_cents || 0,
+      total_spent_cents: profile.total_spent_cents || 0
+    });
   },
+  /** Local mode only: adds play money to this user's local tally account and hashbin allowance. */
+  async devFundBalance(data) {
+    const profile = await this.state.storage.get('profile');
+    const account = tallyAccount(profile, this.env);
+    if (!account) return Response.json({ error: 'Profile not found' }, { status: 404 });
+    if (!Number.isSafeInteger(data.amount_cents) || data.amount_cents <= 0) return Response.json({ error: 'Invalid amount' }, { status: 400 });
+    const balance_before = (await funds(this, profile)).balance_cents;
+    const funded = await devFund(this.env, account, data.amount_cents, data.key || crypto.randomUUID());
+    if (!funded.ok) return Response.json({ error: 'ledger_unavailable', message: funded.error }, { status: funded.status });
+    await meterOf(this).refresh(account);
+    profile.total_deposited_cents = (profile.total_deposited_cents || 0) + data.amount_cents;
+    await this.state.storage.put('profile', profile);
+    return Response.json({ balance_before_cents: balance_before, balance_after_cents: (await funds(this, profile)).balance_cents, amount_cents: data.amount_cents });
+  },
+
   /**
-   * Deposit to balance (credit)
-   * This should only be called after successful Stripe payment
+   * Credit: give money back to this user through tally (see ./tally.js `give`). Deposits
+   * themselves happen at tally.
    */
   async depositBalance(data) {
     const retry = await this.balanceRetry(data, 'credit');
@@ -81,10 +100,13 @@ export const balanceMethods = {
       );
     }
 
-    const balance_before = profile.balance_cents || 0;
-    const balance_after = balance_before + amount_cents;
-
-    profile.balance_cents = balance_after;
+    // A sale's proceeds are someone else's money (the buyer's, already settled to hashbin), so
+    // they never come out of this user's own unsettled use.
+    const balance_before = (await funds(this, profile)).balance_cents;
+    const given = await give(this, profile, amount_cents, data.request_id ? `hashbin-credit-${profile.user_id}-${data.request_id}` : null,
+      data.credit_type || 'hashbin refund', { local: data.credit_type !== 'alias_sale' });
+    if (!given.ok) return Response.json(given.body, { status: given.status });
+    const balance_after = (await funds(this, profile)).balance_cents;
     if (data.credit_type === 'alias_offer_return') profile.total_spent_cents = Math.max(0, (profile.total_spent_cents || 0) - amount_cents);
     else if (data.credit_type === 'alias_sale') {
       profile.alias_sale_proceeds_cents = (profile.alias_sale_proceeds_cents || 0) + amount_cents;
@@ -185,28 +207,16 @@ export const balanceMethods = {
       }
     }
 
-    const balance_before = profile.balance_cents || 0;
-    
-    // Check for sufficient balance
-    if (balance_before < amount_cents) {
-      return new Response(
-        JSON.stringify({
-          error: 'insufficient_balance',
-          message: 'Insufficient balance for this transaction',
-          balance_cents: balance_before,
-          required_cents: amount_cents,
-          shortfall_cents: amount_cents - balance_before
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
-    }
+    // The charge itself, against the user's hashbin allowance in tally.
+    // A site event the profile stages as it unlinks is paid by the DBA account it leaves.
+    const leaving = String(data.request_id || '').startsWith('site-event:') && data.pay_from ? data.pay_from : undefined;
+    const charged = await spend(this, profile, amount_cents, leaving);
+    if (!charged.ok) return Response.json(charged.body, { status: charged.status });
+    // An alias purchase is settled at once: its proceeds go to the seller from hashbin's revenue.
+    if (data.required_scope === 'aliases:purchase' || data.alias_origin) await settleNow(this, profile);
+    const balance_before = charged.balance_before_cents;
+    const balance_after = charged.balance_after_cents;
 
-    const balance_after = balance_before - amount_cents;
-
-    profile.balance_cents = balance_after;
     profile.total_spent_cents = (profile.total_spent_cents || 0) + amount_cents;
     if (spender) {
       const before = spender.spend_used_cents || 0;

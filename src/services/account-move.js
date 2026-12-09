@@ -68,6 +68,9 @@ function movedProfile(old, from, to, newProfile, now) {
     // owner links again from the new account (the old link is then taken over as stale).
     dba_link: undefined,
     dba_credentials: [],
+    // Money is in tally under the DBA account, so it follows the owner's next link. In local mode an
+    // unlinked user's play money stays under the old local tally account (durable-objects/tally.js).
+    local_tally_account: old.local_tally_account ?? `local_${from}`,
     migrated_from: from,
     migrated_at: now,
     updated_at: now
@@ -165,7 +168,9 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
     report.payment_records = Object.keys(payments).length ? 'copied' : 'none';
 
     if (!dryRun && current?.migrated_from !== from) {
-      await writeEntries(env, 'USER_PROFILES', to, { ...oldEntries, profile });
+      // Not the meter's lease and unsettled use: the old profile's alarm settles those, once.
+      const moved = Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('tally:a:') && !key.startsWith('tally:s:')));
+      await writeEntries(env, 'USER_PROFILES', to, { ...moved, profile });
       if (Object.keys(payments).length) await writeEntries(env, 'PAYMENT_RECORDS', to, payments);
     }
   }

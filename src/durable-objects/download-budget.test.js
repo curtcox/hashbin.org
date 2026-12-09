@@ -2,8 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { UserProfile } from './user-profile.js';
 import { identifiedDownloadPriceUc } from '../utils/cost-policy.js';
 import { flushDownloadOutbox } from './download-outbox.js';
+import { withTally } from '../../test-utils/fake-tally.js';
 
 export function profileFixture(overrides = {}, env = {}) {
+  // Money is in tally: in local mode a profile's seeded balance_cents moves into the fake tally once.
+  env.ENVIRONMENT ??= 'local';
+  withTally(env);
   const profile = { user_id: 'user', balance_cents: 10, total_spent_cents: 0,
     api_keys: [{ key_id: 'key', expires_at: '2099-01-01', key_hash: 'hash', scopes: ['downloads:spend'] }],
     oauth_grants: [{ grant_id: 'grant', app_id: 'app', scopes: ['downloads:spend'], spending_limit: 1, spending_used: 0, spending_reset: '2099-01-01' }], ...overrides };
@@ -21,13 +25,15 @@ export function profileFixture(overrides = {}, env = {}) {
       try { return await operation(state.storage); }
       catch (error) { values.clear(); for (const [key, value] of before) values.set(key, value); throw error; }
     },
+    getAlarm: async () => null,
     setAlarm: vi.fn(async () => {})
   } };
   const user = new UserProfile(state, env);
   const call = (path, data, method = data === undefined ? 'GET' : 'POST') => user.fetch(new Request(`https://internal/download/${path}`, { method, ...(data === undefined ? {} : { body: JSON.stringify(data) }) }));
   const events = () => [...values].filter(([key]) => key.startsWith('download-outbox:')).map(([, event]) => structuredClone(event))
     .concat(structuredClone(values.get('profile').download_outbox || [])).sort((a, b) => a.sequence - b.sequence);
-  return { user, call, state, values, events, read: () => structuredClone(values.get('profile')) };
+  const balance = async () => (await (await user.fetch(new Request('https://internal/balance'))).json()).balance_cents;
+  return { user, call, state, values, events, env, balance, read: () => structuredClone(values.get('profile')) };
 }
 const caps = (daily = 1, monthly = 1) => ({ daily_cap_cents: daily, monthly_cap_cents: monthly });
 const identity = { u: 'user', k: 'key', kind: 'key', key_hash: 'hash' };
@@ -53,7 +59,7 @@ describe('funded download accounting', () => {
     expect((await (await lease(f)).json()).funded).toBe(false);
     await enabled(f);
     expect((await (await lease(f)).json()).funded).toBe(true);
-    expect(f.read().balance_cents).toBe(9);
+    expect((await f.balance())).toBe(9);
     expect(f.read().download_budget.float_uc).toBe(900000);
     expect(f.events()[0].transaction.type).toBe('download_spend');
   });
@@ -62,7 +68,7 @@ describe('funded download accounting', () => {
     const results = await Promise.all(Array.from({ length: 20 }, () => lease(f).then(r => r.json())));
     expect(results.filter(r => r.funded)).toHaveLength(10);
     expect(f.read().download_budget.spend.account.month_uc).toBe(1000000);
-    expect(f.read().balance_cents).toBe(0);
+    expect((await f.balance())).toBe(0);
     expect(f.read().download_budget.float_uc).toBe(0);
   });
   it.each([[1, 2, 4, 4], [4, 4, 1, 2], [2, 1, 4, 4], [4, 4, 2, 1]])('enforces both daily and monthly caps (%s,%s,%s,%s)', async (ad, am, kd, km) => {
@@ -90,7 +96,7 @@ describe('funded download accounting', () => {
     await f.call('return', { identity, lease_id: first.lease_id, unused_uc: first.lease_uc });
     const b = f.read().download_budget;
     expect(b.spend.account).toEqual({ day_uc: 0, month_uc: 0 });
-    expect(b.float_uc).toBe(0); expect(f.read().balance_cents).toBe(10);
+    expect(b.float_uc).toBe(0); expect((await f.balance())).toBe(10);
     expect(f.events().some(e => e.transaction?.type === 'download_refund')).toBe(true);
   });
   it('applies a grant spending limit (migrated from dollars) alongside other spending and download caps', async () => {
@@ -108,7 +114,7 @@ describe('funded download accounting', () => {
     const f = profileFixture(); await enabled(f);
     const r = await f.call('check', { identity, price_uc: 400, requests: 1, request_id: 'check' });
     expect((await r.json()).funded).toBe(true);
-    expect(f.read().balance_cents).toBe(10);
+    expect((await f.balance())).toBe(10);
     expect(f.read().download_budget.spend.account.day_uc).toBe(0);
   });
   it('rejects revoked keys, wrong hashes, grants without scope and the hard stop', async () => {
@@ -129,11 +135,11 @@ describe('download accounting outbox', () => {
       PLATFORM_STATS: binding({ fetch: async r => { const event = await r.json(); if (failRevenue) return new Response('', { status: 503 }); revenues.set(event.id, event); return Response.json({}); } })
     });
     await enabled(f); await lease(f);
-    const before = f.read().balance_cents;
+    const before = (await f.balance());
     await f.user.alarm(); expect(f.events().length).toBeGreaterThan(0);
     failRevenue = false; await f.user.alarm();
     expect(transactions.size).toBe(1); expect(revenues.size).toBe(1);
-    expect(f.read().balance_cents).toBe(before); expect(f.events()).toEqual([]);
+    expect((await f.balance())).toBe(before); expect(f.events()).toEqual([]);
   });
 });
 
@@ -255,7 +261,7 @@ it('commits the balance and retry receipt together when an allocation write fail
   await lease(f, { request_id: 'atomic' });
   await lease(f, { request_id: 'atomic' });
   expect(f.read().download_budget.spend.account.day_uc).toBe(100000);
-  expect(f.read().balance_cents).toBe(9);
+  expect((await f.balance())).toBe(9);
 });
 
 it('does not accumulate completed leases in the profile balance record', async () => {
@@ -292,7 +298,7 @@ it('schedules receipt cleanup through the accounting alarm without refunding spe
   await f.user.alarm();
   expect(f.values.has(`download-lease:${first.lease_id}`)).toBe(false);
   expect(f.read().download_budget.spend.account.month_uc).toBe(spent);
-  expect(f.read().balance_cents).toBe(9);
+  expect((await f.balance())).toBe(9);
   expect(f.state.storage.setAlarm).toHaveBeenLastCalledWith(Date.parse('2026-11-01T00:00:00Z'));
 });
 
@@ -325,7 +331,7 @@ it('keeps a large undelivered accounting backlog outside the profile', async () 
   expect(f.read().download_outbox).toEqual([]);
   expect(f.read().download_outbox_pending).toBe(1501);
   expect(JSON.stringify(f.read()).length).toBeLessThan(5000);
-  expect(f.read().balance_cents).toBe(9);
+  expect((await f.balance())).toBe(9);
   expect(f.read().download_budget.spend.account.month_uc).toBe(600000);
 });
 
@@ -337,7 +343,7 @@ it('drains accounting in ordered bounded batches and reschedules while work rema
   } }) };
   const f = profileFixture({}, { PAYMENT_RECORDS: binding, PLATFORM_STATS: binding }); await enabled(f);
   for (let i = 0; i < 40; i++) await lease(f, { requests: 1 });
-  const before = f.read().balance_cents;
+  const before = (await f.balance());
   await f.user.alarm();
   expect(f.events()).toHaveLength(25);
   expect(f.state.storage.setAlarm).toHaveBeenLastCalledWith(Date.now() + 1000);
@@ -346,7 +352,7 @@ it('drains accounting in ordered bounded batches and reschedules while work rema
   await f.user.alarm(); await f.user.alarm();
   expect(f.events()).toEqual([]);
   expect(delivered).toEqual(Array.from({ length: 40 }, (_, i) => i + 2));
-  expect(f.read().balance_cents).toBe(before);
+  expect((await f.balance())).toBe(before);
   expect(f.read().download_outbox_pending).toBe(0);
 });
 
@@ -375,7 +381,7 @@ it('replays unacknowledged deliveries after an acknowledgement transaction fails
     calls.push(id); unique.add(id); return Response.json({});
   } }) };
   const f = profileFixture({}, { PAYMENT_RECORDS: binding, PLATFORM_STATS: binding }); await enabled(f); await lease(f);
-  const before = f.read(), put = f.state.storage.put;
+  const before = f.read(), put = f.state.storage.put, balance = await f.balance();
   f.state.storage.put = async (key, value) => {
     if (key === 'profile' && value.download_outbox_pending === 0) throw new Error('Ack failed');
     return put(key, value);
@@ -386,7 +392,7 @@ it('replays unacknowledged deliveries after an acknowledgement transaction fails
   f.state.storage.put = put;
   expect(await flushDownloadOutbox(f.user)).toBe(false);
   expect(calls).toHaveLength(4); expect(unique.size).toBe(2);
-  expect(f.read().balance_cents).toBe(before.balance_cents);
+  expect(await f.balance()).toBe(balance);
 });
 
 it('yields accounting after a slow delivery so account requests can proceed', async () => {

@@ -1,6 +1,7 @@
 /**
  * Public status endpoints: /api/config for the frontend and /health with its checks.
  */
+import { tallyFetch } from './durable-objects/tally.js';
 import { MAX_UPLOAD_BYTES } from './utils/upload-limits.js';
 import { getContentDomain } from './utils/content-domain.js';
 import { USER_SCOPES } from './auth/scopes.js';
@@ -46,7 +47,7 @@ export async function handleHealth(env) {
     durableObjects: await checkDurableObjects(env),
     r2: await checkR2Buckets(env),
     clerk: await checkClerk(env),
-    stripe: await checkStripe(env)
+    tally: await checkTally(env)
   };
 
   // Determine overall status
@@ -370,55 +371,11 @@ export async function checkClerk(env) {
 }
 
 /**
- * Check Stripe integration health
+ * Check that hashbin can reach tally, where users' money is: a key and a way to call it.
  */
-export async function checkStripe(env) {
-  if (env.ENVIRONMENT === 'local') {
-    return {
-      status: 'operational',
-      message: 'Stripe disabled in local mode',
-      details: {
-        secretKeyConfigured: false,
-        webhookSecretConfigured: false
-      }
-    };
-  }
-
-  const checks = {
-    secretKeyConfigured: false,
-    webhookSecretConfigured: false,
-    usingTestKeysInProduction: false
-  };
-
-  try {
-    // Check required secrets are configured
-    checks.secretKeyConfigured = !!env.STRIPE_SECRET_KEY;
-    checks.webhookSecretConfigured = !!env.STRIPE_WEBHOOK_SECRET;
-    // Standard (sk_) and restricted (rk_) keys both carry a _test_ marker in test mode
-    checks.usingTestKeysInProduction = env.ENVIRONMENT === 'production' &&
-      /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || '');
-
-    const allConfigured = checks.secretKeyConfigured &&
-                          checks.webhookSecretConfigured;
-    const someConfigured = checks.secretKeyConfigured ||
-                           checks.webhookSecretConfigured;
-    const healthy = allConfigured && !checks.usingTestKeysInProduction;
-
-    return {
-      status: healthy ? 'operational' : (someConfigured ? 'degraded' : 'down'),
-      message: healthy
-        ? 'Stripe secrets configured'
-        : (checks.usingTestKeysInProduction
-            ? 'Stripe is using test keys in production'
-            : (someConfigured ? 'Some Stripe secrets missing' : 'Stripe not configured')),
-      details: checks
-    };
-  } catch (error) {
-    return {
-      status: 'down',
-      message: 'Stripe check failed',
-      error: error.message,
-      details: checks
-    };
-  }
+export async function checkTally(env) {
+  const details = { keyConfigured: !!env.TALLY_KEY, reachable: !!tallyFetch(env) };
+  if (details.keyConfigured && details.reachable) return { status: 'operational', message: 'tally configured', details };
+  if (env.ENVIRONMENT === 'local') return { status: 'operational', message: 'No local tally configured: paid actions are refused', details };
+  return { status: 'down', message: details.keyConfigured ? 'tally is not reachable (TALLY binding or TALLY_ORIGIN)' : 'TALLY_KEY is not set', details };
 }

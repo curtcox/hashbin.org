@@ -60,8 +60,8 @@ export async function stageSiteEvent(object, { type, jti, data, dbaAccount }) {
   if (!consent?.types?.includes(type) || !target || !profile || profile.deleted_at || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
   if ((await object.state.storage.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
   if (await object.state.storage.get(`${SITE_EVENT_OUTBOX}${jti}`)) return null;
-  if ((profile.balance_cents || 0) < SITE_EVENT_PRICE_CENTS) return null;
-  const debit = await object.debitBalance({ amount_cents: SITE_EVENT_PRICE_CENTS, request_id: `site-event:${jti}`, request_created_at: Date.now() });
+  const debit = await object.debitBalance({ amount_cents: SITE_EVENT_PRICE_CENTS, request_id: `site-event:${jti}`, request_created_at: Date.now(),
+    ...(dbaAccount ? { pay_from: dbaAccount } : {}) });
   if (!debit.ok) return null;
   const paid = await debit.json();
   const message = { dba_account: target, user_id: profile.user_id, type, jti, attempts: 0, next_at: Date.now(), receipt: ACCOUNT_TYPES.has(type),
@@ -82,15 +82,11 @@ export async function stageContentPublished(object, upload) {
 }
 
 /**
- * Balance edges after a balance change. A real deposit (it carries deposit_id) sends
- * balance.deposited; a debit across $1 sends balance.low. Event fees never send another event.
+ * Balance edges after a balance change: a debit across $1 sends balance.low. Event fees never send
+ * another event. Deposits happen at tally now, so hashbin no longer sends balance.deposited.
  */
 export async function stageBalanceEvents(object, data, direction, result) {
   if (String(data.request_id || '').startsWith('site-event:')) return;
-  if (direction === 'credit' && typeof data.deposit_id === 'string' && data.deposit_id) {
-    await stageSiteEvent(object, { type: 'balance.deposited', jti: `deposit_${data.deposit_id.replace(/[^A-Za-z0-9]/g, '').slice(0, 100)}`,
-      data: { amount_microdollars: result.amount_cents * 10000, balance_microdollars: result.balance_after_cents * 10000 } });
-  }
   if (direction === 'debit' && result.balance_before_cents >= LOW_BALANCE_CENTS && result.balance_after_cents < LOW_BALANCE_CENTS) {
     await stageSiteEvent(object, { type: 'balance.low', jti: `low_${data.request_id ? String(data.request_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 100) : crypto.randomUUID().replace(/-/g, '')}`,
       data: { balance_microdollars: Math.max(0, result.balance_after_cents - SITE_EVENT_PRICE_CENTS) * 10000, threshold_microdollars: LOW_BALANCE_CENTS * 10000 } });

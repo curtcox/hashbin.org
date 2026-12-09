@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { HashBinClient, verifyCID } from '../frontend/sdk/hashbin.js';
 import { generate256tHash } from './utils/hash256t.js';
+import { withTally } from '../test-utils/fake-tally.js';
 import { authenticate } from './auth/middleware.js';
 import { parseIdentity } from '../workers/256t-content/src/funding.js';
 import { verifyDPoP } from './auth/dpop.js';
@@ -17,7 +18,8 @@ function state(initial = {}) {
   const map = new Map(Object.entries(initial));
   let queue = Promise.resolve();
   return {
-    storage: { get: async key => structuredClone(map.get(key)), put: async (key, value) => map.set(key, structuredClone(value)), delete: async key => map.delete(key) },
+    storage: { get: async key => structuredClone(map.get(key)), put: async (key, value) => typeof key === 'string' ? map.set(key, structuredClone(value)) : Object.entries(key).forEach(([k, v]) => map.set(k, structuredClone(v))), delete: async key => map.delete(key),
+      list: async ({ prefix = '' } = {}) => new Map([...map].filter(([k]) => k.startsWith(prefix))), getAlarm: async () => null, setAlarm: async () => {} },
     blockConcurrencyWhile: callback => { const result = queue.then(callback); queue = result.catch(() => {}); return result; }
   };
 }
@@ -36,17 +38,19 @@ beforeEach(() => {
   env = {
     ENVIRONMENT: 'local', OAUTH_SIGNING_KEY: 'safety-test-signing-key',
     APPLICATION_REGISTRY: binding(() => new ApplicationRegistry(state({ apps: [app, { ...app, app_id: 'app_other' }] }), {})),
-    USER_PROFILES: binding(userId => new UserProfile(state({ profile: { user_id: userId, balance_cents: 1000, uploads: [], api_keys: [], oauth_grants: [], oauth_refresh_tokens: [] } }), {})),
+    USER_PROFILES: binding(userId => new UserProfile(state({ profile: { user_id: userId, balance_cents: 1000, uploads: [], api_keys: [], oauth_grants: [], oauth_refresh_tokens: [] } }), env)),
     CONTENT_METADATA: binding(() => ({ fetch: async request => {
       if (new URL(request.url).pathname === '/exists') return Response.json({ exists: false });
       writes.push(await request.json());
       return Response.json({ expires_at: new Date(Date.now() + 86400000).toISOString() });
     } })),
     CONTENT_BUCKET: { put: vi.fn(async () => {}) },
+    // Money is in tally: each profile's seeded 1000¢ moves into this fake tally on first use.
     EXPIRATION_INDEX: binding(() => ({ fetch: async () => Response.json({}) })),
     PAYMENT_RECORDS: binding(() => ({ fetch: async () => Response.json({}) })),
     PLATFORM_STATS: binding(() => ({ fetch: async () => Response.json({}) }))
   };
+  withTally(env);
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 

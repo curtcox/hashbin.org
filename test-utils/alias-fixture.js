@@ -1,3 +1,4 @@
+import { withTally } from './fake-tally.js';
 import { vi } from 'vitest';
 import { UserProfile } from '../src/durable-objects/user-profile.js';
 import { AliasRecord } from '../src/durable-objects/alias-record.js';
@@ -34,8 +35,10 @@ export function memoryState(initial = {}) {
   return { storage, values, blockConcurrencyWhile: async fn => fn() };
 }
 
-export function aliasFixture() {
-  const env = { ENVIRONMENT: 'local' };
+export function aliasFixture({ tally: shared } = {}) {
+  // Restored objects talk to the same tally as before: it is not part of hashbin's backups.
+  const env = { ENVIRONMENT: 'local', ...(shared ? { TALLY: shared, TALLY_KEY: 'tly_hashbin_test' } : {}) };
+  const tally = withTally(env);
   function namespace(Class, initial = () => ({})) {
     const objects = new Map();
     const get = name => {
@@ -59,6 +62,15 @@ export function aliasFixture() {
     new Request(`https://internal/aliases${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) }));
   const global = (name, action, body = {}, user_id = 'seller') => env.ALIAS_RECORDS.get(`alias:${name}`).fetch(
     new Request(`https://internal/${action}`, { method: 'POST', body: JSON.stringify({ name, user_id, ...body }) }));
-  const balance = async user => (await env.USER_PROFILES.get(user).state.storage.get('profile')).balance_cents;
-  return { env, personal, global, balance };
+  // A user's money in cents: their hashbin allowance (less unsettled use) plus what tally's service
+  // credits returned to their tally balance (held offers and sale proceeds come back that way).
+  const balance = async user => (await (await env.USER_PROFILES.get(user).fetch(new Request('https://internal/balance'))).json()).balance_cents +
+    Math.floor(tally.balance(await account(user)) / 10000);
+  // A moved-away profile owns nothing: its account's money is the new user's.
+  const account = async user => {
+    const profile = await env.USER_PROFILES.get(user).state.storage.get('profile');
+    if (profile?.migrated_to) return null;
+    return profile?.dba_link?.account ?? profile?.local_tally_account ?? `local_${user}`;
+  };
+  return { env, tally, personal, global, balance };
 }

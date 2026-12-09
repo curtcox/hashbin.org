@@ -4,6 +4,7 @@ import { PERSONAL_ALIAS_MONTHLY_CENTS } from '../utils/pricing.js';
 import { findSpender, recordSpend, rollSpend, spendRoomCents, storedSpender } from '../utils/credential-spend.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { downloadIdentityValid } from '../utils/download-budget.js';
+import { spend } from './tally.js';
 import { stageDownloadOutbox } from './download-outbox.js';
 import { stageAliasExpiring, EXPIRING_BEFORE_MS } from '../services/site-event-producer.js';
 
@@ -53,14 +54,14 @@ function event(profile, entries, body) {
   stageDownloadOutbox(profile, entries);
 }
 
-function charge(profile, entries, amount, names, months, automatic = false) {
-  const before = profile.balance_cents || 0;
-  profile.balance_cents = before - amount;
+/** Records a charge already taken through tally (`paid` is `spend`'s answer, or the last of several). */
+function charge(profile, entries, amount, names, months, automatic = false, paid = {}) {
+  const before = paid.balance_before_cents ?? null;
   profile.total_spent_cents = (profile.total_spent_cents || 0) + amount;
   profile.updated_at = new Date().toISOString();
   event(profile, entries, { transaction: { transaction_id: crypto.randomUUID(), type: 'personal_alias',
     user_id: profile.user_id, amount_cents: amount, balance_before_cents: before,
-    balance_after_cents: profile.balance_cents, alias_names: names, alias_months: months, auto_renew: automatic } });
+    balance_after_cents: paid.balance_after_cents ?? null, alias_names: names, alias_months: months, auto_renew: automatic } });
   event(profile, entries, { revenue_cents: amount, revenue_type: 'alias' });
   entries.profile = profile;
 }
@@ -132,10 +133,11 @@ export async function handlePersonalAliases(owner, request) {
       rollSpend(spender, new Date(now), owner.nextMonthlyReset(new Date(now)));
       if (amount > spendRoomCents(spender)) return fail('spending_limit_exceeded', 403);
     }
-    if ((profile.balance_cents || 0) < amount) return fail('insufficient_balance', 400, { required_cents: amount, balance_cents: profile.balance_cents || 0 });
+    const paid = await spend(owner, profile, amount);
+    if (!paid.ok) return Response.json(paid.body, { status: paid.status });
     entries['alias-purchases'] = { day: Math.floor(now / DAY), count: purchases + 1 };
     if (spender) recordSpend(spender, amount);
-    charge(profile, entries, amount, [name], months);
+    charge(profile, entries, amount, [name], months, false, paid);
     alias = { ...(alias || { name, cid: data.cid, auto_renew: false, created_at: new Date(now).toISOString() }),
       paid_through: advance(Math.max(now, Date.parse(alias?.paid_through) || now), months),
       renewal_months: months, renewal_spender: storedSpender(data.spender) };
@@ -191,7 +193,8 @@ export async function maintainPersonalAliases(owner) {
   // Site events (DBA B11 J7): warn once per paid period of an alias at risk of lapsing.
   const warn = !!(await storage.get('site-events'))?.types?.includes('alias.expiring');
   let months = 0, total = 0, next = Infinity;
-  const available = profile?.deleted_at || profile?.aliases_closing ? 0 : profile?.balance_cents || 0;
+  const closed = !profile || profile.deleted_at || profile.aliases_closing;
+  let lastPaid = {};
   for (const [key, alias] of rows) {
     const expiry = Date.parse(alias.paid_through);
     if (!profile || profile.deleted_at || now >= expiry + GRACE) { removed.push(key); continue; }
@@ -204,8 +207,9 @@ export async function maintainPersonalAliases(owner) {
       if ((!alias.renewal_spender || (spender && spender.scopes?.includes('aliases:purchase') &&
         (!spender.caveats?.cids || spender.caveats.cids.includes(alias.cid)) &&
         (!spender.caveats?.max_retention_months || alias.renewal_months <= spender.caveats.max_retention_months))) &&
-        available - total >= amount && (!spender || spendRoomCents(spender) >= amount) &&
-        retentionWithinCap(alias.paid_through, alias.renewal_months, new Date(now))) {
+        !closed && (!spender || spendRoomCents(spender) >= amount) &&
+        retentionWithinCap(alias.paid_through, alias.renewal_months, new Date(now)) &&
+        (lastPaid = await spend(owner, profile, amount)).ok) {
         alias.paid_through = advance(Math.max(now, expiry), alias.renewal_months);
         if (spender) recordSpend(spender, amount);
         delete alias.renewal_retry_at;
@@ -219,7 +223,7 @@ export async function maintainPersonalAliases(owner) {
     next = Math.min(next, end + GRACE, alias.auto_renew ? Math.max(end - RENEW_BEFORE, alias.renewal_retry_at || 0) : Infinity,
       atRisk && end - EXPIRING_BEFORE_MS > now ? end - EXPIRING_BEFORE_MS : Infinity);
   }
-  if (renewed.length) charge(profile, writes, total, renewed, months, true);
+  if (renewed.length) charge(profile, writes, total, renewed, months, true, lastPaid);
   const receipts = await storage.list({ prefix: RECEIPTS });
   for (const [key, receipt] of await storage.list({ prefix: 'balance-receipt:' })) receipts.set(key, receipt);
   for (const [key, receipt] of await storage.list({ prefix: 'alias-change-receipt:' })) receipts.set(key, receipt);

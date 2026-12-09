@@ -30,14 +30,11 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('HashBin account and expiry events (DBA B11 J7)', () => {
-  it('stages balance.deposited for real deposits only, once each', async () => {
+  it('no longer stages balance.deposited: deposits happen at tally', async () => {
     await consent(['balance.deposited']);
+    await internal('/balance/debit', { amount_cents: 500 });
     await internal('/balance/deposit', { amount_cents: 500, deposit_id: 'cs_test_1' });
-    await internal('/balance/deposit', { amount_cents: 500, deposit_id: 'cs_test_1', request_id: 'r' });
-    await internal('/balance/deposit', { amount_cents: 50 }); // a refund or rollback
-    const items = await staged();
-    expect(items.map(m => m.type)).toEqual(['balance.deposited']);
-    expect(items[0]).toMatchObject({ receipt: true, jti: 'deposit_cstest1', data: { amount_microdollars: 5_000_000, charged_microdollars: 10000 } });
+    expect(await staged()).toEqual([]);
   });
 
   it('stages balance.low once when a debit crosses below $1, never for its own fee', async () => {
@@ -94,9 +91,9 @@ describe('HashBin account and expiry events (DBA B11 J7)', () => {
   });
 
   it('shows DBA published account events as receipts, best effort', async () => {
-    await consent(['balance.deposited']);
-    tokenAnswer = () => Response.json({ token: 'tok_publish', topic: '@alice/events', types: ['balance.deposited'], expires_at: 1 });
-    await internal('/balance/deposit', { amount_cents: 500, deposit_id: 'cs_r' });
+    await consent(['balance.low']);
+    tokenAnswer = () => Response.json({ token: 'tok_publish', topic: '@alice/events', types: ['balance.low'], expires_at: 1 });
+    await internal('/balance/debit', { amount_cents: (await balance()) - LOW_BALANCE_CENTS + 1, request_id: 'r', request_created_at: Date.now() });
     await profile().alarm();
     expect(dbaCalls.map(c => c.url)).toEqual([`${ISSUER}/api/v1/joined/event-token`, `${ISSUER}/api/v1/joined/event-receipt`]);
     expect(JSON.parse(dbaCalls[1].init.body)).toEqual({ event: posts[0].init.body });

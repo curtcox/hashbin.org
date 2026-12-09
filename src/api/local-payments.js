@@ -102,10 +102,11 @@ export async function handleLocalDevDeposit(request, env) {
   const balance_before = balanceData.balance_cents;
 
   const depositResponse = await userProfileStub.fetch(
-    new Request('http://internal/balance/deposit', {
+    // Money is in tally: in local mode, add it to the local tally and the hashbin allowance.
+    new Request('http://internal/balance/dev-fund', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount_cents, deposit_id: `local_${crypto.randomUUID()}` })
+      body: JSON.stringify({ amount_cents, key: `local_${crypto.randomUUID()}` })
     })
   );
 

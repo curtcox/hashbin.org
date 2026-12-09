@@ -139,7 +139,7 @@ describe('account-wide publishing barrier', () => {
       expect(denied.status).toBe(403);
     }
     expect(t.online.calls.every(call => call.service_circle?.binding === draft.id)).toBe(true);
-    expect((await t.env.USER_PROFILES.get('alice').state.storage.get('profile')).balance_cents).toBe(1000);
+    expect(await t.balance('alice')).toBe(1000);
   });
 
   it('requires fresh exact binding authorization even for an older ungated writing grant', async () => {
@@ -169,6 +169,6 @@ describe('account-wide publishing barrier', () => {
       t.online.answer = result;
       expect((await t.call(await t.dbaRequest(credential, { method: 'POST', path: requestPath }))).status).toBeGreaterThanOrEqual(403);
     }
-    expect((await t.env.USER_PROFILES.get('alice').state.storage.get('profile')).balance_cents).toBe(1000);
+    expect(await t.balance('alice')).toBe(1000);
   });
 });

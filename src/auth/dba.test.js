@@ -12,10 +12,10 @@ import { issuerSigner, signCredential, signAccessToken } from '../vendor/deviceb
 import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { DBA_ACCOUNT, ISSUER, ORIGIN, STATUS_URI, newDevice, newIssuerKey, now, setupDba } from '../../test-utils/dba-fixture.js';
 
-let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload;
+let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance;
 
 beforeEach(async () => {
-  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload } = await setupDba());
+  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance } = await setupDba());
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -286,13 +286,14 @@ it('serves normalized joined summaries for balance-only device and service crede
   expect(summary).toMatchObject({ site: 'hashbin.org', account: 'alice', status: 'active', refundable: false, cost_microdollars: 10000 });
   expect(Number.isSafeInteger(summary.balance_microdollars)).toBe(true);
   const before = await env.USER_PROFILES.get('alice').state.storage.get('profile');
+  const money = await balance('alice');
   const claims = credentialPayload([{ actions: ['hashbin:balance:read'] }], { svc: 'joined-view', exp: now() + 300 });
   delete claims.cnf;
   const token = await signAccessToken(claims, signer);
   const service = await call(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${token}` } }));
   expect(service.status).toBe(200);
   const after = await env.USER_PROFILES.get('alice').state.storage.get('profile');
-  expect(after.balance_cents).toBe(before.balance_cents - 1);
+  expect(await balance('alice')).toBe(money - 1);
   expect(after.dba_credentials).toEqual(before.dba_credentials);
   expect((await call(await dbaRequest(device, { path: '/api/balance/history' }))).status).toBe(403);
 });

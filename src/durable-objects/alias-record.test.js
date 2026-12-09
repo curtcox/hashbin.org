@@ -209,7 +209,7 @@ it('registers named backups and restores held offers with the matching balance r
   const registrations = await Promise.all(register.mock.calls.map(([request]) => request.json()));
   expect(registrations).toContainEqual({ binding: 'ALIAS_RECORDS', name: 'alias:document' });
 
-  const restored = aliasFixture();
+  const restored = aliasFixture({ tally: f.tally });
   for (const binding of ['ALIAS_RECORDS', 'USER_PROFILES', 'PAYMENT_RECORDS', 'PLATFORM_STATS']) {
     for (const [name, object] of f.env[binding].objects) {
       const snapshot = await (await object.fetch(new Request('https://internal/__backup'))).json();

@@ -1,39 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { checkClerk, checkStripe } from './health.js';
+import { checkClerk, checkTally } from './health.js';
 
-describe('checkStripe', () => {
-  const prod = { ENVIRONMENT: 'production', STRIPE_WEBHOOK_SECRET: 'whsec_x' };
-
-  it('is operational with live keys in production', async () => {
-    const result = await checkStripe({ ...prod, STRIPE_SECRET_KEY: 'sk_live_abc' });
-    expect(result.status).toBe('operational');
-    expect(result.details.usingTestKeysInProduction).toBe(false);
+describe('checkTally', () => {
+  it('is operational with a key and the tally binding', async () => {
+    expect((await checkTally({ ENVIRONMENT: 'production', TALLY_KEY: 'tly_hashbin_x', TALLY: { fetch: async () => new Response() } })).status).toBe('operational');
   });
 
-  it('is degraded with a test secret key in production', async () => {
-    const result = await checkStripe({ ...prod, STRIPE_SECRET_KEY: 'sk_test_abc' });
-    expect(result.status).toBe('degraded');
-    expect(result.message).toBe('Stripe is using test keys in production');
-    expect(result.details.usingTestKeysInProduction).toBe(true);
+  it('is down without a key or a way to reach tally in production', async () => {
+    expect((await checkTally({ ENVIRONMENT: 'production', TALLY: { fetch: async () => new Response() } })).message).toBe('TALLY_KEY is not set');
+    expect((await checkTally({ ENVIRONMENT: 'production', TALLY_KEY: 'k', TALLY_ORIGIN: 'http://tally.example' })).status).toBe('down');
   });
 
-  it('is degraded with a restricted test key in production', async () => {
-    const result = await checkStripe({ ...prod, STRIPE_SECRET_KEY: 'rk_test_abc' });
-    expect(result.status).toBe('degraded');
-  });
-
-  it('allows test keys outside production', async () => {
-    const result = await checkStripe({
-      ENVIRONMENT: 'development',
-      STRIPE_SECRET_KEY: 'sk_test_abc',
-      STRIPE_WEBHOOK_SECRET: 'whsec_x'
-    });
-    expect(result.status).toBe('operational');
-  });
-
-  it('is down when nothing is configured', async () => {
-    const result = await checkStripe({ ENVIRONMENT: 'production' });
-    expect(result.status).toBe('down');
+  it('allows running locally without a tally', async () => {
+    expect((await checkTally({ ENVIRONMENT: 'local' })).status).toBe('operational');
   });
 });
 

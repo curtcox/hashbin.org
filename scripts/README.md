@@ -49,8 +49,8 @@ needs a running Worker or a browser.
 | `test-admin-endpoints.sh`, `test-system-management.sh` | Admin endpoints, scheduled jobs, alerts and export limits | a server and `ADMIN_KEY` |
 | `test-reporter.sh` | Runs the suites and writes the GitHub Actions summary (deploy workflow) | nothing |
 
-The remaining `test-*.sh` scripts (`test-grep-patterns`, `test-user-balance`, `test-auth-gate`,
-`test-stripe-webhook`, `test-api-keys`, `test-upload-balance`, `test-rate-limiting`,
+The remaining `test-*.sh` scripts (`test-grep-patterns`, `test-auth-gate`,
+`test-api-keys`, `test-upload-balance`, `test-rate-limiting`,
 `test-git-sha-injection`, `test-transaction-history`, `test-supplier-*`) are older grep-based
 structural checks. `npm test` runs them after the unit tests; the supplier checks need
 `npm run dev:local`. Each has a `test:*` alias. Prefer a Vitest test for new checks.

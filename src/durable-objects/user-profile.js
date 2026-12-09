@@ -19,6 +19,7 @@ import { importsMethods } from './user-profile-imports.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
+import { devFund, funds, settleDue, tallyAccount } from './tally.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -78,13 +79,17 @@ export class UserProfile {
         catch (error) { maintenanceFailed = true; console.error('Site event delivery retry', error.message); }
         try { pendingAccounting = await flushDownloadOutbox(this); }
         catch (error) { maintenanceFailed = true; console.error('Download accounting retry', error.message); }
+        // Settle what this user spent here with tally once a batch is due (./tally.js).
+        let settleAlarm = null;
+        try { settleAlarm = await settleDue(this); }
+        catch (error) { maintenanceFailed = true; console.error('tally settlement retry', error.message); }
         const now = new Date();
         let receiptAlarm = null;
         try { receiptAlarm = await pruneDownloadLeases(this.state.storage, now.getTime()); }
         catch (error) { maintenanceFailed = true; console.error('Download receipt cleanup retry', error.message); }
         await this.state.storage.setAlarm(Math.min(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
           receiptAlarm || Infinity, pendingAccounting ? now.getTime() + 1000 : Infinity,
-          aliasAlarm || Infinity, eventsAlarm || Infinity,
+          aliasAlarm || Infinity, eventsAlarm || Infinity, settleAlarm || Infinity,
           maintenanceFailed ? now.getTime() + 60000 : Infinity));
       });
       this.profileQueue = operation.catch(() => {});
@@ -220,6 +225,10 @@ export class UserProfile {
       if (url.pathname === '/balance/deposit' && method === 'POST') {
         const data = await request.json();
         return await this.depositBalance(data);
+      }
+
+      if (url.pathname === '/balance/dev-fund' && method === 'POST' && this.env.ENVIRONMENT === 'local') {
+        return await this.devFundBalance(await request.json());
       }
 
       if (url.pathname === '/balance/debit' && method === 'POST') {
@@ -428,7 +437,6 @@ export class UserProfile {
       deleted_at: null,
       api_keys: [],
       uploads: [],
-      balance_cents: initialBalance,
       total_deposited_cents: initialBalance,
       total_spent_cents: 0,
       supplier_ids: [],
@@ -439,8 +447,14 @@ export class UserProfile {
     };
 
     await this.state.storage.put('profile', profile);
+    // Local mode starts a new user with play money in the local tally (local-auth.js).
+    const account = tallyAccount(profile, this.env);
+    if (initialBalance && account && this.env.ENVIRONMENT === 'local') {
+      const funded = await devFund(this.env, account, initialBalance, `start-${profile.user_id}`);
+      if (!funded.ok) console.warn('Local starting balance not funded:', funded.error);
+    }
 
-    return new Response(JSON.stringify(profile), {
+    return new Response(JSON.stringify({ ...profile, balance_cents: (await funds(this, profile)).balance_cents }), {
       status: 201,
       headers: { 'content-type': 'application/json' }
     });

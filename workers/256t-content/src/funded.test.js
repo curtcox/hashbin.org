@@ -3,11 +3,15 @@ import { UserProfile } from '../../../src/durable-objects/user-profile.js';
 import { generateApiKey, signDownloadToken, signOAuthJwt } from '../../../src/auth/download-tokens.js';
 import { sha256Hex } from '../../../src/auth/oauth.js';
 import { setTimeout as realTimeout } from 'node:timers/promises';
+import { withTally } from '../../../test-utils/fake-tally.js';
 
 const prefix = Buffer.alloc(6); prefix.writeUIntBE(100, 0, 6);
 const cid = prefix.toString('base64url') + Buffer.alloc(64, 42).toString('base64url');
 const caps = { daily_cap_cents: 10, monthly_cap_cents: 10 };
-let worker, env, user, profile, key, calls, stored;
+let worker, env, user, profile, key, calls, stored, tally, rows;
+// Money is in tally: the profile's seeded 10¢ moves into the fake tally on first use.
+const balance = async () => (await (await user.fetch(new Request('https://internal/balance'))).json()).balance_cents;
+const setFunds = async cents => { tally.setHold('local_user', cents * 10000); rows.delete('tally:a:local_user'); await user.tallyMeter.refresh('local_user'); };
 function req(path = `/a/${cid}`, headers = {}, method = 'GET') {
   return new Request(`https://256t.us${path}`, { method, headers: { 'CF-Connecting-IP': '192.0.2.1', ...headers } });
 }
@@ -20,14 +24,16 @@ beforeEach(async () => {
   profile = { user_id: 'user', balance_cents: 10, api_keys: [{ key_id: 'key', key_hash: await sha256Hex(key), expires_at: '2099-01-01', scopes: ['downloads:spend'] }],
     oauth_grants: [{ grant_id: 'grant', app_id: 'app', scopes: ['downloads:spend'], spending_limit: 1, spending_used: 0 }] };
   stored = structuredClone(profile);
-  const rows = new Map();
+  rows = new Map();
   const state = { storage: { get: async id => structuredClone(id === 'profile' ? stored : rows.get(id)),
     put: async (key, value) => {
       for (const [id, data] of typeof key === 'string' ? [[key, value]] : Object.entries(key)) {
         if (id === 'profile') stored = structuredClone(data); else rows.set(id, structuredClone(data));
       }
-    }, setAlarm: async () => {} } };
-  user = new UserProfile(state, {});
+    }, delete: async ids => { for (const id of [ids].flat()) rows.delete(id); },
+    getAlarm: async () => null, setAlarm: async () => {} } };
+  const profileEnv = { ENVIRONMENT: 'local' }; tally = withTally(profileEnv);
+  user = new UserProfile(state, profileEnv);
   calls = vi.fn(request => user.fetch(request));
   const binding = object => ({ idFromName: name => name, get: () => object });
   env = {
@@ -50,14 +56,14 @@ describe('funded content delivery', () => {
     const responses = await Promise.all(Array.from({ length: 100 }, (_, i) => worker.fetch(req(`/a/${cid}.txt`, auth(), i % 2 ? 'HEAD' : 'GET'), env)));
     expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'funded')).toBe(true);
     expect(stored.download_budget.spend.account.day_uc).toBeGreaterThanOrEqual(100 * 400);
-    expect(stored.balance_cents).toBe(9);
+    expect(await balance()).toBe(9);
     expect(calls.mock.calls.filter(([r]) => new URL(r.url).pathname === '/download/lease')).toHaveLength(7);
   });
   it('uses the file allowance first without debiting the requester and bypasses IP limits for confirmed funding', async () => {
     env.CONTENT_METADATA.get = () => ({ fetch: async () => Response.json({ count: 250, expires_at: Date.now() + 60000 }) });
     const responses = await Promise.all(Array.from({ length: 40 }, () => worker.fetch(req(undefined, auth()), env)));
     expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'file')).toBe(true);
-    expect(stored.balance_cents).toBe(10);
+    expect(await balance()).toBe(10);
     expect(stored.download_budget.spend.account.day_uc).toBe(0);
   });
   it.each([{}, { Authorization: 'ApiKey hb_junk' }, { Authorization: 'ApiKey hb_' + 'a'.repeat(32) }, { Authorization: 'Bearer junk' }, { 'X-API-Key': 'hbk_forged' }, { 'X-API-Key': 'hb_' + 'a'.repeat(32) }])('rejects missing/junk credentials before ANY DO access: %j', async headers => {
@@ -106,7 +112,7 @@ describe('funded content delivery', () => {
   it.each([404, 451, 503])('preserves availability failures (%s) before spending', async status => {
     env.CONTENT_METADATA.get = () => ({ fetch: async () => Response.json({ count: 0 }, { status }) });
     expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(status);
-    expect(stored.balance_cents).toBe(10);
+    expect(await balance()).toBe(10);
   });
   it('hard-stops both funded and anonymous requests with 503', async () => {
     env.INFRASTRUCTURE_COST.get = () => ({ fetch: async () => Response.json({ hard_stop: true, brake: true }) });
@@ -139,7 +145,7 @@ it('renews shared file leases before charging waiters in a burst', async () => {
   env.CONTENT_METADATA.get = () => ({ fetch: reserve });
   const responses = await Promise.all(Array.from({ length: 75 }, () => worker.fetch(req(undefined, auth()), env)));
   expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'file')).toBe(true);
-  expect(stored.balance_cents).toBe(10);
+  expect(await balance()).toBe(10);
   expect(reserve).toHaveBeenCalledTimes(15);
 });
 
@@ -150,7 +156,7 @@ it('refuses retired key formats and keys without downloads:spend', async () => {
 });
 
 it('keeps using prepaid requests when a funding confirmation expires at the cap', async () => {
-  stored.balance_cents = 1;
+  await setFunds(1);
   stored.download_budget.account = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   // Warm up adaptive leases, then reserve the remaining cap just before the
@@ -208,7 +214,7 @@ it.each([false, true])('attributes funded delivery and failures once with their 
 });
 
 it('shares a paid key lease across direct requests and signed URLs at an exhausted cap', async () => {
-  stored.balance_cents = 1;
+  await setFunds(1);
   stored.download_budget.account = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   for (let i = 0; i < 2297; i++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
@@ -227,7 +233,7 @@ it.each([{}, null, { brake: false }, { hard_stop: false }, { hard_stop: 'false',
   try { expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(503); }
   finally { log.mockRestore(); }
   expect(calls).not.toHaveBeenCalled();
-  expect(stored.balance_cents).toBe(10);
+  expect(await balance()).toBe(10);
 });
 
 it('refuses production content when the safety binding is missing', async () => {
@@ -250,7 +256,7 @@ it('validates each credential proof before sharing an existing paid lease', asyn
 });
 
 it('keeps different request prices separate even when the cheaper price has unused credit', async () => {
-  stored.balance_cents = 1;
+  await setFunds(1);
   stored.download_budget.account = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   for (let i = 0; i < 2297; i++) await worker.fetch(req(undefined, auth()), env);
@@ -282,11 +288,11 @@ it('rechecks safety after its TTL and recovers immediately from a malformed resp
   expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
   safety = {};
   vi.advanceTimersByTime(60000);
-  const before = stored.balance_cents;
+  const before = await balance();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   try { expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(503); }
   finally { log.mockRestore(); }
-  expect(stored.balance_cents).toBe(before);
+  expect(await balance()).toBe(before);
   safety = { hard_stop: false, brake: true };
   expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
   expect(fetch).toHaveBeenCalledTimes(3);
