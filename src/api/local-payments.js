@@ -1,6 +1,6 @@
 /**
  * Local Payments API Handlers
- * Mock payment flow for local development (no Stripe).
+ * Local development: play money in the local tally (durable-objects/tally.js devFund).
  */
 
 import { authenticate } from '../auth/middleware.js';
@@ -10,26 +10,6 @@ function jsonResponse(payload, status = 200) {
     status,
     headers: { 'content-type': 'application/json' }
   });
-}
-
-export async function handleLocalDepositUnavailable() {
-  return jsonResponse(
-    {
-      error: 'Stripe disabled in local mode',
-      message: 'Use /api/balance/dev-deposit to add funds while running locally.'
-    },
-    400
-  );
-}
-
-export async function handleLocalDonationUnavailable() {
-  return jsonResponse(
-    {
-      error: 'Stripe disabled in local mode',
-      message: 'Donations are disabled in local mode.'
-    },
-    501
-  );
 }
 
 export async function handleLocalDevDeposit(request, env) {

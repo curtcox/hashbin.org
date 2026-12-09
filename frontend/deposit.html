@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Add funds to your HashBin.org account">
+  <meta name="description" content="Add money for HashBin.org at tally">
   <title>Add Funds - HashBin.org</title>
   <link rel="icon" href="/img/hashbin-logo.png">
   
@@ -71,76 +71,33 @@
 
           <h1>Add Funds</h1>
           
-          <!-- Success Message (shown after redirect from Stripe) -->
-          <div id="success-message" class="alert alert-success hidden">
-            <strong>✓ Deposit Successful!</strong>
-            <p>Your payment has been processed. Redirecting to dashboard...</p>
-          </div>
-
-          <!-- Cancel Message (shown after user cancels) -->
-          <div id="cancel-message" class="alert alert-warning hidden">
-            <strong>Deposit Cancelled</strong>
-            <p>You cancelled the payment. You can try again below.</p>
-          </div>
-
-          <!-- Error Message -->
           <div id="error-message" class="alert alert-error hidden"></div>
-          
-          <div class="card">
-            <h2 class="card-title">Deposit to Your Account</h2>
-            <p style="color: var(--color-text-light); margin-bottom: 2rem;">
-              Add funds to your account to pay for content storage retention.
-            </p>
 
-            <form id="deposit-form">
+          <div class="card">
+            <h2 class="card-title">Your money is kept by tally</h2>
+            <p>
+              HashBin, devicebasedauth.org, cronly.org and subetha.us share one balance, kept by
+              <strong>tally</strong>. Add money there, then set how much of it HashBin may spend: that is
+              your HashBin allowance, shown on your dashboard.
+            </p>
+            <p>
+              Paying on HashBin needs your devicebasedauth.org account linked. <a href="/account.html#dba">Link it on your account page</a>.
+            </p>
+            <p><a id="topup-link" class="btn btn-primary" href="https://tally.devicebasedauth.org/?service=hashbin">Add money at tally</a></p>
+            <p class="form-text">Payments are final and balances can't be withdrawn. See the <a href="/terms.html">Terms of Service</a>.</p>
+
+            <!-- Local development only: play money in the local tally -->
+            <form id="dev-deposit-form" class="hidden" style="margin-top: 2rem;">
               <div class="form-group">
-                <label for="amount">Amount to add to your balance (USD)</label>
+                <label for="amount">Local mode: add play money (USD)</label>
                 <div class="input-group">
                   <span class="input-prefix">$</span>
-                  <input 
-                    type="number" 
-                    id="amount" 
-                    name="amount" 
-                    step="0.01" 
-                    min="1.00" 
-                    placeholder="10.00" 
-                    required
-                    autocomplete="off"
-                  >
+                  <input type="number" id="amount" name="amount" step="0.01" min="0.01" placeholder="10.00" required autocomplete="off">
                 </div>
-                <small class="form-text">Minimum: $1.00</small>
               </div>
-
-              <!-- Fee Breakdown Display -->
-              <div id="fee-breakdown" class="fee-breakdown hidden">
-                <div class="fee-line">
-                  <span>Added to your balance:</span>
-                  <span id="credit-amount">$0.00</span>
-                </div>
-                <div class="fee-line">
-                  <span>Card payment cost (Stripe's fee):</span>
-                  <span id="fee-amount">$0.00</span>
-                </div>
-                <div class="fee-line fee-total">
-                  <strong>You pay:</strong>
-                  <strong id="total-amount">$0.00</strong>
-                </div>
-                <p class="form-text" style="margin-top: 0.75rem;">
-                  Stripe, our card processor, charges 2.9% of each payment plus $0.30. We add that
-                  cost, rounded up to the cent, so the full amount you chose reaches your balance;
-                  HashBin keeps none of it. Stripe shows any sales tax before you pay.
-                  <a href="/docs/deposits.html" target="_blank">How these amounts are calculated</a>
-                </p>
-              </div>
-
-          <button type="submit" id="submit-btn" class="btn btn-primary" disabled>
-            Add Funds via Stripe
-          </button>
-          <p class="form-text" style="margin-top: 0.75rem;">
-            Payments are final and balances can't be withdrawn. See the <a href="/terms.html">Terms of Service</a>.
-          </p>
-        </form>
-
+              <button type="submit" id="submit-btn" class="btn btn-secondary">Add play money</button>
+              <div id="success-message" class="alert alert-success hidden" role="status"></div>
+            </form>
         <div class="alert alert-info" style="margin-top: 2rem;">
           <strong>Pricing:</strong> Storage costs $0.03 per GB per month. 
           Downloads need no account and use each file's prepaid allowance.

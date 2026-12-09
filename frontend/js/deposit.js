@@ -1,250 +1,36 @@
 /**
- * Deposit Page Logic
- * Handles deposit form, fee calculation, and Stripe checkout
+ * Add Funds page: money is kept by tally (shared with devicebasedauth.org, cronly.org and
+ * subetha.us), so the page links there. In local mode it also adds play money to the local tally.
  */
 
-import { authenticatedFetch, showToast, handleApiError } from './utils.js';
-import { depositBreakdown, formatCents } from './deposit-math.js';
+import { authenticatedFetch, showToast } from './utils.js';
 
-// Constants
-const MINIMUM_DEPOSIT_DOLLARS = 1.00;
-const LOCAL_MINIMUM_DEPOSIT_DOLLARS = 0.01;
-
-// DOM elements
-let amountInput;
-let submitBtn;
-let feeBreakdown;
-let creditAmountSpan;
-let feeAmountSpan;
-let totalAmountSpan;
-let depositForm;
-let successMessage;
-let cancelMessage;
-let errorMessage;
-let isLocalMode = false;
-
-/**
- * Initialize deposit page
- */
 async function init() {
-  // Get DOM elements
-  amountInput = document.getElementById('amount');
-  submitBtn = document.getElementById('submit-btn');
-  feeBreakdown = document.getElementById('fee-breakdown');
-  creditAmountSpan = document.getElementById('credit-amount');
-  feeAmountSpan = document.getElementById('fee-amount');
-  totalAmountSpan = document.getElementById('total-amount');
-  depositForm = document.getElementById('deposit-form');
-  successMessage = document.getElementById('success-message');
-  cancelMessage = document.getElementById('cancel-message');
-  errorMessage = document.getElementById('error-message');
+  const config = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+  const link = document.getElementById('topup-link');
+  if (link && config.topup_url) link.href = config.topup_url;
+  if (!config.isLocalMode) return;
 
-  if (!depositForm) {
-    console.error('Deposit form not found');
-    return;
-  }
-
-  await detectLocalMode();
-  updateModeUI();
-
-  // Check for status in URL (success/cancel redirects)
-  handleUrlStatus();
-
-  // Set up event listeners
-  amountInput.addEventListener('input', handleAmountChange);
-  depositForm.addEventListener('submit', handleFormSubmit);
-
-  console.log('Deposit page initialized');
+  const form = document.getElementById('dev-deposit-form');
+  const amount = document.getElementById('amount');
+  const done = document.getElementById('success-message');
+  const error = document.getElementById('error-message');
+  form.classList.remove('hidden');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    error.classList.add('hidden');
+    // Whole cents from the typed dollars, without floating-point arithmetic.
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount.value.trim());
+    const cents = match ? Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0')) : 0;
+    if (!cents) { error.textContent = 'Enter an amount such as 10.00'; error.classList.remove('hidden'); return; }
+    const response = await authenticatedFetch('/api/balance/dev-deposit', { method: 'POST', body: JSON.stringify({ amount_cents: cents }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) { error.textContent = body.message || body.error || 'Could not add play money'; error.classList.remove('hidden'); return; }
+    done.textContent = `Added. Your HashBin allowance is now $${Math.floor(body.balance_cents / 100)}.${String(body.balance_cents % 100).padStart(2, '0')}.`;
+    done.classList.remove('hidden');
+    showToast('Play money added', 'success');
+  });
 }
 
-async function detectLocalMode() {
-  try {
-    const response = await fetch('/api/config');
-    if (!response.ok) {
-      return;
-    }
-    const config = await response.json();
-    isLocalMode = Boolean(config.isLocalMode || config.authMode === 'local');
-  } catch (error) {
-    console.warn('Unable to detect local mode:', error);
-  }
-}
-
-function updateModeUI() {
-  if (!isLocalMode) {
-    return;
-  }
-
-  const heading = document.querySelector('.card-title');
-  const description = document.querySelector('.card p');
-
-  if (heading) {
-    heading.textContent = 'Add Funds (Local Mode)';
-  }
-
-  if (description) {
-    description.textContent = 'Add test funds directly to your local account balance.';
-  }
-
-  const successParagraph = successMessage?.querySelector('p');
-  if (successParagraph) {
-    successParagraph.textContent = 'Your balance has been updated.';
-  }
-
-  const helperText = document.querySelector('.form-text');
-  if (helperText) {
-    helperText.textContent = `Minimum: $${LOCAL_MINIMUM_DEPOSIT_DOLLARS.toFixed(2)}`;
-  }
-
-  submitBtn.textContent = 'Add Funds';
-  feeBreakdown.classList.add('hidden');
-}
-
-/**
- * Handle URL status parameters (after Stripe redirect)
- */
-function handleUrlStatus() {
-  const params = new URLSearchParams(window.location.search);
-  const status = params.get('status');
-  const sessionId = params.get('session_id');
-
-  if (status === 'success' && sessionId) {
-    // Show success message
-    successMessage.classList.remove('hidden');
-    
-    // Redirect to dashboard after 2 seconds
-    setTimeout(() => {
-      window.location.href = '/dashboard.html';
-    }, 2000);
-  } else if (status === 'cancel') {
-    // Show cancel message
-    cancelMessage.classList.remove('hidden');
-    
-    // Clear URL parameters
-    window.history.replaceState({}, '', '/deposit');
-  }
-}
-
-/**
- * Handle amount input change
- */
-function handleAmountChange() {
-  const value = amountInput.value.trim();
-  
-  // Clear previous error
-  errorMessage.classList.add('hidden');
-  
-  // If empty, hide breakdown and disable button
-  if (!value) {
-    feeBreakdown.classList.add('hidden');
-    submitBtn.disabled = true;
-    return;
-  }
-
-  const amountDollars = parseFloat(value);
-  const minimumDeposit = isLocalMode ? LOCAL_MINIMUM_DEPOSIT_DOLLARS : MINIMUM_DEPOSIT_DOLLARS;
-  
-  // Validate amount
-  if (isNaN(amountDollars) || amountDollars < minimumDeposit) {
-    feeBreakdown.classList.add('hidden');
-    submitBtn.disabled = true;
-    
-    if (amountDollars > 0) {
-      showError(`Minimum deposit is $${minimumDeposit.toFixed(2)}`);
-    }
-    return;
-  }
-
-  if (!isLocalMode) {
-    // Calculate fees
-    const amountCents = Math.round(amountDollars * 100);
-    const fees = depositBreakdown(amountCents);
-    
-    // Update breakdown display
-    creditAmountSpan.textContent = formatCents(fees.creditCents);
-    feeAmountSpan.textContent = formatCents(fees.cardCostCents);
-    totalAmountSpan.textContent = formatCents(fees.totalChargeCents);
-    
-    // Show breakdown
-    feeBreakdown.classList.remove('hidden');
-  }
-  
-  // Enable submit button
-  submitBtn.disabled = false;
-}
-
-/**
- * Handle form submission
- */
-async function handleFormSubmit(event) {
-  event.preventDefault();
-  
-  // Clear previous errors
-  errorMessage.classList.add('hidden');
-  
-  const amountDollars = parseFloat(amountInput.value);
-  const amountCents = Math.round(amountDollars * 100);
-  
-  // Validate
-  const minimumCents = Math.round((isLocalMode ? LOCAL_MINIMUM_DEPOSIT_DOLLARS : MINIMUM_DEPOSIT_DOLLARS) * 100);
-  if (isNaN(amountCents) || amountCents < minimumCents) {
-    showError(`Please enter a valid amount (minimum $${(minimumCents / 100).toFixed(2)})`);
-    return;
-  }
-
-  // Disable form
-  submitBtn.disabled = true;
-  submitBtn.textContent = isLocalMode ? 'Adding funds...' : 'Creating checkout session...';
-  submitBtn.classList.add('loading');
-
-  try {
-    const endpoint = isLocalMode ? '/api/balance/dev-deposit' : '/api/balance/deposit';
-    const response = await authenticatedFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        amount_cents: amountCents
-      })
-    });
-
-    await handleApiError(response);
-    const data = await response.json();
-
-    if (isLocalMode) {
-      successMessage.classList.remove('hidden');
-      showToast(`Added ${formatCents(data.amount_cents)} to your balance.`, 'success');
-      submitBtn.textContent = 'Add Funds';
-      submitBtn.disabled = false;
-      submitBtn.classList.remove('loading');
-      return;
-    }
-
-    // Redirect to Stripe checkout
-    window.location.href = data.checkout_url;
-  } catch (error) {
-    console.error('Deposit failed:', error);
-    showError(error.message || 'Failed to create checkout session');
-    
-    // Re-enable form
-    submitBtn.disabled = false;
-    submitBtn.textContent = isLocalMode ? 'Add Funds' : 'Add Funds via Stripe';
-    submitBtn.classList.remove('loading');
-  }
-}
-
-/**
- * Show error message
- */
-function showError(message) {
-  errorMessage.textContent = message;
-  errorMessage.classList.remove('hidden');
-}
-
-// Initialize when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
-}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

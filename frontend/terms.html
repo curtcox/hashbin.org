@@ -49,13 +49,13 @@
 
       <h2>3. Balance, pricing, and payments</h2>
       <ul>
-        <li>You add funds to a prepaid balance through Stripe, our card processor. Your balance is credited with the full amount you choose. Stripe charges us 2.9% of each payment plus $0.30, so we add that card payment cost, calculated as (credit + $0.30) / 0.971 rounded up to the cent, minus the credit. Checkout itemizes the credit, the card payment cost and any sales tax before you pay. <a href="/docs/deposits.html">How deposit amounts are calculated</a> shows the arithmetic in full. Accounts under 30 days old may deposit at most $20 per checkout.</li>
-        <li>Prepaid retention is limited to 10 years from the date of purchase, including extensions and donations.</li>
+        <li>Your money is kept by <strong>tally</strong>, the prepaid ledger HashBin shares with devicebasedauth.org, cronly.org and subetha.us, under tally's own terms. You add money at tally and set an allowance HashBin may spend; HashBin charges that allowance. Paying on HashBin needs a linked devicebasedauth.org account. HashBin takes no card payments itself. <a href="/docs/deposits.html">Adding money</a> explains how.</li>
+        <li>Prepaid retention is limited to 10 years from the date of purchase, including extensions.</li>
         <li>Paid files include a finite lifetime download allowance based on their payments and storage costs. When that allowance runs out, downloads pause unless more downloads have been prepaid. Bandwidth purchases cost the greater of $0.02 per GB or $4 per million requests. During a cost safety brake, only the included allowance is served.</li>
         <li>Free inline uploads are limited to 60 per account per hour. Downloads are also subject to request limits.</li>
         <li>Storage costs $0.03 per gigabyte per month of retention, charged from your balance when you upload or extend, rounded up to the next cent. There is no minimum charge. Files of 64 bytes or less are encoded in the CID itself and are free. Current prices are on the <a href="/docs/pricing.html">pricing page</a>; price changes apply only to purchases made after the change.</li>
-        <li><strong>All payments are final. We do not offer refunds</strong>, including for content you delete early, content removed under Section 6, or unused balance, except as Sections 7 and 7A say. We may, at our discretion, correct charges caused by errors on our side. Unused balance does not expire while your account is open, has no cash value, and can't be withdrawn. Balance may move between users only as payment for a global alias under the alias terms below; general balance transfers are not available.</li>
-        <li>If a payment is reversed or charged back, we may deduct the amount from your balance, suspend your account, or remove content paid for with it.</li>
+        <li><strong>All payments are final. We do not offer refunds</strong>, including for content you delete early, content removed under Section 6, or unused balance, except as Sections 7 and 7A say. We may, at our discretion, correct charges caused by errors on our side. Unused allowance stays in tally, has no cash value, and can't be withdrawn. Money may move between users only as payment for a global alias under the alias terms below: the seller's proceeds go to their tally balance. General transfers are not available.</li>
+        <li>If a payment to tally is reversed or charged back, we may suspend your account or remove content paid for with it.</li>
       </ul>
 
       <h2>4. Retention and deletion</h2>
@@ -110,13 +110,11 @@
       </p>
       <ul>
         <li>you can download everything you uploaded, and ask us for a copy of your account data;</li>
-        <li>you can't add funds, and new purchases may be turned off.</li>
+        <li>new purchases may be turned off.</li>
       </ul>
       <p>
-        When the Service stops, <strong>we will refund your remaining balance</strong>: the credit
-        left in your account, not the card payment costs already paid to Stripe. Refunds go to the
-        card you paid with where possible, and otherwise by another method we arrange with you.
-        Prepaid storage and alias terms that run past the shutdown date end with it and are not
+        When the Service stops, <strong>your remaining HashBin allowance returns to your tally
+        balance</strong>, for use on the other sites or as tally's terms allow. Prepaid storage and alias terms that run past the shutdown date end with it and are not
         refunded.
       </p>
 

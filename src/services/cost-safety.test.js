@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContentMetadata } from '../durable-objects/content-metadata.js';
 import { InfrastructureCost } from '../durable-objects/infrastructure-cost.js';
 import { UserProfile } from '../durable-objects/user-profile.js';
-import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, downloadAllowance, grossUp } from '../utils/cost-policy.js';
+import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { priceUsage, runCostMonitor } from './cost-monitor.js';
 import { calculateRateLimitPrice } from '../utils/rate-limit-pricing.js';
@@ -39,13 +39,6 @@ describe('prepaid cost safety', () => {
     }
     expect(downloadAllowance(content({ size_bytes: 64 }))).toBe(0);
     expect(downloadAllowance(content({ retention_payments: [] }))).toBe(0);
-  });
-
-  it('grosses up the entire card charge without losing the promised credit', () => {
-    for (const cents of [100, 1000, 2000, 100000]) {
-      const charged = grossUp(cents);
-      expect(charged - Math.round(charged * P.stripeRate + P.stripeFixedCents)).toBeGreaterThanOrEqual(cents);
-    }
   });
 
   it('quotes the tiny-file request floor consistently in the browser and checkout', () => {

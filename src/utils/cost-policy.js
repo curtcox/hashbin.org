@@ -13,8 +13,6 @@ export const COST_POLICY = Object.freeze({
   doRowsReadPerMillion: 0.001,
   doRowsWrittenPerMillion: 1,
   doStoragePerGBMonth: 0.20,
-  stripeRate: 0.029,
-  stripeFixedCents: 30,
   revenueKept: 0.92,
   fixedMonthlyCents: 701,
   projectionAlertCents: 2500,
@@ -24,7 +22,6 @@ export const COST_POLICY = Object.freeze({
   minimumDownloads: 5000,
   downloadDollarsPerMillion: 4,
   maxRetentionMonths: 120,
-  newAccountDepositCapCents: 2000,
   inlineUploadsPerHour: 60,
   uploadOperationsPerAccount: 100,
   aliasChangesPerDay: 100,
@@ -35,11 +32,6 @@ export const COST_POLICY = Object.freeze({
   leaseSeconds: 60,
   downloadCpuMs: 10
 });
-
-export function grossUp(creditCents) {
-  if (!Number.isSafeInteger(creditCents) || creditCents < 0) throw new Error('Invalid credit amount');
-  return Math.ceil((creditCents + COST_POLICY.stripeFixedCents) / (1 - COST_POLICY.stripeRate));
-}
 
 // Includes two R2 reads, the content Worker's full CPU limit, and amortized counters.
 export const DOWNLOAD_COST_DOLLARS = (COST_POLICY.workerPerMillion +

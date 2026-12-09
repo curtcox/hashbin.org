@@ -1,7 +1,7 @@
 /**
  * Public status endpoints: /api/config for the frontend and /health with its checks.
  */
-import { tallyFetch } from './durable-objects/tally.js';
+import { tallyFetch, topupUrl } from './durable-objects/tally.js';
 import { MAX_UPLOAD_BYTES } from './utils/upload-limits.js';
 import { getContentDomain } from './utils/content-domain.js';
 import { USER_SCOPES } from './auth/scopes.js';
@@ -25,7 +25,9 @@ export function handleConfig(env) {
     dba_issuer: env.DBA_ISSUER || 'https://devicebasedauth.org',
     content_domain: getContentDomain(env),
     max_upload_bytes: MAX_UPLOAD_BYTES,
-    api_key_scopes: USER_SCOPES
+    api_key_scopes: USER_SCOPES,
+    // Where users add money: tally, shared with the other sites (durable-objects/tally.js)
+    topup_url: topupUrl(env)
   };
 
   return new Response(JSON.stringify(config), {

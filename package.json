@@ -85,8 +85,7 @@
     "wrangler": "4.153.0"
   },
   "dependencies": {
-    "@clerk/backend": "^2.29.2",
-    "stripe": "^14.0.0"
+    "@clerk/backend": "^2.29.2"
   },
   "overrides": {
     "undici": "7.30.1"
