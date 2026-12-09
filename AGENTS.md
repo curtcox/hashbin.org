@@ -162,3 +162,63 @@ there, and `POST /api/balance/dev-deposit` adds more
   session. `frontend/js/auth.js` initializes Clerk once; its `getSessionToken()` waits for it.
 - `frontend/js/dba-sdk.js` is pinned, minified third-party code; regenerate with
   `node scripts/vendor-dba-sdk.mjs`, never edit it. `src/browser-dba-sdk.test.js` checks its hash.
+
+## Ecosystem principles
+
+This repository is part of the 256t ecosystem and follows
+[PRINCIPLES.md](https://github.com/curtcox/Tools-for-pages-with-state-in-URL-fragments/blob/main/PRINCIPLES.md).
+Where these instructions and the principles disagree, the principles win unless a deviation below
+says otherwise. Do not add an undeclared deviation: if a task needs one, ask the owner, and record
+it here once approved (PRINCIPLES.md §13).
+
+### Deviations
+
+From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
+this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
+
+- **§9.2** You can only create an account by signing in through Clerk, and production offers only
+  Google and GitHub there. DBA sign-in works only after that ("First sign in with Clerk and link
+  your DBA account", docs/devicebasedauth.md). Device sessions are refused on every
+  `ACCOUNT_SESSION` route (src/api-routes.js), and paying needs a DBA link
+  (src/durable-objects/tally.js), so a paying user needs both identities. Plan: let a DBA identity
+  create the account and make Clerk optional linking or recovery; owner to decide on device-session
+  limits.
+- **§4.2.1** Identified (funded) downloads lose money for cold single-request leases
+  (docs/business/price-floor.org, "Cold singleton requests can lose money"), and
+  src/services/funded-margin.test.js asserts that negative margin. Plan: raise the minimum lease
+  charge so lease overhead is covered at one request.
+- **§4.2.2** Several SKUs are far above the 50% ceiling, with no reason listed. The DBA summary costs
+  1¢ (src/utils/pricing.js) against a worst case of about 52 µ$ (src/utils/cost-policy.js). A
+  `content.published` site event costs 1¢ (src/services/site-event-producer.js); cronly charges
+  53 µ$ for the same event. Identified large-file downloads cost $0.02/GiB against about 26 µ$.
+  Plan: price in µ$ rather than whole cents, then list any SKU still above 50% with its reason.
+- **§4.1.1 and AGENTS.md "Money is integer cents"** The rule above conflicts with micro-dollars
+  and produces the 1¢ minimum SKUs. Plan: move prices to µ$, then update the rule.
+- **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
+  user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
+  balances now sit in tally. Plan: drop the row from the reserve sum and track balances
+  separately.
+- **§4.2.3** Prices are hand-set constants (src/utils/pricing.js), not generated from the cost
+  model. No CI test checks every SKU against the floor (only src/api/dba-summary.test.js does, for
+  one SKU), and nothing warns above the ceiling. Plan: build a generator over cost-policy.js, with
+  a per-SKU floor test that fails and a ceiling warning.
+- **§4.1.6, §4.2.4** There is no machine-readable price list: `GET /api/config` carries no prices.
+  Plan: serve `GET /v1/prices` from the generator, labeled with operator and platform, including
+  margins.
+- **§4.3.1** Cloudflare billing notifications are not configured (STATUS.md S21, "There is no hard
+  spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
+  notifications, or gate sign-up until they exist.
+- **§3.1.1** Users cannot export their own data. The privacy page and Terms say to email or ask
+  for a copy, and the only export is the admin-only `GET /api/admin/export`. Plan: a user
+  `GET /api/account/export` in a documented format, like cronly's `cronly-account-export/1`.
+- **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
+  the storage margin, not from the top-up fee. Plan: owner to decide together with tally's top-up
+  fee.
+- **§4.3.4, §4.3.5** There are no published books and no records of quarterly price reviews.
+  Plan: add dated review records under docs/business/ and publish aggregates.
+- **§3.3.1, §3.3.2** HashBin's protocol is described only by docs/API.md and frontend/openapi.json,
+  with no conformance vectors of its own. Clerk is called directly from about 11 modules, with no
+  provider adapter layer. Plan: add spec/ with vectors (upload, retention, Publish approval,
+  aliases), and put Clerk and R2 behind interfaces, as DBA's src/providers/ does.
+
+Not yet audited: §3.3.4, §4.1.3, §4.1.7, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.
