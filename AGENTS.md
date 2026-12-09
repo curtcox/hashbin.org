@@ -180,9 +180,9 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   Google and GitHub there. DBA sign-in works only after that ("First sign in with Clerk and link
   your DBA account", docs/devicebasedauth.md). Device sessions are refused on every
   `ACCOUNT_SESSION` route (src/api-routes.js), and paying needs a DBA link
-  (src/durable-objects/tally.js), so a paying user needs both identities. Plan: let a DBA identity
-  create the account and make Clerk optional linking or recovery; owner to decide on device-session
-  limits.
+  (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
+  2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
+  reach every account route, and make Clerk optional linking or recovery.
 - **§4.2.1** Identified (funded) downloads lose money for cold single-request leases
   (docs/business/price-floor.org, "Cold singleton requests can lose money"), and
   src/services/funded-margin.test.js asserts that negative margin. Plan: raise the minimum lease
@@ -212,8 +212,8 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   for a copy, and the only export is the admin-only `GET /api/admin/export`. Plan: a user
   `GET /api/account/export` in a documented format, like cronly's `cronly-account-export/1`.
 - **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
-  the storage margin, not from the top-up fee. Plan: owner to decide together with tally's top-up
-  fee.
+  the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
+  take them out of the storage margin (§4.2.2a, §4.2.3a).
 - **§4.3.4, §4.3.5** There are no published books and no records of quarterly price reviews.
   Plan: add dated review records under docs/business/ and publish aggregates.
 - **§3.3.1, §3.3.2** HashBin's protocol is described only by docs/API.md and frontend/openapi.json,
