@@ -7,16 +7,16 @@ export function checkDeploymentSecrets(env) {
   const required = [
     'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_ZONE_ID',
     'CLERK_SECRET_KEY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_WEBHOOK_SECRET',
-    'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'OAUTH_SIGNING_KEY',
+    'TALLY_KEY', 'OAUTH_SIGNING_KEY',
     'DOWNLOAD_TOKEN_SECRET', 'ADMIN_USER_ID', 'CLOUDFLARE_ANALYTICS_TOKEN',
   ];
   const problems = required.filter(name => !env[name]?.trim()).map(name => `Missing ${name}`);
-  // Stripe live keys may be standard (sk_live_) or restricted (rk_live_), as /health accepts
+  // tally issues hashbin's service key as tly_hashbin_… (../tally docs/ADDING_A_SERVICE.md)
   for (const [name, prefixes] of [
     ['CLERK_SECRET_KEY', ['sk_live_']], ['CLERK_PUBLISHABLE_KEY', ['pk_live_']],
-    ['STRIPE_SECRET_KEY', ['sk_live_', 'rk_live_']],
+    ['TALLY_KEY', ['tly_hashbin_']],
   ]) {
-    if (env[name]?.trim() && !prefixes.some(prefix => env[name].startsWith(prefix))) problems.push(`${name} must be a production live key`);
+    if (env[name]?.trim() && !prefixes.some(prefix => env[name].startsWith(prefix))) problems.push(name === 'TALLY_KEY' ? 'TALLY_KEY must be tally\'s hashbin service key' : `${name} must be a production live key`);
   }
   return problems;
 }

@@ -95,8 +95,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_WEBHOOK_SECRET: ${{ secrets.CLERK_WEBHOOK_SECRET }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          TALLY_KEY: ${{ secrets.HASHBIN_TALLY_KEY }}
           OAUTH_SIGNING_KEY: ${{ secrets.OAUTH_SIGNING_KEY }}
           DOWNLOAD_TOKEN_SECRET: ${{ secrets.DOWNLOAD_TOKEN_SECRET }}
           ADMIN_USER_ID: ${{ secrets.ADMIN_USER_ID }}
@@ -189,17 +188,15 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
 
-      - name: Configure Stripe secrets
+      - name: Configure tally service key
         run: |
-          echo "Configuring Stripe secrets..."
-          echo "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY
-          echo "$STRIPE_WEBHOOK_SECRET" | npx wrangler secret put STRIPE_WEBHOOK_SECRET
-          echo "✅ Stripe secrets configured"
+          echo "Configuring tally service key..."
+          echo "$TALLY_KEY" | npx wrangler secret put TALLY_KEY
+          echo "✅ tally service key configured"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          TALLY_KEY: ${{ secrets.HASHBIN_TALLY_KEY }}
 
       - name: Configure OAuth signing secret
         run: |

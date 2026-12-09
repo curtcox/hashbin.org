@@ -14,6 +14,8 @@ RUN_DOMAIN = "localhost:8790"
 ENVIRONMENT = "local"
 LOG_LEVEL = "debug"
 CONTENT_DOMAIN = "http://localhost:8787"
+# A local tally (`npm run dev:local` in ../tally); its LocalDev routes fund local play money.
+TALLY_ORIGIN = "http://localhost:8790"
 
 # Local dev does not bind to production routes
 workers_dev = true

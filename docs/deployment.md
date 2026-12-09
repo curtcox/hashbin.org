@@ -202,8 +202,8 @@ before any Cloudflare writes (only runtime secrets are pushed to the Worker):
 
 - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`
 - `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` (production live keys)
-- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: payments (Stripe Tax must be activated;
-  checkouts use automatic tax)
+- `HASHBIN_TALLY_KEY`: tally's service key for hashbin (`tly_hashbin_…`), pushed to the Worker as
+  `TALLY_KEY`. Users' money is kept by tally; see [payments-setup.md](payments-setup.md).
 - `OAUTH_SIGNING_KEY`, `DOWNLOAD_TOKEN_SECRET`: also pushed to the 256t.us Worker, which must
   share both values. `DOWNLOAD_TOKEN_SECRET` signs API keys, admin keys and download tokens, so
   changing it invalidates all of them.
@@ -540,7 +540,7 @@ npm run dev
 
 This starts a local development server at `http://localhost:8787`
 
-For development without Clerk, Stripe or Cloudflare, use `npm run dev:local` instead; see
+For development without Clerk or Cloudflare, use `npm run dev:local` instead; see
 [local-development.md](local-development.md).
 
 ## Architecture Details

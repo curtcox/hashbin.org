@@ -1,6 +1,6 @@
 # Local Development (Fully Offline)
 
-This guide describes how to run HashBin.org entirely locally without external services (Clerk, Stripe, or Cloudflare production infrastructure).
+This guide describes how to run HashBin.org entirely locally without external services (Clerk or Cloudflare production infrastructure).
 
 ## Prerequisites
 
@@ -30,11 +30,14 @@ Authorization: LocalDev <user_id>
 ```
 
 User IDs are free-form strings (up to 256 characters).
-New local users start with a $10.00 balance for convenience.
+New local users start with $10.00 of play money in the local tally.
 
 ## Local Payments
 
-Stripe is disabled in local mode. Use the dev deposit endpoint instead:
+Money is kept by tally. Run a local tally first (`npm run dev:local` in `../tally`, which listens
+on http://localhost:8790, `TALLY_ORIGIN` in `wrangler.local.toml`). Unlinked local users pay from
+the local tally account `local_<user_id>`; a user who links devicebasedauth.org pays from that
+account instead. Add play money with the dev deposit endpoint:
 
 ```bash
 curl -X POST http://localhost:8787/api/balance/dev-deposit \
@@ -43,7 +46,7 @@ curl -X POST http://localhost:8787/api/balance/dev-deposit \
   --data '{"amount_cents": 1000}'
 ```
 
-This credits the local balance immediately and records a transaction in history.
+This tops up the local tally account and moves the money into its hashbin allowance.
 
 ## Local OAuth
 

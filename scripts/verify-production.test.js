@@ -8,7 +8,7 @@ const json = (body, status = 200, headers) => Response.json(body, { status, head
 function fixture(overrides = {}) {
   const health = {
     status: 'healthy', environment: 'production', gitSha: sha,
-    checks: Object.fromEntries(['worker', 'environment', 'clerk', 'stripe', 'durableObjects', 'r2']
+    checks: Object.fromEntries(['worker', 'environment', 'clerk', 'tally', 'durableObjects', 'r2']
       .map(name => [name, { status: 'operational', details: { oauthSigningKeyConfigured: true } }])),
   };
   const fetchImpl = vi.fn(async (url, options) => {
@@ -31,7 +31,6 @@ function fixture(overrides = {}) {
     if (path === '/health') return json(health);
     if (path === '/api/auth/session') return json({ error: options.headers?.Authorization ? 'AUTH_INVALID_FORMAT' : 'AUTH_MISSING' }, 401);
     if (path === '/api/webhooks/clerk') return json({ error: 'Invalid signature' }, 401);
-    if (path === '/api/payments/webhook') return json({ error: 'Missing signature' }, 400);
     if (path === '/api/payments/calculate') return json({ cost_cents: 1 });
     if (path === '/api/nonexistent') return json({ error: 'Not found' }, 404);
     return new Response(`<title>HashBin</title><!-- git-sha: ${sha} -->`, {
@@ -45,7 +44,7 @@ describe('production checklist', () => {
   it('checks production health, page commits, alias bindings, auth, webhooks and public APIs', async () => {
     const options = fixture();
     await expect(verifyProduction(options)).resolves.toBe(sha);
-    expect(options.fetchImpl).toHaveBeenCalledTimes(22);
+    expect(options.fetchImpl).toHaveBeenCalledTimes(21);
     for (const [url, requestOptions] of options.fetchImpl.mock.calls) {
       expect(requestOptions).toMatchObject({ redirect: url.protocol === 'http:' ? 'manual' : 'error', cache: 'no-store' });
       expect(requestOptions.signal).toBeInstanceOf(AbortSignal);
@@ -67,7 +66,7 @@ describe('production checklist', () => {
   ])('rejects an HTTP upgrade with %s', async (_name, response) => {
     const options = fixture({ 'http://hashbin.org/aliases/view': response });
     await expect(verifyProduction(options)).rejects.toThrow('HTTP upgrades to HTTPS /aliases/view');
-    expect(options.fetchImpl).toHaveBeenCalledTimes(22);
+    expect(options.fetchImpl).toHaveBeenCalledTimes(21);
   });
 
   it.each([
@@ -84,10 +83,10 @@ describe('production checklist', () => {
 
   it('rejects a broken integration even if the overall status claims healthy', async () => {
     const options = fixture({ '/health': health => {
-      health.checks.stripe.status = 'down';
+      health.checks.tally.status = 'down';
       return json(health);
     } });
-    await expect(verifyProduction(options)).rejects.toThrow('stripe must be operational');
+    await expect(verifyProduction(options)).rejects.toThrow('tally must be operational');
   });
 
   it.each([
@@ -101,7 +100,6 @@ describe('production checklist', () => {
     ['/api/auth/session', () => json({}, 200), 'Missing session credentials'],
     ['/api/auth/session', () => json({ error: 'Wrong refusal' }, 401), 'Expected the documented refusal'],
     ['/api/webhooks/clerk', () => json({ error: 'Secret missing' }, 503), 'Unsigned Clerk webhook'],
-    ['/api/payments/webhook', () => json({}, 200), 'Unsigned Stripe webhook'],
     ['/api/payments/calculate', () => json({}, 500), 'Public price calculation'],
     ['/api/nonexistent', () => new Response('Not found', { status: 404 }), 'Unknown API route'],
     ['256t.us/health', () => { throw new Error('Network unavailable'); }, 'Network unavailable'],
@@ -115,7 +113,7 @@ describe('production checklist', () => {
       '/api/webhooks/clerk': () => json({}, 503),
     });
     await expect(verifyProduction(options)).rejects.toThrow('failed (2 checks)');
-    expect(options.fetchImpl).toHaveBeenCalledTimes(22);
+    expect(options.fetchImpl).toHaveBeenCalledTimes(21);
   });
 
   it('allows scheduled verification to compare pages to the live commit', async () => {

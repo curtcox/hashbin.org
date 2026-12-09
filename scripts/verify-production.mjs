@@ -48,7 +48,7 @@ export async function verifyProduction({
     const health = await response.json();
     assert.equal(health.status, 'healthy', 'Overall health must be healthy');
     assert.equal(health.environment, 'production', 'Environment must be production');
-    for (const name of ['worker', 'environment', 'clerk', 'stripe', 'durableObjects', 'r2']) {
+    for (const name of ['worker', 'environment', 'clerk', 'tally', 'durableObjects', 'r2']) {
       assert.equal(health.checks?.[name]?.status, 'operational', `${name} must be operational`);
     }
     assert.equal(health.checks.environment.details?.oauthSigningKeyConfigured, true, 'OAuth signing key must be configured');
@@ -105,7 +105,6 @@ export async function verifyProduction({
     ['Invalid session credentials', '/api/auth/session', { headers: { Authorization: 'Invalid' } }, 401, 'AUTH_INVALID_FORMAT'],
     ['Private aliases require credentials', '/api/user/aliases', {}, 401, 'AUTH_MISSING'],
     ['Unsigned Clerk webhook', '/api/webhooks/clerk', { method: 'POST', body: '{}' }, 401, 'Invalid signature'],
-    ['Unsigned Stripe webhook', '/api/payments/webhook', { method: 'POST', body: '{}' }, 400, 'Missing signature'],
   ]) {
     await check(name, async () => {
       const response = await request(baseUrl, path, options);

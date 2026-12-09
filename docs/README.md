@@ -35,7 +35,7 @@ The public site has user-facing versions of several of these under `frontend/doc
 | [Production checklist](../todo/deployment_checklist.md) | Repeatable deploy/rollback checks, automated gates and remaining owner acceptance |
 | [deployment.md](deployment.md) | Deploying a fork: Cloudflare, GitHub secrets, custom domains |
 | [frontend-deployment.md](frontend-deployment.md) | How the static frontend ships with the Worker; Clerk setup |
-| [payments-setup.md](payments-setup.md) | Stripe keys, webhook and secrets |
+| [payments-setup.md](payments-setup.md) | Money in tally: registering hashbin, its key, opening balances |
 | [health.md](health.md) | `/health` checks and what each status means |
 | [git-sha-verification.md](git-sha-verification.md) | How deploys embed and verify the git SHA |
 | [ADMIN_SYSTEM.md](ADMIN_SYSTEM.md) | Admin sign-in, scoped `hba_` admin keys, admin API, moderation runbook |

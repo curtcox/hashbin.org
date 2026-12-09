@@ -5,7 +5,8 @@ Guide for coding agents and new contributors. `CLAUDE.md` and
 
 HashBin.org is a pay-to-publish, free-to-download content host. Content is addressed by
 [256t](todo/master_plan.md#256t-specification-summary) CIDs. It runs on Cloudflare Workers,
-Durable Objects and R2, with Clerk for sign-in and Stripe for deposits.
+Durable Objects and R2, with Clerk for sign-in. Users' money is kept by tally (`../tally`), the
+ledger shared with devicebasedauth.org; `src/durable-objects/tally.js` meters every charge there.
 
 ## Start here
 
@@ -44,7 +45,7 @@ examples/                Textpad sample apps for Expo and Flutter
 scripts/                 Test runners, report generators, operator CLIs, first-party app and AI host
                          deploy tools (see scripts/README.md)
 tests/                   Browser acceptance for the ai.hashbin.page credential host
-test-utils/              Clerk, Stripe, Expo, alias and devicebasedauth.org fixtures for unit tests
+test-utils/              Clerk, Expo, alias, devicebasedauth.org and fake-tally fixtures for unit tests
 todo/ done/              Plans: open and finished (see "Plans and status" below)
 docs/                    Operator and developer guides; docs/business/ models costs and risks
 docs/video-series/       Explainer video scripts, narration and Manim scenes
@@ -60,7 +61,7 @@ Node 22+. Run `npm install` first.
 | `npx vitest run src/api/oauth.test.js` | One test file | nothing |
 | `npm run lint` | ESLint over `src/`, `workers/`, `scripts/`, `frontend/js/`, `frontend/sdk/`. Must report 0 errors. | nothing |
 | `npm run check:file-sizes` | File size limits per type, with a ratchet for files already over them. Also runs in the pre-push hook, unit tests and CI. | nothing |
-| `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk, Stripe or Cloudflare account | `.dev.vars` from `.dev.vars.example` |
+| `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk or Cloudflare account | `.dev.vars` from `.dev.vars.example` |
 | `npm run test:e2e` | Playwright browser tests | starts `dev:local` if needed |
 | `npm run test:dom` | Opaque DOM sandbox and verified offline tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
 | `npm run test:hosted` | Hosted sandbox tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
@@ -77,8 +78,9 @@ you to. The first-party editors (`deploy-owned-apps.yml`, [docs](docs/owned-app-
 the AI credential host (`deploy-ai-host.yml`, [docs](docs/ai-host.md)) deploy only when the
 owner dispatches their workflows.
 
-In local mode, authenticate API calls with `Authorization: LocalDev <user_id>`. New local
-users start with $10.00, and `POST /api/balance/dev-deposit` adds more
+In local mode, authenticate API calls with `Authorization: LocalDev <user_id>`. Money lives in
+a local tally (`npm run dev:local` in `../tally`, port 8790): new local users start with $10.00
+there, and `POST /api/balance/dev-deposit` adds more
 ([docs/local-development.md](docs/local-development.md)).
 
 ## Conventions

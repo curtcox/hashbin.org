@@ -18,6 +18,8 @@ CONTENT_DOMAIN = "256t.us"
 # devicebasedauth.org issuer for device-bound credentials and account linking (src/auth/dba.js).
 # Optional: unset means https://devicebasedauth.org.
 # DBA_ISSUER = "https://devicebasedauth.org"
+# tally, the ledger shared with devicebasedauth.org, keeps users' money (src/durable-objects/tally.js).
+TALLY_ORIGIN = "https://tally.devicebasedauth.org"
 
 # Production routes
 routes = [
@@ -29,8 +31,7 @@ workers_dev = true
 # Provision these secrets from GitHub through deploy.yml (see todo/deployment_checklist.md).
 # CLERK_SECRET_KEY (required)
 # CLERK_PUBLISHABLE_KEY (required)
-# STRIPE_SECRET_KEY (required for payments)
-# STRIPE_WEBHOOK_SECRET (required for Stripe webhooks)
+# TALLY_KEY (required for paid work: tally's service key for hashbin, tly_hashbin_…; without it paid actions answer 503)
 # ADMIN_USER_ID (required; Clerk user ID of the admin: holds every admin scope when signed in, and alone issues hba_ admin keys)
 # OAUTH_SIGNING_KEY (required for OAuth authorize/token/revoke flow; same value on the 256t.us Worker)
 # DOWNLOAD_TOKEN_SECRET (required: signs API keys, admin keys and download tokens; same value on the 256t.us Worker)
