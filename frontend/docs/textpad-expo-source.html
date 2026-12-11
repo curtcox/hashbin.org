@@ -927,7 +927,7 @@ function makeStyles(colors) {
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
-    "expo": "~57.0.31",
+    "expo": "~57.0.34",
     "expo-clipboard": "~57.0.2",
     "expo-crypto": "~57.0.4",
     "expo-secure-store": "~57.0.4",
@@ -942,6 +942,11 @@ function makeStyles(colors) {
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.12"
+    }
   },
   "private": true
 }
