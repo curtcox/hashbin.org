@@ -34,8 +34,9 @@ New local users start with $10.00 of play money in the local tally.
 
 ## Local Payments
 
-Money is kept by tally. Run a local tally first (`npm run dev:local` in `../tally`, which listens
-on http://localhost:8790, `TALLY_ORIGIN` in `wrangler.local.toml`). Unlinked local users pay from
+Money is kept by tally. Run a local tally first, in another terminal: `npm run dev:tally`, an
+in-memory one on http://127.0.0.1:8790 (`TALLY_ORIGIN` in `wrangler.local.toml`) that forgets everything
+when it stops. Unlinked local users pay from
 the local tally account `local_<user_id>`; a user who links devicebasedauth.org pays from that
 account instead. Add play money with the dev deposit endpoint:
 

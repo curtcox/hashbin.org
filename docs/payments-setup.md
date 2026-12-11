@@ -44,8 +44,8 @@ npm run client:sync -- ../hashbin.org/src/vendor/tally
 
 ## Local development
 
-Run a local tally (`npm run dev:local` in `../tally`, port 8790). `wrangler.local.toml` points
-`TALLY_ORIGIN` at it. Unlinked local users pay from `local_<user_id>`; new local users start with
+Run `npm run dev:tally`, an in-memory tally on port 8790 (`scripts/local-tally.mjs`, which serves
+`test-utils/fake-tally.js`). `wrangler.local.toml` points `TALLY_ORIGIN` at it and sets the key it accepts. Unlinked local users pay from `local_<user_id>`; new local users start with
 $10.00 there, and `POST /api/balance/dev-deposit` adds more (see
 [local-development.md](local-development.md)).
 

@@ -75,13 +75,15 @@ async function acceptance() {
     main.includes('script_name = "hashbin-worker-local"') || content.includes('script_name = "hashbin-worker-local"')) throw new Error('Local config isolation failed');
   const mainPath = join(temporary, 'main.toml'), contentPath = join(temporary, 'content.toml');
   await writeFile(mainPath, main, { mode: 0o600 }); await writeFile(contentPath, content, { mode: 0o600 });
-  const mainPort = await port(), contentPort = await port();
+  const mainPort = await port(), contentPort = await port(), tallyPort = await port();
   const wrangler = join(root, 'node_modules/wrangler/bin/wrangler.js');
   const options = async (path, number, name) => [wrangler, 'dev', '--config', path, '--local', '--ip', '127.0.0.1', '--port', String(number),
     '--inspector-port', String(await port()), '--persist-to', join(temporary, name), '--log-level', 'error',
     '--var', `DOWNLOAD_TOKEN_SECRET:${secret}`, '--var', `OAUTH_SIGNING_KEY:${oauth}`];
   const base = `http://127.0.0.1:${mainPort}`, contentBase = `http://127.0.0.1:${contentPort}`;
-  const server = start('main Worker', await options(mainPath, mainPort, 'main-state'), { WRANGLER_LOG_PATH: join(temporary, 'main.log') });
+  const tally = start('local tally', [join(root, 'scripts/local-tally.mjs'), '--port', String(tallyPort)]);
+  await ready(tally, `http://127.0.0.1:${tallyPort}/health`);
+  const server = start('main Worker', [...await options(mainPath, mainPort, 'main-state'), '--var', `TALLY_ORIGIN:http://127.0.0.1:${tallyPort}`], { WRANGLER_LOG_PATH: join(temporary, 'main.log') });
   await ready(server, `${base}/api/config`, true);
   const contentServer = start('content Worker', await options(contentPath, contentPort, 'content-state'), { WRANGLER_LOG_PATH: join(temporary, 'content.log') });
   await ready(contentServer, `${contentBase}/health`);

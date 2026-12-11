@@ -27,7 +27,10 @@ const offered = await call(buyer, `${path}/offers`, 'POST', { amount_cents: 200,
 assert.equal(offered.status, 201);
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'offer hold');
 assert.equal((await call(seller, `${path}/offers/${offered.data.offer_id}/accept`, 'POST', { request_id: 'accept' })).status, 200);
-assert.equal((await call(seller, '/api/balance')).data.balance_cents, 1080, 'seller receives net proceeds');
+// The proceeds ($2.00 less the 10% fee) go to the seller's tally balance, not their hashbin allowance.
+assert.equal((await call(seller, '/api/balance')).data.balance_cents, 900, 'allowance is unchanged by a sale');
+const sale = (await call(seller, '/api/balance/history')).data.transactions.find(tx => tx.type === 'alias_sale');
+assert.equal(sale?.amount_cents, 180, 'seller receives net proceeds');
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'accepted hold is not charged again');
 assert.equal((await call(seller, `${path}/value`, 'PUT', { cid: nextCid })).status, 403);
 assert.equal((await call(buyer, `${path}/value`, 'PUT', { cid: nextCid })).status, 200);

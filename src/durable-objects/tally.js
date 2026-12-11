@@ -199,7 +199,10 @@ export async function devFund(env, account, cents, key) {
   const origin = env.TALLY_ORIGIN || DEFAULT_ORIGIN;
   const amount = cents * MICRO_PER_CENT;
   for (const [path, body, suffix] of [['/v1/dev/topups', { credit_microdollars: amount }, 'topup'], [`/v1/allowances/${SERVICE}`, { amount_microdollars: amount }, 'allowance']]) {
-    const response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    let response;
+    try {
+      response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    } catch { return { ok: false, status: 503, error: 'The local tally is not running (npm run dev:tally)' }; }
     if (!response.ok) return { ok: false, status: 502, error: `Local tally refused ${path} (${response.status})` };
   }
   return { ok: true };

@@ -25,11 +25,14 @@ async function call(path, { method = 'GET', body, authorization, type = 'applica
 
 // The old account: a balance, an upload, an API key
 await call('/api/auth/session', { authorization: oldUser });
+const deposit = await call('/api/balance/dev-deposit', { method: 'POST', authorization: oldUser, body: { amount_cents: 500 } });
+assert.equal(deposit.status, 200, 'deposit');
+const funded = (await call('/api/balance', { authorization: oldUser })).data.balance_cents;
 const upload = await call('/api/content?retention_months=1', { method: 'POST', authorization: oldUser, type: 'application/octet-stream', body: randomBytes(4096) });
 assert.equal(upload.status, 201, 'upload');
 const key = await call('/api/auth/apikeys', { method: 'POST', authorization: oldUser, body: { scopes: ['balance:read'] } });
 assert.equal(key.status, 201, 'key');
-const before = (await call('/api/balance', { authorization: oldUser })).data.balance_cents;
+assert.ok((await call('/api/balance', { authorization: oldUser })).data.balance_cents < funded, 'the upload was charged');
 
 // The new account has only signed in (local accounts start with a credit)
 await call('/api/auth/session', { authorization: newUser });
@@ -45,7 +48,9 @@ assert.equal((await call('/api/balance', { authorization: newUser })).data.balan
 const moved = await call('/api/admin/accounts/move', { method: 'POST', authorization: admin, body: { from, to } });
 assert.equal(moved.status, 200, `move: ${JSON.stringify(moved.data)}`);
 
-assert.equal((await call('/api/balance', { authorization: newUser })).data.balance_cents, before, 'balance moved');
+// The new ID pays from the old one's tally account. The upload isn't settled in tally yet (the old
+// profile's alarm does that, once), so the new ID still sees the whole allowance.
+assert.equal((await call('/api/balance', { authorization: newUser })).data.balance_cents, funded, 'balance moved');
 const uploads = (await call('/api/user/uploads', { authorization: newUser })).data;
 assert.ok(JSON.stringify(uploads).includes(upload.data.cid), 'upload listed under the new ID');
 assert.equal((await call('/api/balance', { authorization: `ApiKey ${key.data.api_key}` })).status, 401, 'old key no longer works');

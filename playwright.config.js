@@ -54,10 +54,18 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   /* Fully local mode: local auth, no Clerk or Stripe. Reuses a server already on :8787. */
-  webServer: process.env.BASE_URL ? undefined : {
-    command: 'npm run dev:local',
-    url: 'http://localhost:8787/health',
-    reuseExistingServer: true,
-    timeout: 120 * 1000, // 2 minutes
-  },
+  webServer: process.env.BASE_URL ? undefined : [
+    {
+      // Play-money ledger the Worker charges (TALLY_ORIGIN in wrangler.local.toml)
+      command: 'npm run dev:tally',
+      url: 'http://127.0.0.1:8790/health',
+      reuseExistingServer: true,
+    },
+    {
+      command: 'npm run dev:local',
+      url: 'http://localhost:8787/health',
+      reuseExistingServer: true,
+      timeout: 120 * 1000, // 2 minutes
+    },
+  ],
 });
