@@ -39,7 +39,8 @@ needs a running Worker or a browser.
 
 | Script | What it tests | Needs |
 |--------|---------------|-------|
-| `run-all-api-tests.sh` | `npm run test:api`: every suite in [`api-tests/`](api-tests/README.md) | `npm run dev:local` |
+| `local-tally.mjs` | `npm run dev:tally`: an in-memory play-money tally for local Workers | nothing |
+| `run-all-api-tests.sh` | `npm run test:api`: every suite in [`api-tests/`](api-tests/README.md) | `npm run dev:tally`, `npm run dev:local` |
 | `run-funded-local-acceptance.mjs` | `npm run test:funded:local`: funded downloads across two isolated local Workers (gates deploys) | nothing |
 | `hosted-run-test-server.mjs`, `measure-hosted-run-origin.mjs` | Fixture server for `npm run test:hosted`, and `npm run test:hosted:measure` browser measurements | Playwright browsers |
 | `dom-sandbox-test-server.mjs` | Fixture server for `npm run test:dom` (opaque DOM sandbox and verified offline delivery) | Playwright browsers |

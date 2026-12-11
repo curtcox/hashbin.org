@@ -60,6 +60,7 @@ jobs:
 
       - name: Start local server for performance tests
         run: |
+          npm run dev:tally &
           npm run dev:local &
           echo $! > /tmp/server.pid
           sleep 5

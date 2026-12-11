@@ -13,7 +13,7 @@ This test suite validates the HTTP API behavior by making real requests to a loc
 - Rate limiting
 - Content extension
 - User data
-- Donations
+- Retired deposits and donations (410)
 - Error handling
 - Concurrent operations
 
@@ -21,8 +21,9 @@ This test suite validates the HTTP API behavior by making real requests to a loc
 
 ## Prerequisites
 
-1. Start the local development server:
+1. Start the local tally and the development server, each in its own terminal:
    ```bash
+   npm run dev:tally
    npm run dev:local
    ```
 
@@ -54,7 +55,7 @@ npm run test:api:download-extended # Info page and contested (451) downloads (6 
 npm run test:api:ratelimit      # Rate Limit Purchase (10 tests)
 npm run test:api:extension      # Content Extension (6 tests)
 npm run test:api:user           # User Data (5 tests)
-npm run test:api:donation       # Donations (4 tests)
+npm run test:api:donation       # Retired deposits and donations
 npm run test:api:errors         # Error Handling (6 tests)
 npm run test:api:concurrent     # Concurrent Operations (4 tests)
 ```

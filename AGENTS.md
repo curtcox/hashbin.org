@@ -61,12 +61,12 @@ Node 22+. Run `npm install` first.
 | `npx vitest run src/api/oauth.test.js` | One test file | nothing |
 | `npm run lint` | ESLint over `src/`, `workers/`, `scripts/`, `frontend/js/`, `frontend/sdk/`. Must report 0 errors. | nothing |
 | `npm run check:file-sizes` | File size limits per type, with a ratchet for files already over them. Also runs in the pre-push hook, unit tests and CI. | nothing |
-| `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk or Cloudflare account | `.dev.vars` from `.dev.vars.example` |
-| `npm run test:e2e` | Playwright browser tests | starts `dev:local` if needed |
+| `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk or Cloudflare account | `.dev.vars` from `.dev.vars.example`; `npm run dev:tally` running |
+| `npm run test:e2e` | Playwright browser tests | starts `dev:tally` and `dev:local` if needed |
 | `npm run test:dom` | Opaque DOM sandbox and verified offline tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
 | `npm run test:hosted` | Hosted sandbox tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
 | `npm run test:funded:local` | Funded-download acceptance in two isolated local Workers | nothing |
-| `npm run test:api` | Local API suites in `scripts/api-tests/` | `dev:local` running |
+| `npm run test:api` | Local API suites in `scripts/api-tests/` | `dev:tally` and `dev:local` running |
 | `npm test` | Unit tests plus legacy grep-based shell checks | `dev:local` running for the supplier checks |
 | `npm run verify:production` | Strict production post-deploy checks for all three origins | deployed site; optional `EXPECTED_GIT_SHA` |
 | `npm run status` | Open STATUS items | nothing |
@@ -79,7 +79,7 @@ the AI credential host (`deploy-ai-host.yml`, [docs](docs/ai-host.md)) deploy on
 owner dispatches their workflows.
 
 In local mode, authenticate API calls with `Authorization: LocalDev <user_id>`. Money lives in
-a local tally (`npm run dev:local` in `../tally`, port 8790): new local users start with $10.00
+a local tally (`npm run dev:tally`, port 8790, forgotten when it stops): new local users start with $10.00
 there, and `POST /api/balance/dev-deposit` adds more
 ([docs/local-development.md](docs/local-development.md)).
 
