@@ -29,6 +29,7 @@ listing, and leaves changing and deleting with the owner.
 | D2 | May it change or delete an app, or turn on the hosted sandbox? | No. Those stay account-session |
 | D3 | Who accepts the shared-origin risk when an agent registers? | The owner, when creating the credential, by naming the origins (`app_origins`, below). An agent never accepts it for them |
 | D4 | How many apps may one account have? | 100 active, for every way of registering. There is no limit today |
+| D5 | May an agent browser (Web Bot Auth) register over REST with an `apps:register` credential? | Yes, for `POST /api/developers/apps` only (see "Agent browsers"). Signed-in sessions and every other sensitive route stay refused |
 
 ## Design
 
@@ -41,7 +42,14 @@ Both routes keep accepting the sessions they take now. The dispatcher's access l
 several scopes in; check whether it can mix a scope with `ACCOUNT_SESSION`, and extend it if not. A
 DBA device session must not gain `apps:register` implicitly from `hashbin:session`; only an explicit grant gives it.
 
-**`app_origins` caveat**, required on a credential holding `apps:register`: 1 to 20 exact HTTPS origins, such
+**Agent browsers.** `POST /api/developers/apps` is `sensitive`, so `refuseAgent` answers agent traffic with 403
+`agent_not_allowed` before authentication runs. Agents that don't identify themselves that way are unaffected,
+and so are the MCP tools, since `/mcp` is not sensitive and `invokeRoute` doesn't repeat the check. Under D5,
+this route's refusal moves after the access check and is skipped only when the caller is a delegated credential
+that was granted `apps:register`. The account's own session, and all other sensitive routes, are still refused.
+
+**`app_origins` caveat**, required on a credential holding `apps:register` (`apps:read` needs none, and lists all
+the owner's apps): 1 to 20 exact HTTPS origins, such
 as `https://curtcox.github.io`. Every redirect URI must be on one of them, otherwise `403 app_origin_not_allowed`.
 The credential form shows the existing shared-origin warning for each shared origin and takes the owner's
 acknowledgment there; it is stored with the caveat. An origin that becomes shared later fails with the
@@ -51,8 +59,12 @@ existing `shared_origin_acknowledgement_required` until the owner acknowledges i
 DBA grants need a way to carry `app_origins`. If DBA cannot express it yet, deny `apps:register` to DBA
 credentials (so the MCP tool works with HashBin OAuth only) and add a row to DBA's status for it.
 
-**Safe to retry.** A request with the same name and the same redirect URIs as one of the owner's active apps
-answers `200` with that app and `existing: true`, instead of making a duplicate. This must be decided
+**Safe to retry.** A delegated request whose name, redirect URIs (in any order), `logo_url` and `website_url` all
+match one of the owner's active apps answers `200` with that app and `existing: true`, instead of making a
+duplicate. The owner's own session always makes a new app, so separate clients with the same details stay possible.
+The checks run in this order: `app_origins`, then an existing match, then the shared-origin
+acknowledgement, then the app limit. So a retry still answers `200` after its origin becomes shared: it
+creates nothing, and the app already exists there. A new app on that origin needs the acknowledgement. This must be decided
 inside the Durable Object, so that two simultaneous requests make one app.
 
 **MCP tools** in `src/api/mcp.js`, running the routes above as the other tools do:
@@ -72,14 +84,16 @@ origins and the credential, with a link to delete it.
 
 ### Phase 1: REST
 
-- [ ] Record D1–D4 here, and amend the session-only list in `scoped_keys.md`
-- [ ] Scopes, the `app_origins` caveat, and route access
+- [ ] Record D1–D5 here, and amend the session-only list in `scoped_keys.md`
+- [ ] Scopes, the `app_origins` caveat, and route access, including the agent-browser exception (D5)
 - [ ] The app limit and safe retries in `src/durable-objects/application-registry.js`
 - [ ] Credential form, consent page and account page show the scopes and origins
 - [ ] Notification
 - [ ] Tests: allowed and refused for each credential kind; an origin not listed; a shared origin not
-      acknowledged; a caller acknowledging for itself; a retry; simultaneous retries; the app limit; changing
-      and deleting still refused
+      acknowledged; a caller acknowledging for itself; a retry; a retry after its origin becomes shared, and a new app on it;
+      a retry differing only in metadata; simultaneous retries; the app limit; changing and deleting still refused;
+      an agent browser allowed with an `apps:register` credential, and refused with a session, without the scope,
+      and on every other sensitive route
 - [ ] `docs/API.md` and its route index, OpenAPI, `docs/api-keys-setup.md`, `docs/browser-client-safety.md`
 
 ### Phase 2: MCP
