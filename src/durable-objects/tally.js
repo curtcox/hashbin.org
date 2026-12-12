@@ -98,6 +98,9 @@ async function carryLocalBalance(owner, profile, account) {
   const storage = owner.state.storage;
   if (await storage.get('tally:carried')) return;
   const funded = await devFund(owner.env, account, profile.balance_cents, `carry-${profile.user_id}`);
+  // A refusal leaves the balance for a later read to carry. Unreachable is an error: reporting the
+  // meter's balance alone would show the user too little until tally answers.
+  if (funded.status === 503) throw new Error(funded.error);
   if (!funded.ok) return;
   await storage.put('tally:carried', { account, cents: profile.balance_cents, at: Date.now() });
   await meterOf(owner).refresh?.(account);
