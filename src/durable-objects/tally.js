@@ -98,6 +98,9 @@ async function carryLocalBalance(owner, profile, account) {
   const storage = owner.state.storage;
   if (await storage.get('tally:carried')) return;
   const funded = await devFund(owner.env, account, profile.balance_cents, `carry-${profile.user_id}`);
+  // A refusal leaves the balance for a later read to carry. Unreachable is an error: reporting the
+  // meter's balance alone would show the user too little until tally answers.
+  if (funded.status === 503) throw new Error(funded.error);
   if (!funded.ok) return;
   await storage.put('tally:carried', { account, cents: profile.balance_cents, at: Date.now() });
   await meterOf(owner).refresh?.(account);
@@ -211,7 +214,10 @@ export async function devFund(env, account, cents, key) {
   const origin = env.TALLY_ORIGIN || DEFAULT_ORIGIN;
   const amount = cents * MICRO_PER_CENT;
   for (const [path, body, suffix] of [['/v1/dev/topups', { credit_microdollars: amount }, 'topup'], [`/v1/allowances/${SERVICE}`, { amount_microdollars: amount }, 'allowance']]) {
-    const response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    let response;
+    try {
+      response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    } catch { return { ok: false, status: 503, error: `No local tally answers at ${origin} (docs/local-development.md)` }; }
     if (!response.ok) return { ok: false, status: 502, error: `Local tally refused ${path} (${response.status})` };
   }
   return { ok: true };
