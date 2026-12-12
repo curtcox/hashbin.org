@@ -77,13 +77,13 @@ export const meterOf = owner => (owner.tallyMeter ||= tallyMeter(owner.env, owne
  * The user's hashbin money as hashbin shows it: their allowance (tally's hold, less what is used
  * here and not settled yet), in whole cents (rounded down) and in micro-dollars.
  */
-export async function funds(owner, profile) {
+export async function funds(owner, profile, { refresh = false } = {}) {
   // A profile moved to another user id keeps nothing: its money goes with the account.
   const account = profile?.migrated_to ? null : tallyAccount(profile, owner.env);
   if (account) await carryLocalBalance(owner, profile, account);
   let state = account ? await meterOf(owner).state(account) : null;
-  // Nothing leased here yet, or the lease ran out: ask tally what the user holds for hashbin.
-  if (state && !(state.expires_at > Date.now()) && (await meterOf(owner).refresh(account)).ok) state = await meterOf(owner).state(account);
+  // An explicit balance read must also see allocations made since a still-valid lease.
+  if (state && (refresh || !(state.expires_at > Date.now())) && (await meterOf(owner).refresh(account)).ok) state = await meterOf(owner).state(account);
   const micro = state ? state.allowance_microdollars : 0;
   return { account, balance_cents: Math.floor(micro / MICRO_PER_CENT), balance_microdollars: micro, topup_url: topupUrl(owner.env) };
 }

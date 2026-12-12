@@ -62,6 +62,16 @@ describe('UserProfile Durable Object - P0 Balance Tests', () => {
 
   // BAL-08: Return 0 for new users
   describe('BAL-08: Return 0 for new users', () => {
+    it('shows an allowance added in tally after a zero balance was cached with a valid lease', async () => {
+      mockState = createMockState({ profile: createBasicProfile() });
+      userProfile = new UserProfile(mockState, mockEnv);
+      const read = async () => (await userProfile.fetch(new Request('http://test.com/balance'))).json();
+      expect((await read()).balance_cents).toBe(0);
+      expect((await mockState.storage.get('tally:a:local_user_123')).expires_at).toBeGreaterThan(Date.now());
+      mockEnv.TALLY.fund('local_user_123', 12340000);
+      expect(await read()).toMatchObject({ balance_cents: 1234, balance_microdollars: 12340000 });
+    });
+
     it('should return balance of 0 for newly created user', async () => {
       // Create a new profile with default balance
       const profile = createBasicProfile();
