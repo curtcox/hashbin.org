@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { generate256tHash } from '../../src/utils/hash256t.js';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:8787';
+const tally = process.env.TALLY_ORIGIN || 'http://127.0.0.1:8790';
+assert.ok(new URL(tally).protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(tally).hostname), 'Alias settlement checks require a local tally');
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname), 'Aliases acceptance requires a local Worker');
 const stamp = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 const name = `alias-${stamp}`, seller = `alias-seller-${stamp}`, buyer = `alias-buyer-${stamp}`;
@@ -27,10 +29,10 @@ const offered = await call(buyer, `${path}/offers`, 'POST', { amount_cents: 200,
 assert.equal(offered.status, 201);
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'offer hold');
 assert.equal((await call(seller, `${path}/offers/${offered.data.offer_id}/accept`, 'POST', { request_id: 'accept' })).status, 200);
-// The proceeds ($2.00 less the 10% fee) go to the seller's tally balance, not their hashbin allowance.
-assert.equal((await call(seller, '/api/balance')).data.balance_cents, 900, 'allowance is unchanged by a sale');
-const sale = (await call(seller, '/api/balance/history')).data.transactions.find(tx => tx.type === 'alias_sale');
-assert.equal(sale?.amount_cents, 180, 'seller receives net proceeds');
+assert.equal((await call(seller, '/api/balance')).data.balance_cents, 900, 'sale does not expand the seller allowance');
+const sellerStatement = await fetch(`${tally}/v1/statement`, { headers: { Authorization: `LocalDev local_${seller}` } });
+assert.equal(sellerStatement.status, 200);
+assert.equal((await sellerStatement.json()).balance_microdollars, 180 * 10000, 'seller receives net proceeds in the tally balance');
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'accepted hold is not charged again');
 assert.equal((await call(seller, `${path}/value`, 'PUT', { cid: nextCid })).status, 403);
 assert.equal((await call(buyer, `${path}/value`, 'PUT', { cid: nextCid })).status, 200);

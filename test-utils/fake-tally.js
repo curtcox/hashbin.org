@@ -51,6 +51,7 @@ export function fakeTally({ now = () => Date.now(), policy = { settle_count: 100
       if (tally.down) throw new Error('tally unreachable');
       const local = /^LocalDev (.+)$/.exec(request.headers.get('Authorization') || '')?.[1];
       if (local) {
+        if (request.method === 'GET' && path === '/v1/statement') return Response.json({ balance_microdollars: users.get(local) ?? 0 });
         // Local-mode user routes, as `wrangler dev` of tally answers them (DBA's /api/v1/dev/deposit).
         const body = await request.json(); const key = `${local}:${request.headers.get('Idempotency-Key')}`; // Keys are per account, as in tally.
         if (results.has(key)) return Response.json(results.get(key));

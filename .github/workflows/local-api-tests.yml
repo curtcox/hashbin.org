@@ -24,10 +24,9 @@ jobs:
 
       - name: Start local server
         run: |
-          # Play-money ledger the Worker charges (TALLY_ORIGIN in wrangler.local.toml)
-          npm run dev:tally &
+          node scripts/fake-tally-server.mjs 8791 &
           echo $! > /tmp/tally.pid
-          npm run dev:local -- --var DOWNLOAD_TOKEN_SECRET:local-ci-only --var OAUTH_SIGNING_KEY:local-oauth-ci-only --var ADMIN_USER_ID:local_admin &
+          npm run dev:local -- --var DOWNLOAD_TOKEN_SECRET:local-ci-only --var OAUTH_SIGNING_KEY:local-oauth-ci-only --var ADMIN_USER_ID:local_admin --var TALLY_ORIGIN:http://127.0.0.1:8791 --var TALLY_KEY:tly_hashbin_test &
           echo $! > /tmp/server.pid
 
       - name: Wait for server ready
@@ -50,6 +49,7 @@ jobs:
         run: bash scripts/run-all-api-tests.sh
         env:
           ADMIN_USER: local_admin
+          TALLY_ORIGIN: http://127.0.0.1:8791
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -69,8 +69,9 @@ jobs:
       - name: Stop server
         if: always()
         run: |
-          for name in server tally; do
-            if [ -f "/tmp/$name.pid" ]; then
-              kill "$(cat "/tmp/$name.pid")" 2>/dev/null || true
-            fi
-          done
+          if [ -f /tmp/server.pid ]; then
+            kill "$(cat /tmp/server.pid)" 2>/dev/null || true
+          fi
+          if [ -f /tmp/tally.pid ]; then
+            kill "$(cat /tmp/tally.pid)" 2>/dev/null || true
+          fi

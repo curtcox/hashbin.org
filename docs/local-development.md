@@ -34,9 +34,8 @@ New local users start with $10.00 of play money in the local tally.
 
 ## Local Payments
 
-Money is kept by tally. Run a local tally first, in another terminal: `npm run dev:tally`, an
-in-memory one on http://127.0.0.1:8790 (`TALLY_ORIGIN` in `wrangler.local.toml`) that forgets everything
-when it stops. Unlinked local users pay from
+Money is kept by tally. Run a local tally first (`npm run dev:local` in `../tally`, which listens
+on http://localhost:8790, `TALLY_ORIGIN` in `wrangler.local.toml`). Unlinked local users pay from
 the local tally account `local_<user_id>`; a user who links devicebasedauth.org pays from that
 account instead. Add play money with the dev deposit endpoint:
 
@@ -48,6 +47,12 @@ curl -X POST http://localhost:8787/api/balance/dev-deposit \
 ```
 
 This tops up the local tally account and moves the money into its hashbin allowance.
+For disposable acceptance checks without a sibling checkout, run
+`node scripts/fake-tally-server.mjs 8791` and pass
+`--var TALLY_ORIGIN:http://127.0.0.1:8791 --var TALLY_KEY:tly_hashbin_test` to the local Worker.
+This fixture binds loopback only and keeps all money in memory. The browser and isolated funded
+test runners start it automatically; API tests read `TALLY_ORIGIN` for settlement assertions.
+Alias sale proceeds go into the seller's shared tally balance, not their hashbin allowance.
 
 ## Local OAuth
 

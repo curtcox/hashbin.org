@@ -152,6 +152,8 @@ and the consent/key-creation UIs. Each scope names the endpoints it unlocks.
 instead of per-handler `isOAuthAuth` checks): API key and admin key management,
 developer apps, account settings, OAuth authorization list/revoke, download
 budgets/caps and sessions, deposits, provider linking, account deletion.
+[agent_app_registration.md](agent_app_registration.md) (B25) proposes letting a scoped credential register
+and list developer apps; changing and deleting them would stay session-only.
 
 ### Caveats
 
