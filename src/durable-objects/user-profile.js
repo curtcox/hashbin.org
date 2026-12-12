@@ -19,7 +19,7 @@ import { importsMethods } from './user-profile-imports.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
-import { devFund, funds, settleDue, tallyAccount } from './tally.js';
+import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -114,6 +114,7 @@ export class UserProfile {
         const profile = await this.state.storage.get('profile');
         const { to } = await request.json();
         if (!profile || !profile.aliases_closing || !to || (profile.alias_move_to && profile.alias_move_to !== to)) return Response.json({ error: 'invalid_move' }, { status: 409 });
+        if (!await settleForMove(this)) return Response.json({ error: 'settlement_pending' }, { status: 503 });
         profile.alias_move_to = to;
         await this.state.storage.put('profile', profile);
         return Response.json({ frozen: true });

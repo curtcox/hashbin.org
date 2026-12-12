@@ -54,10 +54,15 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   /* Fully local mode: local auth, no Clerk or Stripe. Reuses a server already on :8787. */
-  webServer: process.env.BASE_URL ? undefined : {
-    command: 'npm run dev:local',
+  webServer: process.env.BASE_URL ? undefined : [{
+    command: 'node scripts/fake-tally-server.mjs 8791',
+    url: 'http://127.0.0.1:8791/health',
+    reuseExistingServer: true,
+    timeout: 30000,
+  }, {
+    command: 'npm run dev:local -- --var TALLY_ORIGIN:http://127.0.0.1:8791 --var TALLY_KEY:tly_hashbin_test',
     url: 'http://localhost:8787/health',
     reuseExistingServer: true,
     timeout: 120 * 1000, // 2 minutes
-  },
+  }],
 });

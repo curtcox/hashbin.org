@@ -32,7 +32,7 @@ export const balanceMethods = {
       );
     }
 
-    const money = await funds(this, profile);
+    const money = await funds(this, profile, { refresh: true });
     return Response.json({
       balance_cents: money.balance_cents,
       balance_microdollars: money.balance_microdollars,

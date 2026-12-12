@@ -11,7 +11,7 @@ function namespace(profiles = false) {
       const data = new Map();
       const storage = {
         get: async key => structuredClone(data.get(key)),
-        list: async () => new Map(data),
+        list: async ({ prefix = '' } = {}) => new Map([...data].filter(([key]) => key.startsWith(prefix))),
         put: async (key, value) => { if (typeof key === 'string') data.set(key, value); else for (const [k, v] of Object.entries(key)) data.set(k, v); },
         deleteAll: async () => data.clear()
       };

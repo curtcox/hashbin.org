@@ -77,13 +77,13 @@ export const meterOf = owner => (owner.tallyMeter ||= tallyMeter(owner.env, owne
  * The user's hashbin money as hashbin shows it: their allowance (tally's hold, less what is used
  * here and not settled yet), in whole cents (rounded down) and in micro-dollars.
  */
-export async function funds(owner, profile) {
+export async function funds(owner, profile, { refresh = false } = {}) {
   // A profile moved to another user id keeps nothing: its money goes with the account.
   const account = profile?.migrated_to ? null : tallyAccount(profile, owner.env);
   if (account) await carryLocalBalance(owner, profile, account);
   let state = account ? await meterOf(owner).state(account) : null;
-  // Nothing leased here yet, or the lease ran out: ask tally what the user holds for hashbin.
-  if (state && !(state.expires_at > Date.now()) && (await meterOf(owner).refresh(account)).ok) state = await meterOf(owner).state(account);
+  // An explicit balance read must also see allocations made since a still-valid lease.
+  if (state && (refresh || !(state.expires_at > Date.now())) && (await meterOf(owner).refresh(account)).ok) state = await meterOf(owner).state(account);
   const micro = state ? state.allowance_microdollars : 0;
   return { account, balance_cents: Math.floor(micro / MICRO_PER_CENT), balance_microdollars: micro, topup_url: topupUrl(owner.env) };
 }
@@ -98,6 +98,9 @@ async function carryLocalBalance(owner, profile, account) {
   const storage = owner.state.storage;
   if (await storage.get('tally:carried')) return;
   const funded = await devFund(owner.env, account, profile.balance_cents, `carry-${profile.user_id}`);
+  // A refusal leaves the balance for a later read to carry. Unreachable is an error: reporting the
+  // meter's balance alone would show the user too little until tally answers.
+  if (funded.status === 503) throw new Error(funded.error);
   if (!funded.ok) return;
   await storage.put('tally:carried', { account, cents: profile.balance_cents, at: Date.now() });
   await meterOf(owner).refresh?.(account);
@@ -175,6 +178,18 @@ export async function settleNow(owner, profile) {
   if (account) await meterOf(owner).flush(account, { all: true });
 }
 
+/** Settle before copying an account: a fresh meter must not see unbooked use as spendable. */
+export async function settleForMove(owner) {
+  const states = await owner.state.storage.list({ prefix: 'tally:a:' });
+  const pending = await owner.state.storage.list({ prefix: 'tally:s:' });
+  if (!states.size && !pending.size) return true;
+  const meter = meterOf(owner);
+  if (!meter.configured || (await meter.flush(undefined, { all: true })).failed) return false;
+  if ((await owner.state.storage.list({ prefix: 'tally:s:' })).size) return false;
+  return [...(await owner.state.storage.list({ prefix: 'tally:a:' })).values()]
+    .every(state => state.consumed === 0 && state.inflight === 0 && state.reserved === 0);
+}
+
 /** Wakes the profile's alarm in time to settle (the alarm calls `settleDue`). */
 export async function scheduleSettlement(owner, at) {
   if (!Number.isFinite(at)) return;
@@ -199,7 +214,10 @@ export async function devFund(env, account, cents, key) {
   const origin = env.TALLY_ORIGIN || DEFAULT_ORIGIN;
   const amount = cents * MICRO_PER_CENT;
   for (const [path, body, suffix] of [['/v1/dev/topups', { credit_microdollars: amount }, 'topup'], [`/v1/allowances/${SERVICE}`, { amount_microdollars: amount }, 'allowance']]) {
-    const response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    let response;
+    try {
+      response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `hashbin-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+    } catch { return { ok: false, status: 503, error: `No local tally answers at ${origin} (docs/local-development.md)` }; }
     if (!response.ok) return { ok: false, status: 502, error: `Local tally refused ${path} (${response.status})` };
   }
   return { ok: true };
