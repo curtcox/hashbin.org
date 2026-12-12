@@ -75,7 +75,7 @@ within budget (pricing sheet, sections 3–4). The
    256t.us download is a Worker request plus four uncached R2 reads, so one file downloaded 200
    million times a month costs about **$350 a month** ([price-floor sheet][floor], section 5),
    and Cloudflare has no hard spending cap. (The pricing sheet assumed one R2 read and a 50%
-   cache hit rate, and put this at about $1,070 a year.) Settle STATUS
+   cache hit rate, and put this at about $1,070 a year.) Settle task
    **B9**: give each CID a free allowance, then have the uploader pay about $1 per extra million
    requests (twice cost), or throttle. Also set Cloudflare billing notifications now.
 3. **Cap prepaid retention.** Uploads accept any number of months (`src/api/content-upload.js`), and
@@ -116,12 +116,12 @@ for the same limits.
 | Area | Do this | Why |
 |------|---------|-----|
 | DMCA | Register the agent ($6, renew every 3 years; set a reminder). Enforce the repeat-infringer policy. | Without these steps, the safe harbor can be lost. In the risk table, a lapsed agent is the largest expected cost. |
-| DMCA disputes | **Don't auto-restore content 30 days after a copyright notice.** Restore only after a valid counter-notice and the statutory 10–14 business-day wait. | Putting noticed content back without a counter-notice puts safe harbor for that work at risk. **Built (STATUS S19)**: copyright reports no longer expire. **Worth asking a lawyer** (legal-review item 5). |
-| TAKE IT DOWN Act (in force since May 19, 2026) | Add a "non-consensual intimate image" report type, remove within **48 hours**, never auto-expire, and remove identical copies. Publish a plain-language notice of the process. | It applies to public sites hosting user content, and the FTC enforces it. Identical copies are easy: same bytes, same CID. **Built (STATUS L19)**: `/take-it-down.html`; needs the lawyer's read with the other pages. |
+| DMCA disputes | **Don't auto-restore content 30 days after a copyright notice.** Restore only after a valid counter-notice and the statutory 10–14 business-day wait. | Putting noticed content back without a counter-notice puts safe harbor for that work at risk. **Built (task S19)**: copyright reports no longer expire. **Worth asking a lawyer** (legal-review item 5). |
+| TAKE IT DOWN Act (in force since May 19, 2026) | Add a "non-consensual intimate image" report type, remove within **48 hours**, never auto-expire, and remove identical copies. Publish a plain-language notice of the process. | It applies to public sites hosting user content, and the FTC enforces it. Identical copies are easy: same bytes, same CID. **Built (task L19)**: `/take-it-down.html`; needs the lawyer's read with the other pages. |
 | CSAM | Register with NCMEC's CyberTipline, write the internal procedure, and preserve reported material for 1 year (REPORT Act). | Fines for knowing failure to report reach $600k+. |
 | Terms | Fill placeholders with the LLC. Keep the liability cap. Add a discontinuation clause: notice period, a download window, and what happens to prepaid retention and balances. Drop "card processing fee" wording. | Prepaid retention is an open-ended promise until the Terms say what happens if HashBin stops. **Worth a lawyer's flat-fee review** (~$760) before launch if the budget allows. |
 | Balances | Keep them closed-loop: not transferable, not cashable (as now). Don't build B5 (peer-to-peer transfer). | Transferable stored value starts to look like money transmission. Missouri may treat old credit balances as unclaimed property after about 5 years; keep records. |
-| Sales tax | Confirm with the Missouri DOR before registering (STATUS L2 plans to register). | Several sources say Missouri doesn't tax SaaS or cloud storage. Registering may create filings for $0 of tax. Other states' thresholds (usually $100k) are far off. |
+| Sales tax | Confirm with the Missouri DOR before registering (task L2 plans to register). | Several sources say Missouri doesn't tax SaaS or cloud storage. Registering may create filings for $0 of tax. Other states' thresholds (usually $100k) are far off. |
 | Spending | Set Cloudflare billing notifications and keep the `ALERT_WEBHOOK_URL` alert live (S3). | No hard cap exists. A bug or abuse shows up as a bill. |
 
 ## What to buy
@@ -143,9 +143,9 @@ Still open:
 - Deposits still pass the Stripe fee through (surcharge rules above). Decided 2026-10-28 to
   keep it, itemized as a "card payment cost" at checkout, in Terms §3 and the deposit page,
   with `/docs/deposits.html` explaining every amount. The surcharge-rule question remains
-  for the lawyer. STATUS L20.
+  for the lawyer. task L20.
 - The 256t.us Worker's 30-a-minute IP limit is per instance, not global. Prepaid download
-  allowances (STATUS L22) bound the cost instead.
+  allowances (task L22) bound the cost instead.
 
 Fixed since (2026-10):
 
@@ -154,14 +154,14 @@ Fixed since (2026-10):
 - Uploads, extensions and donations all cap retention at 120 months.
 - Checkout charges ceil((credit + $0.30) / 0.971), so Stripe's 2.9% of the whole charge is
   covered.
-- 256t.us caches downloads with the Cache API and needs fewer R2 reads per download (STATUS S22).
+- 256t.us caches downloads with the Cache API and needs fewer R2 reads per download (task S22).
 - Bandwidth purchases have a floor of $4 per million downloads, so small files no longer
-  sell below cost (STATUS B9, L22).
+  sell below cost (tasks B9, L22).
 - Copyright reports no longer expire. A recorded counter-notice restores the content after
-  12 weekdays unless the reporter reports a court action (STATUS S19).
+  12 weekdays unless the reporter reports a court action (task S19).
 - The report form has an intimate image category: the content is blocked at once, the report
   stays private and never expires, the admin is alerted to decide within 48 hours, and
-  `/take-it-down.html` explains the process (STATUS L19).
+  `/take-it-down.html` explains the process (task L19).
 
 ## Where Sheets fell short for this job
 

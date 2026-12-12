@@ -148,7 +148,7 @@ column of section 2. "Profit" is at today's $0.03.
   $350 a month. The responses say "cache for a year", but a Worker on its own domain runs before
   Cloudflare's cache, so every download reaches R2. Saving responses with the Cache API, or
   folding the two marker checks into the .meta read, would cut most of those reads. Neither has
-  been tested. (Since done: 256t.us now uses the Cache API and fewer reads; STATUS S22.)
+  been tested. (Since done: 256t.us now uses the Cache API and fewer reads; task S22.)
 - *The per-IP limit is cheap but local.* A request over 30 a minute costs one Worker request
   ($0.30 per million): one IP retrying 100 times a second for a month costs about $80. The count
   lives in each Worker instance's memory, so it isn't global, and a bot using many IPs just gets

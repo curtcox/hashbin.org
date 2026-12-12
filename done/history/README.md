@@ -2,7 +2,7 @@
 
 Point-in-time summaries written as features landed. They're kept for context and are **not
 maintained**: test counts, file lists and behavior may have changed since. For current
-status see [`../../STATUS.md`](../../STATUS.md); for the finished plans see [`..`](..).
+status see [`../../TASKS.md`](../../TASKS.md); for the finished plans see [`..`](..).
 
 | File | Written | About |
 |------|---------|-------|
@@ -11,7 +11,7 @@ status see [`../../STATUS.md`](../../STATUS.md); for the finished plans see [`..
 | `build-report-preview.md` | 2026-01 | What the build report pages show |
 | `build-report-visibility-fix.md` | 2026-01 | Fixing build report publishing |
 | `content-lifecycle-summary.md` | 2026-01 | Expiration, deletion records, public deletions |
-| `content-rate-limiting-summary.md` | 2026-01 | MTBR rate-limit purchases (since superseded by STATUS L22) |
+| `content-rate-limiting-summary.md` | 2026-01 | MTBR rate-limit purchases (since superseded by task L22) |
 | `expense-tracking-implementation.md` | 2026-01 | Infrastructure cost tracking |
 | `fix-embedded-sha-deployment-issue.md` | 2026-01 | Git SHA missing from `/health` after deploy |
 | `key-management-ui-summary.md` | 2026-01 | API key management pages |

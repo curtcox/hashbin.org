@@ -25,11 +25,11 @@
 
 - ✅ Phase 6: Dispute Form UI (`/disputes/submit.html`, form validation)
 - ✅ Phase 7: Disputes List UI (`/disputes/index.html`, filtering, pagination)
-- ✅ Phase 8 (partial): dispute banner + report link on `/info.html`; per-CID dispute page `/disputes/view.html?cid=` (replaces `GET /api/disputes/{id}`, which is not implemented). Uploader delete button not done (STATUS.md S11)
-- ❌ Phase 9: Transaction History Updates (STATUS.md S5)
-- ❌ Phase 10: Final integration testing and plan archival (STATUS.md L11)
+- ✅ Phase 8 (partial): dispute banner + report link on `/info.html`; per-CID dispute page `/disputes/view.html?cid=` (replaces `GET /api/disputes/{id}`, which is not implemented). Uploader delete button not done (TASKS.md S11)
+- ❌ Phase 9: Transaction History Updates (TASKS.md S5)
+- ❌ Phase 10: Final integration testing and plan archival (TASKS.md L11)
 
-**Fixed 2026-10-07 (STATUS.md L15):** the deletion and admin endpoints were unreachable (`request.user` never set) and crashed once reachable. Admin endpoints take the admin session or a scoped `hba_` admin key (the shared `X-Admin-Token` was retired 2026-10-28).
+**Fixed 2026-10-07 (TASKS.md L15):** the deletion and admin endpoints were unreachable (`request.user` never set) and crashed once reachable. Admin endpoints take the admin session or a scoped `hba_` admin key (the shared `X-Admin-Token` was retired 2026-10-28).
 
 ---
 

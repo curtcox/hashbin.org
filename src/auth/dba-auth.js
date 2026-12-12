@@ -12,7 +12,7 @@
  *   reaches SESSION routes, but never ACCOUNT_SESSION ones (minting credentials, ending the
  *   account), so revoking the device at DBA ends everything it could do.
  *
- * Connector tokens (DBA spec/credential.md §6d, STATUS B23 / devicebasedauth.org B17 VX6) are
+ * Connector tokens (DBA spec/credential.md §6d, task B23 / devicebasedauth.org B17 VX6) are
  * the bearer tokens DBA gives an MCP client the owner connected (Claude, ChatGPT, …). They have
  * no device key, so they are taken only on /mcp, only for offline-allowed scopes, and never as a
  * session; the linked account and the grant's spend cap apply as for any DBA credential.

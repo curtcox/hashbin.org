@@ -1,7 +1,7 @@
 # devicebasedauth.org integration
 
 Row **S24** (device-bound keys and account linking) and **S25** (sign in with
-devicebasedauth.org) in `STATUS.md`. The user-facing reference is
+devicebasedauth.org) in `TASKS.md`. The user-facing reference is
 [`docs/devicebasedauth.md`](../docs/devicebasedauth.md).
 
 ## Status

@@ -38,7 +38,7 @@ with use are in the pricing sheet's per-GB margin and scenarios instead.
 | Cost                        | Price                                          | Why it isn't a fixed cost                                                         |
 |-----------------------------+------------------------------------------------+---------------------------------------------------------------------------------|
 | R2 storage                  | $0.015/GB-month after 10 GB free               | Grows with what users store. You charge $0.03, so it's paid from revenue.        |
-| Worker and R2 requests      | included: 10M requests, 1M DO requests a month | Workers Paid covers normal traffic. Only a viral file goes past it (STATUS B9).  |
+| Worker and R2 requests      | included: 10M requests, 1M DO requests a month | Workers Paid covers normal traffic. Only a viral file goes past it (task B9).  |
 | Stripe fees                 | 2.9% + $0.30 per deposit                       | Charged only when someone pays you. Taken out of the margin.                    |
 | Clerk sign-in               | $0 up to 50,000 monthly retained users         | Free at any size you're likely to reach soon.                                   |
 | Forming the LLC             | $50 once                                       | One-time. Missouri has no annual report or yearly LLC fee.                      |

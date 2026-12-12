@@ -74,7 +74,7 @@ Edit the public `.html` sources here and repository Markdown under `docs/`. The 
 walkthroughs are generated: edit `scripts/docs/*-doc.template.html` and the corresponding
 example source/comments, then run `python3 scripts/docs/generate-textpad-docs.py`.
 The unit suite checks that embedded excerpts and complete sources still match the examples.
-Historical plans in `done/` retain their original context; `STATUS.md` tracks current acceptance.
+Historical plans in `done/` retain their original context; `TASKS.md` tracks current acceptance.
 
 ## Validation
 

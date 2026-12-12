@@ -566,4 +566,4 @@ The sources of truth, rather than copies that go stale:
 
 - `todo/deployment_setup.md` - Setup checklist for hashbin.org itself
 - `scripts/README.md` - Deployment verification scripts
-- `STATUS.md` - Launch blockers and current work
+- `TASKS.md` - Launch blockers and current work

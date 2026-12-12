@@ -17,7 +17,7 @@
     "lint": "eslint src workers scripts frontend/js frontend/sdk",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
     "test": "npm run test:unit && bash scripts/test-grep-patterns.sh && bash scripts/test-auth-gate.sh && bash scripts/test-api-keys.sh && bash scripts/test-upload-balance.sh && bash scripts/test-rate-limiting.sh && bash scripts/test-git-sha-injection.sh && bash scripts/test-transaction-history.sh && bash scripts/test-supplier-validation.sh && bash scripts/test-supplier-integration.sh",
-    "status": "bash scripts/status.sh",
+    "status": "tasklines next --limit 0",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",
@@ -81,6 +81,7 @@
     "playwright": "1.65.2",
     "pngjs": "^7.0.0",
     "tinyglobby": "^0.2.17",
+    "todo": "github:curtcox/todo#v0.1.0",
     "vitest": "^5.0.3",
     "wrangler": "4.153.0"
   },

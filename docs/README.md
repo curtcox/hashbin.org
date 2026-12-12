@@ -1,6 +1,6 @@
 # Documentation index
 
-Project status is in [`../STATUS.md`](../STATUS.md); repository conventions for agents and
+Project status is in [`../TASKS.md`](../TASKS.md); repository conventions for agents and
 contributors are in [`../AGENTS.md`](../AGENTS.md). Open plans live in [`../todo/`](../todo/),
 finished ones in [`../done/`](../done/).
 

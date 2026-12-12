@@ -1,5 +1,5 @@
 /**
- * The MCP tools beyond balance (STATUS B23; devicebasedauth.org B17 VX8): publish, list, get,
+ * The MCP tools beyond balance (task B23; devicebasedauth.org B17 VX8): publish, list, get,
  * alias and delete, called by an AI client with a devicebasedauth.org connector token. Each runs
  * the ordinary API route in-process, so it needs that route's scope and keeps its price and caveats.
  */

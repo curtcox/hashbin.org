@@ -12,8 +12,8 @@ ledger shared with devicebasedauth.org; `src/durable-objects/tally.js` meters ev
 
 | Question | Answer lives in |
 |----------|-----------------|
-| What is done, what blocks launch, what's next? | [`STATUS.md`](STATUS.md) (the only source of truth for status; `npm run status` summarizes it) |
-| Design and decisions for an open item | `todo/<plan>.md`, linked from the item's STATUS row |
+| What is done, what blocks launch, what's next? | [`TASKS.md`](TASKS.md) (the only source of truth for status; see Work tracking) |
+| Design and decisions for an open item | `todo/<plan>.md`, linked from the item's task |
 | Why something finished was built the way it was | `done/<plan>.md`; older implementation write-ups are in `done/history/` |
 | How to operate, deploy or configure something | [`docs/README.md`](docs/README.md) |
 | The public API | [`docs/API.md`](docs/API.md) and the route table `API_ROUTES` in `src/api-routes.js` |
@@ -69,7 +69,7 @@ Node 22+. Run `npm install` first.
 | `npm run test:api` | Local API suites in `scripts/api-tests/` | `dev:local` running |
 | `npm test` | Unit tests plus legacy grep-based shell checks | `dev:local` running for the supplier checks |
 | `npm run verify:production` | Strict production post-deploy checks for all three origins | deployed site; optional `EXPECTED_GIT_SHA` |
-| `npm run status` | Open STATUS items | nothing |
+| `npm run status` | Tasks that can be worked on now (`tasklines next --limit 0`) | nothing |
 
 Deployment CI (`.github/workflows/deploy.yml`) gates on the runtime audit, lint, file-size,
 unit, local API, browser, hosted-sandbox, DOM-sandbox and funded-download checks. Every push to
@@ -133,16 +133,38 @@ there, and `POST /api/balance/dev-deposit` adds more
   `docs/video-series/tools/extract_narration.py`.
 - `build-reports/` and `test-results/` are local output and are gitignored.
 
-## Plans and status
+## Work tracking
 
-- `STATUS.md` rows have stable IDs: `L…` launch blockers, `S…` soon after launch, `B…`
-  backlog. Reference them in commits (`L19: add NCII report type`).
-- A change that finishes, starts or discovers an item updates its STATUS row **in the same
-  commit**. When a `todo/` plan is fully done, `git mv` it to `done/` and fix links to it.
-- `todo/<plan>.md` files are written to be picked up cold: each lists its remaining steps
-  and what "done" looks like.
-- Items owned by `ops` or `legal` need the project owner (dashboards, credentials, legal
-  decisions). Prepare everything that can be prepared in code, then say what's left for them.
+Work is tracked in [TASKS.md](TASKS.md), a
+[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+the only source of truth for what is done, what blocks launch and what's next. Tasks keep the
+stable IDs STATUS.md gave them (`L…` launch blockers, `S…` soon after launch, `B…` backlog) as
+names: `^L19`. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
+editing the list by hand when it can make the change: its edits are read back and refused if
+anything else would change.
+
+1. At the start, `tl next --who claude` lists what you can do (a hook prints it).
+   `tl show REF` explains a task.
+2. Before working on a listed task, claim it: `tl start REF --who claude`. Commit the claim
+   on its own (on the branch for your pull request).
+3. Add a note for the next session only when there is something it needs:
+   `tl note REF "…"`, one line.
+4. Finish with evidence, in the pull request with the work: `tl done REF --note "…"`. Or give
+   it back with a reason: `tl release REF --who claude --note "…"`. Name the task's ID in
+   commits and pull requests (`L19: add NCII report type`).
+5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
+   waits on something. Don't start it unless asked.
+
+- Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
+  Tasks needing dashboards, credentials or legal decisions are `who:curt`: prepare everything
+  that can be prepared in code, then say what's left for them.
+- Never use `--force` to get past a refusal without saying why in a note.
+- Steps within one session stay in the session's own todo list, not here.
+- Never put secrets in the list. Name what is needed: `needs:"npm token"`.
+- CI runs `tl check --strict`, so the list must stay free of warnings.
+- `todo/<plan>.md` files hold the design and are written to be picked up cold: each lists its
+  remaining steps and what "done" looks like; their tasks link to them. When a plan is fully
+  done, `git mv` it to `done/`, fix links to it, and tick its task in the same commit.
 
 ## Things that are easy to get wrong
 
@@ -205,7 +227,7 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.1.6, §4.2.4** There is no machine-readable price list: `GET /api/config` carries no prices.
   Plan: serve `GET /v1/prices` from the generator, labeled with operator and platform, including
   margins.
-- **§4.3.1** Cloudflare billing notifications are not configured (STATUS.md S21, "There is no hard
+- **§4.3.1** Cloudflare billing notifications are not configured (task S21 in TASKS.md, "There is no hard
   spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
   notifications, or gate sign-up until they exist.
 - **§3.1.1** Users cannot export their own data. The privacy page and Terms say to email or ask

@@ -194,7 +194,7 @@ What is keyed by the user ID, and what happens to it:
   gh run list --workflow smoke-test.yml --limit 5
   ```
 
-## 5. Admit only invited users (STATUS L23)
+## 5. Admit only invited users (task L23)
 
 - [ ] **CL16 — Restricted sign-up.** Decided 2026-10-28: until the beta banner comes down,
   only people the owner invites can create accounts. In the Clerk Dashboard for the
