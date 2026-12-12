@@ -5,7 +5,7 @@
 **Repository implementation:** complete for the accepted scope, hardened
 2026-10-25. **Production readiness:** blocked on external setup and live
 acceptance; no production account work is claimed complete.
-**Rows:** L22, S20–S22 in `STATUS.md`; related policies L20/S17.
+**Rows:** L22, S20–S22 in `TASKS.md`; related policies L20/S17.
 
 The goal is to keep variable costs covered by customer payments. Absolute
 no-loss operation cannot be guaranteed: public Worker refusals, free inline

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Phase:** Implemented and deployed 2026-11-01. Row B17 in `STATUS.md`.
+**Phase:** Implemented and deployed 2026-11-01. Row B17 in `TASKS.md`.
 
 The owner selected $1.00/year for every global name (no tiers) and a 10% seller fee,
 minimum 10¢. Personal aliases cost 1¢ per prepaid month. API, dashboard, marketplace,

@@ -4,7 +4,7 @@
 
 **Phase:** H6 customer hosting is planned; nothing in this plan is built. The owner separately approved and deployed first-party B1 origins on `hashbin.page` and preview hosts on `hashbin.us` on 2026-10-30; see [operations](../docs/owned-app-hosting.md). This plan is ready to implement once the owner signs off the
 decisions below. Split out of [security_case_studies.md](security_case_studies.md) (Part 3, H6). It is tracked
-under row B14 in `STATUS.md`. The related plan is [hosted_run_origin.md](hosted_run_origin.md) (H5).
+under row B14 in `TASKS.md`. The related plan is [hosted_run_origin.md](hosted_run_origin.md) (H5).
 
 - [ ] Owner: sign off decisions D1–D7, above all D1 (whether HashBin hosts apps at all)
 - [ ] Phase 1: domain, DNS and Public Suffix List request
@@ -400,5 +400,5 @@ Pilot order:
 6. Remaining curtcox apps migrated in the pilot order.
 7. Docs, the acceptable use policy and the public directory published. `hosting_allowed` is removed, so
    hosting is open under D5.
-8. `STATUS.md` row B14 and the security notes index updated. Section B of `browser_client_safety.md` notes
+8. `TASKS.md` row B14 and the security notes index updated. Section B of `browser_client_safety.md` notes
    that hosting replaces it.

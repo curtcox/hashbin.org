@@ -2,7 +2,7 @@
 
 `frontend/terms.html`, `frontend/privacy.html`, and `frontend/dmca.html` are **drafts** written
 from this repo's decisions and code. They aren't legal advice. The owner decided not to have
-them reviewed by a lawyer (STATUS L5). Before launch (STATUS L5–L7), fill in the placeholders,
+them reviewed by a lawyer (task L5). Before launch (tasks L5–L7), fill in the placeholders,
 settle the policy choices below, then remove the yellow "DRAFT" notice from each page.
 
 ## Placeholders

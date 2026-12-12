@@ -1,6 +1,6 @@
 # Content Moderation: Test Plan
 
-Test cases for the dispute and deletion system in [content_moderation.md](content_moderation.md). The backend cases (Phases 1–5) have unit tests; the rest feed Phase 10, final integration testing (STATUS L11).
+Test cases for the dispute and deletion system in [content_moderation.md](content_moderation.md). The backend cases (Phases 1–5) have unit tests; the rest feed Phase 10, final integration testing (task L11).
 
 ## Unit Tests
 

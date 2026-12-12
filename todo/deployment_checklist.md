@@ -4,7 +4,7 @@ Checks to run around every production deploy, and the one-time setup still open 
 launch. Repository automation implemented 2026-10-28; production acceptance remains open below.
 
 Production is the only environment, and every push to `main` deploys it, so push only when
-the owner has asked for it. [`STATUS.md`](../STATUS.md) wins over this file. The details
+the owner has asked for it. [`TASKS.md`](../TASKS.md) wins over this file. The details
 live elsewhere:
 
 | For | See |

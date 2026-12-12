@@ -3,7 +3,7 @@
 ## Status
 
 **Phase:** Implemented locally, 2026-10-24; hardened 2026-10-25. Builds on L22 and S20 (`docs/cost-safety.md`). Owner WAF configuration and live acceptance remain pending.
-**Row:** B11 in `STATUS.md`.
+**Row:** B11 in `TASKS.md`.
 
 ## Remaining work
 

@@ -1,6 +1,6 @@
 # HashBin.org User Stories
 
-> Launch readiness is tracked in [`STATUS.md`](../STATUS.md). Story statuses re-checked against the code on 2026-10-07; the summary statistics at the bottom are from an earlier date and may lag.
+> Launch readiness is tracked in [`TASKS.md`](../TASKS.md). Story statuses re-checked against the code on 2026-10-07; the summary statistics at the bottom are from an earlier date and may lag.
 
 This document contains user stories for the HashBin.org platform, organized by user type and feature area. Each story shows separate status for Web UI and API implementation:
 - **UI**: Web interface status (✅ complete, 📋 planned, N/A not applicable)
@@ -297,7 +297,7 @@ This document contains user stories for the HashBin.org platform, organized by u
 - [UI: 📋 | API: ✅] **As an administrator**, I would like to see aggregate platform statistics so that I can understand usage patterns.
   - _Paths: UI: `/admin/metrics/` (planned) | API: `GET /api/admin/stats`_
 - [UI: 📋 | API: ✅] **As an administrator**, I would like alerts for unusual activity so that I can respond to issues proactively.
-  - _Paths: UI: `/admin/` (planned) | API: `GET /api/admin/alerts` (no push delivery, STATUS S3)_
+  - _Paths: UI: `/admin/` (planned) | API: `GET /api/admin/alerts` (no push delivery, task S3)_
 - [UI: 📋 | API: ✅] **As an administrator**, I would like to export data for transparency so that operations remain auditable.
   - _Paths: UI: `/admin/export/` (planned) | API: `GET /api/admin/export`_
 

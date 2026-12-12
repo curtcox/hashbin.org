@@ -1,6 +1,6 @@
 # Hosted sandbox operations
 
-The hosted sandbox (H5 in [`todo/hosted_run_origin.md`](../todo/hosted_run_origin.md), tracked under STATUS B14) runs on **hashbin.app**, served by `hashbin-run-prod`
+The hosted sandbox (H5 in [`todo/hosted_run_origin.md`](../todo/hosted_run_origin.md), tracked under task B14) runs on **hashbin.app**, served by `hashbin-run-prod`
 (`workers/run-origin/`). Python Online is the only enabled app, restricted to its registered
 `https://python.hashbin.page` embedder with local origins off. There are no pinned runtimes;
 other registered apps default to `run.status = 'off'`.

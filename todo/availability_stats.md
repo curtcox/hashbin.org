@@ -5,7 +5,7 @@
 **Phase:** Planned 2026-11-19; owner decisions recorded the same day. Builds on L22
 (file allowances), B11 (funded downloads) and `done/content_rate_limit_ui.md` (the
 info and upload pages).
-**Row:** S23 in `STATUS.md`.
+**Row:** S23 in `TASKS.md`.
 
 ## Decisions (owner, 2026-11-19)
 

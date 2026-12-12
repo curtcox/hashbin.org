@@ -254,8 +254,8 @@ search the scripts for the value.
 | Refunds | None; balances can't be withdrawn | Terms, deposit page |
 | Re-uploading existing content | Adds the chosen months to its expiration and charges for them; deleted content returns 410 and can't be re-uploaded | `src/api/content.js` |
 | Donations | Anyone, by card, no account; $1.00 minimum; buys whole months; capped at 100 years per donation | `src/utils/pricing.js` |
-| Disputes | Content blocked with 451 while open; most expire after 30 days unresolved, copyright and intimate image reports never do; new dispute on the same content blocked for 30 days after one closes; 10 reports per IP per hour; outcomes: under review, denied, upheld (taken down) | `src/durable-objects/dispute-record.js`, STATUS S10 |
-| Repeat infringers | One strike per upheld copyright removal; operator alert at 3 strikes in 365 days | STATUS S14 |
+| Disputes | Content blocked with 451 while open; most expire after 30 days unresolved, copyright and intimate image reports never do; new dispute on the same content blocked for 30 days after one closes; 10 reports per IP per hour; outcomes: under review, denied, upheld (taken down) | `src/durable-objects/dispute-record.js`, task S10 |
+| Repeat infringers | One strike per upheld copyright removal; operator alert at 3 strikes in 365 days | task S14 |
 | Download allowance | Minimum time between requests (MTBR) per content; new uploads: one request per 30 days for their first 30 days; after that, none unless purchased; lowest active MTBR wins; minimum 100 ms; $0.02 per GiB of maximum possible transfer | `src/durable-objects/content-metadata.js`, `src/utils/rate-limit-pricing.js` |
 | 256t.us per-IP limit | 30 requests per minute per IP | `workers/256t-content/src/index.js` |
 | Alternate suppliers | Up to 20 per account; single-CID or group (e.g. a GitHub folder); every CID checked for size and hash on scan; public | `src/api/suppliers.js`, `src/utils/supplier-scanning.js` |
@@ -263,7 +263,7 @@ search the scripts for the value.
 | Browser saves | SDK `publish()` opens first-party, single-use per-save approval; client gets a verified CID and no credential. `save()` uses an explicitly approved allowance; published guidance and immutable SDK/SRI available | `docs/browser-client-safety.md`, `frontend/docs/sdk.html` |
 | OAuth | PKCE (S256), code 10 min, access 15 min, new refresh tokens 7 days idle / 90-day family max; reuse revokes the grant; refresh requires `client_id`; SDK DPoP binding, user-narrowed scopes, required monthly cap for spending | `src/api/oauth.js`, `src/auth/dpop.js` |
 | App-published retention | The user's default (1, 3, 6, or 12 months; 1 if unset) | account page, `src/api/content-upload.js` |
-| Backups | Nightly metadata snapshots, 30 kept | STATUS L10 |
+| Backups | Nightly metadata snapshots, 30 kept | task L10 |
 
 ---
 
@@ -273,25 +273,25 @@ The scripts describe how HashBin is meant to work. In these places production do
 Items 1, 2, 4, and 8 are marked in the scripts with a ⚠ note under the affected beat. Fix the code
 or change the narration before recording that episode.
 
-1. **X2 (Paying for Popularity): the allowance model changed** (STATUS L22, B9). Per-content
+1. **X2 (Paying for Popularity): the allowance model changed** (tasks L22, B9). Per-content
    MTBR allowances were replaced on 256t.us by prepaid download reservations tied to paid storage,
    and cache hits now consume allowance too. The script still explains the old MTBR defaults
    ("one request every thirty days" for a new file). **Recommendation:** rewrite X2 around the
    L22 model (`docs/cost-safety.md`) before recording.
-2. **X3 (Anyone Can Serve It): fallback to alternate suppliers isn't live** (STATUS B10). Registering, scanning,
+2. **X3 (Anyone Can Serve It): fallback to alternate suppliers isn't live** (task B10). Registering, scanning,
    and listing suppliers work in production. Redirecting or proxying a download to a supplier when
    HashBin can't serve it is in the same local-only download handler, so 256t.us doesn't do it.
    Beat 5 is marked; the rest of the episode is accurate today.
-3. **Fixed: expired disputes now unblock content** (STATUS S15). Before the fix, closing an
+3. **Fixed: expired disputes now unblock content** (task S15). Before the fix, closing an
    expired dispute left the `.disputed` marker in R2, so 256t.us kept answering 451. X1 Beat 4 is
    accurate once the fix is deployed.
 4. **X1 and U3: cached copies outlive a block or deletion.** 256t.us now caches downloads at the
-   edge for at most an hour (STATUS S22) and rechecks takedowns every minute, and browsers or shared
+   edge for at most an hour (task S22) and rechecks takedowns every minute, and browsers or shared
    proxies that already fetched a file may keep their copy. The scripts say a deleted or blocked link
    "stops working", which is true for anyone without a cached copy once the edge cache expires, and
    U3 notes that people who downloaded a file keep it. Check the exact `Cache-Control` the worker
    sends today before recording.
-5. **Fixed: pricing page and FAQ examples** (STATUS S16) now match billing, and use only sizes
+5. **Fixed: pricing page and FAQ examples** (task S16) now match billing, and use only sizes
    that can be uploaded.
 6. **Fixed: retention wording.** The docs now say whole calendar months, matching billing, as
    the scripts do.
@@ -302,7 +302,7 @@ or change the narration before recording that episode.
    prefix can describe. Confirm that's the intended origin, or change Beat 4's last lines.
 9. **Launch state.** The scripts are written as if HashBin is launched: no beta banner, live
    sign-in keys, final legal pages. Don't publish them until the launch blockers in
-   [STATUS.md](../../STATUS.md) are closed.
+   [TASKS.md](../../TASKS.md) are closed.
 10. **D2 (OAuth and PKCE): token lifetimes.** The script says access tokens last an hour and
    refresh tokens thirty days. Today access tokens last 15 minutes, refresh tokens expire after
    seven idle days, and a refresh family lasts at most 90 days (`src/api/oauth.js`).

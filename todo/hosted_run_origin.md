@@ -9,7 +9,7 @@ opt-in persistent-home implementation deployed. The owner configured the read-on
 the brake, and production HTTPS acceptance passed: files survive fresh workers and reloads while
 editor storage/DOM remain isolated. Incoming linked programs return to opaque mode. The owner approved apex/wildcard DNS, TLS 1.2, deployment and enabling only Python Online.
 D3–D5 use the defaults below. Split out of [security_case_studies.md](security_case_studies.md) (Part 3, H5),
-tracked under B14 in `STATUS.md`. Related plan: [app_hosting.md](app_hosting.md) (H6).
+tracked under B14 in `TASKS.md`. Related plan: [app_hosting.md](app_hosting.md) (H6).
 
 - [x] Owner: configurable implementation, production domain `hashbin.app` and Python Online pilot
 - [ ] Phase 0: complete browser retention acceptance (local Chromium/WebKit restart/partitioning passed;
@@ -439,7 +439,7 @@ Firefox acceptance remain rollout gates; the local implementation and two-engine
    - SDK guide: a "Hosted sandbox origin" section.
    - Browser client safety: when to choose each mode.
    - Security notes index: list the run domain as HashBin-operated.
-   - `STATUS.md` row B14.
+   - `TASKS.md` row B14.
 8. Phase 6 if offline use is wanted: `/sw.js` caches `/frame/*` and `/r/*` with `HashBinCache` CID checks.
    It runs only if Phase 0 (3) passed in the browsers that matter.
 

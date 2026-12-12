@@ -56,7 +56,7 @@ The deploy workflow runs `npm run verify:production`. By hand, check that `/heal
 the commit, that `/publish` sends its framing headers, and that the newest release's
 `/sdk/v0.7.0/integrity.json` loads. Local Chromium and WebKit tests cover the save protocol,
 but live Clerk sign-in in Safari (with tracking prevention) and Firefox is still an open
-acceptance item in `STATUS.md`.
+acceptance item in `TASKS.md`.
 
 ## Troubleshooting
 

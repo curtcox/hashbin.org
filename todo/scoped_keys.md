@@ -4,7 +4,7 @@
 
 **Phase:** Done. Implemented and deployed 2026-10-27; the shared admin token was retired
 2026-10-28 (afb66e6) after the move to a production Clerk instance
-([clerk_remaining.md](clerk_remaining.md) CL12–CL15). Row B12 in `STATUS.md`.
+([clerk_remaining.md](clerk_remaining.md) CL12–CL15). Row B12 in `TASKS.md`.
 
 ### Remaining (owner)
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Phase:** Parts 1 and 2 done and H1–H4 built and deployed 2026-10-28 (fb34c27). Row B14 in `STATUS.md`.
+**Phase:** Parts 1 and 2 done and H1–H4 built and deployed 2026-10-28 (fb34c27). Row B14 in `TASKS.md`.
 
 - **Record:** `/docs/security/` with SN-2026-001–009. SN-001/002 (the case studies), 005, 006 and 007 are
   `fixed`; 004 is open; 003 and 008 fixed; 009 accepted. `src/docs-security-notes.test.js` checks the index.
@@ -64,7 +64,7 @@ affected owner is told). Third-party owners are told before their entry opens.
 - **Intake:** reviews, test failures, reports (address on the index), incidents, and the automated client checks in Part 3.
 - **Triage:** every finding gets an ID and a written HashBin-first answer.
 - **Updates:** when a fix ships, update the entry's status, add the regression test and adjust the guide.
-- **Review:** open entries are reviewed alongside `STATUS.md`.
+- **Review:** open entries are reviewed alongside `TASKS.md`.
 
 ## Part 2: first case studies
 

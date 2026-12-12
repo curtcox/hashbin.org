@@ -68,7 +68,7 @@ API references checked 2026-10-25:
 
 The repo currently keeps the approved fee gross-up and prepaid caps. Whether to
 absorb card fees/change deposit packs and what happens to prepaid retention on
-shutdown still require owner/legal decisions (STATUS L20/S17). Record those
+shutdown still require owner/legal decisions (tasks L20/S17). Record those
 decisions before implementing a different customer price or new shutdown terms.
 No such policy change is implied by these checklists.
 

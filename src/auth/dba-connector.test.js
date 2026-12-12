@@ -1,5 +1,5 @@
 /**
- * devicebasedauth.org connector tokens on /mcp (STATUS B23; devicebasedauth.org B17 VX6/AN2):
+ * devicebasedauth.org connector tokens on /mcp (task B23; devicebasedauth.org B17 VX6/AN2):
  * an MCP client's one-hour bearer token from DBA, accepted on /mcp only, for a linked account,
  * never as a session. Also /mcp's RFC 9728 metadata and its 401 challenge.
  */

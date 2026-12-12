@@ -1,5 +1,5 @@
 /**
- * Dispute triage, first tier (STATUS B23; devicebasedauth.org B17 VX10 OA8,
+ * Dispute triage, first tier (task B23; devicebasedauth.org B17 VX10 OA8,
  * todo/content_dispute_resolution.md Tier 1): when someone disputes text content, HashBin has
  * OpenAI's free moderation screen it through devicebasedauth.org's
  * `POST /api/v1/openai/moderations`, paid from HashBin's own DBA balance (10 µ$ a screen) with the

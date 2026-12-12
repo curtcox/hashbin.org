@@ -60,7 +60,7 @@ registered origin list in `deploy-ai-host.mjs`, check out the new tag in the wor
 new consumers in paste/direct mode until their live checks pass. After dispatch, verify HTTPS
 and HSTS, asset hashes against `release.json`, response CSP, refusal of non-allowlisted frames,
 per-app popup consent, memory-only and remembered keys, and Forget. Then record the run in
-`STATUS.md`.
+`TASKS.md`.
 
 ## Known limits
 

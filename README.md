@@ -36,11 +36,11 @@ HashBin.org is a content distribution platform built on Cloudflare's edge comput
 
 ## Project Status
 
-**See [STATUS.md](STATUS.md)** — the single source of truth for what's done, what blocks launch, and what's next.
-Run `npm run status` for a one-screen summary.
+**See [TASKS.md](TASKS.md)** — the single source of truth for what's done, what blocks launch, and what's next.
+Run `npm run status` to list what can be worked on now.
 
 Upload/download, account authentication, scoped keys, payments, retention, disputes and browser
-publishing are implemented. Check `STATUS.md` for launch readiness and outstanding operational
+publishing are implemented. Check `TASKS.md` for launch readiness and outstanding operational
 acceptance, including live-provider browser testing for the hosted save flow.
 
 ## Quick Start
@@ -77,7 +77,7 @@ instead only when you want real Clerk and Stripe test keys in `.dev.vars`.
 - `npm run lint` - ESLint for `src/`, `workers/`, `scripts/`, `frontend/js/` and `frontend/sdk/`
 - `npm run check:file-sizes` - Per-type file size limits (also run by the pre-push hook and CI)
 - `npm test` - Unit tests plus the shell checks (some need `npm run dev:local` running)
-- `npm run status` - One-screen summary of `STATUS.md`
+- `npm run status` - Tasks in `TASKS.md` that can be worked on now
 - `npm run verify:production` - Strict post-deploy checks for all three production origins
 
 Working in this repo as an agent or new contributor? Start with [AGENTS.md](AGENTS.md).
@@ -238,7 +238,7 @@ See [todo/manual_testing_guide.md](todo/manual_testing_guide.md) for comprehensi
 - **[Browser Client Safety](docs/browser-client-safety.md)** - Save flows, token lifetimes, shared origins, SRI and migration
 - **[API Reference](docs/API.md)** - Complete API endpoint documentation with examples
 - **[Frontend Deployment](docs/frontend-deployment.md)** - Frontend setup and Clerk configuration
-- **[Project Status](STATUS.md)** - Launch readiness and current work
+- **[Project Status](TASKS.md)** - Launch readiness and current work
 - **[Master Plan](todo/master_plan.md)** - Vision, architecture, and decisions
 - **[User Authorization](done/user_authorization.md)** - Authentication system (Phase 3) ✅
 - **[Login Implementation](done/login.md)** - Frontend login functionality ✅

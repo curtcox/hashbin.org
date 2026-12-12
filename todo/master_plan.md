@@ -1,7 +1,7 @@
 # HashBin.org Master Implementation Plan
 
-> **Current status lives in [`STATUS.md`](../STATUS.md).** This document covers vision,
-> architecture, and decisions. Phase status below was last synced with STATUS.md on 2026-10-07.
+> **Current status lives in [`TASKS.md`](../TASKS.md).** This document covers vision,
+> architecture, and decisions. Phase status below was last synced with the status file on 2026-10-07.
 
 ## Project Overview
 
@@ -118,7 +118,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 - ✅ Cloudflare account and domain configuration
 - ✅ R2 bucket creation and configuration
 - ✅ Durable Objects setup and configuration
-- ✅ **Backup and disaster recovery** (nightly snapshots, `docs/backup-and-restore.md`; event log deferred, STATUS.md B8):
+- ✅ **Backup and disaster recovery** (nightly snapshots, `docs/backup-and-restore.md`; event log deferred, TASKS.md B8):
   - Event sourcing: Log all state changes to R2
   - Daily snapshots: Full Durable Objects state to R2
   - Multi-region replication evaluation
@@ -139,7 +139,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 
 ### Phase 2: Core Content Operations ✅ COMPLETE
 **Goal:** Implement basic upload and download functionality
-**Status:** Complete. Upload limit is 90 MB (STATUS.md L9); larger uploads are backlog B6
+**Status:** Complete. Upload limit is 90 MB (TASKS.md L9); larger uploads are backlog B6
 
 **Deliverables:**
 - 256t hash generation and validation library (JavaScript)
@@ -220,7 +220,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 
 ### Phase 5: Retention & Expiration Management ✅ COMPLETE
 **Goal:** Automate content lifecycle management
-**Status:** Complete. Follow-up: R2 cleanup of soft-deleted content (STATUS.md S1)
+**Status:** Complete. Follow-up: R2 cleanup of soft-deleted content (TASKS.md S1)
 
 **Deliverables:**
 - ✅ Retention extension API endpoint
@@ -239,7 +239,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 
 ### Phase 6: Contestation System 🚧 IN PROGRESS
 **Goal:** Implement transparent content dispute resolution
-**Status:** Dispute/deletion backend and admin API done. Public reporting UI is a launch blocker (STATUS.md L8). Messaging, appeals, and tiered review are backlog (B1, B2)
+**Status:** Dispute/deletion backend and admin API done. Public reporting UI is a launch blocker (TASKS.md L8). Messaging, appeals, and tiered review are backlog (B1, B2)
 
 **Deliverables:**
 - Contest submission form and API
@@ -335,7 +335,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 
 ### Phase 10: Legal & Compliance ⬜ NOT STARTED
 **Goal:** Ensure legal compliance and protect all parties
-**Status:** Launch blockers STATUS.md L5 (Terms), L6 (Privacy), L7 (DMCA agent)
+**Status:** Launch blockers TASKS.md L5 (Terms), L6 (Privacy), L7 (DMCA agent)
 
 **Deliverables:**
 - Terms of Service
@@ -349,11 +349,11 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 - GDPR compliance (if applicable)
 
 **Sub-Plans:**
-- Tracked in STATUS.md (L5–L7); no separate plan yet
+- Tracked in TASKS.md (L5–L7); no separate plan yet
 
 ### Phase 11: Launch & Operations 🚧 IN PROGRESS
 **Goal:** Production launch and ongoing maintenance
-**Status:** Deployed to production; launch blockers tracked in STATUS.md
+**Status:** Deployed to production; launch blockers tracked in TASKS.md
 
 **Deliverables:**
 - Production deployment
@@ -936,11 +936,11 @@ No blocking questions remain for beginning implementation.
 
 ## Next Steps
 
-See [`STATUS.md`](../STATUS.md) for launch blockers, post-launch work, and the backlog,
-and run `npm run status` for a summary. Completed plans are in `done/`; active plans are in `todo/`.
+See [`TASKS.md`](../TASKS.md) for launch blockers, post-launch work, and the backlog,
+and run `npm run status` to list what can be worked on now. Completed plans are in `done/`; active plans are in `todo/`.
 
 ---
 
 **Document Version:** 4.0
 **Last Updated:** 2026-10-07
-**Status:** See STATUS.md
+**Status:** See TASKS.md

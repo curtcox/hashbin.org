@@ -4,7 +4,7 @@
 the private key is generated on the device and never leaves it, and the credential lists what
 that device may do, for which site, when and where. HashBin accepts them instead of API keys,
 and as a device session. Design and open items: [`todo/dba_integration.md`](../todo/dba_integration.md)
-(STATUS S24, S25).
+(tasks S24, S25).
 
 ## Using one
 

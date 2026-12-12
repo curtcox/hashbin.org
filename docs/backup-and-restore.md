@@ -8,7 +8,7 @@ records) lives in Durable Objects, which this system snapshots nightly to the
 - **Recovery point:** up to 24 hours (nightly snapshot). Stripe's dashboard is an independent
   record of every deposit.
 - **Retention:** the 30 most recent snapshots. Older ones are deleted when a run finishes.
-- **Not covered:** a per-write event log for a recovery point under an hour (STATUS.md B8).
+- **Not covered:** a per-write event log for a recovery point under an hour (TASKS.md B8).
 
 ## How it works
 
