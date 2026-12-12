@@ -168,7 +168,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
     report.payment_records = Object.keys(payments).length ? 'copied' : 'none';
 
     if (!dryRun && current?.migrated_from !== from) {
-      // Not the meter's lease and unsettled use: the old profile's alarm settles those, once.
+      // The move barrier settled the old meter first. Its lease and receipts stay behind.
       const moved = Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('tally:a:') && !key.startsWith('tally:s:')));
       await writeEntries(env, 'USER_PROFILES', to, { ...moved, profile });
       if (Object.keys(payments).length) await writeEntries(env, 'PAYMENT_RECORDS', to, payments);

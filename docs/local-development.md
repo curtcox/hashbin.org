@@ -47,6 +47,12 @@ curl -X POST http://localhost:8787/api/balance/dev-deposit \
 ```
 
 This tops up the local tally account and moves the money into its hashbin allowance.
+For disposable acceptance checks without a sibling checkout, run
+`node scripts/fake-tally-server.mjs 8791` and pass
+`--var TALLY_ORIGIN:http://127.0.0.1:8791 --var TALLY_KEY:tly_hashbin_test` to the local Worker.
+This fixture binds loopback only and keeps all money in memory. The browser and isolated funded
+test runners start it automatically; API tests read `TALLY_ORIGIN` for settlement assertions.
+Alias sale proceeds go into the seller's shared tally balance, not their hashbin allowance.
 
 ## Local OAuth
 

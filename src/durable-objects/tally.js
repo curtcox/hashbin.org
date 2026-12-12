@@ -175,6 +175,18 @@ export async function settleNow(owner, profile) {
   if (account) await meterOf(owner).flush(account, { all: true });
 }
 
+/** Settle before copying an account: a fresh meter must not see unbooked use as spendable. */
+export async function settleForMove(owner) {
+  const states = await owner.state.storage.list({ prefix: 'tally:a:' });
+  const pending = await owner.state.storage.list({ prefix: 'tally:s:' });
+  if (!states.size && !pending.size) return true;
+  const meter = meterOf(owner);
+  if (!meter.configured || (await meter.flush(undefined, { all: true })).failed) return false;
+  if ((await owner.state.storage.list({ prefix: 'tally:s:' })).size) return false;
+  return [...(await owner.state.storage.list({ prefix: 'tally:a:' })).values()]
+    .every(state => state.consumed === 0 && state.inflight === 0 && state.reserved === 0);
+}
+
 /** Wakes the profile's alarm in time to settle (the alarm calls `settleDue`). */
 export async function scheduleSettlement(owner, at) {
   if (!Number.isFinite(at)) return;
