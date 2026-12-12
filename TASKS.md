@@ -105,8 +105,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Steps: `todo/clerk_remaining.md` CL16.
   Lift it when the banner comes down (L12).
 - [/] Money in tally (Phase 2 of ../tally docs/PLAN.md) ^L24 needs:ops who:curt #external
+  Launch provisioning 2026-12-12: service registered, GitHub `HASHBIN_TALLY_KEY` stored with Keychain backup, production deployed, verified opening credit and matching allowance. Acceptance starts a loopback tally fixture; all 15 API suites, 44 browser tests and 2,500 native funded requests pass. Account moves settle consumption before exposing the replacement profile, and explicit balance reads refresh tally even with a valid cached lease.
   Done in code: every charge meters the user's hashbin allowance in tally, keyed by the linked devicebasedauth.org account (`src/durable-objects/tally.js`, client vendored in `src/vendor/tally/`); credits return unsettled use or come back by tally service credit; deposits and donations answer 410 with tally's top-up URL; Stripe, its webhook and the `stripe` dependency are gone.
-  Owner steps: register `hashbin` in tally (weekly settlement, 30-day leases), put its key in the GitHub secret `HASHBIN_TALLY_KEY` (the deploy preflight requires it), post an opening entry in tally for the owner's pre-tally balance (`pre_tally_balance_cents` on `/balance`), and retire the Stripe secrets.
+  Remaining owner steps: retire legacy Stripe secrets and verify a live paid settlement.
   Prices checked against tally's overhead (tally B8, 2026-12-09): at most 0.23% of a charge, inside the 8% `revenueKept` sets aside; no price changed (`src/services/tally-overhead.test.js`).
 - [ ] Remove "Unstable Beta — Do not use" banner ^L12 after:L1,L5,L6,L7,L11,L19,L21,L22,L23,L24
   `frontend/js/banner-config.js`.
@@ -137,8 +138,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Donation UI for content ^S8
   Retired 2026-12-09 with Stripe (tally T11): donations need a DBA user funding a hashbin allowance, so the anonymous card donation card, route and helpers are gone; `/api/donate/cid/{cid}` answers 410.
 - [x] Dev-dependency vulnerabilities (wrangler, playwright, sharp, eslint plugins) ^S9
-  Runtime dependencies are clean (L14).
-  Dev-only advisories remain, chiefly `sharp` through wrangler's miniflare, which is never deployed; GitHub's Dependabot lists the current set.
+  `npm audit` reports 0 in the root and in `examples/textpad-expo` (2026-12-11): wrangler 4.173.1, c8 12, Expo 57.0.34, and npm overrides for the packages whose parents still ask for vulnerable versions. GitHub's Dependabot lists the current set.
 - [x] Per-IP rate limit on dispute submission (10/hour per plan) ^S10
   Counted per hashed IP in hourly buckets in the DisputeIndex, before any other check; returns 429 with `Retry-After`.
   The report form explains the wait.

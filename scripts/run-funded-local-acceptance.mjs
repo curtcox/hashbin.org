@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
+import { startFakeTally } from './fake-tally-server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const secret = randomBytes(32).toString('hex'), oauth = randomBytes(32).toString('hex');
@@ -13,7 +14,7 @@ const secret = randomBytes(32).toString('hex'), oauth = randomBytes(32).toString
 // unwinder can segfault on Rust (hyper) frames that keep no frame pointer. That
 // runtime crash is not application behavior, so it alone earns one fresh retry.
 const runtimeCrash = /\*\*\* (?:Received signal #\d+|Fatal uncaught|std::terminate\(\))/;
-let temporary, children = [];
+let temporary, ledger, children = [];
 async function port() {
   const server = createServer();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
@@ -51,6 +52,7 @@ async function cleanup() {
   for (const state of children) signal(state, 'SIGTERM');
   for (let i = 0; i < 20 && children.some(state => !state.exited); i++) await wait(100);
   for (const state of children) signal(state, 'SIGKILL');
+  ledger?.close(); ledger = undefined;
   if (temporary) await rm(temporary, { recursive: true, force: true });
 }
 let interrupted = false;
@@ -59,6 +61,7 @@ for (const event of ['SIGINT', 'SIGTERM']) process.once(event, () => {
   for (const state of children) signal(state, 'SIGTERM');
 });
 async function acceptance() {
+  ledger = await startFakeTally();
   temporary = await mkdtemp(join(tmpdir(), 'hashbin-funded-check-'));
   const suffix = randomBytes(6).toString('hex');
   const mainName = `hashbin-funded-${suffix}-main`, contentName = `hashbin-funded-${suffix}-content`;
@@ -79,7 +82,8 @@ async function acceptance() {
   const wrangler = join(root, 'node_modules/wrangler/bin/wrangler.js');
   const options = async (path, number, name) => [wrangler, 'dev', '--config', path, '--local', '--ip', '127.0.0.1', '--port', String(number),
     '--inspector-port', String(await port()), '--persist-to', join(temporary, name), '--log-level', 'error',
-    '--var', `DOWNLOAD_TOKEN_SECRET:${secret}`, '--var', `OAUTH_SIGNING_KEY:${oauth}`];
+    '--var', `DOWNLOAD_TOKEN_SECRET:${secret}`, '--var', `OAUTH_SIGNING_KEY:${oauth}`,
+    '--var', `TALLY_ORIGIN:http://127.0.0.1:${ledger.port}`, '--var', 'TALLY_KEY:tly_hashbin_test'];
   const base = `http://127.0.0.1:${mainPort}`, contentBase = `http://127.0.0.1:${contentPort}`;
   const server = start('main Worker', await options(mainPath, mainPort, 'main-state'), { WRANGLER_LOG_PATH: join(temporary, 'main.log') });
   await ready(server, `${base}/api/config`, true);

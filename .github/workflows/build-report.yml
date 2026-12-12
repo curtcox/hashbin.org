@@ -60,7 +60,9 @@ jobs:
 
       - name: Start local server for performance tests
         run: |
-          npm run dev:local &
+          # Loopback play-money ledger for local charges (docs/local-development.md)
+          node scripts/fake-tally-server.mjs 8791 &
+          npm run dev:local -- --var TALLY_ORIGIN:http://127.0.0.1:8791 --var TALLY_KEY:tly_hashbin_test &
           echo $! > /tmp/server.pid
           sleep 5
 
