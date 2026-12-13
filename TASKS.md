@@ -311,6 +311,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Baseline may only shrink, as scripts/file-size-baseline.json; document the commands in AGENTS.md
 - [ ] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide
   An owner who works from a terminal or an agent can do almost everything with a DBA device credential and `hashbin:account` step-up, but only once a HashBin account is linked: `POST /api/auth/dba/signin/start` and the DBA link both end in a browser OIDC redirect, until then credentials get `account_not_linked`, and DBA's shared balances answer with the link address. Proposal: let a `hashbin:account` credential from an unlinked DBA account create its `dba_<account>` account, or link it, through the same online step-up DBA already answers for account routes; or offer a device-code start for a CLI. docs/devicebasedauth.md, "Accounts without Clerk". needs:decide because it lets an account begin without a browser sign-in.
+- [/] AI host entries with current OpenAI models before GPT-4.1/4o retire 2027-01-14 ^ai-host-models-2027 who:claude
+  Follows ^B19; plan in `docs/ai-host.md`.
 
 ## Ecosystem principles
 
