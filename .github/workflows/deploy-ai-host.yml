@@ -42,6 +42,13 @@ jobs:
         run: node kit/node_modules/@playwright/test/cli.js install --with-deps chromium firefox webkit
       - name: Verify isolated popup, PKCE, session keys and forget with mocked providers
         run: node tests/ai-host-fleet.mjs
+        env:
+          AI_HOST_ENTRY: fleet-v0.4.3-2026-12
+      - name: Verify the legacy fleet entry still passes the same checks
+        run: node tests/ai-host-fleet.mjs
+        env:
+          AI_HOST_ENTRY: fleet-v0.4.3
+          AI_HOST_RECEIPT: build-reports/ai-host-browser-receipt-legacy.json
       - name: Enforce HTTPS only for the approved AI hostname
         run: node scripts/secure-ai-host.mjs
         env:

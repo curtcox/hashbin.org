@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
-import {AI_HOST,FLEET_HOST,SLIDES_HOST,assertAiHostPreserved,validateAiHost,aiHostVersionHeaders} from './deploy-ai-host.mjs';
+import {readFileSync} from 'node:fs';
+import {AI_HOST,AI_HOST_ENTRIES,FLEET_HOST,RETIRED_MODELS,SLIDES_HOST,assertAiHostPreserved,validateAiHost,aiHostVersionHeaders} from './deploy-ai-host.mjs';
 describe('AI credential host registry',()=>{
   it('keeps Python and R response policies in separate version paths',()=>{
     const policy=origin=>'/*\n  Content-Security-Policy: frame-ancestors '+origin+'\n';
@@ -55,4 +56,38 @@ describe('published host immutability',()=>{
  const fetchSource=async()=>new Response(JSON.stringify({assets}));
  it('retains every prior version, including the new fleet entry on later deployments',async()=>{expect(await assertAiHostPreserved({...assets,'new-entry/host.html':entry},fetchSource)).toBe(3);for(const path of Object.keys(assets))await expect(assertAiHostPreserved({...assets,[path]:{...entry,sha256:'b'.repeat(64)}},fetchSource)).rejects.toThrow('immutable');await expect(assertAiHostPreserved({},fetchSource)).rejects.toThrow('immutable');});
  it('bounds inventory bytes before UTF-8 decoding and rejects unavailable or malformed inventories',async()=>{await expect(assertAiHostPreserved({},async()=>new Response('x'.repeat(1024*1024+1)))).rejects.toThrow('exceeds');await expect(assertAiHostPreserved({},async()=>new Response('',{status:503}))).rejects.toThrow('unavailable');await expect(assertAiHostPreserved({},async()=>new Response('{"assets":{"../outside":{"bytes":3,"sha256":"bad"}}}'))).rejects.toThrow('path');});
+});
+
+describe('entries with models that outlive the 2027-01-14 OpenAI shutdown',()=>{
+ const config=entry=>JSON.parse(readFileSync(new URL(entry.config,import.meta.url),'utf8'));
+ const current=AI_HOST_ENTRIES.filter(entry=>!entry.legacy),legacy=AI_HOST_ENTRIES.filter(entry=>entry.legacy);
+ it('keeps the four legacy entries and adds one new entry for each, on the same kit and origins',()=>{
+  expect(legacy.map(entry=>entry.path)).toEqual(['v0.4.0','v0.4.3','fleet-v0.4.3','slides-v0.4.4']);
+  expect(current.map(entry=>entry.path)).toEqual(['python-v0.4.0-2026-12','r-v0.4.3-2026-12','fleet-v0.4.3-2026-12','slides-v0.4.4-2026-12']);
+  current.forEach((entry,i)=>{expect(entry.kit).toBe(legacy[i].kit);expect(entry.allowedOrigins).toEqual(legacy[i].allowedOrigins);expect(!!entry.fleet).toBe(!!legacy[i].fleet);});
+  expect(new Set(AI_HOST_ENTRIES.map(entry=>entry.path)).size).toBe(AI_HOST_ENTRIES.length);
+ });
+ it('validates every checked-in config against its entry, and new configs pin no retired model',()=>{
+  for(const entry of AI_HOST_ENTRIES)expect(()=>validateAiHost(config(entry),entry.id)).not.toThrow();
+  for(const entry of current){
+   const models=config(entry).models.map(model=>model.ref);
+   expect(models.length).toBeGreaterThan(0);
+   expect(models.filter(ref=>RETIRED_MODELS.includes(ref))).toEqual([]);
+   const {storagePrefix,routes,name}=config(legacy[current.indexOf(entry)]);
+   expect({storagePrefix,routes,name}).toEqual({storagePrefix:config(entry).storagePrefix,routes:config(entry).routes,name:config(entry).name});
+  }
+  for(const entry of legacy)expect(config(entry).models.every(model=>RETIRED_MODELS.includes(model.ref))).toBe(true);
+ });
+ it('refuses a retired model in a new entry but keeps legacy entries immutable',()=>{
+  const entry=current.find(item=>item.fleet);
+  expect(()=>validateAiHost({allowedOrigins:entry.allowedOrigins,models:[{ref:'openai:gpt-4.1-2025-04-14'}]},entry.id)).toThrow('retired');
+  expect(()=>validateAiHost({allowedOrigins:FLEET_HOST.allowedOrigins,models:[{ref:'openai:gpt-4.1-2025-04-14'}]},FLEET_HOST.path)).not.toThrow();
+  expect(()=>validateAiHost({allowedOrigins:['https://r.hashbin.page']},'python-v0.4.0-2026-12')).toThrow('registry review');
+ });
+ it('scopes each new policy to its own path, with isolation headers only on the fleet entry',()=>{
+  const source='/*\n  Content-Security-Policy: frame-ancestors https://example.invalid\n';
+  expect(aiHostVersionHeaders('fleet-v0.4.3-2026-12',source)).toContain('/fleet-v0.4.3-2026-12/*\n');
+  expect(aiHostVersionHeaders('fleet-v0.4.3-2026-12',source)).toContain('Cross-Origin-Embedder-Policy: require-corp');
+  for(const id of ['python-v0.4.0-2026-12','r-v0.4.3-2026-12','slides-v0.4.4-2026-12'])expect(aiHostVersionHeaders(id,source)).toBe('/'+id+'/*\n  Content-Security-Policy: frame-ancestors https://example.invalid\n');
+ });
 });
