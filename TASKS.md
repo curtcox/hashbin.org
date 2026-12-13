@@ -180,6 +180,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Record any gap and the owner's monitoring or plan decision.
   There is no hard spending cap.
   `todo/cost_safety_cloudflare.md` CF6
+  §4.3.1 (AGENTS.md, Deviations): until notifications exist, gate sign-up (L23).
 - [/] Cache 256t.us downloads and cut R2 reads per download ^S22 needs:ops who:curt #external
   Explicit Cache API (max 1 hour, bounded by expiry), two reads for v2 metadata, legacy markers and serialized availability writes.
   Reservations recheck takedowns every minute.
@@ -317,3 +318,36 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Work down the file size ratchet ^B21
   Per-type size limits run in the pre-push hook, unit tests and deploy CI (`scripts/check-file-sizes.mjs`); the baseline is empty.
   The split Diagram Editor is deployed (owned-app run 45635242813).
+
+## Ecosystem principles
+
+One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is done, remove
+its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1) are `^S21`.
+
+- [ ] Let a DBA identity create the account and reach every account route, with Clerk as optional linking or recovery ^dba-only-accounts
+  §9.2. Accounts are created only through Clerk (production offers Google and GitHub); device sessions are refused on every ACCOUNT_SESSION route (src/api-routes.js), and paying needs a DBA link (src/durable-objects/tally.js), so a paying user needs both identities.
+  Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
+- [ ] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge
+  §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
+- [ ] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices
+  §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
+- [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices
+  §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
+- [ ] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances
+  §4.3.3. docs/business/reserve.org sums the "Unspent user balances" row, and README.md says "+ all unspent user balances". Those balances now sit in tally.
+- [ ] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator
+  §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
+- [ ] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator
+  §4.1.6, §4.2.4. There is no machine-readable price list: GET /api/config carries no prices.
+- [ ] Let users export their own data from GET /api/account/export in a documented format ^user-export
+  §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
+- [ ] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs
+  §4.2.2a, §4.2.3a. fixedMonthlyCents: 701 (src/utils/cost-policy.js) is recovered from the storage margin. Waits for tally's top-up fee (tally task topup-fee).
+- [ ] Dated price review records and published aggregate books ^reviews-and-books
+  §4.3.4, §4.3.5. There are no published books and no records of quarterly price reviews.
+  - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
+  - [ ] Publish aggregate books ^published-books
+- [ ] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters
+  §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
+  - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors
+  - [ ] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces
