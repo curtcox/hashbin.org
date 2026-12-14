@@ -308,6 +308,7 @@ sections after this one describe the main routes in detail.
 | POST | `/oauth/token` | public |
 | POST | `/oauth/revoke` | public |
 | GET | `/api/account/settings` | account session |
+| GET | `/api/account/export` | account session |
 | PATCH | `/api/account/settings` | account session |
 | DELETE | `/api/account/authorizations` | account session |
 | GET | `/api/account/authorizations` | account session |

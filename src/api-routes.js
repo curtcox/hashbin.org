@@ -20,6 +20,7 @@ import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
 import { handleGetUserUploads } from './api/user.js';
+import { handleAccountExport } from './api/account-export.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
@@ -131,6 +132,8 @@ const API_ROUTES = [
   { method: 'POST', path: '/oauth/token', access: PUBLIC, handler: handleOAuthToken },
   { method: 'POST', path: '/oauth/revoke', access: PUBLIC, handler: handleOAuthRevoke },
   { method: 'GET', path: '/api/account/settings', access: SESSION, handler: handleGetAccountSettings },
+  // Self-serve export of everything held for the account (docs/account-export.md)
+  { method: 'GET', path: '/api/account/export', access: SESSION, handler: handleAccountExport },
   { method: 'PATCH', path: '/api/account/settings', access: SESSION, sensitive: true, handler: handleUpdateAccountSettings },
   { method: 'DELETE', path: '/api/account/authorizations', access: SESSION, handler: handleRevokeAllAuthorizations },
   { method: 'GET', path: '/api/account/authorizations', access: SESSION, handler: handleListAuthorizations },

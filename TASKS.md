@@ -342,8 +342,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
 - [ ] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator
   §4.1.6, §4.2.4. There is no machine-readable price list: GET /api/config carries no prices.
-- [ ] Let users export their own data from GET /api/account/export in a documented format ^user-export
+- [x] Let users export their own data from GET /api/account/export in a documented format ^user-export done:2026-12-13
   §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
+  GET /api/account/export (SESSION) serves hashbin-account-export/1 (docs/account-export.md): profile and every profile record with secrets redacted, apps, newest 100 transactions; account page button; privacy and Terms updated; §3.1.1 deviation removed
 - [ ] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs
   §4.2.2a, §4.2.3a. fixedMonthlyCents: 701 (src/utils/cost-policy.js) is recovered from the storage margin. Waits for tally's top-up fee (tally task topup-fee).
 - [ ] Dated price review records and published aggregate books ^reviews-and-books

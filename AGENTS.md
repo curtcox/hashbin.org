@@ -226,9 +226,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.1** Cloudflare billing notifications are not configured (task S21 in TASKS.md, "There is no hard
   spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
   notifications, or gate sign-up until they exist. Task: `^S21`.
-- **§3.1.1** Users cannot export their own data. The privacy page and Terms say to email or ask
-  for a copy, and the only export is the admin-only `GET /api/admin/export`. Plan: a user
-  `GET /api/account/export` in a documented format, like cronly's `cronly-account-export/1`. Task: `^user-export`.
 - **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
   the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
   take them out of the storage margin (§4.2.2a, §4.2.3a). Task: `^fixed-costs`.
