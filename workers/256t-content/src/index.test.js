@@ -105,6 +105,24 @@ describe('content worker transient errors', () => {
     expect(reserve).toHaveBeenCalledTimes(2);
   });
 
+  it('redirects an expired file to a verified supplier, looked up once a minute (B10)', async () => {
+    const reserve = vi.fn(async () => Response.json({ count: 0,
+      suppliers: ['https://mirror.example/' + cid, 'http://plain.example/x', 'javascript:alert(1)'] }, { status: 404 }));
+    env.CONTENT_METADATA.get = () => ({ fetch: reserve });
+    for (let i = 0; i < 3; i++) {
+      const response = await worker.fetch(request(cid), env);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('Location')).toBe('https://mirror.example/' + cid);
+      expect(response.headers.get('X-HashBin-Source')).toBe('redirect');
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(env.CONTENT_BUCKET.get).not.toHaveBeenCalled();
+    reserve.mockResolvedValue(Response.json({ count: 0 }, { status: 404 }));
+    vi.advanceTimersByTime(60000);
+    expect((await worker.fetch(request(cid), env)).status).toBe(404);
+  });
+
   it('fails closed when the prepaid counter is unavailable', async () => {
     delete env.CONTENT_METADATA;
     expect((await worker.fetch(request(cid), env)).status).toBe(503);

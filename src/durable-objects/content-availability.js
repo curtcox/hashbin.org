@@ -10,6 +10,7 @@
 import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
 import { readCostSafety } from '../utils/cost-safety-state.js';
 import { emptyCounts, validReport, REPORT_FIELDS, LIMIT_REASONS } from '../utils/availability-report.js';
+import { activeSupplierUrls } from './supplier-redirects.js';
 
 const HOUR_DAYS = 14;
 const DAY_LIMIT = 400;
@@ -51,7 +52,9 @@ export function loadBudget(stored) {
 export async function reserveDownloads(env, content, budget, funded = false) {
   const refuse = (status, extra = {}) => ({ body: { count: 0, ...extra }, status, granted: false });
   if (!content || content.deleted_at || !Number.isFinite(new Date(content.expires_at).getTime()) || new Date(content.expires_at).getTime() <= Date.now()) {
-    return refuse(404);
+    // An expired file names its verified suppliers so 256t.us can redirect (B10).
+    const suppliers = await activeSupplierUrls(env, content);
+    return refuse(404, suppliers.length ? { suppliers } : {});
   }
   if (content.disputed || content.contested) return refuse(451);
   let count = Math.min(COST_POLICY.leaseSize, Math.max(0, downloadAllowance(content) - budget.reserved));

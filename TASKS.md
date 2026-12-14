@@ -236,11 +236,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Replaced by L22 prepaid reservations.
   MTBR pacing remains only in the local-development download handler.
   `docs/api-rate-limiting.md`
-- [/] Alternate-supplier fallback on 256t.us ^B10 who:claude
+- [x] Alternate-supplier fallback on 256t.us ^B10 who:claude done:2026-12-14
   Redirect/proxy to verified suppliers exists only in the main Worker's local-development `handleDownloadContent`.
   The 256t.us Worker needs the supplier list (or its ContentMetadata binding) to do it.
   `done/support_cid_redirects.md`
   Owner decision 2026-12-14: redirect only. 302 to a random verified supplier, looked up at most once a minute per isolate, counted under the per-requester limit; no proxying and no per-request stats writes (clients verify bytes against the CID).
+  256t.us 302s expired files to a random active verified supplier (list rides the cached 404 reservation refusal); tests in supplier-redirects.test.js and 256t-content index.test.js
 - [/] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
   Done in code: account, key and grant budgets; serialized prepaid leases; scoped OAuth; signed links; revocable browser sessions; protected paths; brake bypass and hard stop; an ordered accounting outbox; cost monitoring.
   Unit tests and the native two-Worker acceptance (`npm run test:funded:local`) gate deployment.

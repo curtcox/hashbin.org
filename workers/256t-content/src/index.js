@@ -39,7 +39,7 @@ async function takeDownload(env, cid, funded = false, payment = {}) {
             result.expires_at > Date.now() + COST_POLICY.leaseSeconds * 1000))) {
           throw new Error('Invalid download reservation');
         }
-        Object.assign(lease, result, { expires_at: result.expires_at || Date.now() + 60000 });
+        Object.assign(lease, { reason: undefined, source: undefined, suppliers: undefined }, result, { expires_at: result.expires_at || Date.now() + 60000 });
       } catch {
         Object.assign(lease, { count: 0, status: 503, expires_at: Date.now() + 60000 });
         return 503;
@@ -47,12 +47,21 @@ async function takeDownload(env, cid, funded = false, payment = {}) {
     }
     if (!lease.count) {
       payment.reason = lease.reason === 'brake' ? 'brake' : 'allowance';
+      if (lease.status === 404) payment.suppliers = supplierUrls(lease.suppliers);
       return lease.status >= 400 ? lease.status : 429;
     }
     payment.source = lease.source === 'purchased' ? 'purchased' : 'included';
     lease.count -= 1;
     if (!lease.count) lease.expires_at = 0;
     return null;
+  });
+}
+
+// Only https URLs, at most three, as ContentMetadata sends them for an expired file (B10).
+function supplierUrls(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 3).filter(url => {
+    try { return typeof url === 'string' && new URL(url).protocol === 'https:'; } catch { return false; }
   });
 }
 
@@ -187,6 +196,15 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
     if (limited) return limitedResponse(payment, 'requester', limited);
   }
   const allowance = inline ? null : await takeDownload(env, cid, Boolean(confirmation?.funded), payment);
+  if (allowance === 404 && payment.suppliers?.length) {
+    // Expired here, still held by verified suppliers: redirect, never proxy (B10). Clients
+    // verify the bytes against the CID. Redirects count under the per-requester limit.
+    const limited = confirmation?.funded ? enforceRateLimit(request) : null;
+    if (limited) return limitedResponse(payment, 'requester', limited);
+    const location = payment.suppliers[Math.floor(Math.random() * payment.suppliers.length)];
+    return new Response(null, { status: 302, headers: baseHeaders({ Location: location,
+      'X-HashBin-Source': 'redirect', 'Cache-Control': 'private, no-store' }) });
+  }
   if (allowance && allowance !== 429) return textResponse(allowance,
     allowance === 451 ? 'Unavailable for legal reasons' : 'Download allowance unavailable', { 'Retry-After': '60' });
   if (!inline && !allowance) {

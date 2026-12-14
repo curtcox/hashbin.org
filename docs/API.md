@@ -837,6 +837,8 @@ Funded downloads add at most 100 new files a month.
 
 ### GET https://256t.us/{cid}[.{ext}]
 Download content (public, no cookies). Returns 451 for disputed content and 404 for deleted or expired content.
+An expired (not deleted or disputed) file that verified suppliers still hold answers `302` to one of them,
+chosen at random, with `X-HashBin-Source: redirect`; check the bytes against the CID.
 Every 429 and 503 carries `Link: <https://hashbin.org/info.html?cid={cid}#availability>; rel="help"`
 and a body line with the same address; a 429 also says why in `X-HashBin-Limit-Reason`
 (`allowance`, `brake`, `requester` or `budget`). Both headers are readable from browser apps.

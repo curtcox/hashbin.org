@@ -67,6 +67,15 @@ days of hourly and 400 days of daily buckets (about 40 KB at most). Worst-case r
 `docs/business/price-floor.org`; `GET /api/content/:cid/availability` and
 `GET /api/user/availability` read the counts (`todo/availability_stats.md`).
 
+## Supplier redirects (B10)
+
+An expired file that verified alternate suppliers hold is redirected (`302`) to one of them by
+256t.us; it is never proxied. The supplier list rides the reservation refusal ContentMetadata
+already sends for an expired file, which each isolate caches for a minute, so a popular expired
+file costs at most one ContentMetadata read and up to three SupplierRegistry reads a minute per
+isolate, and no row writes. Redirects count under the per-requester limit and write no supplier
+stats. Deleted and disputed files never redirect.
+
 ## Monitoring
 
 The production cron runs hourly; anomaly detection and monitoring run separately
