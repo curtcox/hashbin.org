@@ -49,6 +49,23 @@ describe('memory object store', () => {
     expect([await store.get('cid'), await store.head('cid.meta')]).toEqual([null, null]);
   });
 
+  it('joins multipart parts only on complete, and checks their etags', async () => {
+    const store = memoryObjectStore();
+    const upload = await store.createMultipartUpload('big', { httpMetadata: { contentType: 'text/plain' } });
+    const second = await store.resumeMultipartUpload('big', upload.uploadId).uploadPart(2, 'world');
+    const first = await upload.uploadPart(1, new TextEncoder().encode('hello '));
+    expect(await store.head('big')).toBeNull();
+    await expect(upload.complete([first, { partNumber: 2, etag: 'wrong' }])).rejects.toThrow();
+    expect(await upload.complete([first, second])).toEqual({ key: 'big', size: 11 });
+    expect(await (await store.get('big')).text()).toBe('hello world');
+    await expect(upload.uploadPart(3, 'x')).rejects.toThrow();
+    const dropped = await store.createMultipartUpload('gone');
+    await dropped.uploadPart(1, 'x');
+    await dropped.abort();
+    await expect(dropped.complete([])).rejects.toThrow();
+    expect(await store.head('gone')).toBeNull();
+  });
+
   it('lists by prefix, page and delimiter', async () => {
     const store = memoryObjectStore();
     for (const key of ['snapshots/a/1', 'snapshots/a/2', 'snapshots/b/1', 'other']) await store.put(key, 'x');

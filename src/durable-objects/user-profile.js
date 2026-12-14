@@ -21,6 +21,7 @@ import { signInMethods } from './user-profile-sign-in.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
+import { handleUploadSlots } from './upload-slots.js';
 import { exportProfile } from './user-profile-export.js';
 import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
 
@@ -111,6 +112,7 @@ export class UserProfile {
     try {
       if (url.pathname === '/circle' || url.pathname.startsWith('/circle/')) return await handleCircleBinding(this, request);
       if (url.pathname.startsWith('/upload-operations/') && method === 'POST') return await handleUploadOperations(this, request);
+      if (url.pathname.startsWith('/upload-slots') && method === 'POST') return await handleUploadSlots(this, request);
       if ((url.pathname === '/aliases' || url.pathname.startsWith('/aliases/')) &&
         !['/aliases/index', '/aliases/count-change', '/aliases/purchase-limit', '/aliases/close', '/aliases/can-act', '/aliases/move'].includes(url.pathname)) return await handlePersonalAliases(this, request);
       if (url.pathname === '/aliases/move' && method === 'POST') {

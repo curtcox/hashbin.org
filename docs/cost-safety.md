@@ -67,6 +67,14 @@ days of hourly and 400 days of daily buckets (about 40 KB at most). Worst-case r
 `docs/business/price-floor.org`; `GET /api/content/:cid/availability` and
 `GET /api/user/availability` read the counts (`todo/availability_stats.md`).
 
+## Uploads in parts (B6)
+
+Files over 90 MB go up in 50 MiB parts straight into an R2 multipart upload at the file's CID
+(`todo/large_uploads.md`). Nothing is charged until the stored object hashes to the CID; the
+check is one extra read of the file. Unpaid parts are bounded: an account holds at most 3 open
+uploads, opening one needs a balance that covers it, and ContentMetadata's alarm discards it
+after 24 hours: at most 15 GiB for a day per account, under 1¢ of storage.
+
 ## Supplier redirects (B10)
 
 An expired file that verified alternate suppliers hold is redirected (`302`) to one of them by

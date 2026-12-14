@@ -7,6 +7,7 @@ import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { retentionWithinCap } from '../utils/cost-policy.js';
 import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
+import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
 
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
@@ -64,6 +65,7 @@ export class ContentMetadata {
           return Response.json({ ...reply.body, report_accepted: recorded && recorded !== 'invalid' }, { status: reply.status });
         });
       }
+      if (url.pathname.startsWith('/upload-session')) return await this.state.blockConcurrencyWhile(() => handleUploadSession(this, request));
       if (url.pathname === '/availability/stats' && method === 'GET') {
         const content = await this.state.storage.get('content');
         if (!content) return Response.json({ error: 'Not found' }, { status: 404 });
@@ -189,6 +191,7 @@ export class ContentMetadata {
     await this.state.blockConcurrencyWhile(async () => {
       const content = await this.state.storage.get('content');
       if (content) await this.publishMeta(content, false);
+      await expireUploadSession(this);
     });
   }
 

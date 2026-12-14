@@ -19,6 +19,9 @@
  * @property {(key: string, value: string|ArrayBuffer|ArrayBufferView|ReadableStream, options?: {httpMetadata?: {contentType?: string}}) => Promise<unknown>} put
  * @property {(keys: string|string[]) => Promise<void>} delete
  * @property {(options?: {prefix?: string, cursor?: string, delimiter?: string, limit?: number}) => Promise<{objects: {key: string, size: number}[], truncated: boolean, cursor?: string, delimitedPrefixes?: string[]}>} list
+ * @property {(key: string, options?: {httpMetadata?: {contentType?: string}}) => Promise<object>} createMultipartUpload Starts
+ *   an upload in parts (B6): `{key, uploadId, uploadPart(n, value), complete(parts), abort()}`, R2's shape
+ * @property {(key: string, uploadId: string) => object} resumeMultipartUpload The same upload, from another request
  */
 
 /**

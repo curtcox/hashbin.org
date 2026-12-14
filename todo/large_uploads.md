@@ -44,11 +44,11 @@ the client can deposit and complete again).
 ## Steps
 
 - [x] Plan and owner decision
-- [ ] Storage interface: `createMultipartUpload` / `resumeMultipartUpload` in the memory store
-- [ ] ContentMetadata session lock and expiry alarm; UserProfile upload slots
-- [ ] API routes, verification, charge; tests
+- [x] Storage interface: `createMultipartUpload` / `resumeMultipartUpload` in the memory store
+- [x] ContentMetadata session lock and expiry alarm; UserProfile upload slots
+- [x] API routes, verification, charge; tests
 - [ ] SDK/CLI helper: `scripts/publish.mjs` sends files over 90 MB in parts
-- [ ] Docs: API.md, cost-safety.md, `/api/config` `max_multipart_upload_bytes`
+- [x] Docs: API.md, cost-safety.md, `/api/config` `max_multipart_upload_bytes`
 
 ## Done when
 

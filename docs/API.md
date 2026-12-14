@@ -331,6 +331,8 @@ sections after this one describe the main routes in detail.
 | POST | `/api/content/{id}/operations/{id}` | `content:write` |
 | GET | `/api/content/{id}/operations/{id}` | `uploads:read` |
 | POST | `/api/content/{id}/upload` | `content:write` |
+| POST | `/api/uploads` | `content:write` |
+| POST | `/api/uploads/{id}/{parts/[0-9]+\|complete\|abort}` | `content:write` |
 | POST | `/api/content/rate-limit/purchase` | `ratelimit:purchase` |
 | GET | `/api/content/{id}/exists` | public |
 | GET | `/api/content/{id}/rate-limit` | public |
@@ -807,6 +809,19 @@ empty, negative, fractional and unsafe values return `400 invalid_max_cost`. If 
 charge exceeds it, the server returns `409 max_cost_exceeded` with `cost_cents` and
 `max_cost_cents` before debit or storage. This does not replace the credential's monthly cap.
 SDK `save(content, {maxCostCents})` sends this parameter.
+
+### Uploads in parts: POST /api/uploads
+Files from 65 bytes to 5 GiB (`max_multipart_upload_bytes`) go up in parts; `content:write`.
+Hash the file first. `POST /api/uploads` `{cid, retention_months, content_type, max_cost_cents}`
+checks the price and balance and returns `201 {upload_id, part_size, part_count, cost_cents,
+expires_at}`. Send each part as raw bytes to `POST /api/uploads/{cid}/parts/{n}?upload_id=…`
+(every part is `part_size`, 50 MiB, except the last) and keep its `etag`. Then
+`POST /api/uploads/{cid}/complete` `{upload_id, parts: [{part_number, etag}]}` checks the stored
+bytes against the CID, charges, and answers like `POST /api/content`. A mismatch is deleted
+uncharged (`400 cid_mismatch`); `402 insufficient_balance` keeps the checked file until
+`expires_at` (24 hours) so you can deposit and complete again. `POST /api/uploads/{cid}/abort`
+`{upload_id}` drops it. Refusals: `409 content_exists` (extend it instead), `409
+upload_in_progress`, `429 too_many_uploads` (3 open per account).
 
 ### GET /api/content/{cid}
 Content metadata (public). Includes `url` and `download_domain`.

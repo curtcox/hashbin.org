@@ -11,12 +11,16 @@ import { handleGetAvailability } from './api/content-availability.js';
 import { handleGetCIDSuppliers } from './api/suppliers.js';
 import { handleGetContentDisputes } from './api/disputes.js';
 import { handleDeleteContent } from './api/content-deletion.js';
+import { handleLargeUpload } from './api/large-uploads.js';
 
 export const CONTENT_ROUTES = [
   { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'content:write', handler: handleUploadOperation, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'uploads:read', handler: handleUploadOperation },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/upload$/, access: 'content:write', handler: (request, env, m) => handleUploadContent(request, env, null, m[1]), billable: true },
+  // Uploads in parts (B6): open, then parts/{n}, then complete or abort.
+  { method: 'POST', path: /^\/api\/uploads$/, access: 'content:write', handler: handleLargeUpload },
+  { method: 'POST', path: /^\/api\/uploads\/([^/]+)\/(parts\/[0-9]+|complete|abort)$/, access: 'content:write', handler: handleLargeUpload, billable: true },
   { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },

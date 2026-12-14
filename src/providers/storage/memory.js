@@ -30,6 +30,7 @@ function stored(bytes, httpMetadata, range) {
  */
 export function memoryObjectStore() {
   const objects = new Map();
+  const uploads = new Map();
   return {
     async get(key, options = {}) {
       const object = objects.get(key);
@@ -64,6 +65,41 @@ export function memoryObjectStore() {
         truncated,
         ...(truncated ? { cursor: String(start + limit) } : {}),
         delimitedPrefixes: [...prefixes].sort()
+      };
+    },
+    // R2's multipart shape: parts are held apart until complete() joins them under the key.
+    async createMultipartUpload(key, options = {}) {
+      const uploadId = crypto.randomUUID();
+      uploads.set(uploadId, { key, parts: new Map(), httpMetadata: options.httpMetadata ?? {} });
+      return this.resumeMultipartUpload(key, uploadId);
+    },
+    resumeMultipartUpload(key, uploadId) {
+      const open = () => {
+        const upload = uploads.get(uploadId);
+        if (!upload || upload.key !== key) throw new Error('The specified multipart upload does not exist');
+        return upload;
+      };
+      return {
+        key, uploadId,
+        async uploadPart(partNumber, value) {
+          const etag = crypto.randomUUID();
+          open().parts.set(partNumber, { etag, bytes: await toBytes(value) });
+          return { partNumber, etag };
+        },
+        async abort() { uploads.delete(uploadId); },
+        async complete(parts) {
+          const upload = open();
+          const chosen = parts.map(({ partNumber, etag }) => {
+            const part = upload.parts.get(partNumber);
+            if (!part || part.etag !== etag) throw new Error('One or more of the specified parts could not be found');
+            return part.bytes;
+          });
+          const bytes = new Uint8Array(chosen.reduce((n, part) => n + part.byteLength, 0));
+          chosen.reduce((offset, part) => { bytes.set(part, offset); return offset + part.byteLength; }, 0);
+          objects.set(key, { bytes, httpMetadata: upload.httpMetadata });
+          uploads.delete(uploadId);
+          return { key, size: bytes.byteLength };
+        }
       };
     },
     keys: () => [...objects.keys()]

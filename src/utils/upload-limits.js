@@ -8,6 +8,11 @@
 
 export const MAX_UPLOAD_BYTES = 90 * 1024 * 1024; // 90 MB
 
+/** Larger files go up in parts (B6): the largest CID generate256tHash accepts. */
+export const MAX_MULTIPART_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024; // 5 GiB
+/** Every part but the last is this size: within a Worker body, above R2's 5 MiB minimum. */
+export const UPLOAD_PART_BYTES = 50 * 1024 * 1024; // 50 MiB
+
 /**
  * Build the 413 response returned for oversized uploads
  * @param {number} sizeBytes - Size of the rejected upload, if known

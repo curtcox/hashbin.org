@@ -2700,6 +2700,18 @@
    "handler": "handler"
   },
   {
+   "pattern": "^\\/api\\/uploads$",
+   "methods": "POST",
+   "access": "content:write",
+   "handler": "handleLargeUpload"
+  },
+  {
+   "pattern": "^\\/api\\/uploads\\/([^/]+)\\/(parts\\/[0-9]+|complete|abort)$",
+   "methods": "POST",
+   "access": "content:write",
+   "handler": "handleLargeUpload"
+  },
+  {
    "pattern": "^\\/api\\/content\\/([^/]+)\\/exists$",
    "methods": "GET",
    "access": "public",
