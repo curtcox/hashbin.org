@@ -9,6 +9,7 @@ import { authenticate, requireAuth } from '../auth/middleware.js';
 import { ALL_USER_SCOPES, parseCaveats, parseScopes } from '../auth/scopes.js';
 import { hashApiKey, generateKeyId, validateKeyName, validateExpiration, isSessionFresh } from '../auth/utils.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
+import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
 
 /**
@@ -108,6 +109,12 @@ export async function handleLogout(request, env) {
   // Require authentication
   const authError = requireAuth(authResult);
   if (authError) return authError;
+
+  // HashBin's own sign-in sessions end here, at once
+  if (authResult.user.authMethod === 'dba_signin') {
+    await endSignInSessions(env, authResult.user.userId, { sid: authResult.user.sessionId });
+    return jsonResponse({ success: true, message: 'Signed out' }, 200);
+  }
 
   // Only Clerk sessions can be logged out
   if (authResult.user.authMethod !== 'clerk') {
@@ -380,6 +387,12 @@ export async function handleUpdateApiKey(request, env, keyId) {
   if (authError) return authError;
 
   // Verify session is fresh (authenticated within last 5 minutes)
+  if (authResult.user.authMethod === 'dba_signin' && !signedInWithin(authResult.user, 5)) {
+    return jsonResponse({
+      error: 'FRESH_AUTH_REQUIRED',
+      message: 'This operation requires signing in again (within the last 5 minutes).'
+    }, 403);
+  }
   if (authResult.user.authMethod === 'clerk') {
     try {
       const session = await sessionProvider().session(env, authResult.user.sessionId);
@@ -446,11 +459,15 @@ export async function handleDeleteAccount(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  if (authResult.user.authMethod !== 'clerk') {
+  // A devicebasedauth.org sign-in must be recent instead (DBA signs in with a device every time)
+  if (authResult.user.authMethod === 'dba_signin' && !signedInWithin(authResult.user, 10)) {
+    return jsonResponse({ error: 'FRESH_AUTH_REQUIRED', message: 'Sign in with devicebasedauth.org again (within the last 10 minutes) to delete the account' }, 403);
+  }
+  if (authResult.user.authMethod !== 'clerk' && authResult.user.authMethod !== 'dba_signin') {
     return new Response(
       JSON.stringify({
         error: 'Invalid authentication method',
-        message: 'Use Clerk session to delete account'
+        message: 'Sign in to the account (Clerk or devicebasedauth.org) to delete it'
       }),
       {
         status: 403,
@@ -491,7 +508,7 @@ export async function handleDeleteAccount(request, env) {
   // For sensitive operations like account deletion, Clerk recommends requiring
   // "step-up authentication" where the user must re-authenticate recently with 2FA.
   // The frontend should handle prompting for re-authentication if the session is stale.
-  try {
+  if (authResult.user.authMethod === 'clerk') try {
     const provider = sessionProvider();
     const hasTOTP = await provider.hasSecondFactor(env, authResult.user.userId);
     

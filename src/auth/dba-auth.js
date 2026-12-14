@@ -11,6 +11,9 @@
  * - `hashbin:session` makes the credential a device session: it holds every user scope and
  *   reaches SESSION routes, but never ACCOUNT_SESSION ones (minting credentials, ending the
  *   account), so revoking the device at DBA ends everything it could do.
+ * - `hashbin:account` reaches ACCOUNT_SESSION routes, one request at a time, and only online:
+ *   DBA must answer with a gate the owner approved (step-up). Holding it offline counts for
+ *   nothing, and the account can turn it off (sign_in_methods.dba_step_up).
  *
  * Connector tokens (DBA spec/credential.md §6d, task B23 / devicebasedauth.org B17 VX6) are
  * the bearer tokens DBA gives an MCP client the owner connected (Claude, ChatGPT, …). They have
@@ -25,6 +28,7 @@ import { authorizeAccountCircle } from './circle-binding.js';
 import { circleRequestResource } from '../utils/circle-binding.js';
 import { uploadResource } from './upload-resource.js';
 import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
+import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
@@ -161,8 +165,9 @@ export async function validateDbaCredential(request, env) {
     const scope = action.slice(DBA_NAMESPACE.length + 1);
     const resource = scope.startsWith('circle:') ? circleRequestResource(request, profile, scope) : ['content:write', 'uploads:read'].includes(scope) ? uploadOperationResource(operationFromRequest(request)) : undefined;
     const decision = verifier.decide(payload, { action, resource: resource ?? (scope === 'content:write' ? uploadResource(request) : undefined) }, { request, proof, confirmation });
-    if (decision.allow) offline.push(scope);
-    else if (decision.online_required) online.push(scope);
+    // hashbin:account is never enough offline: only an online step-up approval counts.
+    if (decision.allow && scope !== 'account') offline.push(scope);
+    else if (decision.allow || decision.online_required) online.push(scope);
   }
   const connector = auth.kind === 'connector';
   if (connector !== (payload.svc === 'connector') || (connector && !connectorShapeOk(payload))) {
@@ -175,6 +180,7 @@ export async function validateDbaCredential(request, env) {
       userId: profile.user_id || userId,
       session: false,
       scopes: offline.filter(s => s !== 'session'),
+      // (connectors never step up: onlineScopes stays empty)
       caveats: spendCaveats(payload),
       profile,
       dba: {
@@ -198,7 +204,7 @@ export async function validateDbaCredential(request, env) {
     dba: {
       account, ...(service ? { service: payload.svc } : {}), deviceId: payload.sub, credentialId: payload.cid, kind: auth.kind,
       status: { uri: status.uri, idx: status.idx }, exp: payload.exp,
-      onlineScopes: session ? [] : online
+      onlineScopes: session ? online.filter(s => s === 'account') : online
     }
   };
 }
@@ -219,8 +225,20 @@ function becomeDeviceSession(user) {
   user.session = true;
   user.deviceSession = true;
   user.scopes = deviceSessionScopes();
+  user.dba.onlineScopes = user.dba.onlineScopes.filter(s => s === 'account');
+}
+
+/** After a step-up approval: the account's own sign-in, for this one request. */
+function becomeAccountSession(user) {
+  user.session = true;
+  user.deviceSession = false;
+  user.accountSession = true;
+  user.scopes = deviceSessionScopes();
   user.dba.onlineScopes = [];
 }
+
+/** An allow that a person answered (step-up), not one by timeout or without gates. */
+const steppedUp = result => Array.isArray(result.gates) && result.gates.some(gate => gate?.by === 'answer') && !result.gates.some(gate => gate?.by === 'timeout');
 
 const json = (body, status) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -228,6 +246,7 @@ const json = (body, status) => Response.json(body, { status, headers: { 'Cache-C
 function onlineScopeFor(user, access) {
   const online = user.dba?.onlineScopes || [];
   if (!online.length || access === PUBLIC) return null;
+  if ((access === ACCOUNT_SESSION || access === ADMIN_SESSION) && online.includes('account')) return 'account';
   if (access === SESSION || access === ACCOUNT_SESSION || access === ADMIN_SESSION) {
     return !user.session && online.includes('session') ? 'session' : null;
   }
@@ -251,6 +270,9 @@ export async function authorizeDbaOnline(request, env, authResult, access) {
   const scope = onlineScopeFor(user, access);
   if (!scope) return null;
   if (scope === 'circle:manage' && new URL(request.url).pathname === '/api/account/circle/activate') { user.scopes = [...user.scopes, scope]; return null; }
+  if (scope === 'account' && !signInMethodsOf(user.profile).dba_step_up) {
+    return json({ error: 'sign_in_method_disabled', code: 'sign_in_method_disabled', message: 'This account has turned step-up device sign-in off' }, 403);
+  }
   const verifier = dbaVerifier(env);
   if (!env?.DBA_API_KEY || !verifier) {
     return json({ error: 'online_required', code: 'online_required', message: `This devicebasedauth.org grant for ${DBA_NAMESPACE}:${scope} needs an online check, which hashbin.org has not enabled` }, 403);
@@ -262,6 +284,11 @@ export async function authorizeDbaOnline(request, env, authResult, access) {
   } catch (_error) {
     return json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'Could not reach devicebasedauth.org for an online check' }, 503);
   }
+  if (result.allow && scope === 'account') {
+    if (!steppedUp(result)) return json({ error: 'step_up_not_granted', code: 'step_up_not_granted', message: `${DBA_NAMESPACE}:account needs the owner to approve on another device (require.step_up); this grant was allowed without it` }, 403);
+    becomeAccountSession(user);
+    return null;
+  }
   if (result.allow) {
     if (scope === 'session') becomeDeviceSession(user);
     else user.scopes = [...user.scopes, scope];
@@ -270,8 +297,8 @@ export async function authorizeDbaOnline(request, env, authResult, access) {
     if (cap !== undefined && (current === undefined || cap < current)) user.caveats = { ...user.caveats, monthly_spend_limit_cents: cap };
     return null;
   }
-  if (result.code === 'gate_pending') {
-    return json({ error: 'gate_pending', code: 'gate_pending', message: 'Waiting for this grant\'s gates to approve; retry with a fresh proof', gate_request: result.gate_request }, 403);
+  if (result.code === 'gate_pending' || result.code === 'step_up_required') {
+    return json({ error: result.code, code: result.code, message: 'Waiting for this grant\'s gates to approve; retry with a fresh proof', gate_request: result.gate_request }, 403);
   }
   if (result.status >= 500) return json({ error: 'AUTH_DBA_UNAVAILABLE', dba_code: result.code, message: 'devicebasedauth.org could not decide' }, 503);
   if (result.status === 401) return json({ error: 'AUTH_INVALID_FORMAT', dba_code: result.code, message: result.message || 'devicebasedauth.org refused the credential' }, 401);

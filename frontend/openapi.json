@@ -794,6 +794,96 @@
     }
    }
   },
+  "/api/auth/dba/signin/start": {
+   "post": {
+    "summary": "Start Dba Sign In",
+    "x-access": "public",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
+  "/api/auth/dba/signin/finish": {
+   "post": {
+    "summary": "Finish Dba Sign In",
+    "x-access": "public",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
+  "/api/account/sign-in-methods": {
+   "get": {
+    "summary": "Get Sign In Methods",
+    "x-access": "session",
+    "security": [
+     {
+      "AccountCredential": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   },
+   "put": {
+    "summary": "Put Sign In Methods",
+    "x-access": "account-session",
+    "security": [
+     {
+      "AccountCredential": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
   "/api/dba/events": {
    "post": {
     "summary": "Dba Event",

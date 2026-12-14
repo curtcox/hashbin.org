@@ -5,6 +5,8 @@
 
 import { verifyApiKey } from './download-tokens.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
+import { isSignInToken, validateSignInSession } from './sign-in-sessions.js';
+import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 import { hashApiKey, validateApiKeyFormat } from './utils.js';
 import { getOrCreateLocalProfile, validateLocalUserId } from './local-auth.js';
 import { verifyDPoP } from './dpop.js';
@@ -25,14 +27,17 @@ export const AUTH_ERROR_CODES = {
   // devicebasedauth.org credentials (src/auth/dba.js)
   AUTH_DBA_PROOF_INVALID: 'AUTH_DBA_PROOF_INVALID',
   AUTH_DBA_NOT_LINKED: 'AUTH_DBA_NOT_LINKED',
-  AUTH_DBA_UNAVAILABLE: 'AUTH_DBA_UNAVAILABLE'
+  AUTH_DBA_UNAVAILABLE: 'AUTH_DBA_UNAVAILABLE',
+  // The account turned this way of signing in off (done/dba_only_accounts.md D3)
+  AUTH_SIGN_IN_METHOD_DISABLED: 'AUTH_SIGN_IN_METHOD_DISABLED'
 };
 
 // Failures that are not "who are you?" (401): a known DBA account that isn't linked here,
 // and DBA's keys or revocation lists being unreachable (verification fails closed).
 const AUTH_ERROR_STATUS = {
   [AUTH_ERROR_CODES.AUTH_DBA_NOT_LINKED]: 403,
-  [AUTH_ERROR_CODES.AUTH_DBA_UNAVAILABLE]: 503
+  [AUTH_ERROR_CODES.AUTH_DBA_UNAVAILABLE]: 503,
+  [AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED]: 403
 };
 
 // Rate limiting windows (in milliseconds)
@@ -504,6 +509,27 @@ async function authenticateUncached(request, env) {
     }
   }
 
+  // HashBin's own sign-in session (src/auth/sign-in-sessions.js), e.g. after signing in with
+  // devicebasedauth.org: the account's own sign-in, like a Clerk session.
+  if (auth.type === 'clerk' && isSignInToken(auth.value)) {
+    const validation = await validateSignInSession(env, auth.value);
+    if (!validation.valid) return { authenticated: false, user: null, error: AUTH_ERROR_CODES[validation.error] || AUTH_ERROR_CODES.AUTH_INVALID_FORMAT };
+    return {
+      authenticated: true,
+      user: {
+        userId: validation.userId,
+        sessionId: validation.sessionId,
+        authMethod: validation.method,
+        authTime: validation.authTime,
+        session: true,
+        scopes: sessionScopes(env, validation.userId),
+        caveats: {},
+        profile: validation.profile
+      },
+      error: null
+    };
+  }
+
   // Clerk JWT token
   if (auth.type === 'clerk' || auth.type === 'dpop') {
     if (!isLocalMode && auth.type === 'clerk') {
@@ -553,6 +579,10 @@ async function authenticateUncached(request, env) {
               user: null,
               error: AUTH_ERROR_CODES.AUTH_USER_DELETED
             };
+          }
+          // The account turned Clerk sign-in off (done/dba_only_accounts.md D3).
+          if (!signInMethodsOf(profile).clerk) {
+            return { authenticated: false, user: null, error: AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED };
           }
 
           return {
@@ -771,7 +801,8 @@ function getErrorMessage(errorCode) {
     [AUTH_ERROR_CODES.AUTH_KEY_LIMIT]: 'Maximum API keys limit reached',
     [AUTH_ERROR_CODES.AUTH_DBA_PROOF_INVALID]: 'Missing or invalid DPoP proof for the devicebasedauth.org credential',
     [AUTH_ERROR_CODES.AUTH_DBA_NOT_LINKED]: 'This devicebasedauth.org account is not linked to a HashBin account',
-    [AUTH_ERROR_CODES.AUTH_DBA_UNAVAILABLE]: 'devicebasedauth.org credentials cannot be verified right now'
+    [AUTH_ERROR_CODES.AUTH_DBA_UNAVAILABLE]: 'devicebasedauth.org credentials cannot be verified right now',
+    [AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED]: 'This account has turned this way of signing in off'
   };
   return messages[errorCode] || 'Authentication failed';
 }

@@ -189,8 +189,11 @@ anything else would change.
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
 - `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices`, `/v1/books` and
   `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
-- Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
-- `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
+- Production sign-in offers Google and GitHub through Clerk (`todo/clerk_remaining.md` CL3), or
+  devicebasedauth.org alone (`src/api/dba-signin.js`); `hbs_` bearer tokens are HashBin's own
+  sign-in sessions (`src/auth/sign-in-sessions.js`). Each account can turn any of them off.
+- `frontend/js/auth-loader.js` uses a DBA sign-in session (`dba-signin.js`) first, then restores a
+  DBA browser device, before loading Clerk. Page API calls
   use `authenticatedFetch` from `utils.js` (or `authFetch` from `auth-loader.js`) so device requests
   get a fresh URL/method-bound proof and nonce/gate retries. Raw `getAuthHeaders()` without a
   method and URL returns no headers for devices; never treat a device credential as a bearer
@@ -211,13 +214,6 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§9.2** You can only create an account by signing in through Clerk, and production offers only
-  Google and GitHub there. DBA sign-in works only after that ("First sign in with Clerk and link
-  your DBA account", docs/devicebasedauth.md). Device sessions are refused on every
-  `ACCOUNT_SESSION` route (src/api-routes.js), and paying needs a DBA link
-  (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
-  2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
-  reach every account route, and make Clerk optional linking or recovery. Task: `^dba-only-accounts`.
 - **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
   user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
   balances now sit in tally. Plan: drop the row from the reserve sum and track balances

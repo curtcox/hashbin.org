@@ -68,6 +68,13 @@ Buying or renewing an alias stays outside MCP.
   browser download sessions, link sign-in providers, link or unlink DBA, delete the account,
   admin keys). Those answer `403 session_required`. It still spends as the credential, under its
   cap, so revoking the device ends everything it could do.
+- **Account routes by step-up.** `hashbin:account` reaches those routes, one request at a time,
+  only online: HashBin asks DBA (`POST /api/v1/authorize`), and DBA asks the owner on another
+  device (`require.step_up`). Until the owner answers, the request gets
+  `403 step_up_required` with DBA's `gate_request`; retry with a fresh proof. An allow that no
+  person answered (no gates, or passed by timeout) is `403 step_up_not_granted`. Holding the
+  action offline counts for nothing. An account can turn step-up off (`dba_step_up`, under
+  Accounts without Clerk), which gives `403 sign_in_method_disabled`.
 - **Spending.** The tightest `limits.spend_usd_per_month` among its `hashbin:` grants becomes
   its `monthly_spend_limit_cents` (rounded down). Uploads, extensions, rate-limit purchases,
   alias purchases and renewals, and funded downloads all count against it.
@@ -103,10 +110,36 @@ them up within 30 seconds. If DBA's keys, status lists or catalog cannot be fetc
 verification fails closed with `503 AUTH_DBA_UNAVAILABLE`. DPoP proofs are accepted once across
 all isolates.
 
+## Accounts without Clerk
+
+A DBA account is enough to have a HashBin account ([plan](../done/dba_only_accounts.md)).
+`POST /api/auth/dba/signin/start` returns `{ url, ticket }`. The browser keeps the ticket (an
+encrypted record of the OIDC state, nonce and PKCE verifier, valid ten minutes) and goes to `url`.
+DBA returns it to `/auth/dba/callback`, which posts `{ code, state, ticket }` to
+`POST /api/auth/dba/signin/finish`:
+
+- A DBA account already linked to a HashBin account signs in to that account.
+- Any other DBA account gets a new account, `dba_<account>`, linked at once so it can pay through
+  tally. Such an account cannot unlink DBA (`409 last_sign_in_method`).
+- The answer is `{ session, expires_in, user_id, created }`. `session` is a 12-hour bearer token
+  (`Authorization: Bearer hbs_…`) that counts as the account's own sign-in: it reaches account
+  routes such as API keys, app approval and account deletion.
+- Deleting the account, or changing API key scopes, needs a sign-in from the last 10 or 5 minutes.
+  Logout ends the session at once.
+
+HashBin pays DBA's login price; signing in is free.
+
+Each account chooses its ways in: `GET /api/account/sign-in-methods` (session) and
+`PUT /api/account/sign-in-methods` (account session) with
+`{ methods: { clerk?, dba_signin?, dba_step_up? } }`.
+- At least one method stays on (`400 last_sign_in_method`).
+- Turning a method off ends its sessions at once, and refuses it afterwards
+  (`403 AUTH_SIGN_IN_METHOD_DISABLED` for Clerk, `403 sign_in_method_disabled` for DBA sign-in).
+
 ## Signing in to HashBin pages with this browser
 
 First sign in with Clerk and link your DBA account in **Account Settings**. Then sign out and
-choose **Sign in with devicebasedauth.org** beside the regular sign-in button. Approve the
+choose **Use this browser as a device** beside the regular sign-in button. (**Sign in with devicebasedauth.org**, beside it, is the account sign-in described under Accounts without Clerk.) Approve the
 browser at DBA for `hashbin:session`; the browser generates its own non-extractable WebCrypto
 key, stored in this origin's IndexedDB. The SDK is served from HashBin itself: official v1.4.0,
 source-integrity checked and minified by `scripts/vendor-dba-sdk.mjs`, with the resulting asset
@@ -141,6 +174,10 @@ origin. Other credentials still get CORS only on registered developer-app origin
 | `GET /api/auth/dba/credentials` | session | `{ credentials: [{ credential_id, last_used_at, scopes, monthly_spend_limit_cents, spend_used_cents, expires_at, revoked, download_caps }] }`: credentials that have spent or signed downloads here |
 | `PUT /api/auth/dba/credentials/{cid}/download-budget` | account session | Body `{ caps: { daily_cap_cents, monthly_cap_cents } }` or `{ caps: null }` |
 | `POST /api/dba/events` | public (DBA-signed) | DBA's revocation webhook; `204` when applied |
+| `POST /api/auth/dba/signin/start` | public | `{ url, ticket, expires_in }` (see Accounts without Clerk) |
+| `POST /api/auth/dba/signin/finish` | public | Body `{ code, state, ticket }`; `{ session, expires_in, user_id, created, dba_account }` |
+| `GET /api/account/sign-in-methods` | session | `{ methods, current, available }` |
+| `PUT /api/account/sign-in-methods` | account session | Body `{ methods: { clerk?, dba_signin?, dba_step_up? } }` |
 
 "Session" is the account's own sign-in or a device session; "account session" is the
 account's own sign-in only.
