@@ -6,6 +6,7 @@ import { isInlineContent, validate256tCID, extractInlineContent } from '../utils
 import { getMimeType } from '../utils/mime-types.js';
 import { recordContentDownload } from '../utils/platform-stats.js';
 import { tryAlternateSuppliers } from '../utils/supplier-fallback.js';
+import { contentStore } from '../providers/storage/index.js';
 
 /**
  * GET /{cid} or /{cid}.{ext}
@@ -64,7 +65,7 @@ export async function handleDownloadContent(request, env, cid, extension = null)
         { status: 404, headers: { 'content-type': 'application/json' } }
       );
     }
-    if (env.CONTENT_BUCKET && await env.CONTENT_BUCKET.head(`${cid}.disputed`)) {
+    if (contentStore(env) && await contentStore(env).head(`${cid}.disputed`)) {
       return new Response(
         JSON.stringify({
           error: 'unavailable_for_legal_reasons',
@@ -231,13 +232,13 @@ export async function handleDownloadContent(request, env, cid, extension = null)
           rangeOptions.length = end - start + 1;
         }
         
-        r2Object = await env.CONTENT_BUCKET.get(cid, { range: rangeOptions });
+        r2Object = await contentStore(env).get(cid, { range: rangeOptions });
       } else {
         // Invalid range format, fetch full object
-        r2Object = await env.CONTENT_BUCKET.get(cid);
+        r2Object = await contentStore(env).get(cid);
       }
     } else {
-      r2Object = await env.CONTENT_BUCKET.get(cid);
+      r2Object = await contentStore(env).get(cid);
     }
 
     if (!r2Object) {

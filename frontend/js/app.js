@@ -8,6 +8,7 @@ import {
   getAuthState, 
   signIn, 
   signInWithDevice,
+  signInWithDba,
   signOut, 
   onAuthStateChange,
   getProviderIcon
@@ -133,7 +134,8 @@ function createAuthLoadingHTML() {
 function createUnauthenticatedHTML() {
   return `
     <button class="btn-sign-in" id="sign-in-btn">Sign In</button>
-    <button class="btn-sign-in" id="device-sign-in-btn">Sign in with devicebasedauth.org</button>
+    <button class="btn-sign-in" id="dba-account-sign-in-btn">Sign in with devicebasedauth.org</button>
+    <button class="btn-sign-in" id="device-sign-in-btn">Use this browser as a device</button>
     <span id="device-sign-in-status" role="status"></span>
   `;
 }
@@ -182,6 +184,14 @@ function setupUnauthenticatedHandlers() {
     status.textContent = 'Approve this browser at devicebasedauth.org. Link your account in Account Settings first.';
     try { await signInWithDevice(); }
     catch (error) { status.textContent = error.message; signingInDevice = false; deviceButton.disabled = false; regularButton.disabled = false; }
+  });
+  const accountButton = document.getElementById('dba-account-sign-in-btn');
+  accountButton?.addEventListener('click', async () => {
+    accountButton.disabled = true;
+    const status = document.getElementById('device-sign-in-status');
+    status.textContent = 'Going to devicebasedauth.org…';
+    try { await signInWithDba(); }
+    catch (error) { status.textContent = error.message; accountButton.disabled = false; }
   });
   const signInBtn = document.getElementById('sign-in-btn');
   if (signInBtn) {

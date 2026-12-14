@@ -9,7 +9,7 @@
  * using the base64 key in CLERK_WEBHOOK_SECRET ("whsec_..."). See docs/deployment.md.
  */
 
-import { closeAccountAliases } from '../services/alias-lifecycle.js';
+import { closeAccountAliases } from '../../services/alias-lifecycle.js';
 
 const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
 

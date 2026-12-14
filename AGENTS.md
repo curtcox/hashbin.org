@@ -30,6 +30,7 @@ src/                     Main Worker (hashbin.org): API, cron jobs, Durable Obje
   api/                   One module per API area (content, oauth, payments, disputes, admin-*)
   auth/                  Authentication: middleware, scopes, OAuth, DPoP, admin, local auth
   durable-objects/       20 DO classes (bound in wrangler.toml) plus their helpers
+  providers/             The only code that touches Clerk (sign-in/) or R2 buckets (storage/)
   services/ utils/       Shared logic: pricing, cost policy and monitoring, deletion, backups
   integration/           Multi-module tests
   vendor/                Third-party code copied in unchanged (devicebasedauth.org verifier and its replay-cache DO); refresh by copying, never edit
@@ -102,6 +103,9 @@ there, and `POST /api/balance/dev-deposit` adds more
 - **A new Durable Object** needs its class exported from `src/index.js`, a binding and a
   migration in `wrangler.toml`, and the same binding in `wrangler.local.toml`
   (`src/wrangler-bindings.test.js` checks the first and last).
+- **Outside providers** (Clerk, R2) are reached only through `src/providers/`: `sessionProvider()`
+  for sign-in, `contentStore(env)` and `backupStore(env)` for objects. `src/providers/providers.test.js`
+  fails on a direct `@clerk/backend` import, `CLERK_*` key or `env.*_BUCKET` elsewhere.
 - **Errors** are JSON `{ error, ... }` with the right HTTP status.
 - **Frontend:** no framework, no bundler. Escape anything dynamic before it reaches
   `innerHTML` with `escapeHtml` from `/js/html.js`, or build nodes with `textContent`. Link
@@ -185,8 +189,11 @@ anything else would change.
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
 - `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices`, `/v1/books` and
   `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
-- Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
-- `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
+- Production sign-in offers Google and GitHub through Clerk (`todo/clerk_remaining.md` CL3), or
+  devicebasedauth.org alone (`src/api/dba-signin.js`); `hbs_` bearer tokens are HashBin's own
+  sign-in sessions (`src/auth/sign-in-sessions.js`). Each account can turn any of them off.
+- `frontend/js/auth-loader.js` uses a DBA sign-in session (`dba-signin.js`) first, then restores a
+  DBA browser device, before loading Clerk. Page API calls
   use `authenticatedFetch` from `utils.js` (or `authFetch` from `auth-loader.js`) so device requests
   get a fresh URL/method-bound proof and nonce/gate retries. Raw `getAuthHeaders()` without a
   method and URL returns no headers for devices; never treat a device credential as a bearer
@@ -207,13 +214,6 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§9.2** You can only create an account by signing in through Clerk, and production offers only
-  Google and GitHub there. DBA sign-in works only after that ("First sign in with Clerk and link
-  your DBA account", docs/devicebasedauth.md). Device sessions are refused on every
-  `ACCOUNT_SESSION` route (src/api-routes.js), and paying needs a DBA link
-  (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
-  2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
-  reach every account route, and make Clerk optional linking or recovery. Task: `^dba-only-accounts`.
 - **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
   user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
   balances now sit in tally. Plan: drop the row from the reserve sum and track balances
@@ -233,7 +233,5 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.5** There are no records of quarterly price reviews. The books they review are published
   at `GET /v1/books` and /books.html. Plan: add dated review records under docs/business/,
   including the reserve held. Task: `^review-log`.
-- **§3.3.2** Clerk is called directly from about 11 modules, with no provider adapter layer. Plan: put Clerk and R2 behind interfaces, as DBA's src/providers/ does.
-  Task: `^provider-interfaces`.
 
 Not yet audited: §3.3.4, §4.1.3, §4.1.7, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.

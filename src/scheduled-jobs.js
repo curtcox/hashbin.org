@@ -8,6 +8,7 @@ import { getRepeatInfringers } from './api/admin-disputes.js';
 import { deleteContent, getContentMetadata } from './services/content-deletion.js';
 import { cleanupPendingR2Deletions } from './services/r2-cleanup.js';
 import { runAppSafetyChecks } from './api/app-safety.js';
+import { contentStore } from './providers/storage/index.js';
 
 // Anomaly detection thresholds
 const ANOMALY_DETECTION = {
@@ -324,7 +325,7 @@ export const scheduledJobs = {
           }));
           if (!availabilityResponse.ok) throw new Error('Failed to publish dispute closure');
           // A closed dispute no longer blocks the content: 256t.us serves 451 while this marker exists
-          await env.CONTENT_BUCKET.delete(`${dispute.cid}.disputed`);
+          await contentStore(env).delete(`${dispute.cid}.disputed`);
           }
 
           // Remove from DisputeIndex

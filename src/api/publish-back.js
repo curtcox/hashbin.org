@@ -23,6 +23,7 @@ import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { StepError, signedFetch } from '../services/step-keys.js';
 import { PUBLISH_BACK, charge, getConfig, guarded, usable, vendorOf } from './imports.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { contentStore } from '../providers/storage/index.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
@@ -96,7 +97,7 @@ export function multipartUpload(metadata, bytes, contentType) {
 
 async function bytesOf(env, cid) {
   if (isInlineContent(cid)) return extractInlineContent(cid);
-  const object = await env.CONTENT_BUCKET.get(cid);
+  const object = await contentStore(env).get(cid);
   if (!object) throw new StepError(404, 'content_not_found', 'The content is not stored');
   return new Uint8Array(await object.arrayBuffer());
 }

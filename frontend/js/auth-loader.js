@@ -7,6 +7,10 @@ let authModulePromise = null;
 let config = {};
 let initialization;
 import { restoreDevice, usingDevice, deviceAuthState, signInDevice as enrollDevice, forgetDevice, deviceHeaders, deviceFetch } from './device-auth.js';
+import { signInSessionToken, signInSessionState, endSignInSession, startDbaSignIn } from './dba-signin.js';
+
+// A HashBin session from signing in with devicebasedauth.org comes first: it is the account itself.
+const usingSignInSession = () => Boolean(signInSessionToken());
 
 async function loadAuthModule() {
   if (!authModulePromise) {
@@ -36,6 +40,7 @@ async function loadAuthModule() {
 export async function initializeAuth() {
   initialization ||= (async () => {
     const module = await loadAuthModule();
+    if (usingSignInSession()) return true;
     if (await restoreDevice(config)) return true;
     return module.initializeAuth ? module.initializeAuth() : true;
   })();
@@ -44,6 +49,7 @@ export async function initializeAuth() {
 
 export async function getAuthState() {
   await initializeAuth();
+  if (usingSignInSession()) return signInSessionState();
   if (usingDevice()) return deviceAuthState();
   const module = await loadAuthModule();
   return module.getAuthState();
@@ -60,6 +66,11 @@ export async function signIn() {
 }
 
 export async function signOut() {
+  if (usingSignInSession()) {
+    await endSignInSession();
+    window.location.href = '/';
+    return;
+  }
   if (usingDevice()) {
     await forgetDevice();
     window.location.href = '/';
@@ -71,6 +82,7 @@ export async function signOut() {
 
 export async function getSessionToken() {
   await initializeAuth();
+  if (usingSignInSession()) return signInSessionToken();
   if (usingDevice()) return null;
   const module = await loadAuthModule();
   return module.getSessionToken();
@@ -78,6 +90,7 @@ export async function getSessionToken() {
 
 export async function getAuthHeaders(method, url) {
   await initializeAuth();
+  if (usingSignInSession()) return { Authorization: `Bearer ${signInSessionToken()}` };
   if (usingDevice()) return deviceHeaders(method, url);
   const module = await loadAuthModule();
   return module.getAuthHeaders();
@@ -89,10 +102,15 @@ export async function signInWithDevice() {
   return enrollDevice(config);
 }
 
+/** Sign in with devicebasedauth.org: an account of its own, without Clerk. Call from a click handler. */
+export async function signInWithDba() {
+  return startDbaSignIn();
+}
+
 /** The shared API transport, including proof-bound device requests. */
 export async function authFetch(url, options = {}) {
   await initializeAuth();
-  if (usingDevice()) return deviceFetch(url, options);
+  if (!usingSignInSession() && usingDevice()) return deviceFetch(url, options);
   const headers = new Headers(options.headers);
   const auth = await getAuthHeaders();
   if (!auth) throw new Error('Not authenticated');

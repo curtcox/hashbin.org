@@ -7,6 +7,7 @@
  * job removes the stored bytes and sidecar objects from R2. The `.deleted` marker
  * stays so the content keeps answering 404 and can't be resurrected.
  */
+import { contentStore } from '../providers/storage/index.js';
 
 export const R2_CLEANUP_DELAY_MS = 24 * 60 * 60 * 1000;
 // Each item costs ~2 subrequests (R2 batch delete + metadata update); stay well
@@ -32,7 +33,7 @@ export async function cleanupPendingR2Deletions(env, now = new Date()) {
   for (const entry of pending) {
     const cid = entry.hash_256t;
     try {
-      await env.CONTENT_BUCKET.delete([cid, `${cid}.meta`, `${cid}.disputed`]);
+      await contentStore(env).delete([cid, `${cid}.meta`, `${cid}.disputed`]);
       const metadata = env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid));
       await metadata.fetch(new Request('http://internal/r2-deleted', { method: 'POST' }));
       done.push(entry.key);

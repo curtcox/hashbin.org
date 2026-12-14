@@ -5,6 +5,7 @@
  */
 
 import { INDEXED_BINDINGS, RESTORABLE_BINDINGS, RESTORE_PATH } from '../utils/backup.js';
+import { backupStore } from '../providers/storage/index.js';
 
 const RUN_ID_PATTERN = /^[0-9T-]+Z$/;
 
@@ -47,7 +48,7 @@ export async function handleListBackupFiles(request, env, runId) {
   const files = [];
   let cursor;
   do {
-    const listing = await env.BACKUP_BUCKET.list({ prefix: `snapshots/${runId}/`, cursor });
+    const listing = await backupStore(env).list({ prefix: `snapshots/${runId}/`, cursor });
     files.push(...listing.objects.map(object => ({ key: object.key, size: object.size })));
     cursor = listing.truncated ? listing.cursor : undefined;
   } while (cursor);
@@ -66,7 +67,7 @@ export async function handleGetBackupFile(request, env) {
     return Response.json({ error: 'INVALID_KEY' }, { status: 400 });
   }
 
-  const object = await env.BACKUP_BUCKET.get(key);
+  const object = await backupStore(env).get(key);
   if (!object) {
     return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   }

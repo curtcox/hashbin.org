@@ -5,6 +5,7 @@ import { CID_PATTERN, isInlineContent, extractInlineContent } from '../../shared
 import { securityHeaders } from '../../shared/headers.js';
 import { exclusive } from '../../256t-content/src/mutex.js';
 import { HOSTED_BOOTSTRAP, BOOTSTRAP_VERSION, FRAME_VERSIONS } from './bootstrap.js';
+import { contentStore } from '../../../src/providers/storage/index.js';
 
 const states = new WeakMap();
 const MAX_ENTRIES = 10000;
@@ -125,7 +126,7 @@ async function runtime(request, env, url, ctx, manifest) {
     const data = await metadataResponse.json();
     const meta = data.content || data;
     if (meta.deleted || meta.disputed || !Number.isFinite(Date.parse(meta.expires_at)) || Date.parse(meta.expires_at) <= Date.now()) return reply(404, 'Runtime unavailable');
-    const object = isInlineContent(pin.cid) ? { body: extractInlineContent(pin.cid) } : await env.CONTENT_BUCKET.get(pin.cid);
+    const object = isInlineContent(pin.cid) ? { body: extractInlineContent(pin.cid) } : await contentStore(env).get(pin.cid);
     if (!object) return reply(404, 'Runtime unavailable');
     cached = new Response(object.body, { headers: { 'Cache-Control': 'public, max-age=3600' } });
     if (cache) {
