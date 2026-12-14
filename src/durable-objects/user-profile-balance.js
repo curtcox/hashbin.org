@@ -10,8 +10,15 @@ import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { checkCaveats } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { stageDownloadOutbox } from './download-outbox.js';
-import { devFund, funds, give, meterOf, settleNow, spend, tallyAccount } from './tally.js';
+import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount, MICRO_PER_CENT } from './tally.js';
 
+
+// A retried request must name the same amount; a µ$ amount is told apart from cents, and cents
+// keep the fingerprint receipts stored before µ$ amounts existed.
+function amountFingerprint(direction, data) {
+  const amount = data.amount_microdollars !== undefined ? `${data.amount_microdollars}µ$` : data.amount_cents;
+  return JSON.stringify([direction, amount, data.spender || null]);
+}
 
 export const balanceMethods = {
   /**
@@ -172,8 +179,11 @@ export const balanceMethods = {
     }
 
     this.normalizeOAuthCollections(profile);
-    const amount_cents = data.amount_cents;
-    if (!Number.isSafeInteger(amount_cents) || amount_cents <= 0) {
+    // Prices are whole µ$ (src/pricing/); older callers still send whole cents.
+    const microdollars = data.amount_microdollars !== undefined ? data.amount_microdollars
+      : Number.isSafeInteger(data.amount_cents) ? data.amount_cents * MICRO_PER_CENT : NaN;
+    const amount_cents = microdollars / MICRO_PER_CENT;
+    if (!Number.isSafeInteger(microdollars) || microdollars <= 0) {
       return new Response(
         JSON.stringify({
           error: 'Invalid amount',
@@ -210,7 +220,7 @@ export const balanceMethods = {
     // The charge itself, against the user's hashbin allowance in tally.
     // A site event the profile stages as it unlinks is paid by the DBA account it leaves.
     const leaving = String(data.request_id || '').startsWith('site-event:') && data.pay_from ? data.pay_from : undefined;
-    const charged = await spend(this, profile, amount_cents, leaving);
+    const charged = await spendMicrodollars(this, profile, microdollars, leaving);
     if (!charged.ok) return Response.json(charged.body, { status: charged.status });
     // An alias purchase is settled at once: its proceeds go to the seller from hashbin's revenue.
     if (data.required_scope === 'aliases:purchase' || data.alias_origin) await settleNow(this, profile);
@@ -228,7 +238,7 @@ export const balanceMethods = {
     }
     profile.updated_at = new Date().toISOString();
 
-    const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, amount_cents,
+    const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, amount_cents, amount_microdollars: microdollars,
       ...(data.required_scope ? { spend_reset: spender?.spend_reset || null } : {}) };
     await this.saveBalanceReceipt(profile, data, 'debit', result);
     // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
@@ -239,6 +249,7 @@ export const balanceMethods = {
         balance_before_cents: balance_before,
         balance_after_cents: balance_after,
         amount_cents: amount_cents,
+        amount_microdollars: microdollars,
         ...(data.required_scope ? { spend_reset: result.spend_reset } : {})
       }),
       {
@@ -255,7 +266,7 @@ export const balanceMethods = {
     }
     const receipt = await this.state.storage.get(`balance-receipt:${data.request_id}`);
     if (receipt?.cancelled) return Response.json({ error: 'operation_cancelled' }, { status: 409 });
-    const fingerprint = JSON.stringify([direction, data.amount_cents, data.spender || null]);
+    const fingerprint = amountFingerprint(direction, data);
     if (receipt) return receipt.fingerprint === fingerprint ? Response.json({ ...receipt.result, consumed: receipt.consumed || false })
       : Response.json({ error: 'request_id_conflict' }, { status: 409 });
     const acknowledged = data.required_scope === 'aliases:purchase' || data.alias_origin;
@@ -273,7 +284,7 @@ export const balanceMethods = {
     const pending = await this.state.storage.getAlarm();
     if (pending === null || pending > until) await this.state.storage.setAlarm(until);
     const entries = { profile, [`balance-receipt:${data.request_id}`]: {
-      fingerprint: JSON.stringify([direction, data.amount_cents, data.spender || null]), result, until, requires_ack: requiresAck
+      fingerprint: amountFingerprint(direction, data), result, until, requires_ack: requiresAck
     }, ...(data.alias_index ? { [`${data.alias_index.kind === 'offer' ? 'alias-offer' : 'global-alias'}:${data.alias_index.name}`]: { name: data.alias_index.name } } : {}) };
     stageDownloadOutbox(profile, entries);
     if (profile.download_outbox_pending) {

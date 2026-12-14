@@ -4,11 +4,13 @@
 import { dbaIssuer } from '../auth/dba.js';
 import { signHashbinEvent, siteEventSigningReady } from './site-events.js';
 import { getContentMetadata } from './content-deletion.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
 const CONSENT = 'site-events';
 export const SITE_EVENT_OUTBOX = 'evout:';
 /** Owner-approved 2026-11-30: HashBin's smallest ledger unit, well above the worst-case cost. */
-export const SITE_EVENT_PRICE_CENTS = 1;
+// The generated price in µ$ (src/pricing/skus.js).
+export const SITE_EVENT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.site_event;
 export const SITE_EVENT_ATTEMPTS = 2;
 const RETRY_MS = 60000;
 const MAX_PENDING = 50;
@@ -60,12 +62,12 @@ export async function stageSiteEvent(object, { type, jti, data, dbaAccount }) {
   if (!consent?.types?.includes(type) || !target || !profile || profile.deleted_at || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
   if ((await object.state.storage.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
   if (await object.state.storage.get(`${SITE_EVENT_OUTBOX}${jti}`)) return null;
-  const debit = await object.debitBalance({ amount_cents: SITE_EVENT_PRICE_CENTS, request_id: `site-event:${jti}`, request_created_at: Date.now(),
+  const debit = await object.debitBalance({ amount_microdollars: SITE_EVENT_PRICE_MICRODOLLARS, request_id: `site-event:${jti}`, request_created_at: Date.now(),
     ...(dbaAccount ? { pay_from: dbaAccount } : {}) });
   if (!debit.ok) return null;
   const paid = await debit.json();
   const message = { dba_account: target, user_id: profile.user_id, type, jti, attempts: 0, next_at: Date.now(), receipt: ACCOUNT_TYPES.has(type),
-    data: { ...data, charged_microdollars: SITE_EVENT_PRICE_CENTS * 10000 },
+    data: { ...data, charged_microdollars: SITE_EVENT_PRICE_MICRODOLLARS },
     payment: { balance_before_cents: paid.balance_before_cents, balance_after_cents: paid.balance_after_cents, recorded: false } };
   await object.state.storage.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
   const alarm = await object.state.storage.getAlarm();
@@ -89,7 +91,7 @@ export async function stageBalanceEvents(object, data, direction, result) {
   if (String(data.request_id || '').startsWith('site-event:')) return;
   if (direction === 'debit' && result.balance_before_cents >= LOW_BALANCE_CENTS && result.balance_after_cents < LOW_BALANCE_CENTS) {
     await stageSiteEvent(object, { type: 'balance.low', jti: `low_${data.request_id ? String(data.request_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 100) : crypto.randomUUID().replace(/-/g, '')}`,
-      data: { balance_microdollars: Math.max(0, result.balance_after_cents - SITE_EVENT_PRICE_CENTS) * 10000, threshold_microdollars: LOW_BALANCE_CENTS * 10000 } });
+      data: { balance_microdollars: Math.max(0, result.balance_after_cents * 10000 - SITE_EVENT_PRICE_MICRODOLLARS), threshold_microdollars: LOW_BALANCE_CENTS * 10000 } });
   }
 }
 
@@ -167,7 +169,7 @@ async function attempt(object, message) {
     // The fee appears in balance history once, whatever happens to delivery.
     await env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(message.user_id)).fetch(new Request('http://internal/transaction', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -SITE_EVENT_PRICE_CENTS,
+      body: JSON.stringify({ transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -SITE_EVENT_PRICE_MICRODOLLARS / 10000, amount_microdollars: -SITE_EVENT_PRICE_MICRODOLLARS,
         balance_before_cents: message.payment.balance_before_cents, balance_after_cents: message.payment.balance_after_cents, cid: message.data.cid })
     }));
     message.payment.recorded = true;

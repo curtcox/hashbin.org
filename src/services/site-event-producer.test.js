@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupDba, ORIGIN, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
 import { siteEventJwks } from './site-events.js';
-import { SITE_EVENT_PRICE_CENTS, SITE_EVENT_ATTEMPTS } from './site-event-producer.js';
+import { SITE_EVENT_PRICE_MICRODOLLARS, SITE_EVENT_ATTEMPTS } from './site-event-producer.js';
 import { verifySiteEvent } from '../vendor/devicebasedauth/site-events.js';
 import { generateKeyPair } from '../vendor/devicebasedauth/jose.js';
 
@@ -10,7 +10,8 @@ const profile = () => t.env.USER_PROFILES.get('alice');
 const internal = (path, body) => profile().fetch(new Request(`https://internal${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
 const consent = async (types, version = 1, account = DBA_ACCOUNT) => t.call(new Request(`${ORIGIN}/api/dba/events`, { method: 'POST', body: await t.signEvent({ type: 'events.consent', account, types, version }) }));
 const upload = (id, extra = {}) => internal('/uploads', { content_hash: `cid_${id}`, size_bytes: 1234, payment_id: `pay-${id}`, ...extra });
-const balance = async () => (await (await internal('/balance')).json()).balance_cents;
+// In µ$: the event's generated price (src/pricing/) is a fraction of a cent.
+const balance = async () => (await (await internal('/balance')).json()).balance_microdollars;
 const staged = async () => [...(await profile().state.storage.list({ prefix: 'evout:' })).values()];
 
 beforeEach(async () => {
@@ -38,20 +39,20 @@ describe('HashBin site events (DBA B11 J7)', () => {
     expect((await t.call(new Request(`${ORIGIN}/api/dba/events`, { method: 'POST', body: 'eyJhbGciOiJub25lIn0.e30.' }))).status).toBe(400);
   });
 
-  it('charges 1¢ and stages an event when a consented upload is recorded, never twice', async () => {
+  it('charges its generated price and stages an event when a consented upload is recorded, never twice', async () => {
     const before = await balance();
     await upload('a');
     expect(await staged()).toHaveLength(0);
     expect(await balance()).toBe(before);
     await consent(['content.published']);
     await upload('b');
-    expect(await balance()).toBe(before - SITE_EVENT_PRICE_CENTS);
+    expect(await balance()).toBe(before - SITE_EVENT_PRICE_MICRODOLLARS);
     const [message] = await staged();
-    expect(message).toMatchObject({ dba_account: DBA_ACCOUNT, type: 'content.published', jti: 'upload_payb', data: { cid: 'cid_b', size_bytes: 1234, charged_microdollars: 10000 } });
+    expect(message).toMatchObject({ dba_account: DBA_ACCOUNT, type: 'content.published', jti: 'upload_payb', data: { cid: 'cid_b', size_bytes: 1234, charged_microdollars: SITE_EVENT_PRICE_MICRODOLLARS } });
     // The same event id never charges twice.
     await profile().state.storage.delete('evout:upload_payb');
     await upload('b');
-    expect(await balance()).toBe(before - SITE_EVENT_PRICE_CENTS);
+    expect(await balance()).toBe(before - SITE_EVENT_PRICE_MICRODOLLARS);
     // A sync or living document's upload names the alias it publishes for (DBA B17 VX12).
     await upload('c', { alias: 'weekly' });
     expect((await staged()).find(m => m.jti === 'upload_payc').data).toMatchObject({ cid: 'cid_c', alias: 'weekly' });

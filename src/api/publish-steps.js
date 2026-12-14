@@ -15,7 +15,7 @@ import { authenticate } from '../auth/middleware.js';
 import { spenderOf } from '../auth/scopes.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
-import { FAMILIES, SETUP_PRICE_CENTS, STEP_PRICE_CENTS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
+import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
 import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
@@ -32,11 +32,12 @@ const guarded = handler => async (...args) => {
   catch (e) { if (e instanceof StepError) return json({ error: e.code, message: e.message, ...e.extra }, e.status); throw e; }
 };
 
-async function charge(env, auth, cents, requestId) {
+/** Charge `microdollars` (a generated price, src/pricing/); returns the charge in cents. */
+async function charge(env, auth, microdollars, requestId) {
   const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount_cents: cents, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+    body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
-  return cents;
+  return microdollars / 10_000;
 }
 
 /** The public view: never the key, the poll token or the credential. */
@@ -69,7 +70,7 @@ export const handlePutSteps = guarded(async (request, env) => {
   if (!link?.account) throw new StepError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: publish steps run on your own devicebasedauth.org account');
   const existing = await getConfig(env, userId);
   const now = Date.now();
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `steps-setup:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `steps-setup:${crypto.randomUUID()}`);
   if (existing?.state === 'active' && existing.dba_account === link.account && sameAccess(existing.settings, settings)) {
     const next = { ...existing, settings, updated_at: now };
     await putConfig(env, userId, next);
@@ -90,7 +91,7 @@ export const handleFinishSteps = guarded(async (request, env) => {
   const record = await getConfig(env, userId);
   if (!record) throw new StepError(404, 'steps_not_found', 'Publish steps are not set up');
   if (record.state !== 'pending') return json({ ...view(record), cost_cents: 0 });
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `steps-finish:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `steps-finish:${crypto.randomUUID()}`);
   const secret = await unseal(env, userId, record.sealed);
   const polled = await pollEnrollment(env, secret.poll_url);
   if (polled.status === 'pending') return json({ ...view(record), cost_cents: cost });
@@ -165,7 +166,7 @@ export const handleRunSteps = guarded(async (request, env, cid) => {
 async function runSteps(env, auth, cid, { record, secret }, { steps, contentType, isPublic, auto = false }) {
   const userId = auth.user.userId;
   const settings = record.settings;
-  const cost = await charge(env, auth, STEP_PRICE_CENTS * steps.length, `steps-run:${cid}:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, STEP_PRICE_MICRODOLLARS * steps.length, `steps-run:${cid}:${crypto.randomUUID()}`);
   const bytes = await contentBytes(env, cid);
   const previous = (await call(env, userId, `/steps/notes/${encodeURIComponent(cid)}`)).note;
   const notes = { ...(previous?.notes || {}) }; const results = {};

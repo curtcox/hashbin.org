@@ -7,7 +7,8 @@ a moving path) and signs where the bytes came from. HashBin stores the bytes as 
 and keeps that statement on the content, shown on its page under "Where it came from" as fetched
 by devicebasedauth.org ([provenance.md](provenance.md)).
 
-HashBin charges 1 cent for each import plus the usual upload price, and 1 cent for each setup step.
+HashBin charges a generated price for each import (SKU `import_run` in `GET /v1/prices`) plus the usual
+upload price, and another for each setup step (`import_setup`).
 devicebasedauth.org charges its import fee (cents of a cent per file) to the publisher's
 devicebasedauth.org balance. The vendor account must be connected on devicebasedauth.org first
 (its GitHub App, Microsoft or Google connection).
@@ -65,7 +66,7 @@ repoints the alias.
 
 1. Set up the vendor's import source (above) and buy the personal alias.
 2. `POST /api/imports/<vendor>/syncs` (signed in) with `source`, `alias` and optionally
-   `retention_months`; 1 cent. The source is the one `run` takes, except that a GitHub sync
+   `retention_months`; the `import_setup` price. The source is the one `run` takes, except that a GitHub sync
    follows a `ref` (a branch or tag) and takes no `sha`, or follows releases with
    `{ repository_id, asset }` (each published release's asset of that name). Gists and
    Photos send no events, so they cannot be synced. The answer has the sync's `id` and its
@@ -77,7 +78,7 @@ repoints the alias.
    route on the file. devicebasedauth.org charges
    its event price per delivery.
 
-Each event costs what an import costs here (1 cent plus the upload), and is skipped for free when
+Each event costs what an import costs here (`import_run` plus the upload), and is skipped for free when
 it is about another repository, ref or file, or a deletion (a release sync skips everything
 but a published release). A GitHub push is imported at the pushed commit, a release at its tag. HashBin accepts only events signed by devicebasedauth.org for the account that set
 the sync up, and runs each event once. `GET /api/imports/syncs` shows each sync's `runs`,
@@ -97,7 +98,7 @@ devicebasedauth.org's proxy with the import source's credential.
      new files go into (`google:drive:write`).
    `resources` may be empty when `publish` is set.
 2. `POST /api/imports/<vendor>/publish-back` (`content:write`, only for content you published)
-   with `cid` and `target`; 1 cent, plus devicebasedauth.org's proxy price for each call:
+   with `cid` and `target`; the `publish_back` price, plus devicebasedauth.org's proxy price for each call:
 
 | Vendor | `target` | What happens |
 |--------|----------|--------------|

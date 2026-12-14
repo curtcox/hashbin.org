@@ -22,8 +22,10 @@ import { buildContentUrl } from '../utils/content-domain.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { StepError, signedFetch } from '../services/step-keys.js';
 import { PUBLISH_BACK, charge, getConfig, guarded, usable, vendorOf } from './imports.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
-export const PUBLISH_BACK_PRICE_CENTS = 1;
+// Generated price in µ$ (src/pricing/skus.js).
+export const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -122,7 +124,7 @@ export const handlePublishBack = guarded(async (request, env, vendor) => {
   const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
   if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
   if (!found.record.settings.publish?.length) throw new StepError(409, 'publish_not_set_up', `The ${vendor} import source has no publish resources: set it up again with publish (PUT /api/imports/${vendor}; ${PUBLISH_BACK[vendor].example})`);
-  const fee = await charge(env, auth, PUBLISH_BACK_PRICE_CENTS, `publish-back:${vendor}:${crypto.randomUUID()}`);
+  const fee = await charge(env, auth, PUBLISH_BACK_PRICE_MICRODOLLARS, `publish-back:${vendor}:${crypto.randomUUID()}`);
   const bytes = sendsBytes ? await bytesOf(env, cid) : null;
   const answers = []; let dbaCost = 0;
   for (const step of plan) {

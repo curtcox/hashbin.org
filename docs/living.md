@@ -43,12 +43,14 @@ prompt (at most 4000 characters).
 
 ## Routes
 
+Prices are SKUs in `GET /v1/prices` (generated from the cost model, in µ$).
+
 | Route | Access | Price |
 |-------|--------|-------|
 | `GET /api/living` | session | free |
-| `POST /api/living` | account session | 1¢ |
+| `POST /api/living` | account session | `living_setup` |
 | `DELETE /api/living/:id` | session | free |
-| `POST /api/living/:id/run` | `content:write` | 1¢, plus 1¢ with data, plus the usual upload price |
+| `POST /api/living/:id/run` | `content:write` | `living_run`, plus `import_run` with data, plus the usual upload price |
 
 `POST /api/living` takes:
 

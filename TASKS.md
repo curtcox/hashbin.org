@@ -332,8 +332,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
   MIN_LEASE_CHARGE_UC (8,358 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
-- [ ] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices
+- [x] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices done:2026-12-13
   §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
+  10 former 1¢ SKUs now generated at the 1.5x floor (16–88 µ$) via PRICE_MICRODOLLARS; debits send amount_microdollars and tally spendMicrodollars; AGENTS.md money rule updated
 - [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices
   §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
 - [ ] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances
@@ -359,3 +360,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [ ] Bound unmetered and unbounded work found by the price model ^bound-unmetered
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
+- [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
+  §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).

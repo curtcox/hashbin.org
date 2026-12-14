@@ -5,8 +5,8 @@ to 700 KB), a **translation**, or a **title and keywords** for content they publ
 The model runs on the publisher's own [devicebasedauth.org](https://devicebasedauth.org) account:
 its model broker calls a Claude, OpenAI or Gemini model through a provider link the publisher
 created there, so the model usage is billed by that provider, and devicebasedauth.org charges its
-broker fee to the publisher's devicebasedauth.org balance. HashBin charges 1 cent for each step
-it runs and for each setup step.
+broker fee to the publisher's devicebasedauth.org balance. HashBin charges its generated price for each step
+it runs and for each setup step (SKUs `publish_step` and `publish_steps_setup` in `GET /v1/prices`).
 
 Content is immutable, so steps never change it. Their results are **notes** kept beside it.
 
@@ -53,7 +53,7 @@ With `auto` set, every new upload by the account (from the site, an API key, an 
 devicebasedauth.org credential) runs the configured steps that fit it, just after HashBin answers
 the upload: text gets `summary`, `translation` and `metadata`, images `alt_text`. Steps that do not
 fit are neither run nor charged. The notes are public with `auto: "public"` and kept private with
-`auto: "private"`. The account pays the usual 1 cent a step from its own balance (not an app's or
+`auto: "private"`. The account pays the usual price a step from its own balance (not an app's or
 credential's spending limit, since the account chose the steps), and devicebasedauth.org's broker
 fee comes from its monthly budget as for any run. Re-uploading content that already exists only
 extends it and runs nothing. When the balance, the credential or the monthly budget runs out, the

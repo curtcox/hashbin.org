@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const metadata = vi.hoisted(() => ({ value: {} }));
 vi.mock('./content-deletion.js', async original => ({ ...(await original()), getContentMetadata: async (_env, cid) => metadata.value[cid] ?? null }));
 import { setupDba, ORIGIN, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
-import { SITE_EVENT_PRICE_CENTS, LOW_BALANCE_CENTS, EXPIRING_BEFORE_MS } from './site-event-producer.js';
+import { SITE_EVENT_PRICE_MICRODOLLARS, LOW_BALANCE_CENTS, EXPIRING_BEFORE_MS } from './site-event-producer.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { generateKeyPair } from '../vendor/devicebasedauth/jose.js';
 
 let t, dbaCalls, posts, tokenAnswer;
@@ -98,6 +99,6 @@ describe('HashBin account and expiry events (DBA B11 J7)', () => {
     expect(dbaCalls.map(c => c.url)).toEqual([`${ISSUER}/api/v1/joined/event-token`, `${ISSUER}/api/v1/joined/event-receipt`]);
     expect(JSON.parse(dbaCalls[1].init.body)).toEqual({ event: posts[0].init.body });
     expect(await staged()).toHaveLength(0);
-    expect(SITE_EVENT_PRICE_CENTS).toBe(1);
+    expect(SITE_EVENT_PRICE_MICRODOLLARS).toBe(PRICE_MICRODOLLARS.site_event);
   });
 });

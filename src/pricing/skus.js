@@ -7,14 +7,9 @@ import {
   COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, MIN_IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
   METER_ROWS_PER_CHARGE, UPLOAD_COST_DOLLARS, downloadAllowance, downloadCostDollars, joinedSummaryWorstCostMicrodollars,
 } from '../utils/cost-policy.js';
-import { IMPORT_PRICE_CENTS, SETUP_PRICE_CENTS as IMPORT_SETUP_CENTS } from '../api/imports.js';
-import { PROVENANCE_PRICE_CENTS } from '../api/content-provenance.js';
-import { LIVING_PRICE_CENTS, SETUP_PRICE_CENTS as LIVING_SETUP_CENTS } from '../services/living.js';
-import { STEP_PRICE_CENTS } from '../services/publish-steps.js';
-import { PUBLISH_BACK_PRICE_CENTS } from '../api/publish-back.js';
-import { SITE_EVENT_PRICE_CENTS } from '../services/site-event-producer.js';
+import { floorPrice } from './generate.js';
 import {
-  BASE_RATE_PER_GB_PER_MONTH, DBA_SUMMARY_CENTS, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
+  BASE_RATE_PER_GB_PER_MONTH, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
   ALIAS_SALE_MINIMUM_FEE_CENTS,
 } from '../utils/pricing.js';
 
@@ -44,7 +39,6 @@ const plus = (...bundles) => bundles.reduce((sum, bundle) => {
   for (const [key, value] of Object.entries(bundle)) sum[key] = (sum[key] || 0) + value;
   return sum;
 }, {});
-const WHOLE_CENT = 'Whole-cent meter: 1¢ is the smallest price until ^micro-prices.';
 // devicebasedauth.org charges HashBin 10 µ$ per event token or receipt (docs/site-events.md).
 const DBA_EVENT_FEE = 10;
 
@@ -94,9 +88,8 @@ export const SKUS = {
     description: 'One devicebasedauth.org joined-account summary refresh',
     unit: 'summary', charge: 'action',
     cost_microdollars: joinedSummaryWorstCostMicrodollars() + METER,
-    price_microdollars: DBA_SUMMARY_CENTS * CENT,
+    generated: true,
     basis: `joinedSummaryWorstCostMicrodollars(): 8 DO requests, 20 row writes and up to ${P.joinedSummaryMaxTransactions} receipts read twice.`,
-    ceiling_reason: 'Whole-cent meter: 1¢ is the smallest price until ^micro-prices.',
   },
   personal_alias_month: {
     description: 'One personal alias for one month',
@@ -133,66 +126,71 @@ export const SKUS = {
     unit: 'event', charge: 'action',
     // Staged inside the request that caused it, delivered from the profile alarm.
     cost_microdollars: operationsCost(plus({ doRequests: 2, rowsRead: 58, rowsWritten: 3 }, DEBIT, RECORD)) + 3 * DBA_EVENT_FEE + METER,
-    price_microdollars: SITE_EVENT_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'Staging (58 row reads), alarm delivery and a transaction record, plus up to two DBA event tokens and a receipt at 10 µ$ each.',
-    ceiling_reason: WHOLE_CENT,
   },
   import_run: {
     description: 'One import of a file at a fixed version (the upload is charged separately)',
     unit: 'import', charge: 'action',
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 4, rowsRead: 10, rowsWritten: 6, r2B: 1 }, AUTH)) + METER,
-    price_microdollars: IMPORT_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'The request, 4 DO requests and an R2 read around the upload; DBA import fees are paid from the user\'s own DBA balance.',
-    ceiling_reason: WHOLE_CENT,
   },
   import_setup: {
     description: 'Setting up or finishing an import source',
     unit: 'setup', charge: 'action',
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 3, rowsRead: 3, rowsWritten: 1 }, DEBIT)) + METER,
-    price_microdollars: IMPORT_SETUP_CENTS * CENT,
+    generated: true,
     basis: 'The request, 4 DO requests and a debit.',
-    ceiling_reason: WHOLE_CENT,
   },
   provenance: {
     description: 'Attaching one provenance statement to content',
     unit: 'statement', charge: 'action',
     // Verifying the statement reads and hashes the content (up to 90 MB).
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 300, doRequests: 4, rowsRead: 4, rowsWritten: 1, r2B: 1 }, AUTH, DEBIT)) + METER,
-    price_microdollars: PROVENANCE_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'The request, an R2 read and up to 300 ms hashing it, 5 DO requests and a debit.',
-    ceiling_reason: WHOLE_CENT,
   },
   living_run: {
     description: 'One run of a living document (the upload is charged separately)',
     unit: 'run', charge: 'action',
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 8, rowsRead: 12, rowsWritten: 4, r2B: 1 }, AUTH)) + METER,
-    price_microdollars: LIVING_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'The request, 8 DO requests and an R2 read around the upload; model and import fees are paid from the user\'s own DBA balance.',
-    ceiling_reason: WHOLE_CENT,
   },
   living_setup: {
     description: 'Creating a living document',
     unit: 'setup', charge: 'action',
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 6, rowsRead: 6, rowsWritten: 1, r2B: 1 }, DEBIT)) + METER,
-    price_microdollars: LIVING_SETUP_CENTS * CENT,
+    generated: true,
     basis: 'The request, 7 DO requests, an R2 read and a debit.',
-    ceiling_reason: WHOLE_CENT,
   },
   publish_step: {
     description: 'One Publish step (summary, alt text, translation or keywords)',
     unit: 'step', charge: 'action',
     // Steps read the whole object into memory; the model fee is paid from the user's DBA balance.
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 300, doRequests: 5, rowsRead: 4, rowsWritten: 2, r2B: 1 }, DEBIT)) + METER,
-    price_microdollars: STEP_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'The request, an R2 read of the whole object, 6 DO requests and a debit, all charged to the first step.',
-    ceiling_reason: WHOLE_CENT,
   },
   publish_back: {
     description: 'Publishing content back to its source (for example a GitHub repository)',
     unit: 'publish', charge: 'action',
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 3, rowsRead: 3, r2B: 1 }, DEBIT)) + METER,
-    price_microdollars: PUBLISH_BACK_PRICE_CENTS * CENT,
+    generated: true,
     basis: 'The request, 4 DO requests, an R2 read and a debit.',
-    ceiling_reason: WHOLE_CENT,
+  },
+  publish_steps_setup: {
+    description: 'Setting up or finishing Publish steps',
+    unit: 'setup', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 3, rowsRead: 3, rowsWritten: 1 }, DEBIT)) + METER,
+    generated: true,
+    basis: 'The request, 4 DO requests and a debit, as for import setup.',
   },
 };
+
+// A generated SKU is charged its generated price: the lowest whole-µ$ price meeting the floor.
+for (const sku of Object.values(SKUS)) if (sku.generated) sku.price_microdollars = floorPrice(sku.cost_microdollars);
+
+/** The live price of each SKU, in whole µ$ where generated. Charge these, never a copy. */
+export const PRICE_MICRODOLLARS = Object.freeze(Object.fromEntries(Object.entries(SKUS).map(([id, sku]) => [id, sku.price_microdollars])));

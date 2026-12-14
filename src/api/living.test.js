@@ -7,6 +7,7 @@ import { ExpirationIndex } from '../durable-objects/expiration-index.js';
 import { resetStepKeys } from '../services/step-keys.js';
 import { frontMatter, livingRequest, outputType, readTemplate } from '../services/living.js';
 import { contentBytes } from './publish-steps.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
 // DBA STATUS B17 VX12 living documents: a template a model rewrites from fresh data through
 // devicebasedauth.org's broker, published under an alias on each run (a cronly job's trigger).
@@ -56,7 +57,8 @@ function fakeDba(t) {
 }
 
 const post = (path, body, method = 'POST') => t.call(t.session(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }));
-const balance = async () => (await (await t.call(t.session('/api/balance'))).json()).balance_cents;
+// In µ$: prices (src/pricing/) are fractions of a cent.
+const balance = async () => (await (await t.call(t.session('/api/balance'))).json()).balance_microdollars;
 const resolve = async name => (await (await t.call(t.session(`/api/aliases/${name}/resolve`))).json()).cid;
 const upload = async (text, type = 'text/markdown') => (await (await t.call(t.session('/api/content?retention_months=1', { method: 'POST', headers: { 'content-type': type }, body: text }))).json()).cid;
 const content = async cid => new TextDecoder().decode(await contentBytes(t.env, cid));
@@ -123,7 +125,7 @@ describe('living documents (DBA B17 VX12)', () => {
     const created = await post('/api/living', { alias: 'incidents', template_cid: template, data: { vendor: 'github', source } });
     expect(created.status, await created.clone().text()).toBe(201);
     const living = await created.json();
-    expect(living).toMatchObject({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source }, runs: 0, running: false, cost_cents: 1,
+    expect(living).toMatchObject({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source }, runs: 0, running: false, cost_cents: PRICE_MICRODOLLARS.living_setup / 10000,
       cronly: { job: { action: { type: 'http', method: 'POST', url: `http://localhost:8787/api/living/${living.id}/run`, headers: { Authorization: '{{dba.hashbin.org}}' } } }, dba: { access: { aud: ['hashbin.org'], grants: [{ actions: ['hashbin:content:write'] }] } } } });
 
     const before = await balance();
@@ -131,9 +133,9 @@ describe('living documents (DBA B17 VX12)', () => {
     expect(ran.status, await ran.clone().text()).toBe(201);
     const result = await ran.json();
     expect(result).toMatchObject({ published: true, alias: 'incidents', content_type: 'text/markdown', dba_cost_microdollars: 70, data_provenance: expect.stringMatching(/^ey/) });
-    expect(before - await balance()).toBe(result.cost_cents);
-    // 1¢ run, 1¢ data import; a document this small is stored inline at no upload price.
-    expect(result.cost_cents).toBe(2);
+    expect(before - await balance()).toBe(Math.round(result.cost_cents * 10000));
+    // A run and its data import; a document this small is stored inline at no upload price.
+    expect(result.cost_cents).toBe((PRICE_MICRODOLLARS.living_run + PRICE_MICRODOLLARS.import_run) / 10000);
     expect(await resolve('incidents')).toBe(result.cid);
     expect(await content(result.cid)).toBe(`${dba.document}\n`);
     expect(dba.imports[0]).toMatchObject({ body: { site: 'hashbin.org', source } });
