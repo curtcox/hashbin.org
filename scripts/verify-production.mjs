@@ -10,6 +10,9 @@ export async function verifyProduction({
   expectedSha,
   fetchImpl = fetch,
   log = console.log,
+  // A page still showing the previous commit is fetched again, for up to a minute.
+  htmlAttempts: HTML_ATTEMPTS = 7,
+  htmlRetryMs: HTML_RETRY_MS = 10000,
 } = {}) {
   const request = async (origin, path, options = {}) => {
     const response = await fetchImpl(new URL(path, origin), {
@@ -60,11 +63,17 @@ export async function verifyProduction({
   for (const path of ['/', '/upload', '/dashboard', '/api-keys', '/info', '/dashboard/aliases/', '/aliases/view', '/docs/aliases']) {
     await check(`HTML commit ${path}`, async () => {
       assert.ok(deployedSha, 'Cannot verify HTML without healthy deployment commit');
-      const response = await request(baseUrl, path);
+      // Edge locations can serve the previous deploy's assets for a few seconds after a deploy.
+      let response, html;
+      for (let attempt = 0; ; attempt++) {
+        response = await request(baseUrl, path);
+        html = await response.text();
+        if (html.includes(`<!-- git-sha: ${deployedSha} -->`) || attempt >= HTML_ATTEMPTS - 1) break;
+        await new Promise(resolve => setTimeout(resolve, HTML_RETRY_MS));
+      }
       assert.equal(response.status, 200, 'Page must return 200');
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff', 'Pages must disable MIME sniffing');
       assert.equal(response.headers.get('x-frame-options'), 'DENY', 'Pages must refuse framing');
-      const html = await response.text();
       assert.ok(html.includes(`<!-- git-sha: ${deployedSha} -->`), 'HTML must match the deployed commit');
       if (path === '/') assert.match(html, /<title>[^<]*HashBin/);
     });

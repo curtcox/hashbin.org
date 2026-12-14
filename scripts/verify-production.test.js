@@ -37,7 +37,7 @@ function fixture(overrides = {}) {
       headers: { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' },
     });
   });
-  return { fetchImpl, log: vi.fn(), expectedSha: sha };
+  return { fetchImpl, log: vi.fn(), expectedSha: sha, htmlRetryMs: 0 };
 }
 
 describe('production checklist', () => {
@@ -105,6 +105,14 @@ describe('production checklist', () => {
     ['256t.us/health', () => { throw new Error('Network unavailable'); }, 'Network unavailable'],
   ])('rejects failure at %s', async (path, response, message) => {
     await expect(verifyProduction(fixture({ [path]: response }))).rejects.toThrow(message);
+  });
+
+  it('waits for edge locations still serving the previous deploy\'s HTML', async () => {
+    let calls = 0;
+    const options = fixture({ '/upload': () => new Response(`<!-- git-sha: ${++calls < 3 ? 'b'.repeat(40) : sha} -->`,
+      { headers: { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' } }) });
+    await expect(verifyProduction(options)).resolves.not.toThrow();
+    expect(calls).toBe(3);
   });
 
   it('reports independent failures together and still checks the remaining endpoints', async () => {
