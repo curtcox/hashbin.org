@@ -4,6 +4,7 @@ import { readDownloadLease, downloadLeaseEntries } from './download-leases.js';
 import { stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { funds, give, spend } from './tally.js';
+import { MIN_LEASE_CHARGE_UC } from '../utils/cost-policy.js';
 export { flushDownloadOutbox } from './download-outbox.js';
 
 // Identities that are a credential with its own monthly spending limit (credential-spend.js)
@@ -54,7 +55,9 @@ async function returnLease(owner, profile, b, identity, data, writes, now) {
   lease.returned_at = new Date().toISOString();
   writes.set(data.lease_id, lease);
   delete b.leases[data.lease_id]; // Migrate legacy receipts on access.
-  const amount = data.unused_uc;
+  // A lease keeps at least its minimum charge (cost-policy.js); leases from before it refund all unused.
+  const charged = lease.charge_uc ?? lease.lease_uc, kept = Math.max(lease.lease_uc - data.unused_uc, lease.min_uc ?? 0);
+  const amount = Math.max(0, charged - kept);
   b.float_uc += amount;
   for (const usage of [b.spend.account, lease.k && b.spend.keys[lease.k]].filter(Boolean)) {
     if (b.spend.day === lease.day) usage.day_uc -= amount;
@@ -170,18 +173,20 @@ export async function handleDownloadBudget(owner, request) {
       if (credentialRoom !== Infinity) room = Math.min(room, Math.floor(credentialRoom * UC + 0.0001));
     }
     const amount = Math.floor(Math.min(room, price * data.requests) / price) * price;
-    if (amount < price) result = { funded: false, reason: 'exhausted' };
+    // The lease's request budget stays `amount`; what it charges is at least the minimum lease charge.
+    const charge = Math.max(amount, MIN_LEASE_CHARGE_UC);
+    if (amount < price || charge > room) result = { funded: false, reason: 'exhausted' };
     else if (path === '/download/check') result = { funded: true, expires_at: now.getTime() + 60000 };
     else {
-      const debit = Math.max(0, Math.ceil((amount - b.float_uc) / UC));
+      const debit = Math.max(0, Math.ceil((charge - b.float_uc) / UC));
       if (debit && !await moneyMovement(owner, profile, debit, 'download_spend')) return reply({ funded: false, reason: 'exhausted' });
       if (debit) { b.float_uc += debit * UC; debited = debit; }
-      b.float_uc -= amount;
-      b.spend.account.day_uc += amount; b.spend.account.month_uc += amount;
-      if (usage) { usage.day_uc += amount; usage.month_uc += amount; }
+      b.float_uc -= charge;
+      b.spend.account.day_uc += charge; b.spend.account.month_uc += charge;
+      if (usage) { usage.day_uc += charge; usage.month_uc += charge; }
       if (credential) {
         const before = credential.spend_used_cents || 0;
-        recordSpend(credential, amount / UC);
+        recordSpend(credential, charge / UC);
         const limit = credential.caveats?.monthly_spend_limit_cents;
         if (credential.grant_id && limit && before < limit * 0.8 && credential.spend_used_cents >= limit * 0.8) {
           owner.securityEvent(profile, 'grant_spend_80_percent', credential.grant_id);
@@ -192,9 +197,10 @@ export async function handleDownloadBudget(owner, request) {
       const expires_at = Math.min(now.getTime() + 60000, Date.parse(`${b.spend.day}T00:00:00Z`) + 86400000,
         data.identity.exp ? data.identity.exp * 1000 : Infinity);
       const lease = { identity: identityKey(identity), kind: identity.kind, k: identity.k, spend_reset: credential?.spend_reset,
-        price_uc: price, requests: data.requests, lease_uc: amount, expires_at, day: b.spend.day, month: b.spend.month };
+        price_uc: price, requests: data.requests, lease_uc: amount, charge_uc: charge, min_uc: MIN_LEASE_CHARGE_UC,
+        expires_at, day: b.spend.day, month: b.spend.month };
       writes.set(data.request_id, lease);
-      outbox(profile, { revenue_cents: amount / UC });
+      outbox(profile, { revenue_cents: charge / UC });
       result = { funded: true, lease_id: data.request_id, lease_uc: amount, expires_at };
     }
   } else return Response.json({ error: 'Not found' }, { status: 404 });

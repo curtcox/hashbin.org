@@ -64,17 +64,27 @@ export function retentionWithinCap(expiresAt, months, now = new Date()) {
   return Number.isFinite(end.getTime()) && end <= cap;
 }
 
+// The lowest price of one identified download, in micro-cents (one millionth of a cent).
+export const MIN_IDENTIFIED_DOWNLOAD_UC = 400;
+
 // Micro-cents (one millionth of a cent). Round up so integer accounting never undercharges.
 export function identifiedDownloadPriceUc(sizeBytes) {
   if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) throw new Error('Invalid content size');
-  return Math.max(400, Math.ceil(sizeBytes / 1024 ** 3 * 2 * 1e6));
+  return Math.max(MIN_IDENTIFIED_DOWNLOAD_UC, Math.ceil(sizeBytes / 1024 ** 3 * 2 * 1e6));
 }
 
 // Planning allowance for checks, lease/return, receipt lookup/index/cleanup,
 // alarm/outbox, a balance transaction and two revenue events. Calibrate from
-// production usage; cold singleton requests still exceed the minimum price.
+// production usage. MIN_LEASE_CHARGE_UC makes a cold lease used once cover it.
 export const FUNDED_LEASE_COST_DOLLARS = (8 * COST_POLICY.doPerMillion +
   20 * COST_POLICY.doRowsReadPerMillion + 24 * COST_POLICY.doRowsWrittenPerMillion) / 1e6;
+
+// The least a funded lease keeps, in micro-cents (PRINCIPLES.md §4.2.1). A lease used fewer times
+// than this covers keeps this much when its remainder is returned; busier leases are unaffected.
+// It must pay the lease's overhead plus every download served under it, after the share
+// revenueKept sets aside, so solve kept·M ≥ lease + (M / price)·download at the lowest price.
+export const MIN_LEASE_CHARGE_UC = Math.ceil(FUNDED_LEASE_COST_DOLLARS * 1e8 /
+  (COST_POLICY.revenueKept - DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
 
 // tally (../tally docs/PLAN.md §7): every charge reaches the meter as whole cents, and settling
 // costs tally at most S = 21 µ$ per settle_amount (10,000 µ$) settled, plus the meter's own row

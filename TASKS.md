@@ -329,8 +329,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [ ] Let a DBA identity create the account and reach every account route, with Clerk as optional linking or recovery ^dba-only-accounts
   §9.2. Accounts are created only through Clerk (production offers Google and GitHub); device sessions are refused on every ACCOUNT_SESSION route (src/api-routes.js), and paying needs a DBA link (src/durable-objects/tally.js), so a paying user needs both identities.
   Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
-- [ ] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge
+- [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
+  MIN_LEASE_CHARGE_UC (4,135 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
 - [ ] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices
   §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
 - [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices

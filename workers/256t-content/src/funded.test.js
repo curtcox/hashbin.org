@@ -4,6 +4,7 @@ import { generateApiKey, signDownloadToken, signOAuthJwt } from '../../../src/au
 import { sha256Hex } from '../../../src/auth/oauth.js';
 import { setTimeout as realTimeout } from 'node:timers/promises';
 import { withTally } from '../../../test-utils/fake-tally.js';
+import { MIN_LEASE_CHARGE_UC as MIN } from '../../../src/utils/cost-policy.js';
 
 const prefix = Buffer.alloc(6); prefix.writeUIntBE(100, 0, 6);
 const cid = prefix.toString('base64url') + Buffer.alloc(64, 42).toString('base64url');
@@ -57,7 +58,8 @@ describe('funded content delivery', () => {
     expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'funded')).toBe(true);
     expect(stored.download_budget.spend.account.day_uc).toBeGreaterThanOrEqual(100 * 400);
     expect(await balance()).toBe(9);
-    expect(calls.mock.calls.filter(([r]) => new URL(r.url).pathname === '/download/lease')).toHaveLength(7);
+    // Leases start at the requests the minimum lease charge pays for (11 at 400 µ¢) and double: 11+22+44+88.
+    expect(calls.mock.calls.filter(([r]) => new URL(r.url).pathname === '/download/lease')).toHaveLength(4);
   });
   it('uses the file allowance first without debiting the requester and bypasses IP limits for confirmed funding', async () => {
     env.CONTENT_METADATA.get = () => ({ fetch: async () => Response.json({ count: 250, expires_at: Date.now() + 60000 }) });
@@ -128,11 +130,12 @@ describe('funded content delivery', () => {
   it('returns an idle remainder through waitUntil before its 30-second lifetime', async () => {
     const tasks = [], ctx = { waitUntil: p => tasks.push(p) };
     await worker.fetch(req(undefined, auth()), env, ctx);
-    await worker.fetch(req(undefined, auth()), env, ctx); // second lease has two requests, one unused
-    expect(stored.download_budget.spend.account.day_uc).toBe(1200);
+    await worker.fetch(req(undefined, auth()), env, ctx); // one lease of 11 requests, nine unused
+    expect(stored.download_budget.spend.account.day_uc).toBe(11 * 400);
     await vi.advanceTimersByTimeAsync(25000);
     await Promise.all(tasks);
-    expect(stored.download_budget.spend.account.day_uc).toBe(800);
+    // The return refunds the unused requests down to the minimum lease charge.
+    expect(stored.download_budget.spend.account.day_uc).toBe(MIN);
   });
 });
 
@@ -161,12 +164,14 @@ it('keeps using prepaid requests when a funding confirmation expires at the cap'
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   // Warm up adaptive leases, then reserve the remaining cap just before the
   // initial funding confirmation expires. The last lease is still paid for.
-  for (let i = 0; i < 2047; i++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
+  let served = 0;
+  for (; served < 2047; served++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
   vi.advanceTimersByTime(59000);
-  for (let i = 0; i < 250; i++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
+  for (; stored.download_budget.spend.account.day_uc < 1000000; served++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
   expect(stored.download_budget.spend.account.day_uc).toBe(1000000);
   vi.advanceTimersByTime(1000);
-  const remaining = 2500 - 2297;
+  const remaining = 2500 - served;
+  expect(remaining).toBeGreaterThan(0);
   const responses = await Promise.all(Array.from({ length: remaining }, () => worker.fetch(req(undefined, auth()), env)));
   expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'funded')).toBe(true);
   expect(stored.download_budget.spend.account.day_uc).toBe(1000000);
@@ -217,11 +222,13 @@ it('shares a paid key lease across direct requests and signed URLs at an exhaust
   await setFunds(1);
   stored.download_budget.account = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
-  for (let i = 0; i < 2297; i++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
+  let served = 0;
+  for (; stored.download_budget.spend.account.day_uc < 1000000; served++) expect((await worker.fetch(req(undefined, auth()), env)).status).toBe(200);
   expect(stored.download_budget.spend.account.day_uc).toBe(1000000);
   const iat = Date.now() / 1000;
   const token = await signDownloadToken({ u: 'user', k: 'key', kind: 'key', cid, type: 'url', iat, exp: iat + 60 }, env.DOWNLOAD_TOKEN_SECRET);
-  const responses = await Promise.all(Array.from({ length: 203 }, (_, i) => worker.fetch(i % 2
+  expect(2500 - served).toBeGreaterThan(1);
+  const responses = await Promise.all(Array.from({ length: 2500 - served }, (_, i) => worker.fetch(i % 2
     ? req(`/s/${token}/${cid}`) : req(undefined, auth()), env)));
   expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'funded')).toBe(true);
   expect(stored.download_budget.spend.account.day_uc).toBe(1000000);
@@ -259,7 +266,7 @@ it('keeps different request prices separate even when the cheaper price has unus
   await setFunds(1);
   stored.download_budget.account = { daily_cap_cents: 1, monthly_cap_cents: 1 };
   stored.download_budget.keys.key = { daily_cap_cents: 1, monthly_cap_cents: 1 };
-  for (let i = 0; i < 2297; i++) await worker.fetch(req(undefined, auth()), env);
+  while (stored.download_budget.spend.account.day_uc < 1000000) await worker.fetch(req(undefined, auth()), env);
   const bigPrefix = Buffer.alloc(6); bigPrefix.writeUIntBE(1024 ** 3, 0, 6);
   const bigCid = bigPrefix.toString('base64url') + Buffer.alloc(64, 42).toString('base64url');
   const denied = await worker.fetch(req(`/a/${bigCid}`, auth()), env);

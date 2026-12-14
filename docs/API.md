@@ -914,6 +914,7 @@ Downloads use the file's included or purchased allowance first. With an explicit
 enabled account budget, and key/grant caps where applicable, the requester pays
 after that allowance runs out. The price for each GET, HEAD and cache hit is the
 greater of $4 per million requests and $0.02 per GiB of the size encoded in the CID.
+Each lease (up to 250 requests for 60 seconds) is charged at least 4,135 uc (`MIN_LEASE_CHARGE_UC`).
 Amounts in budget spending fields are integer micro-cents (1 cent = 1,000,000 uc).
 Daily and monthly caps are whole cents, in UTC calendar windows.
 

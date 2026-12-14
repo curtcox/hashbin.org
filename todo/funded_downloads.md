@@ -34,8 +34,9 @@ and acceptance checklist are in `docs/cost-safety.md`.
 - Whole-cent balance accounting means month rollover refunds whole cents of float;
   fractional cents remain reusable credit. Returned remainders are credited exactly once.
 - Durable outbox events make payment/revenue recording retryable and idempotent.
-- Cost modeling includes singleton leases: these can exceed the minimum price.
-  The hourly monitor alerts when sampled funded costs exceed 50% of price.
+- Cost modeling includes singleton leases, which keep the minimum lease charge
+  (`MIN_LEASE_CHARGE_UC`) so they cover their cost. The hourly monitor alerts when
+  sampled funded costs exceed 50% of price.
 - The unreported-charge bound is 250 requests **per outstanding identity/price lease**;
   $0.001 is the floor-priced case, not the bound for larger files.
 - Funding checks honor unused requests in an active prepaid lease when its earlier
@@ -147,7 +148,8 @@ reach those limits.
 Funded downloads are paid for before they're served. At the $4/M floor, HashBin keeps
 $4 × 0.92 = $3.68/M after Stripe. A download costs about $1.24/M
 (`DOWNLOAD_COST_DOLLARS`). Full leases amortize coordination across up to 250
-requests; cold singleton leases can cost more than the price. The current model
+requests; cold singleton leases keep the minimum lease charge, which covers their
+coordination and downloads. The current model
 includes receipts, cleanup and accounting at 8 DO requests, 20 row reads and
 24 row writes per lease, pending invoice calibration. Prepayment bounds the
 account's spending; it does not guarantee a positive margin on every funded

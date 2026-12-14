@@ -3,9 +3,10 @@ import { fundedMarginExceeded } from './cost-monitor.js';
 import { modelIdentifiedDownload } from '../../scripts/cost-safety-model.js';
 import { FUNDED_LEASE_COST_DOLLARS } from '../utils/cost-policy.js';
 describe('funded margin monitoring', () => {
-  it('models positive warm margin, cold singleton risk, and large-file unreported charges', () => {
+  it('models positive warm and cold singleton margin, and large-file unreported charges', () => {
     expect(modelIdentifiedDownload(100, 250).margin).toBeGreaterThan(0);
-    expect(modelIdentifiedDownload(100, 1).margin).toBeLessThan(0);
+    // The minimum lease charge (PRINCIPLES.md §4.2.1): one request covers the lease's overhead.
+    for (let requests = 1; requests <= 250; requests++) expect(modelIdentifiedDownload(100, requests).margin).toBeGreaterThanOrEqual(0);
     expect(modelIdentifiedDownload(100).maxUnreportedCharge).toBe(0.001);
     expect(modelIdentifiedDownload(1024 ** 3).maxUnreportedCharge).toBe(5);
   });

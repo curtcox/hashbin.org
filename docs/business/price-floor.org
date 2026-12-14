@@ -248,16 +248,24 @@ lease, amortized over its requests. It includes receipt lookups, expiry indexing
 and cleanup, the balance transaction, and lease/return revenue events. These are
 operation-count assumptions awaiting production calibration, excluding fixed costs.
 
+Every lease keeps at least the minimum lease charge (=MIN_LEASE_CHARGE_UC=, 4,135 µ¢
+or $0.00004135): the lease allowance plus every download served under it, after the
+share =revenueKept= sets aside, at the lowest price. A cold lease used once pays
+that instead of one request's price, so no lease size loses money (PRINCIPLES.md
+§4.2.1). The content Worker asks for at least as many requests as the charge pays
+for (11 at the floor price), and a returned remainder is refunded only down to it.
+
 | File | Requests/lease | Price/request | Cost/request | Kept margin/request | Max unreported lease charge |
 |------+----------------+---------------+--------------+---------------------+-----------------------------|
-| 100 B | 1 | 0.00000400 | 0.00002646 | -0.00002278 | 0.001000 |
+| 100 B | 1 | 0.00004135 | 0.00002646 | 0.00001158 | 0.001000 |
 | 100 B | 250 | 0.00000400 | 0.00000134 | 0.00000234 | 0.001000 |
 | 1 GiB | 1 | 0.02000000 | 0.00002646 | 0.01837354 | 5.000000 |
 | 1 GiB | 250 | 0.02000000 | 0.00000134 | 0.01839866 | 5.000000 |
 
-Full leases have positive marginal margin at the floor. Cold singleton requests
-can lose money: the adaptive design is not a universal margin guarantee. The
-hourly monitor alerts above a 50% estimated cost/price ratio. Unreported leases
+Every lease size has a positive margin: full leases at the floor price, and cold
+singleton leases through the minimum lease charge (=src/services/funded-margin.test.js=
+checks every size from 1 to 250 requests). The hourly monitor still alerts above a
+50% estimated cost/price ratio, since the allowance awaits calibration. Unreported leases
 remain paid and capped; they increase the user's charge, not unpaid delivery.
 The $0.001 loss bound applies per outstanding lease at the floor only. Prices
 for large files and several identity/price leases multiply the potential charge.

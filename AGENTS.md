@@ -205,10 +205,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
   2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
   reach every account route, and make Clerk optional linking or recovery. Task: `^dba-only-accounts`.
-- **§4.2.1** Identified (funded) downloads lose money for cold single-request leases
-  (docs/business/price-floor.org, "Cold singleton requests can lose money"), and
-  src/services/funded-margin.test.js asserts that negative margin. Plan: raise the minimum lease
-  charge so lease overhead is covered at one request. Task: `^min-lease-charge`.
 - **§4.2.2** Several SKUs are far above the 50% ceiling, with no reason listed. The DBA summary costs
   1¢ (src/utils/pricing.js) against a worst case of about 52 µ$ (src/utils/cost-policy.js). A
   `content.published` site event costs 1¢ (src/services/site-event-producer.js); cronly charges

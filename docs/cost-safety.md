@@ -365,9 +365,11 @@ below exercises this separately from the Node unit suite.
 Analytics adds a payer blob (`funded`, `file`, `anon`) and estimated price/lease
 coordination cost. The hourly monitor alerts when sampled funded delivery cost
 plus coordination exceeds 50% of price. The deterministic model includes cold
-one-request leases as well as full leases: cold, low-volume requests can cost more
-than the $4/M floor. This is a real limitation of the adaptive design, not a
-profit guarantee. Idle/unreported leased requests still count toward the caps;
+one-request leases as well as full leases. Every lease keeps at least the minimum
+lease charge (`MIN_LEASE_CHARGE_UC` in `src/utils/cost-policy.js`, $0.00004135), which
+covers its coordination and every download it serves, so cold, low-volume leases no
+longer lose money; the content Worker leases at least the 11 requests that charge pays
+for at the floor price. Idle/unreported leased requests still count toward the caps;
 250 outstanding requests cost $0.001 only at the minimum price (a 1 GiB file costs
 $5 for that many requests). See the identified rows in `scripts/cost-safety-model.js`.
 
