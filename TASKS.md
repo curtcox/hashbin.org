@@ -259,8 +259,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/scoped_keys.md`
 - [/] Browser client safety: no JavaScript-readable tokens on shared origins, CID-verifying SDK, hosted per-save approval ^B13
   Deployed on hashbin.org: hosted per-save approval, DPoP allowances, CID-verifying SDK, refresh-token reuse detection and client binding, upload price ceilings, shared-origin acknowledgment, per-grant activity and revoke-all, versioned SDK with SRI, and guidance.
-  First-party editors moved to their own origins: `pages`, `python`, `manim`, `gnuplot`, `sheets`, `modl`, `diagram`, `upload`, `textpad`, `audio`, `r`, `livelier`, `apptron`, `gripeline` and `slides` on `*.hashbin.page`, with the Pages preview on `pages.hashbin.us`; each has a canonical callback, response policies and safe draft recovery, and the app safety report shows only Gnuplot's worker advisory.
-  **Left:** live Clerk sign-in in Safari and Firefox; Gnuplot's worker isolation.
+  First-party editors moved to their own origins: `pages`, `python`, `manim`, `gnuplot`, `sheets`, `modl`, `diagram`, `upload`, `textpad`, `audio`, `r`, `livelier`, `apptron`, `gripeline` and `slides` on `*.hashbin.page`, with the Pages preview on `pages.hashbin.us`; each has a canonical callback, response policies and safe draft recovery.
+  **Left:** live Clerk sign-in in Safari and Firefox.
   `docs/owned-app-hosting.md`, `todo/browser_client_safety.md`
   - [ ] Live Clerk sign-in checks in Safari and Firefox ^B13-browsers needs:ops who:curt #external
   - [x] Isolate the Gnuplot editor's worker ^B13-gnuplot done:2026-12-14
