@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/availability.css">
   <link rel="stylesheet" href="/css/auth.css">
   
   <style>
@@ -406,6 +407,14 @@
         </div>
         
         <!-- Rate Limit Purchase Form -->
+        <!-- Served versus limited per hour, beside the purchase form (S23, js/availability-chart.js) -->
+        <div class="info-card" id="availability-chart-card">
+          <h3 style="margin-bottom: 1rem;">Availability</h3>
+          <div id="availability-chart">Loading…</div>
+          <p class="availability-note">Counts are at least these numbers; firewall refusals are not counted.
+            <a id="availability-details" href="#">Details and reasons</a></p>
+        </div>
+
         <div class="info-card" id="purchase-form-card">
           <h3 style="margin-bottom: 1rem;">🚀 Purchase Bandwidth</h3>
           <p style="color: var(--color-text-light); margin-bottom: 2rem;">
@@ -596,6 +605,14 @@
   </script>
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/rate-limit-purchase.js"></script>
+  <script type="module">
+    import { renderAvailabilityChart } from '/js/availability-chart.js';
+    const cid = new URLSearchParams(location.search).get('cid') || location.pathname.split('/').filter(Boolean)[2];
+    if (cid) {
+      document.getElementById('availability-details').href = `/info.html?cid=${encodeURIComponent(cid)}#availability`;
+      renderAvailabilityChart(document.getElementById('availability-chart'), cid).catch(() => {});
+    }
+  </script>
   <script type="module" src="/js/extend-retention.js"></script>
   <script type="module" src="/js/content-delete.js"></script>
 </body>

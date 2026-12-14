@@ -30,3 +30,13 @@
 @media (max-width: 640px) {
   .availability-row { grid-template-columns: 1fr; gap: 0.25rem; }
 }
+.availability-chart { width: 100%; height: 160px; display: block; margin: 0.5rem 0; }
+.availability-chart .chart-served { fill: var(--color-success); }
+.availability-chart .chart-limited { fill: url(#limited-stripes); }
+.availability-chart .chart-baseline { stroke: var(--color-border); stroke-width: 1; }
+.availability-chart g:hover rect.chart-served, .availability-chart g:hover rect.chart-limited { opacity: 0.8; }
+.availability-legend { color: var(--color-text-light); font-size: 0.875rem; }
+.swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; vertical-align: middle; margin: 0 0.25rem 0 0.75rem; }
+.swatch:first-child { margin-left: 0; }
+.chart-served-swatch { background: var(--color-success); }
+.chart-limited-swatch { background: repeating-linear-gradient(45deg, var(--color-error), var(--color-error) 3px, #fca5a5 3px, #fca5a5 6px); }

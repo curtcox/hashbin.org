@@ -24,9 +24,11 @@ info and upload pages).
   report is counted once).
 - [x] Phase 2: store hourly and daily buckets in ContentMetadata; public availability API
   (2026-12-14: `src/durable-objects/content-availability.js`, `GET /api/content/:cid/availability`).
-  Pruning runs on each day's first report instead of in the alarm. The payer-only parts
-  (`cost_to_cover`, `?series=`) wait for Phase 3's index; the DO already answers `series` and
-  `fixable_limited_7d`.
+  **Changed from section 2 below:** the buckets live inside the `download-budget` row as bounded
+  maps, not as `avail:*` rows, so a report riding a granted reservation costs no extra row write
+  (separate rows cost three writes per report, which broke the prepaid margin floor for sparse
+  traffic). Served counts are never flushed on their own. The first deploy's `avail:*` rows
+  (2026-12-14, about an hour) are ignored.
 - [x] Phase 3: index the content each user has paid for; the per-user availability API
   (2026-12-14). The index lives in PaymentRecord (`src/durable-objects/paid-content.js`), which
   records every CID-bearing charge, so it needs no new write paths; funded serves are indexed in
@@ -34,12 +36,13 @@ info and upload pages).
   there is no `donation` role. Sorting considers the 100 most recently paid files.
 - [ ] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure are
   done (2026-12-14); the SDK release and the WAF custom response remain.
-- [ ] Phase 5: UI (info page card, account availability page) and docs. Done 2026-12-14: the
+- [x] Phase 5: UI (info page card, account availability page) and docs. Done 2026-12-14: the
   `info.html#availability` card (with the `?limited=` banner), `/dashboard/availability/`, the
   dashboard banner, sidebar and sitemap links, the purchase form pre-filled from `?requests=`, and
-  `docs/API.md`. Left: the hourly chart on the upload detail page, `docs/cost-safety.md` and a
-  public docs page.
-- [ ] Phase 6: cost model rows, monitoring and live acceptance (ops: WAF counts).
+  `docs/API.md`, the hourly chart on the upload detail page, `docs/cost-safety.md` and the FAQ.
+- [ ] Phase 6: cost model rows, monitoring and live acceptance (ops: WAF counts). Cost rows done
+  (2026-12-14, `scripts/cost-safety-model.js`, `docs/business/price-floor.org`). Left: the hourly
+  monitor's divergence check against the 1% sample, and live acceptance.
 
 Done means: anyone who gets a 429 from 256t.us can follow a link in the response to
 that file's availability numbers; anyone who paid to store or serve a file sees, for

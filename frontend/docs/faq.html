@@ -71,6 +71,13 @@
             Downloads require no account or payment from the reader. Anyone with a 256t hash can retrieve its content while the file has prepaid allowance. Paid storage includes an allowance; extra bandwidth can be prepaid to keep popular files available.
           </div>
         </div>
+
+        <div class="faq-item">
+          <div class="faq-question">Why did my download get "429 Too Many Requests"?</div>
+          <div class="faq-answer">
+            Every 429 from 256t.us says why in its <code>X-HashBin-Limit-Reason</code> header and links to the file's availability numbers (its <code>Link</code> header and the response text): <strong>allowance</strong> (the file's prepaid requests are used up; anyone can buy more bandwidth for it), <strong>brake</strong> (the cost brake is holding back purchased requests), <strong>requester</strong> (more than 30 requests a minute from one address) or <strong>budget</strong> (your own download budget ran out). Downloads paid from a download budget avoid the per-requester limit. The numbers page shows how many requests were served and limited over the last day, week and month; they are lower bounds, and refusals by the network firewall are not counted. People who paid to store or serve a file see it on <a href="/dashboard/availability/">their availability page</a>.
+          </div>
+        </div>
       </section>
 
       <!-- Uploads -->

@@ -16,7 +16,7 @@ export function percent(fraction) {
 }
 
 /** Signed in, the account's own numbers (cost to cover, series); otherwise the public ones. */
-async function fetchJson(url) {
+export async function fetchJson(url) {
   let response;
   try {
     const { authenticatedFetch } = await import('/js/utils.js');

@@ -369,8 +369,10 @@ export default {
       payment.analyticsPayer || (payment.payer === 'exhausted' ? 'anon' : payment.payer), payment.price, payment.newLease);
     response.headers.set('X-Budget', payment.payer || 'anon');
     if (response.status === 429 || response.status === 503) response = await linkAvailability(response, match[1], payment.reason);
+    // Served counts wait for the next reservation, which writes its row anyway; only refusals
+    // are flushed on their own (docs/cost-safety.md, Availability counts).
     if (!isInlineContent(match[1]) && countOutcome(env, match[1], { status: response.status, source: payment.source,
-      reason: payment.reason, cacheHit: payment.cacheHit })) scheduleFlush(env, match[1], ctx);
+      reason: payment.reason, cacheHit: payment.cacheHit }) && response.status >= 400) scheduleFlush(env, match[1], ctx);
     return response;
   }
 };

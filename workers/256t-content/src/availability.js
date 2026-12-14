@@ -70,7 +70,7 @@ export function settleReport(env, cid, report, accepted) {
   else current.pending.inflight = false;
 }
 
-/** Sends a CID's report on its own, at most once a minute per isolate, after 25 seconds of idling. */
+/** Sends a CID's refusal counts on their own, at most once a minute per isolate, after 25 seconds of idling. */
 export function scheduleFlush(env, cid, ctx) {
   const current = entries(env).get(cid);
   if (!ctx?.waitUntil || !current || current.timer || !env.CONTENT_METADATA) return;

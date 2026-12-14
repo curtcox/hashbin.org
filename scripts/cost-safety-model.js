@@ -21,7 +21,24 @@ export function modelIdentifiedDownload(sizeBytes, requestsPerLease = 250) {
     maxUnreportedCharge: identifiedDownloadPriceUc(sizeBytes) * 250 / 1e8 };
 }
 
+/**
+ * Availability counts (S23): what reporting adds. Served counts ride a granted reservation's own
+ * row write, so they add nothing; a report of refusals writes the budget row once, and an idle
+ * one is a DO request of its own. At most one of each per isolate, per file, per minute.
+ * @param {number} isolates edge isolates seeing refusals for one file in a minute
+ */
+export function modelAvailabilityReports(isolates = 1) {
+  const report = (P.doPerMillion + P.doRowsWrittenPerMillion + 2 * P.doRowsReadPerMillion) / 1e6;
+  return { servedPerRequest: 0, refusalReport: report, perFileHour: isolates * 60 * report };
+}
+
 if (process.argv[1]?.endsWith('/cost-safety-model.js')) {
+  console.log('| Availability reports (S23) | Isolates | Added per served request ($) | Per refusal report ($) | Worst per file-hour ($) |');
+  console.log('|-');
+  for (const isolates of [1, 300]) {
+    const m = modelAvailabilityReports(isolates);
+    console.log(`| one file | ${isolates} | ${m.servedPerRequest} | ${m.refusalReport.toFixed(8)} | ${m.perFileHour.toFixed(5)} |`);
+  }
   console.log('| Identified downloads | Requests/lease | Price/request ($) | Cost/request ($) | Kept margin ($) | Unreported lease charge ($) |');
   console.log('|-');
   for (const size of [100, 1024 ** 3]) for (const batch of [1, 250]) {

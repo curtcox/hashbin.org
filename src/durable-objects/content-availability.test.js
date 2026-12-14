@@ -60,27 +60,37 @@ describe('ContentMetadata availability (S23)', () => {
     const reply = await post('/download/reserve', { report: report('r1') });
     expect(reply.status).toBe(404);
     expect((await reply.json()).report_accepted).toBe(true);
-    expect(storage.data.has('avail:total')).toBe(false);
+    expect(storage.data.get('download-budget')).toBeUndefined();
   });
 
   it('reports zero traffic as a null fraction, not NaN', async () => {
     expect((await stats()).windows['7d']).toMatchObject({ served: 0, limited: 0, limited_fraction: null });
   });
 
-  it('rolls hours and days at UTC boundaries and prunes old hours on a new day', async () => {
-    storage.data.set('avail:h:2026-11-20T05', report('old'));
+  it('rolls hours and days at UTC boundaries and drops hours older than 14 days', async () => {
+    storage.data.set('download-budget', { reserved: 0, purchases: {}, avail: { since: '2026-11-01T00:00:00Z', seen: [], h: { '2026-11-20T05': [1] }, d: {} } });
     await post('/availability/report', { report: report('a') });
     vi.setSystemTime(new Date('2026-12-14T23:59:59Z'));
     await post('/availability/report', { report: report('b') });
     vi.setSystemTime(new Date('2026-12-15T00:00:00Z'));
     await post('/availability/report', { report: report('c') });
-    expect([...storage.data.keys()].filter(k => k.startsWith('avail:h:'))).toEqual(['avail:h:2026-12-14T10', 'avail:h:2026-12-14T23', 'avail:h:2026-12-15T00']);
-    expect(storage.data.get('avail:d:2026-12-14').served.included).toBe(10);
-    expect(storage.data.get('avail:d:2026-12-15').served.included).toBe(5);
+    const avail = storage.data.get('download-budget').avail;
+    expect(Object.keys(avail.h)).toEqual(['2026-12-14T10', '2026-12-14T23', '2026-12-15T00']);
+    expect(avail.d['2026-12-14'][0]).toBe(10);
+    expect(avail.d['2026-12-15'][0]).toBe(5);
     const hourly = await stats('?series=hourly');
     expect(hourly.series.map(row => row.at)).toEqual(['2026-12-14T10', '2026-12-14T23', '2026-12-15T00']);
     expect(hourly.windows['24h'].served).toBe(15);
     expect((await stats('?series=daily')).series).toHaveLength(2);
+  });
+
+  it('writes one row when a report rides a granted reservation, and none for a duplicate refusal report', async () => {
+    const put = vi.spyOn(storage, 'put');
+    await post('/download/reserve', { report: report('r1') });
+    expect(put).toHaveBeenCalledTimes(1);
+    storage.data.set('content', content({ retention_payments: [] }));
+    await post('/download/reserve', { report: report('r1') });
+    expect(put).toHaveBeenCalledTimes(1);
   });
 
   it('says why a reservation was refused: allowance, or the brake withholding purchases', async () => {

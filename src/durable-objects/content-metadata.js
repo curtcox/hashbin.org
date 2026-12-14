@@ -5,7 +5,7 @@
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { retentionWithinCap } from '../utils/cost-policy.js';
-import { reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
+import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
 
 // Rate limiting constants
@@ -54,15 +54,20 @@ export class ContentMetadata {
         // Availability counts ride the reservation (S23); an idle file reports on its own.
         const { report } = await request.json().catch(() => ({}));
         return await this.state.blockConcurrencyWhile(async () => {
-          const accepted = report ? await recordAvailability(this.state.storage, report) : undefined;
-          const reply = url.pathname === '/availability/report' ? Response.json({})
-            : await reserveDownloads(this.state.storage, this.env, url.searchParams.get('funded') === 'true');
-          return Response.json({ ...await reply.json(), report_accepted: accepted }, { status: reply.status });
+          const content = await this.state.storage.get('content');
+          const budget = loadBudget(await this.state.storage.get('download-budget'));
+          const recorded = report ? recordAvailability(content, budget, report) : undefined;
+          const reply = url.pathname === '/availability/report' ? { body: {}, status: 200, granted: false }
+            : await reserveDownloads(this.env, content, budget, url.searchParams.get('funded') === 'true');
+          // One write carries both the lease and the counts.
+          if (reply.granted || recorded === 'recorded') await this.state.storage.put('download-budget', budget);
+          return Response.json({ ...reply.body, report_accepted: recorded && recorded !== 'invalid' }, { status: reply.status });
         });
       }
       if (url.pathname === '/availability/stats' && method === 'GET') {
-        const stats = await availabilityStats(this.state.storage, url.searchParams.get('series'));
-        return stats ? Response.json(stats) : Response.json({ error: 'Not found' }, { status: 404 });
+        const content = await this.state.storage.get('content');
+        if (!content) return Response.json({ error: 'Not found' }, { status: 404 });
+        return Response.json(availabilityStats(content, loadBudget(await this.state.storage.get('download-budget')), url.searchParams.get('series')));
       }
       if (url.pathname === '/availability' && method === 'POST') {
         const { disputed } = await request.json();

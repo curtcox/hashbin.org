@@ -270,3 +270,21 @@ remain paid and capped; they increase the user's charge, not unpaid delivery.
 The $0.00075 bound applies per outstanding lease, at any file size; several
 identity leases multiply the potential charge.
 Regenerate with =node scripts/cost-safety-model.js=.
+
+* Availability counts (S23, 2026-12-14)
+The 256t.us Worker reports served and refused requests per file
+(=todo/availability_stats.md=). Counts live in the file's =download-budget= row, so a
+report riding a granted reservation adds no row write: served downloads cost exactly what the
+tables above assume. A report of refusals writes that row once, and an idle one adds its own DO
+request: at most one each per isolate, per file, per minute that saw refusals. Refused requests
+are already outside these tables; this bounds what counting them adds. The worst case is a 429
+flood seen by every colo (300 isolates) for one file. One report costs about as much as
+four refused Worker requests ($0.30/M each), so it adds at most that per isolate-minute to a
+flood that is already being paid for.
+
+| Availability reports (S23) | Isolates | Added per served request ($) | Per refusal report ($) | Worst per file-hour ($) |
+|-
+| one file | 1 | 0 | 0.00000115 | 0.00007 |
+| one file | 300 | 0 | 0.00000115 | 0.02074 |
+
+Regenerate with =node scripts/cost-safety-model.js=.

@@ -53,6 +53,20 @@ older readers. New reservations check takedowns, so paid files stop within one
 minute of a successful DO update. Inline files and marker-only updates stop
 within the one-hour TTL. No global purge behavior is assumed.
 
+## Availability counts (S23)
+
+The content Worker counts each CID's outcomes per isolate (served by pool, limited by reason,
+unavailable) and sends them with the reservation it makes anyway. Counts live in the file's
+`download-budget` row, so a report riding a granted reservation adds no row write and served
+downloads cost what the prepaid tables assume. Served counts are never sent on their own. A report
+of refusals writes the row once; refusals seen in an isolate whose file then goes quiet are
+flushed once, 25 seconds after the first unreported count and at most once a minute per isolate
+(one more DO request). Reports carry an id, so a resent report is counted once. Counts lost to
+isolate eviction are not recovered, and zone WAF 429s never reach the Worker. The row keeps 14
+days of hourly and 400 days of daily buckets (about 40 KB at most). Worst-case rows are in
+`docs/business/price-floor.org`; `GET /api/content/:cid/availability` and
+`GET /api/user/availability` read the counts (`todo/availability_stats.md`).
+
 ## Monitoring
 
 The production cron runs hourly; anomaly detection and monitoring run separately
