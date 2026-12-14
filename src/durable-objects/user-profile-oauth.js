@@ -4,6 +4,10 @@
  */
 import { migrateGrantSpending } from '../utils/credential-spend.js';
 import { caveatsNarrower } from '../auth/scopes.js';
+import { listUploads, migrateUploads } from './upload-history.js';
+
+// Recent uploads shown per grant are found among this many of the account's newest uploads.
+const GRANT_UPLOAD_WINDOW = 500;
 
 
 export const oauthMethods = {
@@ -123,7 +127,7 @@ export const oauthMethods = {
     return Response.json({ redeemed: true });
   },
   async listOAuthGrants() {
-    const profile = await this.state.storage.get('profile');
+    let profile = await this.state.storage.get('profile');
 
     if (!profile) {
       return new Response(JSON.stringify({ error: 'Profile not found' }), {
@@ -133,13 +137,15 @@ export const oauthMethods = {
     }
 
     this.normalizeOAuthCollections(profile);
+    profile = await migrateUploads(this.state.storage, profile);
+    const { uploads: recent } = await listUploads(this.state.storage, { limit: GRANT_UPLOAD_WINDOW });
 
     return new Response(JSON.stringify({
       security_events: profile.security_events || [],
       authorizations: profile.oauth_grants.filter((grant) => !grant.revoked_at).map(grant => ({
         ...grant,
         spend_used_cents: new Date(grant.spend_reset) <= new Date() ? 0 : grant.spend_used_cents,
-        uploads: (profile.uploads || []).filter(upload => upload.grant_id === grant.grant_id).slice(-20)
+        uploads: recent.filter(upload => upload.grant_id === grant.grant_id).slice(0, 20).reverse()
       }))
     }), {
       headers: { 'content-type': 'application/json' }

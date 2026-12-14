@@ -9,6 +9,7 @@ finished ones in [`../done/`](../done/).
 | Doc | What it covers |
 |-----|----------------|
 | [API.md](API.md) | REST API reference: a generated index of every route and its access, then content, auth, payments, OAuth details |
+| [funded-downloads-api.md](funded-downloads-api.md) | Funded downloads on 256t.us: budget, signed-link and session endpoints, headers |
 | [Alias guide](../frontend/docs/aliases.html) | Global/personal names, home-page publishing, a todo app with named backups, content-host limits and security |
 | [browser-client-safety.md](browser-client-safety.md) | Browser save flows (hosted approval, DPoP allowances), token lifetimes, shared origins, SRI, migration |
 | [api-keys-setup.md](api-keys-setup.md) | Scoped `hbk_` API keys and their caveats |

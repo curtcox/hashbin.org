@@ -1,17 +1,33 @@
 import { handleBackupRequest } from '../utils/backup.js';
 
 /**
- * ExpirationIndex Durable Object
- * Global index that maps expiration dates to content hashes
- * Enables efficient batch processing of expired content
- * 
- * Single global instance with structure:
- * {
- *   "2026-01-23": ["hash1", "hash2", ...],
- *   "2026-01-24": ["hash3", "hash4", ...],
- *   ...
- * }
+ * ExpirationIndex Durable Object: the single global index of when content expires.
+ *
+ * One row per file, `exp:<YYYY-MM-DD>:<cid>`, so no value grows with the number of uploads
+ * and a day's expiries can be read a page at a time. The daily expiry job removes each row
+ * once the file is deleted, or moves it when the file was extended. Older versions kept one
+ * array per date (`"2026-01-23": [cid, ...]`); those are moved into rows when touched.
  */
+
+export const ROW_PREFIX = 'exp:';
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Legacy date arrays moved into rows per /expired read, so a large backlog never lands on one request.
+const MIGRATE_DATES = 4;
+const MAX_PAGE = 1000;
+const STATS_LIMIT = 10000;
+
+function dateOf(value) {
+  const date = typeof value === 'string' ? value.split('T')[0] : '';
+  if (!DATE.test(date)) throw Object.assign(new Error('Invalid date'), { status: 400 });
+  return date;
+}
+
+function validCid(cid) {
+  if (typeof cid !== 'string' || !cid || cid.length > 200) throw Object.assign(new Error('Invalid hash_256t'), { status: 400 });
+  return cid;
+}
+
+const rowKey = (date, cid) => `${ROW_PREFIX}${date}:${cid}`;
 
 export class ExpirationIndex {
   constructor(state, env) {
@@ -27,197 +43,86 @@ export class ExpirationIndex {
     const method = request.method;
 
     try {
-      // Register content with expiration date
-      if (url.pathname === '/register' && method === 'POST') {
-        const data = await request.json();
-        return await this.register(data);
-      }
-
-      // Unregister content (when deleted or extended)
-      if (url.pathname === '/unregister' && method === 'POST') {
-        const data = await request.json();
-        return await this.unregister(data);
-      }
-
-      // Update expiration date (when retention is extended)
-      if (url.pathname === '/update' && method === 'POST') {
-        const data = await request.json();
-        return await this.updateExpiration(data);
-      }
-
-      // Get expired content for a specific date
-      if (url.pathname === '/expired' && method === 'GET') {
-        const date = url.searchParams.get('date');
-        return await this.getExpired(date);
-      }
-
-      // Get statistics
-      if (url.pathname === '/stats' && method === 'GET') {
-        return await this.getStats();
-      }
-
-      return new Response('Not Found', { status: 404 });
+      if (url.pathname === '/register' && method === 'POST') return await this.register(await request.json());
+      // A file deleted, or indexed under a date it no longer expires on
+      if (url.pathname === '/unregister' && method === 'POST') return await this.unregister(await request.json());
+      if (url.pathname === '/update' && method === 'POST') return await this.updateExpiration(await request.json());
+      // Files expiring on or before a date, oldest first, a page at a time
+      if (url.pathname === '/expired' && method === 'GET') return await this.getExpired(url.searchParams);
+      if (url.pathname === '/stats' && method === 'GET') return await this.getStats();
+      return Response.json({ error: 'Not found' }, { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
-          error: 'Internal error',
-          message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      if (error.status) return Response.json({ error: error.message }, { status: error.status });
+      return Response.json({ error: 'Internal error', message: error.message }, { status: 500 });
     }
   }
 
-  /**
-   * Extract date in YYYY-MM-DD format from ISO timestamp
-   */
-  extractDate(isoTimestamp) {
-    return isoTimestamp.split('T')[0];
-  }
-
-  /**
-   * Register content with expiration date
-   */
-  async register(data) {
-    const { hash_256t, expires_at } = data;
-    const expirationDate = this.extractDate(expires_at);
-
-    // Get existing hashes for this date
-    const hashes = await this.state.storage.get(expirationDate) || [];
-
-    // Add hash if not already present (idempotency)
-    if (!hashes.includes(hash_256t)) {
-      hashes.push(hash_256t);
-      await this.state.storage.put(expirationDate, hashes);
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, date: expirationDate }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
-  }
-
-  /**
-   * Unregister content (when deleted or before extension)
-   */
-  async unregister(data) {
-    const { hash_256t, expires_at } = data;
-    const expirationDate = this.extractDate(expires_at);
-
-    // Get existing hashes for this date
-    const hashes = await this.state.storage.get(expirationDate) || [];
-
-    // Remove hash
-    const updatedHashes = hashes.filter(h => h !== hash_256t);
-
-    if (updatedHashes.length === 0) {
-      // Clean up empty date entries
-      await this.state.storage.delete(expirationDate);
-    } else {
-      await this.state.storage.put(expirationDate, updatedHashes);
-    }
-
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
-  }
-
-  /**
-   * Update expiration date (when retention is extended)
-   */
-  async updateExpiration(data) {
-    const { hash_256t, old_expires_at, new_expires_at } = data;
-    const oldDate = this.extractDate(old_expires_at);
-    const newDate = this.extractDate(new_expires_at);
-
-    // If dates are the same, nothing to do
-    if (oldDate === newDate) {
-      return new Response(
-        JSON.stringify({ success: true, unchanged: true }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
-    }
-
-    // Remove from old date
-    await this.unregister({ hash_256t, expires_at: old_expires_at });
-
-    // Add to new date
-    await this.register({ hash_256t, expires_at: new_expires_at });
-
-    return new Response(
-      JSON.stringify({ success: true, old_date: oldDate, new_date: newDate }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
-  }
-
-  /**
-   * Get expired content for a specific date
-   */
-  async getExpired(date) {
-    if (!date) {
-      return new Response(
-        JSON.stringify({ error: 'Date parameter required' }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
-    }
-
-    const hashes = await this.state.storage.get(date) || [];
-
-    return new Response(
-      JSON.stringify({
-        date,
-        hashes,
-        count: hashes.length
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
-  }
-
-  /**
-   * Get statistics about the expiration index
-   */
-  async getStats() {
-    const allKeys = await this.state.storage.list();
-    const stats = {
-      total_dates: allKeys.size,
-      dates: []
-    };
-
-    for (const [date, hashes] of allKeys) {
-      stats.dates.push({
-        date,
-        count: hashes.length
-      });
-    }
-
-    // Sort by date
-    stats.dates.sort((a, b) => a.date.localeCompare(b.date));
-
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
+  /** Move one legacy date array into rows. */
+  async migrateDate(date) {
+    const legacy = await this.state.storage.get(date);
+    if (!Array.isArray(legacy)) return;
+    const rows = Object.fromEntries(legacy.filter(cid => typeof cid === 'string').map(cid => [rowKey(date, cid), 1]));
+    await this.state.storage.transaction(async txn => {
+      const entries = Object.entries(rows);
+      for (let i = 0; i < entries.length; i += 128) await txn.put(Object.fromEntries(entries.slice(i, i + 128)));
+      await txn.delete(date);
     });
+  }
+
+  async register({ hash_256t, expires_at }) {
+    const date = dateOf(expires_at), cid = validCid(hash_256t);
+    await this.migrateDate(date);
+    await this.state.storage.put(rowKey(date, cid), 1);
+    return Response.json({ success: true, date });
+  }
+
+  async unregister({ hash_256t, expires_at }) {
+    const date = dateOf(expires_at), cid = validCid(hash_256t);
+    await this.migrateDate(date);
+    await this.state.storage.delete(rowKey(date, cid));
+    return Response.json({ success: true });
+  }
+
+  async updateExpiration({ hash_256t, old_expires_at, new_expires_at }) {
+    const oldDate = dateOf(old_expires_at), newDate = dateOf(new_expires_at);
+    if (oldDate === newDate) return Response.json({ success: true, unchanged: true });
+    await this.unregister({ hash_256t, expires_at: old_expires_at });
+    await this.register({ hash_256t, expires_at: new_expires_at });
+    return Response.json({ success: true, old_date: oldDate, new_date: newDate });
+  }
+
+  /**
+   * Files indexed to expire on or before `date`, oldest date first. `limit` (at most 1,000) and
+   * `cursor` page through them. Entries stay until the caller unregisters them.
+   */
+  async getExpired(params) {
+    if (!params.get('date')) return Response.json({ error: 'Date parameter required' }, { status: 400 });
+    const date = dateOf(params.get('date'));
+    const limit = Math.max(1, Math.min(Number.parseInt(params.get('limit') || String(MAX_PAGE), 10) || MAX_PAGE, MAX_PAGE));
+    // Legacy keys are bare dates: digits, which sort before ':'.
+    const legacy = [...(await this.state.storage.list({ start: '0', end: ':', limit: MIGRATE_DATES })).keys()]
+      .filter(key => DATE.test(key) && key <= date);
+    for (const key of legacy) await this.migrateDate(key);
+    const cursor = params.get('cursor');
+    const rows = [...(await this.state.storage.list({ prefix: ROW_PREFIX, end: `${ROW_PREFIX}${date};`, limit: limit + 1,
+      ...(cursor?.startsWith(ROW_PREFIX) ? { startAfter: cursor } : {}) })).keys()];
+    const page = rows.slice(0, limit);
+    const entries = page.map(key => ({ date: key.slice(ROW_PREFIX.length, ROW_PREFIX.length + 10), hash: key.slice(ROW_PREFIX.length + 11) }));
+    return Response.json({ date, entries, hashes: entries.map(entry => entry.hash), count: entries.length,
+      cursor: rows.length > limit ? page[page.length - 1] : null });
+  }
+
+  /** Counts per date, over at most STATS_LIMIT rows. */
+  async getStats() {
+    const counts = new Map();
+    const rows = await this.state.storage.list({ limit: STATS_LIMIT });
+    for (const [key, value] of rows) {
+      if (key.startsWith(ROW_PREFIX)) {
+        const date = key.slice(ROW_PREFIX.length, ROW_PREFIX.length + 10);
+        counts.set(date, (counts.get(date) || 0) + 1);
+      } else if (Array.isArray(value)) counts.set(key, (counts.get(key) || 0) + value.length);
+    }
+    const dates = [...counts].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date));
+    return Response.json({ total_dates: dates.length, dates, truncated: rows.size >= STATS_LIMIT });
   }
 }

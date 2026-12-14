@@ -14,6 +14,7 @@
  * See todo/clerk_remaining.md (CL12-CL13).
  */
 
+import { uploadsFromEntries } from '../durable-objects/upload-history.js';
 import { circleRequired } from '../utils/circle-binding.js';
 import { BACKUP_PATH, RESTORE_PATH } from '../utils/backup.js';
 
@@ -40,10 +41,10 @@ async function writeEntries(env, binding, name, entries) {
 
 // A profile the new user has only signed in to: no payment history, nothing spent,
 // uploaded or issued. (Local accounts start with a credit that has no payment record.)
-function isFresh(profile, payments) {
+function isFresh(profile, payments, entries) {
   if (!profile) return true;
   return Object.keys(payments).length === 0 && (profile.total_spent_cents || 0) === 0 &&
-    !(profile.uploads || []).length && !(profile.api_keys || []).length && !(profile.oauth_grants || []).length &&
+    !uploadsFromEntries(entries).length && !(profile.api_keys || []).length && !(profile.oauth_grants || []).length &&
     !(profile.supplier_ids || []).length;
 }
 
@@ -129,7 +130,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   if (circleRequired(old.circle_binding) || circleRequired(current?.circle_binding)) throw new Error('Circle protection must finish its announced release before moving either account');
 
   if (!resuming) {
-    if (current?.migrated_from !== from && !isFresh(current, await readEntries(env, 'PAYMENT_RECORDS', to))) {
+    if (current?.migrated_from !== from && !isFresh(current, await readEntries(env, 'PAYMENT_RECORDS', to), newEntries)) {
       throw new Error(`${to} already has account data; move only into an account that has just signed in`);
     }
     if (old.download_outbox?.length || old.download_outbox_pending || Object.keys(oldEntries).some(key => key.startsWith(OUTBOX_PREFIX))) {
@@ -185,7 +186,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   }
 
   // Ownership; each step is idempotent, so a resumed move simply repeats it
-  for (const upload of old.uploads || []) {
+  for (const upload of uploadsFromEntries(oldEntries)) {
     if (upload.content_hash && await reassign(env, 'CONTENT_METADATA', upload.content_hash, 'content', 'uploader_id', from, to, dryRun)) report.uploads++;
   }
   for (const supplierId of old.supplier_ids || []) {

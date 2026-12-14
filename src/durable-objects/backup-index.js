@@ -10,6 +10,7 @@
  *   snapshots/{run_id}/manifest.json            written last; complete: true
  */
 
+import { ROW_PREFIX as EXPIRATION_ROW_PREFIX } from './expiration-index.js';
 import { DERIVED_BINDINGS, INDEXED_BINDINGS, SINGLETONS, BACKUP_PATH } from '../utils/backup.js';
 
 const BATCH_SIZE = 50;
@@ -178,7 +179,9 @@ export class BackupIndex {
    */
   async backfillContentIndex(expirationEntries) {
     const additions = {};
-    for (const cids of Object.values(expirationEntries)) {
+    for (const [key, cids] of Object.entries(expirationEntries)) {
+      // Rows are `exp:<date>:<cid>`; older snapshots hold one array per date.
+      if (key.startsWith(EXPIRATION_ROW_PREFIX)) { additions[`${indexPrefix('CONTENT_METADATA')}${key.slice(EXPIRATION_ROW_PREFIX.length + 11)}`] = 1; continue; }
       if (!Array.isArray(cids)) continue;
       for (const cid of cids) additions[`${indexPrefix('CONTENT_METADATA')}${cid}`] = 1;
     }

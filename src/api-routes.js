@@ -20,6 +20,7 @@ import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
 import { handleGetUserUploads } from './api/user.js';
+import { handleBooks } from './api/books.js';
 import { handlePrices } from './pricing/handler.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
@@ -99,6 +100,8 @@ const API_ROUTES = [
   { method: 'GET', path: '/api/config', access: PUBLIC, handler: (request, env) => handleConfig(env) },
   // The generated price list (src/pricing/, docs/business/prices.md)
   { method: ['GET', 'HEAD'], path: '/v1/prices', access: PUBLIC, handler: handlePrices },
+  // The aggregate books (src/api/books.js), cached an hour per edge
+  { method: ['GET', 'HEAD'], path: '/v1/books', access: PUBLIC, handler: handleBooks },
 
   // Account and credentials
   { method: 'POST', path: '/api/auth/callback', access: PUBLIC, handler: handleAuthCallback },

@@ -19,7 +19,7 @@ function state(initial = {}) {
   let queue = Promise.resolve();
   return {
     storage: { get: async key => structuredClone(map.get(key)), put: async (key, value) => typeof key === 'string' ? map.set(key, structuredClone(value)) : Object.entries(key).forEach(([k, v]) => map.set(k, structuredClone(v))), delete: async key => map.delete(key),
-      list: async ({ prefix = '' } = {}) => new Map([...map].filter(([k]) => k.startsWith(prefix))), getAlarm: async () => null, setAlarm: async () => {} },
+      list: async ({ prefix = '' } = {}) => new Map([...map].filter(([k]) => k.startsWith(prefix))), getAlarm: async () => null, setAlarm: async () => {}, async transaction(fn) { return fn(this); } },
     blockConcurrencyWhile: callback => { const result = queue.then(callback); queue = result.catch(() => {}); return result; }
   };
 }

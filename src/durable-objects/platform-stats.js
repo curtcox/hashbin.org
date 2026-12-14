@@ -43,6 +43,14 @@ export class PlatformStats {
           return Response.json({ recorded: true });
         });
       }
+      // Revenue per calendar month, newest last, for the published books (src/api/books.js).
+      if (path === '/revenue/monthly' && request.method === 'GET') {
+        const count = Math.max(1, Math.min(Number.parseInt(url.searchParams.get('months') || '12', 10) || 12, 24));
+        const now = new Date(), periods = [];
+        for (let i = count - 1; i >= 0; i--) periods.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+        const stored = await this.state.storage.get(periods.map(period => `revenue:${period}`));
+        return Response.json({ months: periods.map(period => ({ period, revenue_cents: stored.get(`revenue:${period}`) || 0 })) });
+      }
       if (path === '/revenue' && request.method === 'GET') {
         const period = url.searchParams.get('period');
         return Response.json({ revenue_cents: (await this.state.storage.get(`revenue:${period}`)) || 0 });
