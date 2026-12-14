@@ -14,6 +14,7 @@ recalculate; **Share** gives a link holding your edits.
 | [Cash reserve][reserve] | How much cash to keep | [reserve.org](reserve.org) |
 | [Fixed costs][fixed] | What the fixed costs are, where each number comes from, and what they leave out | [fixed-costs.org](fixed-costs.org) |
 | [Price floor][floor] | The least HashBin can charge and still collect more than it pays Stripe and Cloudflare, counting every charge a customer can cause | [price-floor.org](price-floor.org) |
+| Generated prices | Each SKU's worst-case cost, generated price, ceiling, live price and margin, checked by CI | [prices.md](prices.md) (`npm run prices`) |
 
 What to change so HashBin never owes Stripe and Cloudflare more than it collects (prices,
 download allowances, caching, cost monitoring) is planned in

@@ -7,8 +7,9 @@ Implemented policy and operator runbook for [`todo/cost_safety.md`](../todo/cost
 The shared price/policy table is `src/utils/cost-policy.js`. Storage remains
 $0.03/GiB-month (called GB in the product). Lifetime download allowances target
 2,000/paid GiB-month and a 5,000/file minimum, **capped by the money left after
-reserving the entire storage term and upload operations**. The cap matters:
-5,000 uncached downloads plus storage can exceed a 1-cent payment. Reserves use
+reserving the margin floor (kept revenue ≥ 1.5 × cost), the entire storage term and
+upload operations**. The cap matters: 5,000 uncached downloads plus storage can
+exceed a 1-cent payment's floor, so a 1-cent file gets about 4,900. Reserves use
 decimal GB conservatively, the content Worker's full 10 ms CPU limit, two R2
 reads (four for legacy sidecars) and amortized counters. Included usage is ignored.
 

@@ -24,7 +24,7 @@ export const COST_POLICY = Object.freeze({
   maxRetentionMonths: 120,
   inlineUploadsPerHour: 60,
   uploadOperationsPerAccount: 100,
-  aliasChangesPerDay: 100,
+  aliasChangesPerDay: 60, // owner decision 2026-12-13: keeps a personal alias at 1¢/month above the margin floor
   personalAliasesPerAccount: 1000,
   aliasSalesAlertDailyCents: 5000,
   cacheSeconds: 3600,
@@ -41,6 +41,14 @@ export function downloadCostDollars(content) {
   return DOWNLOAD_COST_DOLLARS + (content.r2_meta_version === 2 ? 0 : 2 * COST_POLICY.r2ClassBPerMillion / 1e6);
 }
 
+// One upload's worst-case operations (src/api/content-upload.js), reserved from what it paid
+// before any download allowance: the request and up to 300 ms CPU hashing 90 MB, about 17 DO
+// requests with authentication, 28 row reads plus the 1,000-row expiry scan, 31 row writes, and
+// one R2 put.
+export const UPLOAD_COST_DOLLARS = (COST_POLICY.workerPerMillion + 300 * COST_POLICY.workerCpuPerMillionMs +
+  17 * COST_POLICY.doPerMillion + 1028 * COST_POLICY.doRowsReadPerMillion + 31 * COST_POLICY.doRowsWrittenPerMillion +
+  COST_POLICY.r2ClassAPerMillion) / 1e6;
+
 export function downloadAllowance(content) {
   if (!content || content.size_bytes <= 64) return 0;
   const payments = content.retention_payments || [];
@@ -49,9 +57,10 @@ export function downloadAllowance(content) {
   const gbMonths = content.size_bytes / 1024 ** 3 * (content.retention_months || 0);
   const suggested = Math.max(COST_POLICY.minimumDownloads, Math.floor(gbMonths * COST_POLICY.downloadsPerGBMonth));
   // The suggested 5,000 minimum alone can exceed the margin near the 1-cent
-  // rounding boundary. Reserve storage and upload costs before granting it.
-  const available = Math.max(0, paid * COST_POLICY.revenueKept -
-    content.size_bytes / 1e9 * (content.retention_months || 0) * COST_POLICY.r2StoragePerGBMonth - 0.00003);
+  // rounding boundary. Reserve storage and upload costs, and the margin floor
+  // (kept ≥ 1.5 × cost, PRICE_FLOOR_COST_MULTIPLE), before granting it.
+  const available = Math.max(0, paid * COST_POLICY.revenueKept / PRICE_FLOOR_COST_MULTIPLE -
+    content.size_bytes / 1e9 * (content.retention_months || 0) * COST_POLICY.r2StoragePerGBMonth - UPLOAD_COST_DOLLARS);
   return Math.min(suggested, Math.floor(available / downloadCostDollars(content)));
 }
 
