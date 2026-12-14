@@ -214,7 +214,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/content_moderation.md`, `todo/user_stories.md`
 - [ ] Tiered automated/AI dispute escalation and appeals ^B2
   `todo/content_dispute_resolution.md`
-- [ ] npm distribution of `hashbin-sdk` ^B3
+- [/] npm distribution of `hashbin-sdk` ^B3 who:claude
   `done/third_party_publishing.md`
 - [x] Developer webhooks and bulk operations ^B4 who:claude done:2026-12-14
   Shared event foundation (DBA B11 J7): independently configured site signing keys, public JWKS and bounded event signing.
