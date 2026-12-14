@@ -212,7 +212,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 - [ ] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1
   `todo/content_moderation.md`, `todo/user_stories.md`
-- [ ] Tiered automated/AI dispute escalation and appeals ^B2
+- [/] Tiered automated/AI dispute escalation and appeals ^B2 who:claude
   `todo/content_dispute_resolution.md`
 - [ ] npm distribution of `hashbin-sdk` ^B3
   `done/third_party_publishing.md`
