@@ -870,7 +870,7 @@ and reserved storage costs. Every 256t.us GET/HEAD, including a cache hit,
 consumes a reservation. Exhaustion returns 429 with Retry-After: 60. Counter
 unavailability returns 503. Successful responses expose X-Cache: HIT/MISS and
 are cached for at most one hour, bounded by expiry. Additional bandwidth
-purchases prepay finite requests at max($0.02/GiB, $4/million requests).
+purchases prepay finite requests at $3 per million, whatever the file size.
 
 Uploads accept 1–120 whole retention months. Extensions and donations cannot
 push outstanding retention beyond 10 years from today. Inline uploads are
@@ -913,9 +913,9 @@ for analytics secrets, notification settings, thresholds, and remaining limits.
 
 Downloads use the file's included or purchased allowance first. With an explicitly
 enabled account budget, and key/grant caps where applicable, the requester pays
-after that allowance runs out. The price for each GET, HEAD and cache hit is the
-greater of $4 per million requests and $0.02 per GiB of the size encoded in the CID.
-Each lease (up to 250 requests for 60 seconds) is charged at least 8,358 uc (`MIN_LEASE_CHARGE_UC`).
+after that allowance runs out. The price for each GET, HEAD and cache hit is
+$3 per million requests (300 uc, `GET /v1/prices`), whatever the size.
+Each lease (up to 250 requests for 60 seconds) is charged at least 12,806 uc (`MIN_LEASE_CHARGE_UC`).
 Amounts in budget spending fields are integer micro-cents (1 cent = 1,000,000 uc).
 Daily and monthly caps are whole cents, in UTC calendar windows.
 

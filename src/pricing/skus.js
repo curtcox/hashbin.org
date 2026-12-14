@@ -4,7 +4,7 @@
 // All amounts are micro-dollars (µ$). Operation counts cite the code they were counted from.
 
 import {
-  COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, MIN_IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
+  COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
   METER_ROWS_PER_CHARGE, UPLOAD_COST_DOLLARS, downloadAllowance, downloadCostDollars, joinedSummaryWorstCostMicrodollars,
 } from '../utils/cost-policy.js';
 import { floorPrice } from './generate.js';
@@ -60,29 +60,27 @@ export const SKUS = {
     basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus the ${downloadAllowance(ONE_CENT_FILE)} downloads downloadAllowance() grants a one-cent file.`,
   },
   identified_download: {
-    description: 'One funded download of a small file (GET, HEAD or cache hit) on 256t.us',
+    description: 'One funded download (GET, HEAD or cache hit) on 256t.us, of a file of any size',
     unit: 'request', charge: 'action',
     cost_microdollars: DOWNLOAD + FUNDED_LEASE_COST_DOLLARS * 1e6 / P.leaseSize,
-    price_microdollars: MIN_IDENTIFIED_DOWNLOAD_UC / 100,
-    basis: `DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full ${P.leaseSize}-request lease.`,
-    ceiling_reason: 'The $4-per-million price predates the cost model; listed now and repriced in ^sku-ceiling (owner decision 2026-12-13).',
+    price_microdollars: IDENTIFIED_DOWNLOAD_UC / 100,
+    basis: `DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full ${P.leaseSize}-request lease. R2 egress is free, so the size does not change the cost or the price.`,
   },
-  identified_download_gib: {
-    description: 'One funded download of a 1 GiB file',
+  bandwidth_request: {
+    description: 'One request of a prepaid bandwidth purchase for a file (the total rounds up to a cent)',
     unit: 'request', charge: 'action',
-    cost_microdollars: DOWNLOAD + FUNDED_LEASE_COST_DOLLARS * 1e6 / P.leaseSize,
-    price_microdollars: 2 * CENT,
-    basis: 'R2 egress is free, so a large download costs what a small one does; the $0.02/GiB price scales with size.',
-    ceiling_reason: 'Size-proportional bandwidth deterrent, far above cost because R2 egress is free; repriced in ^sku-ceiling (owner decision 2026-12-13).',
+    cost_microdollars: DOWNLOAD,
+    price_microdollars: IDENTIFIED_DOWNLOAD_UC / 100,
+    basis: 'DOWNLOAD_COST_DOLLARS: the request, two R2 reads and the content Worker\'s CPU; reservations come in leases of up to 250 requests.',
   },
   funded_lease_minimum: {
     description: 'The least a funded download lease keeps',
     unit: 'lease', charge: 'action',
     // Worst case: every request the minimum pays for at the lowest price is served under it.
     // The lease allowance already counts the balance transaction, so no separate meter rows.
-    cost_microdollars: FUNDED_LEASE_COST_DOLLARS * 1e6 + Math.ceil(MIN_LEASE_CHARGE_UC / MIN_IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD,
+    cost_microdollars: FUNDED_LEASE_COST_DOLLARS * 1e6 + Math.ceil(MIN_LEASE_CHARGE_UC / IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD,
     price_microdollars: MIN_LEASE_CHARGE_UC / 100,
-    basis: `The lease allowance (8 DO requests, 20 row reads, 24 row writes) plus the ${Math.ceil(MIN_LEASE_CHARGE_UC / MIN_IDENTIFIED_DOWNLOAD_UC)} downloads it pays for.`,
+    basis: `The lease allowance (8 DO requests, 20 row reads, 24 row writes) plus the ${Math.ceil(MIN_LEASE_CHARGE_UC / IDENTIFIED_DOWNLOAD_UC)} downloads it pays for.`,
   },
   dba_summary: {
     description: 'One devicebasedauth.org joined-account summary refresh',

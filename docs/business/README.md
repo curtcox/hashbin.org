@@ -157,7 +157,8 @@ Fixed since (2026-10):
   covered.
 - 256t.us caches downloads with the Cache API and needs fewer R2 reads per download (task S22).
 - Bandwidth purchases have a floor of $4 per million downloads, so small files no longer
-  sell below cost (tasks B9, L22).
+  sell below cost (tasks B9, L22). Since 2026-12-13 every download is $3 per million whatever
+  its size, the generated floor (`^sku-ceiling`).
 - Copyright reports no longer expire. A recorded counter-notice restores the content after
   12 weekdays unless the reporter reports a court action (task S19).
 - The report form has an intimate image category: the content is blocked at once, the report

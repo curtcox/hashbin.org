@@ -4,7 +4,7 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
-import { COST_POLICY, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
+import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
 import { readCostSafety } from '../utils/cost-safety-state.js';
 
 // Rate limiting constants
@@ -216,7 +216,7 @@ export class ContentMetadata {
     const remaining = Math.max(0, downloadAllowance(content) - budget.reserved);
     let count = Math.min(COST_POLICY.leaseSize, remaining);
     budget.reserved += count;
-    // Existing bandwidth purchases also prepay a finite request count at >= $4/M.
+    // Bandwidth purchases prepay a finite request count at DOWNLOAD_PRICE_DOLLARS or more.
     let safety;
     try { safety = await readCostSafety(this.env); }
     catch { return Response.json({ count: 0 }, { status: 503 }); }
@@ -226,7 +226,7 @@ export class ContentMetadata {
       for (const purchase of content.rate_limit_records || []) {
         if (new Date(purchase.expires_at).getTime() <= Date.now()) continue;
         const paidRequests = Math.min(purchase.max_requests || 0,
-          Math.floor((purchase.price_cents || 0) / 100 / COST_POLICY.downloadDollarsPerMillion * 1e6));
+          Math.floor((purchase.price_cents || 0) / 100 / DOWNLOAD_PRICE_DOLLARS));
         const used = budget.purchases[purchase.record_id] || 0;
         count = Math.min(COST_POLICY.leaseSize, Math.max(0, paidRequests - used));
         if (count) {

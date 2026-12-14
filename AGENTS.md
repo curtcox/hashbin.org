@@ -209,8 +209,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
   2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
   reach every account route, and make Clerk optional linking or recovery. Task: `^dba-only-accounts`.
-- **§4.2.2** Identified downloads ($4/M, $0.02/GiB) are above the 50% ceiling; their reasons are
-  listed in docs/business/prices.md, and they are to be repriced. Task: `^sku-ceiling`.
 - **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
   user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
   balances now sit in tally. Plan: drop the row from the reserve sum and track balances

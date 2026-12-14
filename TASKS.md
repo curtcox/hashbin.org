@@ -96,7 +96,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Costs, risks and the reserve: `docs/business/`.
 - [/] Bound what one file can cost: download allowances tied to paid storage ^L22 needs:ops who:curt #external
   Prepaid reservations across isolates, capped by the storage reserve; target 2,000/paid GiB-month and a 5,000 minimum where affordable.
-  Cache hits consume allowance; exhaustion returns 429; bandwidth purchases prepay counts at ≥ $4/M.
+  Cache hits consume allowance; exhaustion returns 429; bandwidth purchases prepay counts at ≥ $4/M (now $3/M, ^sku-ceiling).
   **Left:** WAF rule and live acceptance (`todo/cost_safety_cloudflare.md`).
   `docs/cost-safety.md`
 - [ ] Only invited people can create accounts ^L23 needs:ops who:curt #external
@@ -335,8 +335,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices done:2026-12-13
   §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
   10 former 1¢ SKUs now generated at the 1.5x floor (16–88 µ$) via PRICE_MICRODOLLARS; debits send amount_microdollars and tally spendMicrodollars; AGENTS.md money rule updated
-- [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices
+- [x] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices done:2026-12-13
   §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
+  Identified downloads and bandwidth purchases are a flat $3/M (300 uc, generated floor; owner decision 2026-12-13 to drop the size charge); MIN_LEASE_CHARGE_UC now 12,806 uc; only global_alias_year and alias_sale_fee_minimum stay above the ceiling, as abuse deterrents listed in docs/business/prices.md
 - [ ] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances
   §4.3.3. docs/business/reserve.org sums the "Unspent user balances" row, and README.md says "+ all unspent user balances". Those balances now sit in tally.
 - [x] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator done:2026-12-13
@@ -362,3 +363,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
 - [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
   §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).
+- [ ] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price
+  docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
