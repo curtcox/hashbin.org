@@ -214,8 +214,11 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/content_moderation.md`, `todo/user_stories.md`
 - [ ] Tiered automated/AI dispute escalation and appeals ^B2
   `todo/content_dispute_resolution.md`
-- [/] npm distribution of `hashbin-sdk` ^B3 who:claude
+- [ ] npm distribution of `hashbin-sdk` ^B3
   `done/third_party_publishing.md`
+  packages/hashbin-sdk/ template + scripts/build-npm-sdk.mjs build hashbin-sdk@0.8.0 byte-identical to /sdk/v0.8.0/ (npm pack checked, 16 kB). The name is free on npm. Left: the owner publishes.
+  Code done; publishing is the owner's (B3-publish)
+  - [ ] Publish hashbin-sdk to npm (npm run build:npm-sdk, then npm publish dist/npm/hashbin-sdk) ^B3-publish who:curt needs:secrets
 - [x] Developer webhooks and bulk operations ^B4 who:claude done:2026-12-14
   Shared event foundation (DBA B11 J7): independently configured site signing keys, public JWKS and bounded event signing.
   Producers/consent/prepaid delivery still pending; no production events enabled.

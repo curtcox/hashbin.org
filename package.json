@@ -56,7 +56,8 @@
     "test:api:concurrent": "bash scripts/api-tests/test-local-concurrent.sh",
     "prepare": "node scripts/install-git-hooks.mjs",
     "docs:generate": "node scripts/docs/generate-api-route-index.mjs && node scripts/docs/generate-openapi.mjs && node scripts/docs/generate-tool-catalog.mjs",
-    "prices": "node scripts/generate-prices.mjs"
+    "prices": "node scripts/generate-prices.mjs",
+    "build:npm-sdk": "node scripts/build-npm-sdk.mjs"
   },
   "keywords": [
     "256t",

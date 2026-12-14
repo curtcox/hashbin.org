@@ -43,6 +43,7 @@ frontend/                Static site served by the main Worker; no build step
   sdk/                   Browser SDK: hashbin.js is the latest; sdk/vX.Y.Z/ releases are immutable
   docs/                  Public docs pages (API, SDK, security notes, Textpad walkthroughs)
   tests/                 Playwright tests
+packages/hashbin-sdk/    npm package template for the browser SDK (built from a release)
 examples/                Textpad sample apps for Expo and Flutter
 scripts/                 Test runners, report generators, operator CLIs, first-party app and AI host
                          deploy tools (see scripts/README.md)
@@ -139,7 +140,9 @@ there, and `POST /api/balance/dev-deposit` adds more
   Change `frontend/sdk/hashbin.js` (and `hashbin-cache.js`), then cut a new version with
   `node scripts/release-browser-sdk.mjs vX.Y.Z`, then add the version to `src/app-safety.js`,
   `src/browser-sdk-release.test.js`, an immutable cache rule in `frontend/_headers` and
-  `frontend/docs/sdk.html`.
+  `frontend/docs/sdk.html`. `npm run build:npm-sdk` builds the `hashbin-sdk` npm package from
+  the newest release into `dist/npm/hashbin-sdk/` (template in `packages/hashbin-sdk/`); the
+  owner publishes it.
 - `frontend/docs/textpad*.html` are generated from `scripts/docs/*.template.html`. After
   changing a template or a Textpad app, run `python3 scripts/docs/generate-textpad-docs.py`;
   `src/docs-textpad*.test.js` fails if they drift.

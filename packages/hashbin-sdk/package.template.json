@@ -1,0 +1,19 @@
+{
+  "name": "hashbin-sdk",
+  "description": "HashBin browser SDK: compute and verify 256t CIDs, retrieve verified content, publish with per-save approval and run code in sandboxes",
+  "type": "module",
+  "main": "./hashbin.js",
+  "exports": {
+    ".": "./hashbin.js",
+    "./cache": "./hashbin-cache.js",
+    "./integrity.json": "./integrity.json",
+    "./package.json": "./package.json"
+  },
+  "files": ["hashbin.js", "hashbin-cache.js", "integrity.json", "README.md", "LICENSE"],
+  "sideEffects": ["./hashbin.js", "./hashbin-cache.js"],
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "homepage": "https://hashbin.org/docs/sdk",
+  "repository": { "type": "git", "url": "git+https://github.com/curtcox/hashbin.org.git", "directory": "packages/hashbin-sdk" },
+  "keywords": ["hashbin", "256t", "cid", "content-addressing", "publish", "sandbox"]
+}

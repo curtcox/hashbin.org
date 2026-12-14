@@ -18,6 +18,7 @@ comment says what it needs.
 | `generate-oauth-signing-key.sh` | Prints a random `OAUTH_SIGNING_KEY` and how to add it as a GitHub secret. Rotating it invalidates OAuth tokens and codes. |
 | `publish.mjs` | Publishes files through a scoped OAuth grant ([guide](../docs/publishing-from-the-command-line.md)). |
 | `release-browser-sdk.mjs` | `node scripts/release-browser-sdk.mjs vX.Y.Z` freezes `frontend/sdk/hashbin.js` into an immutable release with an SRI manifest. It refuses to overwrite a release. Then add the version to `src/app-safety.js`, `src/browser-sdk-release.test.js`, an immutable cache rule in `frontend/_headers` and `frontend/docs/sdk.html`. |
+| `build-npm-sdk.mjs` | `npm run build:npm-sdk [vX.Y.Z]` builds the `hashbin-sdk` npm package from an immutable release (default: the newest) into `dist/npm/hashbin-sdk/`, refusing files that don't match the release's `integrity.json`. The owner publishes it with `npm publish dist/npm/hashbin-sdk`. |
 | `pin-runtime.mjs` | Verifies upstream runtime bytes for the hosted sandbox, uploads them and writes the runtime allowlist ([operator guide](../docs/hosted-run-origin.md)). |
 | `backup/restore-snapshot.mjs` | Restores Durable Object state from a nightly snapshot ([runbook](../docs/backup-and-restore.md)). |
 | `cost-safety-report.mjs` | `npm run cost-safety:report` exports cost history and reconciles it with an invoice ([runbook](../docs/cost-safety.md#export-and-invoice-reconciliation)). |
