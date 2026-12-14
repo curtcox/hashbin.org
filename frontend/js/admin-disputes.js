@@ -104,6 +104,7 @@ function renderDispute(dispute) {
       ${isNcii ? '<p class="form-text">Private report: never repeat its details in the resolution reason. Upholding removes every copy, since identical files share this CID.</p>' : ''}
       <div class="dispute-evidence">${escapeHtml(dispute.evidence || '(no explanation given)')}</div>
       ${links ? `<ul>${links}</ul>` : ''}
+      ${dispute.target_type === 'alias' || isNcii ? '' : `<p><button type="button" class="btn btn-secondary btn-sm" data-messages="${escapeHtml(dispute.dispute_id)}">Read uploader–reporter messages</button></p><div class="admin-thread"></div>`}
       <form class="admin-actions" data-claim-type="${escapeHtml(dispute.claim_type)}">
         <input type="text" class="form-input resolution-reason" maxlength="500" placeholder="Resolution reason (shown publicly)">
         ${dispute.status === 'open' ? '<button type="button" class="btn btn-secondary btn-sm" data-action="under_review">Mark under review</button>' : ''}
@@ -115,6 +116,16 @@ function renderDispute(dispute) {
       </form>
     </section>
   `;
+}
+
+// Dispute message threads (B1): read-only here; reading marks nothing read for either party
+async function showThread(card, disputeId) {
+  const response = await adminFetch(`/api/admin/disputes/${encodeURIComponent(card.dataset.cid)}/messages?dispute_id=${encodeURIComponent(disputeId)}`);
+  const view = await response.json();
+  if (!response.ok) throw new Error(view.error || `HTTP ${response.status}`);
+  const items = view.messages.map(m => `<li><strong>${escapeHtml(m.from)}</strong> <span class="form-text">${escapeHtml(formatDisputeDate(m.at))}</span><div class="dispute-evidence">${escapeHtml(m.text)}</div></li>`).join('');
+  // eslint-disable-next-line no-unsanitized/property -- every field is escaped
+  card.querySelector('.admin-thread').innerHTML = items ? `<ol>${items}</ol>` : '<p class="form-text">No messages.</p>';
 }
 
 async function resolve(cid, status, reason, claimType) {
@@ -194,6 +205,10 @@ async function load() {
       : disputes.map(renderDispute).join('');
 
     for (const card of listEl.querySelectorAll('[data-cid]')) {
+      for (const button of card.querySelectorAll('[data-messages]')) {
+        button.addEventListener('click', () => showThread(card, button.dataset.messages)
+          .catch(error => error.message !== 'unauthorized' && showError(error.message)));
+      }
       for (const button of card.querySelectorAll('[data-step]')) {
         button.addEventListener('click', () => recordStep(card.dataset.cid, button.dataset.step)
           .catch(error => error.message !== 'unauthorized' && showError(error.message)));

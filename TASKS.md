@@ -210,8 +210,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 ## Backlog
 
-- [/] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1 who:claude
+- [x] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1 who:claude done:2026-12-14
   `todo/content_moderation.md`, `todo/user_stories.md`
+  Dispute threads between uploader (signed in, SKU dispute_message 331 µ$) and reporter (appeal token, free), 2,000 chars and 20 per side, read-only once closed, none for NCII/alias; in-app notices on the dashboard; owner reads threads on the admin page; paid moderation dropped (owner 2026-12-14). docs/dispute-decisions.md#messages
 - [x] Tiered automated/AI dispute escalation and appeals ^B2 who:claude done:2026-12-14
   `done/content_dispute_resolution.md`
   Tiers 1 (rules) and 2 (Claude via DBA) decide disputes, owner-approved 2026-12-14; 7-day appeal window, one appeal per decision to the next tier; copyright/NCII never auto-denied, $50+ and non-text go to the owner; DISPUTE_AUTOMATION=off kill switch. docs/dispute-decisions.md
@@ -414,3 +415,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Needed for step-up device grants (done/dba_only_accounts.md, Operator steps). HashBin already refuses hashbin:account offline and requires an answered gate.
 - [ ] Live acceptance of automatic dispute decisions ^B2-live after:B2 who:curt needs:ops #external
   With DBA_MODERATION_KEY able to pay for Claude (DBA operator payer, or a Claude link with DISPUTE_REVIEW_PAYER=link), file a text harassment report in production: expect tier decisions on /disputes/view.html within a minute and a dispute_tier_decision log entry; then appeal it. docs/dispute-decisions.md
+- [ ] Email notices for dispute messages ^B1-email after:B1 who:curt needs:decide #external
+  Pick an email provider; then mail the uploader (account email) and the reporter (contact email on the report) when the other side writes, without revealing either address. In-app notices exist: GET /api/account/dispute-messages.

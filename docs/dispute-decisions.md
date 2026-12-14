@@ -1,4 +1,4 @@
-# Dispute decisions: rules, AI review, owner
+# Dispute decisions, appeals and messages
 
 Task B2 (design: [done/content_dispute_resolution.md](../done/content_dispute_resolution.md)).
 The owner approved automatic decisions on 2026-12-14. Code: `src/services/dispute-tiers.js`
@@ -81,3 +81,43 @@ A review sends at most 24 000 characters of the content and 4 000 of the evidenc
 `max_tokens` 600, so with Haiku it costs well under a cent. If a review does not finish (the
 Worker stops, DBA is down), the hourly job runs it again after 4 hours; an error answer
 escalates to the owner.
+
+## Messages
+
+Task B1 (Decision #19). The uploader and the reporter of a content dispute can write to each
+other on the dispute page without either seeing the other's address or account. Owner decisions
+of 2026-12-14:
+
+- **No email yet.** A reporter's message puts an in-app notice on the uploader's dashboard
+  (`GET /api/account/dispute-messages`); the reporter checks the dispute page with their token.
+  Email waits for an email provider (task `^B1-email`).
+- **Price:** each uploader message costs SKU `dispute_message` (see `GET /v1/prices`; 331 µ$ when
+  this was written), charged before it is kept and refunded if it is refused. Reporter messages
+  are free, like filing the report.
+- **Limits:** 2,000 characters a message, 20 messages per side per dispute. A closed dispute's
+  thread can still be read but not added to.
+- **None** for intimate-image reports or alias reports.
+- **No paid moderation:** the owner reads any thread from `/admin/disputes.html`, and appeals
+  already bring a dispute to the owner.
+
+```bash
+# Reporter: list (omit text) or send (free)
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"cid":"…","dispute_id":"disp_…","appeal_token":"…","text":"Please remove my address."}' \
+  https://hashbin.org/api/disputes/messages
+
+# Uploader (signed in): list, then send (charged)
+curl -H "Authorization: Bearer $SESSION" https://hashbin.org/api/content/{cid}/disputes/{dispute_id}/messages
+curl -X POST -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  -d '{"text":"I removed it in the new version."}' \
+  https://hashbin.org/api/content/{cid}/disputes/{dispute_id}/messages
+
+# Owner (admin:disputes): read without marking anything read
+curl -H "Authorization: ApiKey $ADMIN_KEY" "https://hashbin.org/api/admin/disputes/{cid}/messages?dispute_id=disp_…"
+```
+
+A thread answers `{ dispute_id, cid, status, open, messages: [{ seq, from, text, at }], unread,
+remaining: { uploader, reporter }, limits }`; listing marks it read for that side. Errors:
+`INVALID_APPEAL_TOKEN`, `NOT_UPLOADER` (403); `MESSAGE_REQUIRED`, `MESSAGE_TOO_LONG` (400);
+`MESSAGE_LIMIT_REACHED`, `DISPUTE_CLOSED`, `MESSAGING_UNAVAILABLE` (409); 402 when the
+uploader's balance is too low.

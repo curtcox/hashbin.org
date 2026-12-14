@@ -248,13 +248,13 @@ This document contains user stories for the HashBin.org platform, organized by u
   - _Paths: UI: `/admin/contests/:id`, `/contest/:id` (planned) | API: ContestRecord DO with evidence (planned)_
 
 ### Communication
-- [UI: 📋 | API: 📋] **As a contester**, I would like to receive messages from content payers so that we can resolve disputes directly.
+- [UI: ✅ | API: ✅] **As a contester**, I would like to receive messages from content payers so that we can resolve disputes directly.
   - _Paths: UI: `/messages/` (planned) | API: `GET /api/messages/:threadId` (planned)_
 - [UI: 📋 | API: 📋] **As a contester**, I would like email notifications for new messages so that I don't miss communications.
   - _Paths: UI: N/A | API: Email worker (planned)_
-- [UI: 📋 | API: 📋] **As a contester**, I would like message character and count limits so that conversations stay productive.
+- [UI: ✅ | API: ✅] **As a contester**, I would like message character and count limits so that conversations stay productive.
   - _Paths: UI: `/messages/:threadId` (planned) | API: Message validation (planned)_
-- [UI: 📋 | API: 📋] **As a contester**, I would like to respond to payer messages so that I can provide clarifications or additional evidence.
+- [UI: ✅ | API: ✅] **As a contester**, I would like to respond to payer messages so that I can provide clarifications or additional evidence.
   - _Paths: UI: `/messages/:threadId` (planned) | API: `POST /api/messages/:threadId` (planned)_
 
 ### Contest Resolution
@@ -280,7 +280,7 @@ This document contains user stories for the HashBin.org platform, organized by u
   - _Paths: UI: `/admin/contests/:id` (planned) | API: `GET /api/disputes/{id}` (admin token)_
 - [UI: 📋 | API: 📋] **As an administrator**, I would like automated rules to filter obvious violations so that I can focus on complex cases.
   - _Paths: UI: `/admin/moderation/` (planned) | API: Auto-moderation rules (planned)_
-- [UI: 📋 | API: 📋] **As an administrator**, I would like to view message threads between payers and contesters so that I understand dispute context.
+- [UI: ✅ | API: ✅] **As an administrator**, I would like to view message threads between payers and contesters so that I understand dispute context.
   - _Paths: UI: `/admin/contests/:id/messages` (planned) | API: `GET /api/admin/messages/:threadId` (planned)_
 - [UI: 📋 | API: 📋] **As an administrator**, I would like to offer paid moderation services so that users can request official intervention.
   - _Paths: UI: `/admin/moderation/pricing` (planned) | API: Paid moderation endpoints (planned)_

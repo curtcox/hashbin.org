@@ -4,6 +4,7 @@
  */
 
 import { authenticatedFetch } from './utils.js';
+import { attachThreads, renderThreadControls } from './dispute-thread.js';
 import {
   NCII_CLAIM_TYPE,
   claimTypeLabel,
@@ -83,6 +84,8 @@ async function submitAppeal(form) {
   }
 }
 
+attachThreads(historyEl, cid);
+
 historyEl.addEventListener('submit', event => {
   const form = event.target.closest('.appeal-form');
   if (!form) return;
@@ -119,6 +122,7 @@ function renderDispute(dispute) {
       </dl>
       ${details}
       ${renderDecisions(dispute)}
+      ${renderThreadControls(dispute, fragmentToken)}
     </section>
   `;
 }

@@ -170,8 +170,8 @@ async function handleSubmit(event) {
     const viewUrl = `/disputes/view.html?cid=${encodeURIComponent(aliasTarget ? '@' + payload.name : payload.cid)}`;
     document.getElementById('success-view').href = viewUrl;
     // The only copy of the reporter's appeal token; the fragment keeps it out of server logs
-    // Automation never denies copyright or intimate-image reports, so those have nothing to appeal
-    document.getElementById('success-appeal').classList.toggle('hidden', !body.appeal_token || ncii || payload.claim_type === 'copyright');
+    // The token appeals automatic denials and opens the message thread; intimate-image reports have neither
+    document.getElementById('success-appeal').classList.toggle('hidden', !body.appeal_token || ncii);
     document.getElementById('success-token').textContent = body.appeal_token || '';
     document.getElementById('success-appeal-link').href = body.appeal_token ? `${viewUrl}#appeal_token=${encodeURIComponent(body.appeal_token)}` : viewUrl;
     form.classList.add('hidden');

@@ -340,6 +340,8 @@ sections after this one describe the main routes in detail.
 | GET | `/api/content/{id}/availability` | public |
 | GET | `/api/content/{id}/disputes` | public |
 | POST | `/api/content/{id}/disputes/appeal` | account session |
+| GET | `/api/content/{id}/disputes/{disp_[A-Za-z0-9-]+}/messages` | account session |
+| POST | `/api/content/{id}/disputes/{disp_[A-Za-z0-9-]+}/messages` | account session |
 | GET | `/api/content/{id}/suppliers` | public |
 | GET | `/api/content/{id}` | public |
 | POST | `/api/content/{id}/extend` | `content:extend` |
@@ -374,6 +376,8 @@ sections after this one describe the main routes in detail.
 | POST | `/api/disputes` | public |
 | GET | `/api/disputes` | public |
 | POST | `/api/disputes/appeal` | public |
+| POST | `/api/disputes/messages` | public |
+| GET | `/api/account/dispute-messages` | account session |
 | GET | `/api/disputes/{id}` | public |
 | POST | `/api/suppliers` | `suppliers:write` |
 | GET | `/api/suppliers` | `suppliers:read` |
@@ -386,6 +390,7 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/admin/keys/{id}` | admin session |
 | GET | `/api/admin/disputes` | `admin:disputes` |
 | PATCH | `/api/admin/disputes/{id}` | `admin:disputes` |
+| GET | `/api/admin/disputes/{id}/messages` | `admin:disputes` |
 | POST | `/api/admin/content/{id}/delete` | `admin:takedown` |
 | GET | `/api/admin/repeat-infringers` | `admin:disputes` |
 | GET | `/api/admin/actions` | `admin:disputes` |
@@ -840,6 +845,10 @@ with that route's scope, caveats and price: [bulk operations](bulk-operations.md
 Appeal an automatic dispute decision (uploader signed in; reporter with the filing's
 `appeal_token`): [dispute decisions](dispute-decisions.md).
 
+### Dispute messages
+The uploader (signed in, priced per message) and the reporter (with the `appeal_token`, free)
+write to each other on a dispute: [dispute messages](dispute-decisions.md#messages).
+
 ### GET /api/content/{cid}/availability
 How many requests for the file 256t.us served and how many it refused with 429, and why (public,
 cached 60 seconds). `windows` holds `24h`, `7d`, `30d` and `lifetime`, each with `served`,
@@ -939,29 +948,9 @@ limited to 60 per account per UTC hour. Accounts under 30 days old may deposit
 at most $20 per checkout. The total card charge is
 ceil((credit_cents + 30) / 0.971); the existing $1 minimum credit remains.
 
-Admin endpoints require `admin:costs` (the admin's session or an admin key):
-
-- GET /api/admin/cost-safety: current monthly snapshot, projection, sampled top
-  files, stale-data flag and effective brake state.
-- POST /api/admin/cost-safety with {"brake":true} or {"brake":false}: latch or
-  release allowance-only service. The environment emergency switch takes priority.
-- GET /api/admin/cost-safety/history?limit=168: up to 1,000 hourly reports;
-  paginate using next_before as before. Reports are retained for 93 days.
-
-History also includes completed-month refreshes. `period` identifies the billing
-month, `usage_end` its usage cutoff, `recorded_at` the observation time, and
-`closed_month` distinguishes completed periods from live MTD reports. Return
-`next_before` unchanged as `before`; it can include a period suffix for reports
-collected in the same hour. Completed-month refreshes do not replace the live
-`/api/admin/cost-safety` dashboard report.
-
-New reports include `usage` and `usage_units` for Worker requests/CPU,
-R2 class A/B/free operations and integrated storage, and DO requests/duration/
-rows/integrated storage. Legacy measurements are null. When revenue collection
-fails, `revenue_known` is false, `revenue_cents` and `revenue_kept_cents` are null,
-and `revenue_error` explains the failure. Costs, projection and brake evaluation
-continue and produce a critical revenue-unavailable alert. An unknown revenue
-value must not be interpreted as zero.
+The admin endpoints (`admin:costs`: GET/POST /api/admin/cost-safety and its paginated
+`/history`, including completed-month reports, usage units and unknown-revenue handling) are
+described in [cost safety](cost-safety.md).
 
 `npm run cost-safety:report` exports paginated history using
 `COST_SAFETY_ADMIN_KEY` (an `admin:costs` admin key) and reconciles completed periods with normalized

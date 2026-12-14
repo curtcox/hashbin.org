@@ -118,3 +118,8 @@
 .dispute-banner {
   border-left: 4px solid #f59e0b;
 }
+
+/* Appeal and message forms on /disputes/view.html (B1, B2) */
+.dispute-thread textarea, .appeal-form textarea { display: block; width: 100%; margin-top: 0.25rem; }
+.dispute-thread input[name="appeal_token"], .appeal-form input[name="appeal_token"] { display: block; width: 100%; max-width: 24rem; }
+.thread-messages { list-style: none; padding-left: 0; }

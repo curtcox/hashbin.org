@@ -27,6 +27,7 @@ import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleG
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
 import { handleCreateDispute, handleGetAliasDisputes, handleListDisputes, handleGetDispute } from './api/disputes.js';
 import { handleReporterAppeal } from './api/dispute-appeals.js';
+import { handleAdminDisputeMessages, handleDisputeNotices, handleReporterMessages } from './api/dispute-messages.js';
 import { handleAdminDeleteContent } from './api/content-deletion.js';
 import { handleAdminListDisputes, handleAdminUpdateDispute, handleGetRepeatInfringers, handleGetAdminActions } from './api/admin-disputes.js';
 import { handleGetBackupFile, handleGetBackupStatus, handleListBackupFiles, handleRestoreObject, handleRunBackup } from './api/admin-backups.js';
@@ -204,6 +205,8 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/disputes', access: PUBLIC, handler: handleCreateDispute },
   { method: 'GET', path: '/api/disputes', access: PUBLIC, handler: handleListDisputes },
   { method: 'POST', path: '/api/disputes/appeal', access: PUBLIC, handler: handleReporterAppeal },
+  { method: 'POST', path: '/api/disputes/messages', access: PUBLIC, handler: handleReporterMessages },
+  { method: 'GET', path: '/api/account/dispute-messages', access: SESSION, handler: handleDisputeNotices },
   { method: 'GET', path: /^\/api\/disputes\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetDispute(request, env, m[1], request.user?.userId || null) },
 
   // Suppliers
@@ -220,6 +223,7 @@ const API_ROUTES = [
   { method: 'DELETE', path: /^\/api\/admin\/keys\/([^/]+)$/, access: ADMIN_SESSION, handler: (request, env, m) => handleRevokeAdminKey(request, env, m[1]) },
   { method: 'GET', path: '/api/admin/disputes', access: 'admin:disputes', handler: handleAdminListDisputes },
   { method: 'PATCH', path: /^\/api\/admin\/disputes\/([^/]+)$/, access: 'admin:disputes', handler: (request, env, m) => handleAdminUpdateDispute(request, env, m[1]) },
+  { method: 'GET', path: /^\/api\/admin\/disputes\/([^/]+)\/messages$/, access: 'admin:disputes', handler: (request, env, m) => handleAdminDisputeMessages(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/admin\/content\/([^/]+)\/delete$/, access: 'admin:takedown', handler: (request, env, m) => handleAdminDeleteContent(request, env, m[1]) },
   { method: 'GET', path: '/api/admin/repeat-infringers', access: 'admin:disputes', handler: handleGetRepeatInfringers },
   { method: 'GET', path: '/api/admin/actions', access: 'admin:disputes', handler: handleGetAdminActions },

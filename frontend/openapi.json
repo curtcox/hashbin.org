@@ -1784,6 +1784,52 @@
     }
    }
   },
+  "/api/disputes/messages": {
+   "post": {
+    "summary": "Reporter Messages",
+    "x-access": "public",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
+  "/api/account/dispute-messages": {
+   "get": {
+    "summary": "Dispute Notices",
+    "x-access": "session",
+    "security": [
+     {
+      "AccountCredential": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
   "/api/suppliers": {
    "post": {
     "summary": "Create Supplier",
@@ -2792,6 +2838,18 @@
    "handler": "handler"
   },
   {
+   "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes\\/(disp_[A-Za-z0-9-]+)\\/messages$",
+   "methods": "GET",
+   "access": "session",
+   "handler": "handler"
+  },
+  {
+   "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes\\/(disp_[A-Za-z0-9-]+)\\/messages$",
+   "methods": "POST",
+   "access": "session",
+   "handler": "handler"
+  },
+  {
    "pattern": "^\\/api\\/content\\/([^/]+)\\/suppliers$",
    "methods": "GET",
    "access": "public",
@@ -2953,6 +3011,12 @@
   {
    "pattern": "^\\/api\\/admin\\/disputes\\/([^/]+)$",
    "methods": "PATCH",
+   "access": "admin:disputes",
+   "handler": "handler"
+  },
+  {
+   "pattern": "^\\/api\\/admin\\/disputes\\/([^/]+)\\/messages$",
+   "methods": "GET",
    "access": "admin:disputes",
    "handler": "handler"
   },

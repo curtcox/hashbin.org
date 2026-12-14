@@ -185,6 +185,16 @@ export const SKUS = {
     generated: true,
     basis: 'The request, 4 DO requests and a debit, as for import setup.',
   },
+  dispute_message: {
+    description: 'One message from an uploader to the reporter of a dispute (reporter replies are free)',
+    unit: 'message', charge: 'action',
+    // src/api/dispute-messages.js: content metadata, a check and a send on the DisputeRecord
+    // (active dispute, history and thread rows), a debit, and the thread kept for ten years.
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 10, doRequests: 3, rowsRead: 7, rowsWritten: 1 }, AUTH, DEBIT)) +
+      2000 * 4 / 1e9 * 120 * P.doStoragePerGBMonth * 1e6 + METER,
+    generated: true,
+    basis: 'The request, 3 DO requests reading the dispute and its thread, a debit, and up to 2,000 characters (8 KB worst case) kept for 120 months.',
+  },
 };
 
 // A generated SKU is charged its generated price: the lowest whole-µ$ price meeting the floor.

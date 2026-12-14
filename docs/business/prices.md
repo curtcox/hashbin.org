@@ -31,6 +31,7 @@ floor fails CI; one above the ceiling must list its reason.
 | `publish_step` | step | 16.569 | 28 | 36 | $0.000028 | 35.7% | in band |
 | `publish_back` | publish | 9.268 | 16 | 20 | $0.000016 | 37.0% | in band |
 | `publish_steps_setup` | setup | 9.308 | 16 | 20 | $0.000016 | 36.8% | in band |
+| `dispute_message` | message | 202.565 | 331 | 440 | $0.000331 | 33.5% | in band |
 
 ## What each cost covers
 
@@ -52,6 +53,7 @@ floor fails CI; one above the ceiling must list its reason.
 - `publish_step`: One Publish step (summary, alt text, translation or keywords). The request, an R2 read of the whole object, 6 DO requests and a debit, all charged to the first step.
 - `publish_back`: Publishing content back to its source (for example a GitHub repository). The request, 4 DO requests, an R2 read and a debit.
 - `publish_steps_setup`: Setting up or finishing Publish steps. The request, 4 DO requests and a debit, as for import setup.
+- `dispute_message`: One message from an uploader to the reporter of a dispute (reporter replies are free). The request, 3 DO requests reading the dispute and its thread, a debit, and up to 2,000 characters (8 KB worst case) kept for 120 months.
 
 ## Above the ceiling, with reasons (PRINCIPLES.md §4.2.2)
 

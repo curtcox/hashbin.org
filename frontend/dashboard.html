@@ -78,6 +78,8 @@
 
           <!-- Files limited by allowance or the brake (S23, js/availability.js) -->
           <div class="alert alert-warning" id="availability-banner" role="status" hidden></div>
+          <!-- Unread reporter messages on disputes of your files (B1, js/dispute-thread.js) -->
+          <div class="alert alert-info" id="dispute-messages-banner" role="status" hidden></div>
           
           <!-- Balance Card -->
           <div class="card">
@@ -155,6 +157,20 @@
         banner.append(`${data.total} of your files had more than 10% of requests rate limited in the last 7 days. `, link);
         banner.hidden = false;
       }).catch(() => {});
+
+    // In-app notice: reporters wrote about disputes on your files (no email yet)
+    authenticatedFetch('/api/account/dispute-messages').then(r => r.ok ? r.json() : null).then(data => {
+      if (!data?.unread) return;
+      const banner = document.getElementById('dispute-messages-banner');
+      banner.append(`${data.unread} new message${data.unread === 1 ? '' : 's'} about disputes on your files: `);
+      data.threads.slice(0, 5).forEach((thread, i) => {
+        const link = document.createElement('a');
+        link.href = `/disputes/view.html?cid=${encodeURIComponent(thread.cid)}`;
+        link.textContent = `${thread.cid.slice(0, 12)}… (${thread.unread})`;
+        banner.append(i ? ', ' : '', link);
+      });
+      banner.hidden = false;
+    }).catch(() => {});
 
     // Load and display balance on dashboard
     async function loadDashboardBalance() {

@@ -5,6 +5,7 @@
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
+import { appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
 
 // Reports of intimate images published without consent (TAKE IT DOWN Act, 47 U.S.C. § 223a).
 // They block the content at once, never expire, and must be decided within 48 hours.
@@ -114,6 +115,10 @@ export class DisputeRecord {
       // POST /triage - Keep the moderation verdict (src/services/dispute-triage.js)
       if (method === 'POST' && (url.pathname === '/decision' || url.pathname === '/appeal')) {
         return await this.decide(request, url.pathname);
+      }
+
+      if (method === 'POST' && url.pathname === '/messages') {
+        return await this.messages(request);
       }
 
       if (method === 'POST' && url.pathname === '/triage') {
@@ -518,6 +523,39 @@ export class DisputeRecord {
       await this.state.storage.put('dispute_history', history);
     }
     return Response.json({ success: true, dispute: result.dispute });
+  }
+
+  /**
+   * A dispute's message thread (B1; dispute-messages.js). Body: { dispute_id, party: uploader |
+   * reporter | admin, action: list | check | send, appeal_token? (reporter), text? (send) }. The
+   * caller has already checked the uploader's account; the reporter is checked here by token.
+   * `list` marks the thread read for that party; `check` validates a send without storing it.
+   */
+  async messages(request) {
+    const input = await request.json();
+    const active = await this.state.storage.get('active_dispute');
+    const history = await this.state.storage.get('dispute_history') || [];
+    const dispute = active?.dispute_id === input.dispute_id ? active : history.find(d => d.dispute_id === input.dispute_id);
+    if (!dispute) return Response.json({ error: 'DISPUTE_NOT_FOUND' }, { status: 404 });
+    const unavailable = threadUnavailable(dispute);
+    if (unavailable) return Response.json({ error: unavailable }, { status: 409 });
+    if (input.party === 'reporter' && (!dispute.reporter_appeal_hash || await appealTokenHash(input.appeal_token || '') !== dispute.reporter_appeal_hash)) {
+      return Response.json({ error: 'INVALID_APPEAL_TOKEN' }, { status: 403 });
+    }
+    if (!['uploader', 'reporter', 'admin'].includes(input.party)) return Response.json({ error: 'INVALID_PARTY' }, { status: 400 });
+    const key = `thread:${dispute.dispute_id}`;
+    let thread = await this.state.storage.get(key);
+    if (input.action === 'check' || input.action === 'send') {
+      const refusal = sendRefusal(dispute, thread, input.party, input.text);
+      if (refusal) return Response.json({ error: refusal }, { status: refusal === 'INVALID_PARTY' || refusal.startsWith('MESSAGE_') && refusal !== 'MESSAGE_LIMIT_REACHED' ? 400 : 409 });
+      if (input.action === 'check') return Response.json({ ok: true });
+      thread = appendMessage(thread, input.party, input.text);
+      await this.state.storage.put(key, thread);
+      return Response.json({ success: true, ...threadView(dispute, thread, input.party) }, { status: 201 });
+    }
+    const view = threadView(dispute, thread, input.party);
+    if (input.party !== 'admin' && view.unread > 0) await this.state.storage.put(key, markRead(thread, input.party));
+    return Response.json(view);
   }
 
   /**

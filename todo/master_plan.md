@@ -771,6 +771,11 @@ minimum on uploads and extensions. Replaced by this decision.
 ### 19. Contester Contact: Built-in Messaging System
 **Decision:** Implement a built-in platform messaging system for payers to contact contesters.
 
+**Built 2026-12-14 (task B1):** threads per dispute between uploader and reporter, in-app notices,
+uploader pays per message, 2,000 characters and 20 messages per side; email waits on task
+B1-email; paid moderation was dropped (owner decision). See
+[docs/dispute-decisions.md](../docs/dispute-decisions.md#messages).
+
 **Rationale:**
 - Protects privacy of both parties
 - Prevents harassment via direct email exposure
