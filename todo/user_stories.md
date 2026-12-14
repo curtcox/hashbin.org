@@ -210,10 +210,10 @@ This document contains user stories for the HashBin.org platform, organized by u
   - _Paths: UI: `/docs/api/` (planned) | API: `docs/API.md` (current)_
 - [UI: N/A | API: ✅] **As a developer**, I would like consistent error response formats so that error handling is predictable.
   - _Paths: API: All endpoints (standardized error format)_
-- [UI: N/A | API: 📋] **As a developer**, I would like webhooks for content events so that I can build reactive applications.
-  - _Paths: API: Webhook system (planned)_
-- [UI: N/A | API: 📋] **As a developer**, I would like bulk operations for multiple files so that I can upload/manage content efficiently.
-  - _Paths: API: Bulk endpoints (planned)_
+- [UI: N/A | API: ✅] **As a developer**, I would like webhooks for content events so that I can build reactive applications.
+  - _Paths: API: signed site events delivered to the owner's subetha topic after DBA consent (`docs/site-events.md`)_
+- [UI: N/A | API: ✅] **As a developer**, I would like bulk operations for multiple files so that I can upload/manage content efficiently.
+  - _Paths: API: `POST /api/bulk` (extend, info, delete; `docs/bulk-operations.md`); big uploads: `POST /api/uploads`_
 
 ---
 
@@ -362,7 +362,7 @@ This document contains user stories for the HashBin.org platform, organized by u
 - [UI: 📋 | API: 📋] **As the system**, I would like to implement backup and disaster recovery so that data is protected.
 - [UI: 📋 | API: 📋] **As the system**, I would like to support content verification checksums so that integrity can be validated.
 - [UI: 📋 | API: 📋] **As the system**, I would like to implement edge caching strategies so that popular content loads faster.
-- [UI: 📋 | API: 📋] **As the system**, I would like to support bulk operations so that API efficiency is improved.
+- [UI: 📋 | API: ✅] **As the system**, I would like to support bulk operations so that API efficiency is improved.
 
 ---
 

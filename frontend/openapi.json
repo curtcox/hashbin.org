@@ -132,6 +132,35 @@
     }
    }
   },
+  "/api/bulk": {
+   "post": {
+    "summary": "r",
+    "x-access": [
+     "uploads:read",
+     "content:extend",
+     "content:delete"
+    ],
+    "security": [
+     {
+      "AccountCredential": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
   "/mcp": {
    "post": {
     "summary": "r",

@@ -9,6 +9,7 @@ finished ones in [`../done/`](../done/).
 | Doc | What it covers |
 |-----|----------------|
 | [API.md](API.md) | REST API reference: a generated index of every route and its access, then content, auth, payments, OAuth details |
+| [bulk-operations.md](bulk-operations.md) | `POST /api/bulk`: several extend, info and delete operations in one request |
 | [Protocol spec](../spec/protocol.md) | Upload, retention, Publish approval and aliases, with conformance vectors any server can run |
 | [funded-downloads-api.md](funded-downloads-api.md) | Funded downloads on 256t.us: budget, signed-link and session endpoints, headers |
 | [Alias guide](../frontend/docs/aliases.html) | Global/personal names, home-page publishing, a todo app with named backups, content-host limits and security |

@@ -4,7 +4,7 @@ HashBin implements the bounded `site-event+jwt` envelope from devicebasedauth.or
 [site-event specification](https://github.com/curtcox/device-based-auth/blob/main/spec/site-events.md).
 `GET /.well-known/jwks.json` publishes public signing keys, with a 60-second cache lifetime.
 An unconfigured deployment returns `{"keys":[]}`. No event producer or background delivery
-is enabled by this foundation; ordinary user actions incur no additional event fee.
+runs without the configuration below, and only owners who turn site events on pay the event fee.
 
 ## Key configuration and rotation
 
@@ -65,7 +65,8 @@ published, HashBin posts it to devicebasedauth.org's `POST /api/v1/joined/event-
 charges the operator 10 µ$, counted in the event's cost), so the joined view refreshes its cached summary;
 receipts are best effort and never retried.
 
-## Remaining delivery work
+## Not produced
 
-`content.expiring`, `alias.expiring` and the account events are not produced yet. No transfer
-events are emitted until the shared plan's D19 decision and transfer implementation exist.
+No transfer events are emitted until the shared plan's D19 decision and transfer implementation
+exist. The cross-site acceptance across DBA, subetha, tally and HashBin is still open
+(`todo/site_events.md`).

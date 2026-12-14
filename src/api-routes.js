@@ -9,6 +9,7 @@ import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
 import { MCP_ACCESS, handleMcp } from './api/mcp.js';
+import { BULK_ACCESS, handleBulk } from './api/bulk.js';
 import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
@@ -70,6 +71,8 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/account/circle/check', access: SESSION, handler: handleCircle },
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
+  // Several content operations in one request, each through its own route (src/api/bulk.js).
+  { method: 'POST', path: '/api/bulk', access: BULK_ACCESS, handler: (request, env) => handleBulk(request, (method, path, init) => invokeRoute(request, env, method, path, init)), billable: true },
   { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init), scope => !checkAccess(request.auth, [scope], () => true)) },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },

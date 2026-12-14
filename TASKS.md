@@ -224,6 +224,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   No `account.frozen` (no freeze exists).
   J8 (2026-12-01): `account:read` is the cross-site alias of `balance:read` (balance, DBA summary, MCP balance; DBA catalog `hashbin:account:read`), and balance history takes an opaque `cursor` (offset alias) with `next_cursor`.
   Paid routes (declared `billable` in `API_ROUTES`) add `X-Cost-Microdollars`/`X-Balance-Microdollars` and µ$ fields; balance refusals are 402 with `required_microdollars` and `links.deposit` (`src/api/conventions.js`).
+  Bulk: POST /api/bulk runs up to 100 extend/info/delete operations, each through its own route (scope, caveats, price), with max_total_cost_cents and stop_on_error (docs/bulk-operations.md). All producers are built; only the cross-site acceptance is left.
+  - [ ] Cross-site acceptance of site events (HashBin, DBA, subetha, tally) ^B4-acceptance
+    todo/site_events.md Remaining 1: authorized delivery, denied topic/type/account, duplicate, expiry, key rotation, removed consent, bounded outages.
 - [ ] Peer-to-peer balance transfer ^B5 needs:decide who:curt
   `todo/balance_transfer.md` — undecided whether it should exist
 - [x] Uploads larger than 90 MB (multipart, up to R2's limits) ^B6 who:claude done:2026-12-14

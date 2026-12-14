@@ -46,7 +46,7 @@ and account deletion can never be reached with a key or app token.
 | Scope | Allows |
 |---|---|
 | `content:write` | `POST /api/content` (spends) |
-| `content:extend` | `POST /api/content/{cid}/extend` (spends) |
+| `content:extend` | `POST /api/content/{cid}/extend` (spends), and extensions in `POST /api/bulk` |
 | `content:delete` | `DELETE /api/content/{cid}` for content you uploaded |
 | `uploads:read` | `GET /api/user/uploads` |
 | `availability:read` | `GET /api/user/availability` |
@@ -253,6 +253,7 @@ sections after this one describe the main routes in detail.
 | POST | `/api/account/circle/activate` | `circle:manage` |
 | POST | `/api/account/circle/check` | account session |
 | GET | `/.well-known/jwks.json` | public |
+| POST | `/api/bulk` | `uploads:read` or `content:extend` or `content:delete` |
 | POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
 | GET | `/api/aliases/{id}/disputes` | public |
@@ -828,6 +829,10 @@ Content metadata (public). Includes `url` and `download_domain`.
 
 ### POST /api/content/{cid}/extend
 Extend retention (requires authentication; cost deducted from balance).
+
+### POST /api/bulk
+Up to 100 extend, info and delete operations in one request, each run through its own route
+with that route's scope, caveats and price: [bulk operations](bulk-operations.md).
 
 ### GET /api/content/{cid}/availability
 How many requests for the file 256t.us served and how many it refused with 429, and why (public,
