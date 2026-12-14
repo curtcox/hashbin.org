@@ -3,6 +3,8 @@ import { costPeriodBounds } from '../utils/cost-period.js';
 import { COST_USAGE_UNITS, priceCostUsage } from '../utils/cost-measurements.js';
 import { COST_POLICY as P } from '../utils/cost-policy.js';
 
+import { availabilityDivergence } from './availability-monitor.js';
+
 const API = 'https://api.cloudflare.com/client/v4';
 
 async function graphql(env, query, variables) {
@@ -273,6 +275,11 @@ export async function runCostMonitor(env, now = new Date()) {
       'Funded download cost estimate exceeds 50% of its price', row, 'critical');
     if (topFilesError) await createCostAlert(env, 'download_analytics_unavailable', topFilesError, {}, 'critical');
     await reportCostAlerts(env, report, topFiles);
+    // Availability counts (S23) must agree with the sample; a failure here never stops the monitor.
+    try {
+      for (const file of await availabilityDivergence(env, now)) await createCostAlert(env, 'availability_count_divergence',
+        `Availability counts for ${file.cid} differ from the 1% sample by ${Math.round(file.divergence * 100)}% in ${file.hour}:00 UTC`, file);
+    } catch (error) { console.warn('Availability divergence check skipped', error.message); }
     return report;
   } catch (error) {
     await createCostAlert(env, 'cost_monitor_unavailable', error.message, {}, 'critical');

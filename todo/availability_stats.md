@@ -41,8 +41,9 @@ info and upload pages).
   dashboard banner, sidebar and sitemap links, the purchase form pre-filled from `?requests=`, and
   `docs/API.md`, the hourly chart on the upload detail page, `docs/cost-safety.md` and the FAQ.
 - [ ] Phase 6: cost model rows, monitoring and live acceptance (ops: WAF counts). Cost rows done
-  (2026-12-14, `scripts/cost-safety-model.js`, `docs/business/price-floor.org`). Left: the hourly
-  monitor's divergence check against the 1% sample, and live acceptance.
+  (2026-12-14, `scripts/cost-safety-model.js`, `docs/business/price-floor.org`), and the hourly
+  monitor's divergence check (`src/services/availability-monitor.js`: the five busiest files of the
+  last full hour with at least 10,000 sampled requests, alert above 20%). Left: live acceptance.
 
 Done means: anyone who gets a 429 from 256t.us can follow a link in the response to
 that file's availability numbers; anyone who paid to store or serve a file sees, for
