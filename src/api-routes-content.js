@@ -2,7 +2,7 @@
  * Content routes of the API route table (src/api-routes.js spreads them into API_ROUTES; the
  * same access rules apply). Kept apart to hold api-routes.js under the source size limit.
  */
-import { PUBLIC } from './auth/scopes.js';
+import { PUBLIC, SESSION } from './auth/scopes.js';
 import { handleGetContent, handleCheckContentExists, handleExtendContent } from './api/content.js';
 import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
@@ -10,6 +10,7 @@ import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js
 import { handleGetAvailability } from './api/content-availability.js';
 import { handleGetCIDSuppliers } from './api/suppliers.js';
 import { handleGetContentDisputes } from './api/disputes.js';
+import { handleUploaderAppeal } from './api/dispute-appeals.js';
 import { handleDeleteContent } from './api/content-deletion.js';
 import { handleLargeUpload } from './api/large-uploads.js';
 
@@ -26,6 +27,7 @@ export const CONTENT_ROUTES = [
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/availability$/, access: PUBLIC, handler: (request, env, m) => handleGetAvailability(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/disputes$/, access: PUBLIC, handler: (request, env, m) => handleGetContentDisputes(request, env, m[1], request.user?.userId || null) },
+  { method: 'POST', path: /^\/api\/content\/([^/]+)\/disputes\/appeal$/, access: SESSION, handler: (request, env, m) => handleUploaderAppeal(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/suppliers$/, access: PUBLIC, handler: (request, env, m) => handleGetCIDSuppliers(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetContent(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/content\/([^/]+)\/extend$/, access: 'content:extend', handler: (request, env, m) => handleExtendContent(request, env, m[1]), billable: true },

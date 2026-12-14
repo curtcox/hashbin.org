@@ -266,7 +266,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 - DMCA compliance (24-48 hour response time)
 
 **Sub-Plans:**
-- `todo/content_dispute_resolution.md` - Tiered escalation workflow (backlog)
+- `done/content_dispute_resolution.md` - Tiered escalation workflow (backlog)
 - `todo/content_moderation.md` - Review and moderation tools, messaging limits, admin pricing
 
 **Technologies:**

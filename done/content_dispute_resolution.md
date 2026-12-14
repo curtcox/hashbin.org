@@ -8,15 +8,25 @@ This document covers the content dispute resolution system for HashBin.org, incl
 
 ## Implementation Status
 
-**Status:** Not Started (Planned for Phase 6)
+**Status: built 2026-12-14 (task B2).** The owner chose to let tiers 1 and 2 decide on their own
+rather than only advise. What was built, and where it differs from the original design below, is
+in [docs/dispute-decisions.md](../docs/dispute-decisions.md). In short:
 
-- [ ] Implement escalation state machine
-- [ ] Build Tier 1 automated rules engine
-- [ ] Integrate AI for Tier 2 review
-- [ ] Build owner notification system
-- [ ] Create escalation tracking and logging
-- [ ] Contest submission form and API
-- [ ] DMCA submission form and API
+- Tier 1 rules: child-safety moderation flag, an earlier upheld dispute of the same kind, a
+  copyright report against a repeat infringer (all uphold). No rule rejects reports: the filing
+  form already refuses malformed ones.
+- Tier 2: a Claude model through devicebasedauth.org's broker (not OpenRouter), forced to answer
+  with one tool; confidence floor 0.7; at most 50 reviews a day.
+- Never automated: denying copyright or intimate-image reports, intimate-image reports at tier 2,
+  content worth $50 or more, non-text content, alias reports. These go to the owner.
+- Decisions take effect at once but become final after a 7-day appeal window (uphold → takedown
+  by the hourly job; deny → content served at once, dispute closed later). One appeal per
+  decision, to the next tier: the uploader signed in, the reporter with a one-time `appeal_token`.
+- Owner notification is an alert (`dispute_escalated`) through the existing alert store, not a
+  new webhook; owner decisions use the existing admin page and API and are final.
+- `DISPUTE_AUTOMATION=off` turns it all off.
+
+Left: live acceptance once HashBin's DBA key can pay for Claude calls (task `^B2-live`).
 
 ---
 

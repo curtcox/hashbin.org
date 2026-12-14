@@ -121,8 +121,8 @@ export async function handleDeleteContent(request, env, cid) {
     if (activeDisputeResponse.ok) {
       // GET /dispute returns the active dispute object itself (not wrapped)
       const activeDispute = await activeDisputeResponse.json();
-      // Close dispute if it's open or under review
-      if (activeDispute.status === 'open' || activeDispute.status === 'under_review') {
+      // Close any active dispute, including one upheld or denied by the decision tiers (B2)
+      if (['open', 'under_review', 'upheld', 'denied'].includes(activeDispute.status)) {
         disputeToClose = activeDispute;
 
         // Update dispute status to closed_deleted
@@ -133,7 +133,7 @@ export async function handleDeleteContent(request, env, cid) {
             status: 'closed_deleted',
             resolution: 'deleted',
             resolution_reason: isAdmin ? reason : `Content deleted by ${deletedBy}`,
-            resolved_by: deletedBy
+            resolved_by: request.resolvedBy || deletedBy
           })
         }));
 

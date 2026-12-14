@@ -301,3 +301,21 @@ describe('Content Deletion API', () => {
     });
   });
 });
+
+describe('Content deletion closing a tier decision (B2)', () => {
+  it('closes an upheld dispute when the automated takedown runs', async () => {
+    const env = createMockEnv();
+    const patches = [];
+    env.DISPUTE_RECORD.get = () => ({ fetch: async request => {
+      if (request.method === 'GET') return Response.json({ dispute_id: 'disp-9', cid: 'test-cid', status: 'upheld', claim_type: 'harassment' });
+      patches.push(await request.json());
+      return Response.json({ success: true });
+    } });
+    const request = new Request('https://internal/takedown', { method: 'POST', body: JSON.stringify({ reason: 'Decided at tier 2 by model: doxxing' }) });
+    request.isAdmin = true;
+    request.user = { userId: 'dispute-automation' };
+    request.resolvedBy = 'dispute-automation';
+    expect((await handleDeleteContent(request, env, 'test-cid')).status).toBe(200);
+    expect(patches).toEqual([expect.objectContaining({ status: 'closed_deleted', resolved_by: 'dispute-automation' })]);
+  });
+});

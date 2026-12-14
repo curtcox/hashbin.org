@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  decisionText,
   describeDisputeError,
   disputeDeadlineText,
   escapeHtml,
@@ -116,5 +117,15 @@ describe('intimate image reports', () => {
     expect(disputeDeadlineText({ claim_type: 'copyright', expires_at: null })).toBe('Does not expire');
     expect(disputeDeadlineText({ claim_type: 'copyright', expires_at: null, restore_after: '2026-11-10T15:00:00Z' }))
       .toMatch(/^Restores .*2026 unless a court action is reported$/);
+  });
+});
+
+describe('tier decisions (B2)', () => {
+  it('counts decided disputes as active and describes each decision', () => {
+    expect(isActiveStatus('upheld')).toBe(true);
+    expect(isActiveStatus('denied')).toBe(true);
+    expect(decisionText({ tier: 2, by: 'model', decision: 'deny', reason: 'Opinion.', appealed_by: 'reporter' }))
+      .toBe('Tier 2: an AI review denied the report. Opinion. The reporter appealed.');
+    expect(decisionText({ tier: 1, by: 'rules', decision: 'escalate', reason: '' })).toBe('Tier 1: HashBin\'s rules passed it on.');
   });
 });

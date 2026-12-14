@@ -1763,6 +1763,27 @@
     }
    }
   },
+  "/api/disputes/appeal": {
+   "post": {
+    "summary": "Reporter Appeal",
+    "x-access": "public",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Scope or policy refused"
+     }
+    }
+   }
+  },
   "/api/suppliers": {
    "post": {
     "summary": "Create Supplier",
@@ -2762,6 +2783,12 @@
    "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes$",
    "methods": "GET",
    "access": "public",
+   "handler": "handler"
+  },
+  {
+   "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes\\/appeal$",
+   "methods": "POST",
+   "access": "session",
    "handler": "handler"
   },
   {

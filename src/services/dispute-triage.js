@@ -1,13 +1,13 @@
 /**
  * Dispute triage, first tier (task B23; devicebasedauth.org B17 VX10 OA8,
- * todo/content_dispute_resolution.md Tier 1): when someone disputes text content, HashBin has
+ * done/content_dispute_resolution.md Tier 1): when someone disputes text content, HashBin has
  * OpenAI's free moderation screen it through devicebasedauth.org's
  * `POST /api/v1/openai/moderations`, paid from HashBin's own DBA balance (10 µ$ a screen) with the
  * `DBA_MODERATION_KEY` API key. It replaces the planned OpenRouter call.
  *
- * The verdict only orders the admin queue: it is kept on the dispute for administrators (never
- * shown publicly), flagged disputes sort first, and a child-safety flag raises a critical alert.
- * Nothing is removed or restored on a model's word; an administrator still decides.
+ * The verdict is kept on the dispute for administrators (never shown publicly), flagged disputes
+ * sort first, and a child-safety flag raises a critical alert. The decision tiers then use it:
+ * a child-safety flag is a tier 1 uphold (dispute-tiers.js, task B2).
  */
 import { dbaIssuer } from '../auth/dba.js';
 import { isText } from './publish-steps.js';

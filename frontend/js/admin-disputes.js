@@ -5,7 +5,7 @@
 
 import { escapeHtml } from '/js/html.js';
 import { adminHeaders } from '/js/admin-auth.js';
-import { NCII_CLAIM_TYPE, claimTypeLabel, disputeDeadlineText, formatDisputeDate, isHttpsUrl, statusLabel } from '/js/disputes.js';
+import { NCII_CLAIM_TYPE, claimTypeLabel, decisionText, disputeDeadlineText, formatDisputeDate, isHttpsUrl, statusLabel } from '/js/disputes.js';
 
 const listEl = document.getElementById('dispute-list');
 const errorEl = document.getElementById('admin-error');
@@ -68,7 +68,16 @@ function renderTriage(triage) {
   if (!triage) return '';
   if (!triage.screened) return `<dt>Moderation</dt><dd>Not screened (${escapeHtml(triage.reason || 'unknown')})</dd>`;
   const verdict = triage.flagged ? `<strong>Flagged: ${escapeHtml(triage.refused.join(', '))}</strong>` : 'Nothing flagged';
-  return `<dt>Moderation</dt><dd>${verdict} <span class="form-text">(${escapeHtml(triage.model || 'moderation')}, advisory)</span></dd>`;
+  return `<dt>Moderation</dt><dd>${verdict} <span class="form-text">(${escapeHtml(triage.model || 'moderation')})</span></dd>`;
+}
+
+// Tier decisions (src/services/dispute-tiers.js); tier 3 is yours, and your decision is final
+function renderTiers(dispute) {
+  const decisions = dispute.decisions || [];
+  if (!dispute.tier && decisions.length === 0) return '';
+  const lines = decisions.map(d => `<li>${escapeHtml(decisionText(d))}${d.model ? ` <span class="form-text">(${escapeHtml(d.model)}, ${escapeHtml(String(d.confidence))})</span>` : ''}${d.appeal_reason ? `<br>Appeal: ${escapeHtml(d.appeal_reason)}` : ''}</li>`).join('');
+  const waiting = dispute.final_after ? `; final ${escapeHtml(formatDisputeDate(dispute.final_after))} unless appealed` : '';
+  return `<dt>Tier</dt><dd>${escapeHtml(String(dispute.tier || 1))}${dispute.tier === 3 ? ' (yours to decide)' : ''}${waiting}${lines ? `<ul>${lines}</ul>` : ''}</dd>`;
 }
 
 function renderDispute(dispute) {
@@ -89,6 +98,7 @@ function renderDispute(dispute) {
         <dt>Filed</dt><dd>${escapeHtml(formatDisputeDate(dispute.created_at))}</dd>
         ${renderNcii(dispute)}
         ${renderTriage(dispute.triage)}
+        ${renderTiers(dispute)}
         <dt>Reporter</dt><dd class="admin-contact">${escapeHtml(contact.type || '')}: ${escapeHtml(contact.value || '(none)')}</dd>
       </dl>
       ${isNcii ? '<p class="form-text">Private report: never repeat its details in the resolution reason. Upholding removes every copy, since identical files share this CID.</p>' : ''}

@@ -64,7 +64,9 @@
       <p>
         Use this form to report content hosted on HashBin.org: copyright infringement, illegal
         content, privacy violations, harassment, or malware. While a report is open, the content
-        is blocked (HTTP 451) until an administrator reviews it. Most reports that aren't resolved
+        is blocked (HTTP 451) until it is decided, usually within minutes by HashBin's rules or an
+        AI review, which the uploader or you may appeal once to the next step, up to the site's
+        owner. Copyright and intimate image reports are only ever denied by the owner. Most reports that aren't resolved
         expire after 30 days; copyright and intimate image reports stay open until we decide them.
       </p>
       <div class="alert alert-info" role="note">
@@ -169,6 +171,7 @@
           <p>Reference: <code id="success-id"></code></p>
           <p id="success-standard">The content is now blocked pending review. This report expires on <span id="success-expires"></span> if it isn't resolved.</p>
           <p id="success-open" class="hidden">The content is now blocked pending review. Copyright reports don't expire: the content stays blocked until we decide, or until the uploader sends a valid counter-notice under our <a href="/dmca.html">DMCA Policy</a>.</p>
+          <p id="success-appeal" class="hidden">Most reports are decided automatically within minutes, by HashBin's rules or an AI review. If yours is denied, you can appeal once within 7 days with this appeal token: <code id="success-token"></code>. Save it, or bookmark <a id="success-appeal-link" href="#">this report with its token</a>; it is shown only once.</p>
           <p id="success-ncii" class="hidden">The content is now blocked everywhere it is served. We will decide by <span id="success-due"></span> and remove it permanently if the report is valid. The report does not expire, and its details stay private. We'll contact you if we need more information.</p>
         </div>
         <p>

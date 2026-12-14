@@ -4,6 +4,14 @@
  */
 import { runCostMonitor } from './services/cost-monitor.js';
 import { disputeExpires } from './durable-objects/dispute-record.js';
+import { DECIDED_STATUSES } from './durable-objects/dispute-decisions.js';
+import { finalizeDisputeDecisions } from './services/dispute-tiers.js';
+
+// A dispute decided by rules or the model closes when its appeal window does, not on expiry
+async function decidedBelowOwner(stub) {
+  const response = await stub.fetch(new Request('http://internal/dispute'));
+  return response.ok && DECIDED_STATUSES.includes((await response.json()).status);
+}
 import { getRepeatInfringers } from './api/admin-disputes.js';
 import { deleteContent, getContentMetadata } from './services/content-deletion.js';
 import { cleanupPendingR2Deletions } from './services/r2-cleanup.js';
@@ -24,7 +32,8 @@ export const scheduledJobs = {
   async scheduled(event, env, _ctx) {
     const now = new Date(event.scheduledTime || Date.now());
     // Isolate failures so a maintenance error cannot skip monitoring.
-    for (const job of [() => runCostMonitor(env, now), () => this.runAnomalyDetection(env), () => this.checkNciiDeadlines(env, now)]) {
+    for (const job of [() => runCostMonitor(env, now), () => this.runAnomalyDetection(env), () => this.checkNciiDeadlines(env, now),
+      () => finalizeDisputeDecisions(env, now.getTime())]) {
       try { await job(); } catch (error) { console.error('Hourly safety job failed:', error); }
     }
     if (now.getUTCHours() !== 2) return;
@@ -300,7 +309,8 @@ export const scheduledJobs = {
                 resolution_reason: 'Restored after a counter-notice; no court action was reported during the waiting period'
               };
             }
-          } else if (dispute.expires_at && disputeExpires(dispute.claim_type) && new Date(dispute.expires_at) <= now) {
+          } else if (dispute.expires_at && disputeExpires(dispute.claim_type) && new Date(dispute.expires_at) <= now
+            && !await decidedBelowOwner(disputeRecordStub)) {
             close = {
               status: 'closed_expired',
               resolution: 'expired',

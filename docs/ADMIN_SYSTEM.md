@@ -269,8 +269,14 @@ after the dispute is filed with OpenAI's free moderation through DBA's
 `POST /api/v1/openai/moderations` (10 µ$ from that account's balance; up to the first 96 KiB). The
 verdict is kept on the dispute as `triage` (`screened`, `flagged`, `refused` categories, or the
 `reason` it could not be screened), shown only to admins: flagged disputes sort right after
-intimate-image reports, and a `sexual/minors` flag raises a critical `dispute_triage` alert. It
-is advisory: nothing is removed or restored without an admin's decision. Images, other binary
+intimate-image reports, and a `sexual/minors` flag raises a critical `dispute_triage` alert.
+
+**Automatic decisions (B2).** Content disputes are then decided by HashBin's rules and, failing
+those, a Claude model through DBA; uploader and reporter can appeal once to the next tier, and
+what automation may not decide (copyright or intimate-image denials, content worth $50 or more,
+images) comes to you as a `dispute_escalated` alert. The admin page shows each dispute's tier
+and decisions; your decision is final and you can override an automatic one at any time. See
+[dispute-decisions.md](dispute-decisions.md); `DISPUTE_AUTOMATION=off` turns it off. Images, other binary
 content and alias disputes are not screened. It needs DBA's operator payer, which is off until
 DBA's own OpenAI organization is registered (DBA answers 409 `payer_not_available` until then,
 recorded as the reason).

@@ -26,6 +26,7 @@ import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDel
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
 import { handleCreateDispute, handleGetAliasDisputes, handleListDisputes, handleGetDispute } from './api/disputes.js';
+import { handleReporterAppeal } from './api/dispute-appeals.js';
 import { handleAdminDeleteContent } from './api/content-deletion.js';
 import { handleAdminListDisputes, handleAdminUpdateDispute, handleGetRepeatInfringers, handleGetAdminActions } from './api/admin-disputes.js';
 import { handleGetBackupFile, handleGetBackupStatus, handleListBackupFiles, handleRestoreObject, handleRunBackup } from './api/admin-backups.js';
@@ -202,6 +203,7 @@ const API_ROUTES = [
   // Disputes (public; signed-in users see contact details)
   { method: 'POST', path: '/api/disputes', access: PUBLIC, handler: handleCreateDispute },
   { method: 'GET', path: '/api/disputes', access: PUBLIC, handler: handleListDisputes },
+  { method: 'POST', path: '/api/disputes/appeal', access: PUBLIC, handler: handleReporterAppeal },
   { method: 'GET', path: /^\/api\/disputes\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetDispute(request, env, m[1], request.user?.userId || null) },
 
   // Suppliers

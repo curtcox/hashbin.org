@@ -212,8 +212,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 - [ ] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1
   `todo/content_moderation.md`, `todo/user_stories.md`
-- [/] Tiered automated/AI dispute escalation and appeals ^B2 who:claude
-  `todo/content_dispute_resolution.md`
+- [x] Tiered automated/AI dispute escalation and appeals ^B2 who:claude done:2026-12-14
+  `done/content_dispute_resolution.md`
+  Tiers 1 (rules) and 2 (Claude via DBA) decide disputes, owner-approved 2026-12-14; 7-day appeal window, one appeal per decision to the next tier; copyright/NCII never auto-denied, $50+ and non-text go to the owner; DISPUTE_AUTOMATION=off kill switch. docs/dispute-decisions.md
 - [ ] npm distribution of `hashbin-sdk` ^B3
   `done/third_party_publishing.md`
   packages/hashbin-sdk/ template + scripts/build-npm-sdk.mjs build hashbin-sdk@0.8.0 byte-identical to /sdk/v0.8.0/ (npm pack checked, 16 kB). The name is free on npm. Left: the owner publishes.
@@ -408,3 +409,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered
 - [ ] Register hashbin:account in DBA's hashbin.org catalog (gates required) and confirm DBA bills the login price to the operator ^dba-account-catalog who:curt
   Needed for step-up device grants (done/dba_only_accounts.md, Operator steps). HashBin already refuses hashbin:account offline and requires an answered gate.
+- [ ] Live acceptance of automatic dispute decisions ^B2-live after:B2 who:curt needs:ops #external
+  With DBA_MODERATION_KEY able to pay for Claude (DBA operator payer, or a Claude link with DISPUTE_REVIEW_PAYER=link), file a text harassment report in production: expect tier decisions on /disputes/view.html within a minute and a dispute_tier_decision log entry; then appeal it. docs/dispute-decisions.md

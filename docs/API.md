@@ -339,6 +339,7 @@ sections after this one describe the main routes in detail.
 | GET | `/api/content/{id}/rate-limit` | public |
 | GET | `/api/content/{id}/availability` | public |
 | GET | `/api/content/{id}/disputes` | public |
+| POST | `/api/content/{id}/disputes/appeal` | account session |
 | GET | `/api/content/{id}/suppliers` | public |
 | GET | `/api/content/{id}` | public |
 | POST | `/api/content/{id}/extend` | `content:extend` |
@@ -372,6 +373,7 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/content/{id}/provenance/{prv_[0-9A-Z]{16}}` | `content:write` |
 | POST | `/api/disputes` | public |
 | GET | `/api/disputes` | public |
+| POST | `/api/disputes/appeal` | public |
 | GET | `/api/disputes/{id}` | public |
 | POST | `/api/suppliers` | `suppliers:write` |
 | GET | `/api/suppliers` | `suppliers:read` |
@@ -833,6 +835,10 @@ Extend retention (requires authentication; cost deducted from balance).
 ### POST /api/bulk
 Up to 100 extend, info and delete operations in one request, each run through its own route
 with that route's scope, caveats and price: [bulk operations](bulk-operations.md).
+
+### POST /api/content/{cid}/disputes/appeal, POST /api/disputes/appeal
+Appeal an automatic dispute decision (uploader signed in; reporter with the filing's
+`appeal_token`): [dispute decisions](dispute-decisions.md).
 
 ### GET /api/content/{cid}/availability
 How many requests for the file 256t.us served and how many it refused with 429, and why (public,

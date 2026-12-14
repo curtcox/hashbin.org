@@ -16,6 +16,7 @@ function setup({ text = 'some disputed words', contentType = 'text/plain', key =
   const alerts = [];
   const env = {
     DBA_MODERATION_KEY: key,
+    DISPUTE_AUTOMATION: 'off', // the decision tiers have their own tests (dispute-tiers.test.js)
     DBA_ISSUER: 'https://dba.test',
     DISPUTE_INDEX: { idFromName: n => n, get: () => ({ fetch: async request => Response.json(new URL(request.url).pathname === '/rate-limit' ? { allowed: true } : { ok: true }) }) },
     DISPUTE_RECORD: { idFromName: n => n, get: () => ({ fetch: request => record.fetch(request) }) },

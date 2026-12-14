@@ -4,6 +4,7 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
 
 // Reports of intimate images published without consent (TAKE IT DOWN Act, 47 U.S.C. § 223a).
 // They block the content at once, never expire, and must be decided within 48 hours.
@@ -111,6 +112,10 @@ export class DisputeRecord {
       }
 
       // POST /triage - Keep the moderation verdict (src/services/dispute-triage.js)
+      if (method === 'POST' && (url.pathname === '/decision' || url.pathname === '/appeal')) {
+        return await this.decide(request, url.pathname);
+      }
+
       if (method === 'POST' && url.pathname === '/triage') {
         return await this.recordTriage(request);
       }
@@ -296,6 +301,8 @@ export class DisputeRecord {
     const expiresAt = disputeExpires(data.claim_type) ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null; // 30 days
     const removalDueAt = isNcii ? new Date(Date.now() + NCII_REMOVAL_HOURS * 60 * 60 * 1000).toISOString() : null;
     
+    // The reporter's proof for appealing a denial (B2); only its hash is kept
+    const appealToken = data.target_type === 'alias' ? null : newAppealToken();
     const dispute = {
       dispute_id: `disp_${crypto.randomUUID()}`,
       cid: data.cid,
@@ -322,6 +329,12 @@ export class DisputeRecord {
       evidence_urls: data.evidence_urls || [],
       ncii_statement: nciiStatement,
       
+      // Tiered decisions (B2): tier 1 rules, tier 2 model, tier 3 owner
+      tier: 1,
+      decisions: [],
+      final_after: null,
+      reporter_appeal_hash: appealToken ? await appealTokenHash(appealToken) : null,
+
       // Resolution
       resolution: null,
       resolution_reason: null,
@@ -345,7 +358,8 @@ export class DisputeRecord {
         expires_at: dispute.expires_at,
         removal_due_at: dispute.removal_due_at
       },
-      superseded_dispute_id: supersededDisputeId
+      superseded_dispute_id: supersededDisputeId,
+      appeal_token: appealToken
     }), {
       status: 201,
       headers: { 'Content-Type': 'application/json' }
@@ -402,7 +416,7 @@ export class DisputeRecord {
 
     // Update fields
     if (data.status) {
-      const validStatuses = ['open', 'under_review', 'closed_deleted', 'closed_denied', 'closed_expired', 'closed_superseded', 'closed_restored'];
+      const validStatuses = ['open', 'under_review', 'upheld', 'denied', 'closed_deleted', 'closed_denied', 'closed_expired', 'closed_superseded', 'closed_restored'];
       if (!validStatuses.includes(data.status)) {
         return new Response(JSON.stringify({ error: 'INVALID_STATUS' }), {
           status: 400,
@@ -478,6 +492,32 @@ export class DisputeRecord {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
+  }
+
+  /**
+   * Record a tier 1–2 decision (POST /decision) or an appeal of one (POST /appeal) on the active
+   * dispute (src/durable-objects/dispute-decisions.js). A reporter's appeal carries its token.
+   */
+  async decide(request, path) {
+    const input = await request.json();
+    const active = await this.state.storage.get('active_dispute');
+    let result;
+    if (path === '/decision') result = applyDecision(active, input);
+    else if (input.party === 'reporter' && (!active?.reporter_appeal_hash || await appealTokenHash(input.appeal_token || '') !== active.reporter_appeal_hash)) {
+      result = { error: 'INVALID_APPEAL_TOKEN' };
+    } else result = applyAppeal(active, input);
+    if (result.error) {
+      const status = { NO_ACTIVE_DISPUTE: 404, INVALID_APPEAL_TOKEN: 403, NOT_YOUR_APPEAL: 403, INVALID_DECISION: 400 }[result.error] || 409;
+      return Response.json({ error: result.error }, { status });
+    }
+    await this.state.storage.put('active_dispute', result.dispute);
+    const history = await this.state.storage.get('dispute_history') || [];
+    const index = history.findIndex(d => d.dispute_id === result.dispute.dispute_id);
+    if (index >= 0) {
+      history[index] = result.dispute;
+      await this.state.storage.put('dispute_history', history);
+    }
+    return Response.json({ success: true, dispute: result.dispute });
   }
 
   /**

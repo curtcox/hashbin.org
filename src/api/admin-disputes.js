@@ -173,7 +173,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     const updatedDispute = await updateResponse.json();
 
     // If status changed to closed, update DisputeIndex
-    if (data.status.startsWith('closed_') && ['open', 'under_review'].includes(currentDispute.status)) {
+    if (data.status.startsWith('closed_') && ['open', 'under_review', 'upheld', 'denied'].includes(currentDispute.status)) {
       const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
       const indexStub = env.DISPUTE_INDEX.get(indexId);
 

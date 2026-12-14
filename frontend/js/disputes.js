@@ -30,6 +30,8 @@ export const NCII_SIGNATURE_MAX = 200;
 export const STATUS_LABELS = {
   open: 'Open',
   under_review: 'Under review',
+  upheld: 'Upheld (open to appeal)',
+  denied: 'Denied (open to appeal)',
   closed_denied: 'Denied',
   closed_deleted: 'Content removed',
   closed_expired: 'Expired',
@@ -69,12 +71,26 @@ export function statusLabel(status) {
 }
 
 /**
- * Whether a dispute is still active (blocks the content)
+ * Whether a dispute is still active: pending, or decided automatically and open to appeal.
+ * All but `denied` block the content.
  * @param {string} status - Dispute status key
- * @returns {boolean} True for open or under review
+ * @returns {boolean} True for open, under review, upheld or denied
  */
 export function isActiveStatus(status) {
-  return status === 'open' || status === 'under_review';
+  return ['open', 'under_review', 'upheld', 'denied'].includes(status);
+}
+
+const DECIDER = { rules: 'HashBin\'s rules', model: 'an AI review' };
+
+/**
+ * One line per tier decision on a dispute (task B2)
+ * @param {Object} decision - { tier, by, decision, reason, appealed_by }
+ * @returns {string} Plain text; escape it before it reaches innerHTML
+ */
+export function decisionText(decision) {
+  const verb = { uphold: 'upheld the report', deny: 'denied the report', escalate: 'passed it on' }[decision.decision] || decision.decision;
+  const appeal = decision.appealed_by ? ` The ${decision.appealed_by} appealed.` : '';
+  return `Tier ${decision.tier}: ${DECIDER[decision.by] || decision.by} ${verb}. ${decision.reason || ''}${appeal}`.replace(/\s+/g, ' ').trim();
 }
 
 /**

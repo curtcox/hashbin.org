@@ -236,7 +236,7 @@ All Durable Objects are health-checked in `/health` endpoint.
 
 ### Phase 3.6: Escalation System ❌
 **Status:** Planned, not started  
-**Document:** `todo/content_dispute_resolution.md`
+**Document:** `done/content_dispute_resolution.md`
 
 The escalation system for handling contests and DMCA takedowns is documented but not implemented. This is a separate, large feature that includes:
 - Tier 1: Automated rules engine
@@ -376,7 +376,7 @@ git log --name-only --oneline -5
 - **Test Script:** `scripts/test-auth-system.sh`
 - **Related Docs:**
   - `done/account_management.md` - Account linking and deletion
-  - `todo/content_dispute_resolution.md` - Escalation system (Phase 3.6)
+  - `done/content_dispute_resolution.md` - Escalation system (Phase 3.6)
   - `todo/master_plan.md` - Overall project roadmap
 
 ---

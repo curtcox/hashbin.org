@@ -57,6 +57,12 @@ export class DisputeIndex {
         return await this.checkSubmissionRate(ip_hash);
       }
 
+      // POST /review-budget - Count one automated dispute review today (B2); refuse past `limit`
+      if (method === 'POST' && url.pathname === '/review-budget') {
+        const { limit } = await request.json();
+        return await this.takeReviewBudget(limit);
+      }
+
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('DisputeIndex error:', error);
@@ -85,6 +91,21 @@ export class DisputeIndex {
     const stale = await this.state.storage.list({ prefix: 'rl:', end: `rl:${bucket}:`, limit: 100 });
     if (stale.size > 0) await this.state.storage.delete([...stale.keys()]);
     return Response.json({ allowed: true });
+  }
+
+  /**
+   * Count a model review against today's (UTC) limit, which bounds what disputes can spend.
+   * One key per day; earlier days are swept.
+   */
+  async takeReviewBudget(limit) {
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `rb:${day}`;
+    const count = (await this.state.storage.get(key)) || 0;
+    if (!Number.isInteger(limit) || limit < 1 || count >= limit) return Response.json({ allowed: false, used: count });
+    await this.state.storage.put(key, count + 1);
+    const stale = await this.state.storage.list({ prefix: 'rb:', end: key, limit: 100 });
+    if (stale.size > 0) await this.state.storage.delete([...stale.keys()]);
+    return Response.json({ allowed: true, used: count + 1 });
   }
 
   /**

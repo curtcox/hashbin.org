@@ -3,9 +3,11 @@
  * Shows every dispute filed against one CID, newest first
  */
 
+import { authenticatedFetch } from './utils.js';
 import {
   NCII_CLAIM_TYPE,
   claimTypeLabel,
+  decisionText,
   disputeDeadlineText,
   escapeHtml,
   formatDisputeDate,
@@ -32,6 +34,61 @@ function renderEvidenceLinks(urls) {
     .join('');
   return `<h4>Supporting links</h4><ul>${items}</ul>`;
 }
+
+// The reporter's appeal token arrives in the fragment from the report form, never sent to a server
+const fragmentToken = new URLSearchParams(window.location.hash.slice(1)).get('appeal_token') || '';
+
+function renderDecisions(dispute) {
+  const decisions = dispute.decisions || [];
+  if (decisions.length === 0) return '';
+  const items = decisions.map(d => `<li>${escapeHtml(decisionText(d))}</li>`).join('');
+  const last = decisions[decisions.length - 1];
+  let appeal = '';
+  if ((dispute.status === 'upheld' || dispute.status === 'denied') && !last.appealed_at) {
+    const reporter = dispute.status === 'denied';
+    const who = reporter ? 'If you filed this report, you' : 'If you uploaded this content, you';
+    appeal = `
+      <form class="appeal-form" data-dispute="${escapeHtml(dispute.dispute_id)}" data-party="${reporter ? 'reporter' : 'uploader'}">
+        <p>${who} can appeal once before ${escapeHtml(formatDisputeDate(dispute.final_after))}; the next tier then decides${reporter ? ' and the content is blocked again meanwhile' : ''}.${reporter ? '' : ' Sign in first.'}</p>
+        ${reporter ? `<label>Appeal token <input name="appeal_token" required autocomplete="off" value="${escapeHtml(fragmentToken)}"></label>` : ''}
+        <label>Why the decision is wrong <textarea name="reason" maxlength="1000" rows="3"></textarea></label>
+        <button type="submit" class="btn btn-secondary">Appeal</button>
+        <p class="appeal-result" role="status"></p>
+      </form>`;
+  }
+  return `<h4>Decisions</h4><ul class="dispute-decisions">${items}</ul>${appeal}`;
+}
+
+async function submitAppeal(form) {
+  const result = form.querySelector('.appeal-result');
+  const reason = form.elements.reason.value.trim() || undefined;
+  const reporter = form.dataset.party === 'reporter';
+  const body = reporter
+    ? { cid, dispute_id: form.dataset.dispute, appeal_token: form.elements.appeal_token.value.trim(), reason }
+    : { dispute_id: form.dataset.dispute, reason };
+  const send = reporter ? fetch : authenticatedFetch;
+  const url = reporter ? '/api/disputes/appeal' : `/api/content/${encodeURIComponent(cid)}/disputes/appeal`;
+  try {
+    const response = await send(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const messages = { INVALID_APPEAL_TOKEN: 'That appeal token does not match this report.', NOT_UPLOADER: 'Only the account that uploaded this content can appeal.', APPEAL_WINDOW_CLOSED: 'The appeal window has closed.', ALREADY_APPEALED: 'This decision was already appealed.' };
+      result.textContent = messages[answer.error] || (response.status === 401 ? 'Sign in to appeal.' : `The appeal failed (${answer.error || response.status}).`);
+      return;
+    }
+    result.textContent = 'Appeal received. The next tier will decide.';
+    setTimeout(load, 1500);
+  } catch {
+    result.textContent = 'The appeal could not be sent. Try again.';
+  }
+}
+
+historyEl.addEventListener('submit', event => {
+  const form = event.target.closest('.appeal-form');
+  if (!form) return;
+  event.preventDefault();
+  submitAppeal(form);
+});
 
 function renderDispute(dispute) {
   const status = dispute.status || 'open';
@@ -61,6 +118,7 @@ function renderDispute(dispute) {
         ${resolution}
       </dl>
       ${details}
+      ${renderDecisions(dispute)}
     </section>
   `;
 }
