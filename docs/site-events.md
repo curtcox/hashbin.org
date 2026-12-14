@@ -10,7 +10,16 @@ runs without the configuration below, and only owners who turn site events on pa
 
 The optional Worker secret `SITE_EVENT_KEYS` is a JSON array of at most four entries:
 `{ "kid": "hashbin-events-1", "jwk": <P-256 private JWK> }`. Generate independent keys in
-operator-controlled secret tooling. Never reuse DBA's issuer key, a credential's device key,
+operator-controlled secret tooling, for example straight into the GitHub secret, so the private
+key never reaches disk or a terminal:
+
+```bash
+node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --repo curtcox/hashbin.org
+```
+
+That makes a new keyring with one key. Neither GitHub nor Cloudflare gives a secret back, so a
+rotation as described below (old key kept as retired) needs a copy you saved elsewhere; running
+the command again instead replaces the key, and events signed with the old one stop verifying. Never reuse DBA's issuer key, a credential's device key,
 or another site's key. Never put the private JWK in this repository or log it. The deployment
 workflow uploads the GitHub secret of the same name when provided. Omitting that GitHub secret
 preserves an already-installed Worker secret; it does not disable or delete it.

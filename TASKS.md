@@ -322,6 +322,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Existing shell tests now follow request-aware upload authentication and include the full receipt object when checking its fields.
   B11/J5 readiness: discovery advertises credential_spend_covers_recurring because later alias renewals/offers use the stored DBA spender, current-month counters are retained, and credential status/expiry/caps are rechecked before a later debit.
   Foreground read maps alone are insufficient for composite budget consent.
+  Code done on all sites (DBA B11). Left: production setup (B22-events-live; cronly and subetha need the same in their repos) and J4 transfers, which wait on DBA D19 (legal).
+  - [ ] Turn on HashBin's site events in production (joined accounts J7) ^B22-events-live who:curt needs:secrets,ops #external
+    node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --repo curtcox/hashbin.org; set DBA_EVENTS_KEY (DBA key, scope events:issue, hashbin.org audience); push to deploy; as DBA operator set the hashbin.org audience revocation_webhook to https://hashbin.org/api/dba/events; check /.well-known/jwks.json has a key, then one consented content.published reaches subetha. docs/site-events.md
 - [/] Vendor integrations with DBA (devicebasedauth.org B17) ^B23
   Detail moved from STATUS.md: todo/dba_vendor_integrations_status.md
   - [ ] Set STEPS_KEYS_SECRET and DBA_MODERATION_KEY in production ^B23-secrets needs:secrets who:curt #external
