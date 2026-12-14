@@ -71,5 +71,5 @@ receipts are best effort and never retried.
 ## Not produced
 
 No transfer events are emitted until the shared plan's D19 decision and transfer implementation
-exist. The cross-site acceptance across DBA, subetha, tally and HashBin is still open
-(`todo/site_events.md`).
+exist. The cross-site acceptance runs in devicebasedauth.org's four-Worker joined stack
+(`done/site_events.md`).

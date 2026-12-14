@@ -216,17 +216,19 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/content_dispute_resolution.md`
 - [ ] npm distribution of `hashbin-sdk` ^B3
   `done/third_party_publishing.md`
-- [/] Developer webhooks and bulk operations ^B4 who:claude
+- [x] Developer webhooks and bulk operations ^B4 who:claude done:2026-12-14
   Shared event foundation (DBA B11 J7): independently configured site signing keys, public JWKS and bounded event signing.
   Producers/consent/prepaid delivery still pending; no production events enabled.
-  `todo/site_events.md`; bulk operations remain in `todo/user_stories.md` (API Developers) J7 producer: consented `content.published` at 1¢ (owner-approved 2026-11-30), staged when the upload is recorded, delivered from the profile alarm with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
+  `done/site_events.md`; J7 producer: consented `content.published` at 1¢ (owner-approved 2026-11-30), staged when the upload is recorded, delivered from the profile alarm with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
   Also `balance.deposited`, `balance.low` (below $1), `account.link_removed`, `alias.expiring` (7 days, at-risk aliases) and `content.expiring` (7-day reminders for uploads recorded while consented), each 1¢; account events send a best-effort DBA receipt.
   No `account.frozen` (no freeze exists).
   J8 (2026-12-01): `account:read` is the cross-site alias of `balance:read` (balance, DBA summary, MCP balance; DBA catalog `hashbin:account:read`), and balance history takes an opaque `cursor` (offset alias) with `next_cursor`.
   Paid routes (declared `billable` in `API_ROUTES`) add `X-Cost-Microdollars`/`X-Balance-Microdollars` and µ$ fields; balance refusals are 402 with `required_microdollars` and `links.deposit` (`src/api/conventions.js`).
   Bulk: POST /api/bulk runs up to 100 extend/info/delete operations, each through its own route (scope, caveats, price), with max_total_cost_cents and stop_on_error (docs/bulk-operations.md). All producers are built; only the cross-site acceptance is left.
-  - [ ] Cross-site acceptance of site events (HashBin, DBA, subetha, tally) ^B4-acceptance
-    todo/site_events.md Remaining 1: authorized delivery, denied topic/type/account, duplicate, expiry, key rotation, removed consent, bounded outages.
+  - [x] Cross-site acceptance of site events (HashBin, DBA, subetha, tally) ^B4-acceptance done:2026-12-14
+    done/site_events.md: authorized delivery, denied topic/type/account, duplicate, expiry, key rotation, removed consent, bounded outages.
+    DBA joined stack (DBA 8691143, pins hashbin d975bfe) verifies HashBin's signed content.published on subetha with HashBin's JWKS, and no event after withdrawal; full suite incl. examples passed locally
+  Site events (all producers, consent, prepaid delivery, cross-site acceptance) and POST /api/bulk; done/site_events.md, docs/bulk-operations.md
 - [ ] Peer-to-peer balance transfer ^B5 needs:decide who:curt
   `todo/balance_transfer.md` — undecided whether it should exist
 - [x] Uploads larger than 90 MB (multipart, up to R2's limits) ^B6 who:claude done:2026-12-14
