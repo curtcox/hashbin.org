@@ -17,6 +17,7 @@ import { dbaIssuer } from '../auth/dba.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
 import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
+import { contentStore } from '../providers/storage/index.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -135,7 +136,7 @@ export async function usable(env, userId, record) {
 
 export async function contentBytes(env, cid) {
   if (isInlineContent(cid)) return extractInlineContent(cid);
-  const object = await env.CONTENT_BUCKET.get(cid);
+  const object = await contentStore(env).get(cid);
   if (!object) throw new StepError(404, 'content_not_found', 'The content is not stored');
   return new Uint8Array(await object.arrayBuffer());
 }

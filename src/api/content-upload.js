@@ -14,6 +14,7 @@ import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
 import { runAutoSteps } from './publish-steps.js';
+import { contentStore } from '../providers/storage/index.js';
 
 /**
  * POST /api/content
@@ -369,7 +370,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
     // Store content in R2 (only if not inline content)
     if (!isInline) {
-      await env.CONTENT_BUCKET.put(hash_256t, contentData, {
+      await contentStore(env).put(hash_256t, contentData, {
         httpMetadata: {
           contentType: contentType || 'application/octet-stream'
         }

@@ -4,7 +4,7 @@
  */
 
 import { verifyApiKey } from './download-tokens.js';
-import { verifyToken } from '@clerk/backend';
+import { sessionProvider } from '../providers/sign-in/index.js';
 import { hashApiKey, validateApiKeyFormat } from './utils.js';
 import { getOrCreateLocalProfile, validateLocalUserId } from './local-auth.js';
 import { verifyDPoP } from './dpop.js';
@@ -99,21 +99,8 @@ function extractAuth(request) {
  */
 async function validateClerkToken(token, env) {
   try {
-    if (!env.CLERK_SECRET_KEY) {
-      throw new Error('CLERK_SECRET_KEY not configured');
-    }
-
-    const payload = await verifyToken(token, {
-      secretKey: env.CLERK_SECRET_KEY,
-      // Clerk automatically handles expiration checking
-    });
-
-    return {
-      valid: true,
-      userId: payload.sub,
-      sessionId: payload.sid,
-      error: null
-    };
+    const { userId, sessionId } = await sessionProvider().verifySession(env, token);
+    return { valid: true, userId, sessionId, error: null };
   } catch (error) {
     // Check for specific error types
     if (error.message.includes('expired')) {

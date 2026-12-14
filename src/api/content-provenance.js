@@ -18,6 +18,7 @@ import { DBA_AUDIENCE, dbaVerifier } from '../auth/dba.js';
 import { decodeJws, verifyProvenance, provenanceMadeWith, VerificationError } from '../vendor/devicebasedauth/index.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { contentStore } from '../providers/storage/index.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -46,7 +47,7 @@ const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padSta
 /** SHA-256 of the stored bytes; streamed through DigestStream on Workers (uploads reach 90 MB). */
 export async function contentSha256(env, cid) {
   if (isInlineContent(cid)) return hex(await crypto.subtle.digest('SHA-256', extractInlineContent(cid)));
-  const object = await env.CONTENT_BUCKET.get(cid);
+  const object = await contentStore(env).get(cid);
   if (!object) throw new ProvenanceError(404, 'content_not_found', 'The content is not stored');
   if (typeof crypto.DigestStream === 'function' && object.body) {
     const digest = new crypto.DigestStream('SHA-256');

@@ -6,7 +6,7 @@
 import { handleDownloadContent } from './api/content-download.js';
 import { applyRateLimit, authenticate } from './auth/middleware.js';
 import { handleOAuthCorsPreflight, withOAuthCors } from './auth/oauth-cors.js';
-import { handleClerkWebhook } from './api/clerk-webhook.js';
+import { handleClerkWebhook } from './providers/sign-in/clerk-webhook.js';
 import { gitShaInfo, setBundledGitSha } from './build-info.js';
 import { handleApiRoutes } from './api-routes.js';
 import { scheduledJobs } from './scheduled-jobs.js';

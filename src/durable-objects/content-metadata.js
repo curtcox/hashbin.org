@@ -6,6 +6,7 @@
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
 import { readCostSafety } from '../utils/cost-safety-state.js';
+import { contentStore } from '../providers/storage/index.js';
 
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
@@ -176,16 +177,16 @@ export class ContentMetadata {
   }
 
   async publishMeta(content, scheduleRetry = true) {
-    if (!this.env.CONTENT_BUCKET?.put) return;
+    if (!contentStore(this.env)?.put) return;
     try {
       if (content.availability_version !== 2) {
         // Preserve pre-rollout marker state when a legacy record is extended.
-        if (await this.env.CONTENT_BUCKET.head?.(`${content.hash_256t}.deleted`)) content.deleted_at ||= new Date().toISOString();
-        if (await this.env.CONTENT_BUCKET.head?.(`${content.hash_256t}.disputed`)) content.disputed = true;
+        if (await contentStore(this.env).head?.(`${content.hash_256t}.deleted`)) content.deleted_at ||= new Date().toISOString();
+        if (await contentStore(this.env).head?.(`${content.hash_256t}.disputed`)) content.disputed = true;
         content.availability_version = 2;
         await this.state.storage.put('content', content);
       }
-      await this.env.CONTENT_BUCKET.put(`${content.hash_256t}.meta`, JSON.stringify({
+      await contentStore(this.env).put(`${content.hash_256t}.meta`, JSON.stringify({
         version: 2,
         expires_at: content.expires_at,
         deleted: Boolean(content.deleted_at),

@@ -30,6 +30,7 @@ src/                     Main Worker (hashbin.org): API, cron jobs, Durable Obje
   api/                   One module per API area (content, oauth, payments, disputes, admin-*)
   auth/                  Authentication: middleware, scopes, OAuth, DPoP, admin, local auth
   durable-objects/       20 DO classes (bound in wrangler.toml) plus their helpers
+  providers/             The only code that touches Clerk (sign-in/) or R2 buckets (storage/)
   services/ utils/       Shared logic: pricing, cost policy and monitoring, deletion, backups
   integration/           Multi-module tests
   vendor/                Third-party code copied in unchanged (devicebasedauth.org verifier and its replay-cache DO); refresh by copying, never edit
@@ -102,6 +103,9 @@ there, and `POST /api/balance/dev-deposit` adds more
 - **A new Durable Object** needs its class exported from `src/index.js`, a binding and a
   migration in `wrangler.toml`, and the same binding in `wrangler.local.toml`
   (`src/wrangler-bindings.test.js` checks the first and last).
+- **Outside providers** (Clerk, R2) are reached only through `src/providers/`: `sessionProvider()`
+  for sign-in, `contentStore(env)` and `backupStore(env)` for objects. `src/providers/providers.test.js`
+  fails on a direct `@clerk/backend` import, `CLERK_*` key or `env.*_BUCKET` elsewhere.
 - **Errors** are JSON `{ error, ... }` with the right HTTP status.
 - **Frontend:** no framework, no bundler. Escape anything dynamic before it reaches
   `innerHTML` with `escapeHtml` from `/js/html.js`, or build nodes with `textContent`. Link
@@ -233,7 +237,5 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.5** There are no records of quarterly price reviews. The books they review are published
   at `GET /v1/books` and /books.html. Plan: add dated review records under docs/business/,
   including the reserve held. Task: `^review-log`.
-- **§3.3.2** Clerk is called directly from about 11 modules, with no provider adapter layer. Plan: put Clerk and R2 behind interfaces, as DBA's src/providers/ does.
-  Task: `^provider-interfaces`.
 
 Not yet audited: §3.3.4, §4.1.3, §4.1.7, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.
