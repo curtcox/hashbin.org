@@ -1,5 +1,5 @@
 /**
- * Uploads in parts, for files over the 90 MB single-request limit (B6, todo/large_uploads.md).
+ * Uploads in parts, for files over the 90 MB single-request limit (B6, done/large_uploads.md).
  * Parts go straight into an R2 multipart upload at the file's CID. On complete, the stored
  * object is streamed through SHA-512 and checked against the CID before anything is charged;
  * a mismatch is deleted. ContentMetadata holds the per-CID lock, UserProfile the per-account cap.

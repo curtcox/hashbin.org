@@ -1,4 +1,4 @@
-// The one live upload in parts for a CID (B6, todo/large_uploads.md), kept in that CID's
+// The one live upload in parts for a CID (B6, done/large_uploads.md), kept in that CID's
 // ContentMetadata. Called inside blockConcurrencyWhile. A session can start only while the CID
 // has no `content` row, so nobody's stored bytes can be overwritten, and the alarm discards it
 // (parts or an unpaid object) when it expires.

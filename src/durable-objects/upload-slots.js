@@ -1,4 +1,4 @@
-// Per-account cap on live uploads in parts (B6, todo/large_uploads.md). Called inside
+// Per-account cap on live uploads in parts (B6, done/large_uploads.md). Called inside
 // UserProfile's serialized request queue. A slot frees itself when its session expires, so an
 // abandoned upload holds one for at most a day.
 

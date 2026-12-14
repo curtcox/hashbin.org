@@ -14,6 +14,8 @@ import {
   mimeTypeFor,
   parseArgs,
   publishFile,
+  publishInParts,
+  cidOfFile,
   waitForCallback,
 } from './publish.mjs';
 
@@ -111,6 +113,42 @@ describe('publish script', () => {
       : jsonResponse({ error: 'spending_limit_exceeded', message: 'This app would exceed its monthly spending limit' }, 400);
     await expect(publishFile({ baseUrl, clientId, file, fetchImpl, keychain }))
       .rejects.toThrow(/spending_limit_exceeded/);
+  });
+
+  it('sends a large file in parts and completes with every etag', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'publish-'));
+    const file = join(dir, 'big.bin');
+    const data = Buffer.from('abcdefghij'.repeat(25));
+    await writeFile(file, data);
+    const cid = await cidOfFile(file, data.length);
+    expect(cid.slice(8)).toBe(createHash('sha512').update(data).digest('base64url'));
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push({ url, body: init.body });
+      if (url.endsWith('/api/uploads')) return jsonResponse({ upload_id: 'u1', part_size: 100, part_count: 3 }, 201);
+      if (url.includes('/parts/')) return jsonResponse({ etag: `e${url.match(/parts\/(\d)/)[1]}` });
+      return jsonResponse({ cid, cost_cents: 1 }, 201);
+    };
+    expect(await publishInParts({ baseUrl, accessToken: 'at', file, size: data.length, fetchImpl })).toEqual({ cid, cost_cents: 1 });
+    expect(JSON.parse(calls[0].body)).toEqual({ cid, content_type: 'application/octet-stream' });
+    expect(calls.slice(1, 4).map(c => c.body.length)).toEqual([100, 100, 50]);
+    expect(Buffer.concat(calls.slice(1, 4).map(c => c.body)).equals(data)).toBe(true);
+    expect(JSON.parse(calls[4].body)).toEqual({ upload_id: 'u1', parts: [1, 2, 3].map(n => ({ part_number: n, etag: `e${n}` })) });
+  });
+
+  it('aborts an upload in parts when a part is refused', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'publish-'));
+    const file = join(dir, 'big.bin');
+    await writeFile(file, 'x'.repeat(150));
+    const urls = [];
+    const fetchImpl = async url => {
+      urls.push(url);
+      if (url.endsWith('/api/uploads')) return jsonResponse({ upload_id: 'u1', part_size: 100, part_count: 2 }, 201);
+      if (url.includes('/parts/')) return jsonResponse({ error: 'part_size_mismatch' }, 400);
+      return jsonResponse({ aborted: true });
+    };
+    await expect(publishInParts({ baseUrl, accessToken: 'at', file, size: 150, fetchImpl })).rejects.toThrow(/part_size_mismatch/);
+    expect(urls.at(-1)).toMatch(/\/abort$/);
   });
 
   it('rejects a callback whose state does not match', async () => {

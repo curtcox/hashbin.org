@@ -47,10 +47,15 @@ the client can deposit and complete again).
 - [x] Storage interface: `createMultipartUpload` / `resumeMultipartUpload` in the memory store
 - [x] ContentMetadata session lock and expiry alarm; UserProfile upload slots
 - [x] API routes, verification, charge; tests
-- [ ] SDK/CLI helper: `scripts/publish.mjs` sends files over 90 MB in parts
+- [x] SDK/CLI helper: `scripts/publish.mjs` sends files over 90 MB in parts
 - [x] Docs: API.md, cost-safety.md, `/api/config` `max_multipart_upload_bytes`
 
 ## Done when
+
+Done 2026-12-14: verified in local workerd (200 MB in 4 parts, checked in about 2 s, charged once,
+bytes match on download; a swapped part gave `cid_mismatch`, no charge, 404 after), and
+`scripts/publish.mjs` sent a 100 MB file the same way.
+
 
 A 200 MB file uploads in parts locally, is charged once, downloads from the local content
 Worker with matching bytes, and a part swapped for other bytes is refused and leaves nothing

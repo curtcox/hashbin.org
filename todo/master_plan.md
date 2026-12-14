@@ -150,7 +150,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
 - Hash verification on upload
 - Content integrity checking
 - Basic error handling and validation
-- Maximum file size: 90 MB (Workers request limit; multipart is backlog B6)
+- Maximum file size: 90 MB per request; up to 5 GiB in parts through `/api/uploads` (B6)
 
 **Sub-Plans:**
 - `done/upload.md` - Upload implementation with 256t hash generation ✅

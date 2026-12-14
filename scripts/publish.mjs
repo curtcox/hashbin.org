@@ -15,12 +15,16 @@
  * after 7 days without one; rerun `authorize` if publishing reports invalid_grant.
  * OAuth uploads use the account's default retention (Account settings).
  *
+ * Files over 90 MB (up to 5 GiB) go up in parts through /api/uploads (docs/API.md); the server
+ * checks them against the CID before charging.
+ *
  * HASHBIN_URL and HASHBIN_CLIENT_ID override the defaults (e.g. for npm run dev:local).
  */
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { open, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, extname } from 'node:path';
 
@@ -152,9 +156,59 @@ export async function getAccessToken({ baseUrl, clientId, fetchImpl = fetch, key
   return tokens.access_token;
 }
 
-export async function publishFile({ baseUrl, clientId, file, type, fetchImpl = fetch, keychain }) {
-  const body = await readFile(file);
+/** Larger files than this go up in parts (the server's single-request limit, 90 MB). */
+export const SINGLE_UPLOAD_BYTES = 90 * 1024 * 1024;
+
+/** The file's 256t CID, hashed as a stream: 6-byte size prefix, then SHA-512 (both base64url). */
+export async function cidOfFile(file, size) {
+  const hash = createHash('sha512');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  const prefix = Buffer.alloc(6);
+  prefix.writeUIntBE(size, 0, 6);
+  return prefix.toString('base64url') + hash.digest('base64url');
+}
+
+async function apiJson(fetchImpl, url, init, what) {
+  const response = await fetchImpl(url, init);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`${what} failed (${response.status}): ${data.error || ''} ${data.message || ''}`.trim());
+  return data;
+}
+
+/** Sends a large file in parts: open, each part, complete (B6). Aborts the upload on failure. */
+export async function publishInParts({ baseUrl, accessToken, file, size, type, fetchImpl = fetch, log = () => {} }) {
+  const url = path => new URL(path, baseUrl).toString();
+  const headers = { authorization: `Bearer ${accessToken}` };
+  const json = body => ({ method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const cid = await cidOfFile(file, size);
+  const name = basename(file);
+  const upload = await apiJson(fetchImpl, url('/api/uploads'), json({ cid, content_type: type || mimeTypeFor(file) }), `Opening an upload of ${name}`);
+  const handle = await open(file);
+  try {
+    const parts = [];
+    for (let n = 1; n <= upload.part_count; n++) {
+      const length = Math.min(upload.part_size, size - (n - 1) * upload.part_size);
+      const { buffer, bytesRead } = await handle.read(Buffer.alloc(length), 0, length, (n - 1) * upload.part_size);
+      if (bytesRead !== length) throw new Error(`${name} changed while it was being sent`);
+      const part = await apiJson(fetchImpl, url(`/api/uploads/${cid}/parts/${n}?upload_id=${upload.upload_id}`),
+        { method: 'POST', headers: { ...headers, 'content-type': 'application/octet-stream' }, body: buffer }, `Part ${n} of ${name}`);
+      parts.push({ part_number: n, etag: part.etag });
+      log(`Sent part ${n} of ${upload.part_count}`);
+    }
+    return await apiJson(fetchImpl, url(`/api/uploads/${cid}/complete`), json({ upload_id: upload.upload_id, parts }), `Publishing ${name}`);
+  } catch (error) {
+    await fetchImpl(url(`/api/uploads/${cid}/abort`), json({ upload_id: upload.upload_id })).catch(() => {});
+    throw error;
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function publishFile({ baseUrl, clientId, file, type, fetchImpl = fetch, keychain, log }) {
+  const { size } = await stat(file);
   const accessToken = await getAccessToken({ baseUrl, clientId, fetchImpl, keychain });
+  if (size > SINGLE_UPLOAD_BYTES) return publishInParts({ baseUrl, accessToken, file, size, type, fetchImpl, log });
+  const body = await readFile(file);
   const response = await fetchImpl(new URL('/api/content', baseUrl).toString(), {
     method: 'POST',
     headers: {
@@ -277,7 +331,7 @@ async function main() {
   } else if (command === 'publish') {
     const [file] = options._;
     if (!file) throw new Error('Usage: node scripts/publish.mjs publish <file> [--type mime/type]');
-    console.log(JSON.stringify(await publishFile({ ...context, file, type: options.type }), null, 2));
+    console.log(JSON.stringify(await publishFile({ ...context, file, type: options.type, log: message => console.error(message) }), null, 2));
   } else if (command === 'balance') {
     console.log(JSON.stringify(await getBalance(context), null, 2));
   } else if (command === 'forget') {

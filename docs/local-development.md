@@ -30,14 +30,26 @@ Authorization: LocalDev <user_id>
 ```
 
 User IDs are free-form strings (up to 256 characters).
-New local users start with $10.00 of play money in the local tally.
+New local users start with $10.00 of play money in the local tally (once it knows hashbin: see
+Local Payments).
 
 ## Local Payments
 
 Money is kept by tally. Run a local tally first (`npm run dev:local` in `../tally`, which listens
 on http://localhost:8790, `TALLY_ORIGIN` in `wrangler.local.toml`). Unlinked local users pay from
 the local tally account `local_<user_id>`; a user who links devicebasedauth.org pays from that
-account instead. Add play money with the dev deposit endpoint:
+account instead. A fresh local tally does not know hashbin yet: register it once and put its
+service key in `.dev.vars` as `TALLY_KEY`, then restart `npm run dev:local`. Without a key every
+local balance reads $0.00 and paid actions fail closed.
+
+```bash
+curl -X POST http://localhost:8790/v1/admin/services \
+  -H "Authorization: LocalDev local-operator" -H "X-Operator-Key: local-operator-key-not-secret-0000" \
+  -H "Content-Type: application/json" --data '{"id": "hashbin", "name": "HashBin"}'
+```
+
+The answer's `service_key` is shown once; send `{"id": "hashbin", "rotate_key": true}` for a new
+one. Add play money with the dev deposit endpoint:
 
 ```bash
 curl -X POST http://localhost:8787/api/balance/dev-deposit \
