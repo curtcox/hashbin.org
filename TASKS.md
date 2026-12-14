@@ -357,7 +357,7 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
     GET /v1/books (hashbin-books/1: 12 months of revenue, kept share, metered costs without double-counted Stripe fees, fixed costs, surplus, margin; cached an hour per edge) and /books.html; reserve held left to ^review-log
 - [ ] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters
   §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
-  - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors
+  - [/] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors who:claude
   - [ ] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces
 - [x] Bound unmetered and unbounded work found by the price model ^bound-unmetered who:claude done:2026-12-13
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
