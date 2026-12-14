@@ -58,8 +58,8 @@ describe('funded content delivery', () => {
     expect(responses.every(r => r.status === 200 && r.headers.get('X-Budget') === 'funded')).toBe(true);
     expect(stored.download_budget.spend.account.day_uc).toBeGreaterThanOrEqual(100 * 400);
     expect(await balance()).toBe(9);
-    // Leases start at the requests the minimum lease charge pays for (11 at 400 µ¢) and double: 11+22+44+88.
-    expect(calls.mock.calls.filter(([r]) => new URL(r.url).pathname === '/download/lease')).toHaveLength(4);
+    // Leases start at the requests the minimum lease charge pays for (21 at 400 µ¢) and double: 21+42+84.
+    expect(calls.mock.calls.filter(([r]) => new URL(r.url).pathname === '/download/lease')).toHaveLength(3);
   });
   it('uses the file allowance first without debiting the requester and bypasses IP limits for confirmed funding', async () => {
     env.CONTENT_METADATA.get = () => ({ fetch: async () => Response.json({ count: 250, expires_at: Date.now() + 60000 }) });
@@ -130,8 +130,8 @@ describe('funded content delivery', () => {
   it('returns an idle remainder through waitUntil before its 30-second lifetime', async () => {
     const tasks = [], ctx = { waitUntil: p => tasks.push(p) };
     await worker.fetch(req(undefined, auth()), env, ctx);
-    await worker.fetch(req(undefined, auth()), env, ctx); // one lease of 11 requests, nine unused
-    expect(stored.download_budget.spend.account.day_uc).toBe(11 * 400);
+    await worker.fetch(req(undefined, auth()), env, ctx); // one lease of 21 requests, 19 unused
+    expect(stored.download_budget.spend.account.day_uc).toBe(21 * 400);
     await vi.advanceTimersByTimeAsync(25000);
     await Promise.all(tasks);
     // The return refunds the unused requests down to the minimum lease charge.

@@ -328,14 +328,14 @@ it('retries a failed return write without losing or duplicating the refund', asy
 });
 
 it('keeps a large undelivered accounting backlog outside the profile', async () => {
-  const f = profileFixture(); await enabled(f, caps(10, 10), caps(10, 10));
+  const f = profileFixture({ balance_cents: 20 }); await enabled(f, caps(20, 20), caps(20, 20));
   for (let i = 0; i < 1500; i++) await lease(f, { requests: 1 });
   const debits = Math.ceil(1500 * MIN / 1000000);
   expect(f.events()).toHaveLength(1500 + debits);
   expect(f.read().download_outbox).toEqual([]);
   expect(f.read().download_outbox_pending).toBe(1500 + debits);
   expect(JSON.stringify(f.read()).length).toBeLessThan(5000);
-  expect((await f.balance())).toBe(10 - debits);
+  expect((await f.balance())).toBe(20 - debits);
   expect(f.read().download_budget.spend.account.month_uc).toBe(1500 * MIN);
 });
 

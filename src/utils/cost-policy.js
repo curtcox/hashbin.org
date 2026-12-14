@@ -79,12 +79,15 @@ export function identifiedDownloadPriceUc(sizeBytes) {
 export const FUNDED_LEASE_COST_DOLLARS = (8 * COST_POLICY.doPerMillion +
   20 * COST_POLICY.doRowsReadPerMillion + 24 * COST_POLICY.doRowsWrittenPerMillion) / 1e6;
 
+// HashBin's margin floor (PRINCIPLES.md §4.2.1): price × revenueKept ≥ 1.5 × worst-case cost.
+export const PRICE_FLOOR_COST_MULTIPLE = 1.5;
+
 // The least a funded lease keeps, in micro-cents (PRINCIPLES.md §4.2.1). A lease used fewer times
 // than this covers keeps this much when its remainder is returned; busier leases are unaffected.
-// It must pay the lease's overhead plus every download served under it, after the share
-// revenueKept sets aside, so solve kept·M ≥ lease + (M / price)·download at the lowest price.
-export const MIN_LEASE_CHARGE_UC = Math.ceil(FUNDED_LEASE_COST_DOLLARS * 1e8 /
-  (COST_POLICY.revenueKept - DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
+// It must meet the floor for the lease's overhead plus every download served under it, so solve
+// kept·M ≥ 1.5·(lease + (M / price)·download) at the lowest price.
+export const MIN_LEASE_CHARGE_UC = Math.ceil(PRICE_FLOOR_COST_MULTIPLE * FUNDED_LEASE_COST_DOLLARS * 1e8 /
+  (COST_POLICY.revenueKept - PRICE_FLOOR_COST_MULTIPLE * DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
 
 // tally (../tally docs/PLAN.md §7): every charge reaches the meter as whole cents, and settling
 // costs tally at most S = 21 µ$ per settle_amount (10,000 µ$) settled, plus the meter's own row

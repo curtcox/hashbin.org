@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { fundedMarginExceeded } from './cost-monitor.js';
 import { modelIdentifiedDownload } from '../../scripts/cost-safety-model.js';
-import { FUNDED_LEASE_COST_DOLLARS } from '../utils/cost-policy.js';
+import { FUNDED_LEASE_COST_DOLLARS, PRICE_FLOOR_COST_MULTIPLE } from '../utils/cost-policy.js';
 describe('funded margin monitoring', () => {
   it('models positive warm and cold singleton margin, and large-file unreported charges', () => {
     expect(modelIdentifiedDownload(100, 250).margin).toBeGreaterThan(0);
-    // The minimum lease charge (PRINCIPLES.md §4.2.1): one request covers the lease's overhead.
-    for (let requests = 1; requests <= 250; requests++) expect(modelIdentifiedDownload(100, requests).margin).toBeGreaterThanOrEqual(0);
+    // The minimum lease charge (PRINCIPLES.md §4.2.1): every lease size meets the margin floor.
+    for (let requests = 1; requests <= 250; requests++) {
+      const model = modelIdentifiedDownload(100, requests);
+      expect(model.kept).toBeGreaterThanOrEqual(PRICE_FLOOR_COST_MULTIPLE * model.cost);
+    }
     expect(modelIdentifiedDownload(100).maxUnreportedCharge).toBe(0.001);
     expect(modelIdentifiedDownload(1024 ** 3).maxUnreportedCharge).toBe(5);
   });
