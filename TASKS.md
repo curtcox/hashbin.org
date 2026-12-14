@@ -216,7 +216,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/content_dispute_resolution.md`
 - [ ] npm distribution of `hashbin-sdk` ^B3
   `done/third_party_publishing.md`
-- [/] Developer webhooks and bulk operations ^B4
+- [/] Developer webhooks and bulk operations ^B4 who:claude
   Shared event foundation (DBA B11 J7): independently configured site signing keys, public JWKS and bounded event signing.
   Producers/consent/prepaid delivery still pending; no production events enabled.
   `todo/site_events.md`; bulk operations remain in `todo/user_stories.md` (API Developers) J7 producer: consented `content.published` at 1¢ (owner-approved 2026-11-30), staged when the upload is recorded, delivered from the profile alarm with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
