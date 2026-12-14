@@ -210,7 +210,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 ## Backlog
 
-- [ ] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1
+- [/] Payer ↔ contester messaging, email notifications, paid moderation (Decision #19) ^B1 who:claude
   `todo/content_moderation.md`, `todo/user_stories.md`
 - [x] Tiered automated/AI dispute escalation and appeals ^B2 who:claude done:2026-12-14
   `done/content_dispute_resolution.md`
