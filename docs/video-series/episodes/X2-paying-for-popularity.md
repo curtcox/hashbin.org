@@ -64,30 +64,28 @@ then revise Beat 5 and record. See README, Before recording #1.
 **Visual**
 - A `TIMELINE` of 30 days. Tick marks at every possible request time for a 1-minute minimum: they're so dense they
   form a solid bar. A counter: "43,200 possible requests".
-- Each tick stacks a copy of a 1 MB block above it; the blocks form a rectangle, height "1 MB", width "43,200". Area
-  label: "≈ 42 GB maximum".
 - `MathTex` builds:
-  `\text{price} = \text{size} \times \left\lfloor \tfrac{\text{duration}}{\text{min. time}} \right\rfloor \times \$0.02 \text{ per GB}`,
+  `\text{price} = \left\lfloor \tfrac{\text{duration}}{\text{min. time}} \right\rfloor \times \$3 \text{ per million}`,
   rounded up to the cent.
-- `DecimalNumber` under the rectangle: `$0.85`.
-- A table builds with the rectangle changing shape for each row:
+- `DecimalNumber` under the counter: `$0.13`.
+- A table builds; the 10 MB row flashes to show its price matches the 1 MB row:
 
   | File | Rate | For | Price |
   |------|------|-----|-------|
-  | 1 MB | 1 per hour | 30 days | $0.02 |
-  | 1 MB | 1 per minute | 30 days | $0.85 |
-  | 10 MB | 1 per minute | 30 days | $8.44 |
-  | 1 MB | 1 per second | 30 days | $50.63 |
+  | 1 MB | 1 per hour | 30 days | $0.01 |
+  | 1 MB | 1 per minute | 30 days | $0.13 |
+  | 10 MB | 1 per minute | 30 days | $0.13 |
+  | 1 MB | 1 per second | 30 days | $7.78 |
 
 **Narration**
 
 > How do you price an allowance? HashBin's answer is to charge for the most it could possibly cost.
 >
-> Say you want a one-megabyte file to be servable once a minute for thirty days. Thirty days has forty-three thousand two hundred minutes, so that's at most forty-three thousand two hundred downloads. Each one sends a megabyte, so the most this allowance could ever send is about forty-two gigabytes.
+> Say you want a one-megabyte file to be servable once a minute for thirty days. Thirty days has forty-three thousand two hundred minutes, so that's at most forty-three thousand two hundred downloads.
 >
-> The price is two cents per gigabyte of that maximum, rounded up to the cent. Here, eighty-five cents.
+> The price is three dollars per million of those possible downloads, rounded up to the cent. Here, thirteen cents.
 >
-> It's the same picture as storage pricing, a rectangle whose area is the price. This time it's file size times the number of possible requests. Once an hour costs two cents. Once a minute, eighty-five cents. Once a second, about fifty dollars, because that's sixty times as many possible downloads.
+> The file's size doesn't change the price. Sending a big file costs HashBin no more than sending a small one, so a ten-megabyte file costs the same. Once an hour costs one cent. Once a minute, thirteen cents. Once a second, about eight dollars, because that's sixty times as many possible downloads.
 >
 > Notice you're paying for what could be sent, not what is. If the allowance goes unused, it isn't refunded. In exchange, the price is known in advance, and nobody gets a surprise bill because a file went viral.
 

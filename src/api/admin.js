@@ -5,6 +5,8 @@
 
 import { deliverAlert } from '../durable-objects/alert-store.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
+import { sessionProvider } from '../providers/sign-in/index.js';
+import { contentStore } from '../providers/storage/index.js';
 
 export async function handleCostSafety(request, env) {
   const stub = env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global'));
@@ -199,7 +201,7 @@ export async function handleGetAdminHealth(request, env) {
     // Test R2
     const r2Start = Date.now();
     try {
-      await env.CONTENT_BUCKET.head('health-check');
+      await contentStore(env).head('health-check');
       health.services.r2 = 'operational';
     } catch (error) {
       // Head operation returns null for missing objects, which is fine
@@ -208,7 +210,7 @@ export async function handleGetAdminHealth(request, env) {
     health.response_times.r2_ms = Date.now() - r2Start;
 
     // Test Clerk
-    if (env.CLERK_SECRET_KEY) {
+    if (sessionProvider().configured(env)) {
       health.services.clerk = 'configured';
     } else {
       health.services.clerk = 'not_configured';

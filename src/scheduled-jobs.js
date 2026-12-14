@@ -8,6 +8,7 @@ import { getRepeatInfringers } from './api/admin-disputes.js';
 import { deleteContent, getContentMetadata } from './services/content-deletion.js';
 import { cleanupPendingR2Deletions } from './services/r2-cleanup.js';
 import { runAppSafetyChecks } from './api/app-safety.js';
+import { contentStore } from './providers/storage/index.js';
 
 // Anomaly detection thresholds
 const ANOMALY_DETECTION = {
@@ -36,7 +37,7 @@ export const scheduledJobs = {
   /**
    * Process expired content
    * 
-   * Batch processes content that has expired for the current date.
+   * Batch processes content indexed to expire on or before the current date.
    * Implements "extension wins" strategy: validates metadata before deletion
    * to ensure content wasn't extended after being indexed for expiration.
    * 
@@ -50,58 +51,53 @@ export const scheduledJobs = {
       console.log('Processing expired content...');
       
       const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-      const expirationIndexId = env.EXPIRATION_INDEX.idFromName('global');
-      const expirationIndexStub = env.EXPIRATION_INDEX.get(expirationIndexId);
-      
-      // Get expired content for today
-      const expiredResponse = await expirationIndexStub.fetch(
-        new Request(`https://dummy/expired?date=${today}`, { method: 'GET' })
-      );
-      const expiredData = await expiredResponse.json();
-      const expiredHashes = expiredData.hashes || [];
-      
-      console.log(`Found ${expiredHashes.length} expired content items for ${today}`);
-      
+      const index = env.EXPIRATION_INDEX.get(env.EXPIRATION_INDEX.idFromName('global'));
+      const post = (path, body) => index.fetch(new Request(`https://dummy/${path}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+
       let deleted = 0;
       let skipped = 0;
       let failed = 0;
       const BATCH_LIMIT = 5000;
-      
-      // Process up to BATCH_LIMIT items
-      for (const hash of expiredHashes.slice(0, BATCH_LIMIT)) {
-        try {
-          // Get current metadata to check for extension ("extension wins" strategy)
-          const metadata = await getContentMetadata(env, hash);
-          
-          if (!metadata) {
-            // Already deleted
-            skipped++;
-            continue;
-          }
-          
-          const expiresDate = metadata.expires_at.split('T')[0];
-          
-          // Check if content was extended after being indexed for expiration
-          if (expiresDate > today) {
-            console.log(`Skipping ${hash}: extended to ${expiresDate}`);
-            skipped++;
-            continue;
-          }
-          
-          // Use deletion service for consistent deletion logic
-          const result = await deleteContent(env, hash, metadata, 'expired');
-          
-          if (result.success) {
-            deleted++;
-          } else {
+
+      // Everything indexed on or before today, including days an earlier run did not finish.
+      // A row leaves the index once its file is gone, or moves when the file was extended;
+      // a failed deletion stays for the next run.
+      let cursor = null, seen = 0;
+      do {
+        const query = new URLSearchParams({ date: today, limit: '1000', ...(cursor ? { cursor } : {}) });
+        const page = await (await index.fetch(new Request(`https://dummy/expired?${query}`))).json();
+        cursor = page.cursor;
+        for (const { hash, date } of page.entries || []) {
+          if (seen++ >= BATCH_LIMIT) { cursor = null; break; }
+          try {
+            // Get current metadata to check for extension ("extension wins" strategy)
+            const metadata = await getContentMetadata(env, hash);
+            if (!metadata) {
+              skipped++;
+              await post('unregister', { hash_256t: hash, expires_at: date });
+              continue;
+            }
+            const expiresDate = metadata.expires_at.split('T')[0];
+            if (expiresDate > today) {
+              skipped++;
+              await post('update', { hash_256t: hash, old_expires_at: date, new_expires_at: metadata.expires_at });
+              continue;
+            }
+            const result = await deleteContent(env, hash, metadata, 'expired');
+            if (result.success) {
+              deleted++;
+              await post('unregister', { hash_256t: hash, expires_at: date });
+            } else {
+              failed++;
+            }
+          } catch (error) {
             failed++;
+            console.error(`Failed to delete ${hash}:`, error);
           }
-        } catch (error) {
-          failed++;
-          console.error(`Failed to delete ${hash}:`, error);
         }
-      }
-      
+      } while (cursor);
+
       console.log(`Expiration job complete: ${deleted} deleted, ${skipped} skipped, ${failed} failed`);
     } catch (error) {
       console.error('Error processing expired content:', error);
@@ -329,7 +325,7 @@ export const scheduledJobs = {
           }));
           if (!availabilityResponse.ok) throw new Error('Failed to publish dispute closure');
           // A closed dispute no longer blocks the content: 256t.us serves 451 while this marker exists
-          await env.CONTENT_BUCKET.delete(`${dispute.cid}.disputed`);
+          await contentStore(env).delete(`${dispute.cid}.disputed`);
           }
 
           // Remove from DisputeIndex

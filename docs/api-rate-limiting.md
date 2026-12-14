@@ -7,7 +7,7 @@ the rate-limit purchase API below. Inline content (64 bytes or less, encoded in 
 has no allowance and can't be bought for.
 
 Paying per identity rather than per file is a separate mechanism:
-[funded downloads](API.md#funded-downloads-on-256tus).
+[funded downloads](funded-downloads-api.md).
 
 ## Endpoints
 
@@ -43,7 +43,7 @@ allowance still is); see [cost-safety.md](cost-safety.md).
 **Price** (`src/utils/rate-limit-pricing.js`), rounded up to a whole cent:
 
 ```
-max(size_bytes × max_requests × $0.02/GiB,  max_requests × $4 per million)
+max_requests × $3 per million   (300 micro-cents a request, whatever the size)
 ```
 
 The `201` response returns `purchase_id`, `cid`, `size_bytes`, the two input values,

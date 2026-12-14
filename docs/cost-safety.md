@@ -14,10 +14,10 @@ decimal GB conservatively, the content Worker's full 10 ms CPU limit, two R2
 reads (four for legacy sidecars) and amortized counters. Included usage is ignored.
 
 Exhausted files return 429. The existing bandwidth purchase API prepays extra
-finite request counts from the payer's balance at the greater of $0.02/GiB or
-$4/million requests, rounded up to a cent. There are no automatic debits or
+finite request counts from the payer's balance at $3/million requests whatever the
+size (R2 egress is free), rounded up to a cent. There are no automatic debits or
 postpaid downloads. Legacy purchases receive at most the requests their actual
-price covers at $4/million. A cost safety brake stops extra purchased downloads
+price covers at $3/million. A cost safety brake stops extra purchased downloads
 while permitting included allowances. It stays latched until an admin releases
 it; an over-limit monitor run can latch it again.
 
@@ -367,12 +367,11 @@ Analytics adds a payer blob (`funded`, `file`, `anon`) and estimated price/lease
 coordination cost. The hourly monitor alerts when sampled funded delivery cost
 plus coordination exceeds 50% of price. The deterministic model includes cold
 one-request leases as well as full leases. Every lease keeps at least the minimum
-lease charge (`MIN_LEASE_CHARGE_UC` in `src/utils/cost-policy.js`, $0.00008358), which
+lease charge (`MIN_LEASE_CHARGE_UC` in `src/utils/cost-policy.js`, $0.00012806), which
 covers its coordination and every download it serves, so cold, low-volume leases meet
-the margin floor; the content Worker leases at least the 21 requests that charge pays
+the margin floor; the content Worker leases at least the 43 requests that charge pays
 for at the floor price. Idle/unreported leased requests still count toward the caps;
-250 outstanding requests cost $0.001 only at the minimum price (a 1 GiB file costs
-$5 for that many requests). See the identified rows in `scripts/cost-safety-model.js`.
+250 outstanding requests cost $0.00075 at any file size. See the identified rows in `scripts/cost-safety-model.js`.
 
 The lease coordination planning allowance is now 8 DO requests, 20 row reads and
 24 row writes per lease, including receipts, expiry indexing/cleanup, the balance
@@ -411,9 +410,10 @@ npm run test:api:funded
 
 `BASE_URL` and `CONTENT_BASE_URL` override the local ports. The script refuses
 non-loopback URLs and checks that the main Worker uses local authentication.
-It exercises 2,500 funded GET/HEAD/signed requests with the content brake on,
-mixes direct and signed requests after the entire cap is reserved, checks the
-exact one-cent cap and subsequent exhaustion, and checks transaction
+It exercises about 3,300 funded GET/HEAD/signed requests with the content brake on,
+mixes direct and signed requests after the last lease the one-cent cap allows is
+reserved, checks that spending stops within one minimum lease charge of the cap and
+the exhaustion that follows, and checks transaction
 delivery from the real accounting alarm. Inline content avoids sharing an R2
 emulator between processes; stored-file allowances, caching and takedowns retain
 their unit coverage and require the live acceptance above. No live WAF behavior

@@ -84,11 +84,9 @@ export function calculateRateLimitPrice(sizeBytes, mtbrMs, durationSeconds) {
   const maxRequests = Math.floor(durationSeconds / mtbrSeconds);
   const maxBytes = sizeBytes * maxRequests;
   
-  // Prepay both bandwidth and the per-request floor, including tiny files.
-  const pricePerGB = 0.02; // $0.02 per GB
-  const bytesPerGB = 1024 * 1024 * 1024;
-  const totalGB = (sizeBytes * maxRequests) / bytesPerGB;
-  const priceCents = Math.ceil(Math.max(totalGB * pricePerGB, maxRequests * 4 / 1e6) * 100);
+  // 300 micro-cents ($3 per million) a request whatever the size: IDENTIFIED_DOWNLOAD_UC in
+  // src/utils/cost-policy.js, kept in step by src/services/cost-safety.test.js.
+  const priceCents = Math.ceil(maxRequests * 300 / 1e6);
   
   // Minimum price is $0.01
   const finalPriceCents = Math.max(priceCents, 1);

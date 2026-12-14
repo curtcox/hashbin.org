@@ -32,7 +32,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('provenance statements (DBA B17 VX12)', () => {
-  it('verifies a workload statement once, charges 1¢ and shows it publicly', async () => {
+  it('verifies a workload statement once, charges its price and shows it publicly', async () => {
     await t.link();
     const before = await balance();
     const jws = await statement();
@@ -43,8 +43,13 @@ describe('provenance statements (DBA B17 VX12)', () => {
     expect(body).toMatchObject({ cid: CID, kind: 'github.actions', asserted_by: 'workload', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'alice/site', run_id: '42' }, cost_cents: PRICE_MICRODOLLARS.provenance / 10000, added: true });
     expect(await balance()).toBe(before - PRICE_MICRODOLLARS.provenance);
 
+    // The same statement again is answered from what is kept, without reading the content.
+    const bucket = t.env.CONTENT_BUCKET;
+    t.env.CONTENT_BUCKET = { get: vi.fn(bucket.get) };
     const again = await attach({ statement: jws });
     expect(again.status).toBe(200);
+    expect(t.env.CONTENT_BUCKET.get).not.toHaveBeenCalled();
+    t.env.CONTENT_BUCKET = bucket;
     expect(await balance()).toBe(before - PRICE_MICRODOLLARS.provenance); // the same statement is not charged twice
 
     const shown = await read();

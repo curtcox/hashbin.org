@@ -8,6 +8,7 @@ import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents
 import { pruneDownloadLeases } from './download-leases.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest, registerForBackup, RESTORE_PATH } from '../utils/backup.js';
+import { appendUpload, clearUploads, listUploads, migrateUploads, SORT_WINDOW } from './upload-history.js';
 import { handlePersonalAliases, maintainPersonalAliases, countAliasChange } from './personal-aliases.js';
 import { keyMethods } from './user-profile-keys.js';
 import { oauthMethods } from './user-profile-oauth.js';
@@ -16,6 +17,7 @@ import { dbaMethods } from './user-profile-dba.js';
 import { stepsMethods } from './user-profile-steps.js';
 import { provenanceMethods } from './user-profile-provenance.js';
 import { importsMethods } from './user-profile-imports.js';
+import { signInMethods } from './user-profile-sign-in.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
@@ -137,6 +139,7 @@ export class UserProfile {
       if (url.pathname === '/site-events/alias-expiring' && method === 'POST') { const { name, paid_through: paidThrough } = await request.json(); return Response.json({ staged: !!await stageAliasExpiring(this, { name, paid_through: paidThrough }) }); }
       if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
       if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
+      if (url.pathname.startsWith('/sign-in/')) return await this.handleSignIn(url.pathname, method, request);
       if (url.pathname.startsWith('/steps/')) return await this.handleSteps(url.pathname, method, request);
       if (url.pathname.startsWith('/provenance/')) return await this.handleProvenance(url.pathname, method, request);
       if (url.pathname.startsWith('/imports/')) return await this.handleImports(url.pathname, method, request);
@@ -206,7 +209,7 @@ export class UserProfile {
       }
 
       if (url.pathname === '/uploads' && method === 'GET') {
-        return await this.getUploads();
+        return await this.getUploads(url);
       }
 
       if (url.pathname.startsWith('/apikeys/') && url.pathname.endsWith('/use') && method === 'POST') {
@@ -437,7 +440,7 @@ export class UserProfile {
       updated_at: new Date().toISOString(),
       deleted_at: null,
       api_keys: [],
-      uploads: [],
+      upload_count: 0,
       total_deposited_cents: initialBalance,
       total_spent_cents: 0,
       supplier_ids: [],
@@ -522,7 +525,9 @@ export class UserProfile {
 
     // Clear sensitive data but keep payment history
     profile.api_keys = [];
-    profile.uploads = [];
+    delete profile.uploads;
+    profile.upload_count = 0;
+    await clearUploads(this.state.storage);
 
     const personalAliases = await this.state.storage.list({ prefix: 'personal-alias:' });
     const aliasKeys = [...personalAliases.keys()];
@@ -571,10 +576,8 @@ export class UserProfile {
       ...(typeof data.alias === 'string' && data.alias ? { alias: data.alias.slice(0, 100) } : {})
     };
 
-    profile.uploads.push(upload);
     profile.updated_at = new Date().toISOString();
-
-    await this.state.storage.put('profile', profile);
+    await appendUpload(this.state.storage, profile, upload);
     // Site events (DBA B11 J7): a failure here never fails the upload it reports.
     try { await stageContentPublished(this, upload); } catch (error) { console.error('Site event staging skipped', error.message); }
 
@@ -587,26 +590,16 @@ export class UserProfile {
   /**
    * Get user's upload history
    */
-  async getUploads() {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return new Response(
-        JSON.stringify({
-          error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
-    }
-
-    return new Response(JSON.stringify(profile.uploads || []), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+  async getUploads(url) {
+    let profile = await this.state.storage.get('profile');
+    if (!profile) return Response.json({ error: 'Profile not found' }, { status: 404 });
+    profile = await migrateUploads(this.state.storage, profile);
+    const limit = Math.max(1, Math.min(Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50, SORT_WINDOW));
+    const page = await listUploads(this.state.storage, { limit, cursor: url.searchParams.get('cursor'),
+      oldest: url.searchParams.get('order') === 'oldest' });
+    return Response.json({ ...page, total_count: profile.upload_count || 0 });
   }
+
 
   async getSettings() {
     const profile = await this.state.storage.get('profile');
@@ -772,4 +765,4 @@ export class UserProfile {
 }
 
 // Methods kept in sibling modules, installed so `this` and method names are unchanged.
-Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods, provenanceMethods, importsMethods);
+Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods, provenanceMethods, importsMethods, signInMethods);

@@ -43,9 +43,10 @@ describe('prepaid cost safety', () => {
   });
 
   it('quotes the tiny-file request floor consistently in the browser and checkout', () => {
-    // 864,000 tiny downloads cost $3.456 before rounding, even with negligible bytes.
-    expect(calculateRateLimitPrice(100, 100, 86400).priceCents).toBe(346);
-    expect(previewPrice(100, 100, 86400).priceCents).toBe(346);
+    // 864,000 downloads cost $2.592 before rounding, whatever the size.
+    expect(calculateRateLimitPrice(100, 100, 86400).priceCents).toBe(260);
+    expect(previewPrice(100, 100, 86400).priceCents).toBe(260);
+    expect(calculateRateLimitPrice(2 * 1024 ** 3, 1000, 3600).priceCents).toBe(previewPrice(2 * 1024 ** 3, 1000, 3600).priceCents);
   });
 
   it('serializes reservations across workers, including restarts, with no overrun', async () => {

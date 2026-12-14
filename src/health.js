@@ -6,6 +6,8 @@ import { MAX_UPLOAD_BYTES } from './utils/upload-limits.js';
 import { getContentDomain } from './utils/content-domain.js';
 import { USER_SCOPES } from './auth/scopes.js';
 import { gitShaInfo } from './build-info.js';
+import { sessionProvider } from './providers/sign-in/index.js';
+import { storageBindings } from './providers/storage/index.js';
 
 // Configuration constants
 const VALID_ENVIRONMENTS = ['development', 'production', 'local'];
@@ -19,7 +21,7 @@ const HEALTH_CHECK_ID = 'health-check';
 export function handleConfig(env) {
   const isLocalMode = env.ENVIRONMENT === 'local';
   const config = {
-    clerkPublishableKey: isLocalMode ? null : (env.CLERK_PUBLISHABLE_KEY || null),
+    clerkPublishableKey: isLocalMode ? null : sessionProvider().publishableKey(env),
     isLocalMode,
     authMode: isLocalMode ? 'local' : 'clerk',
     dba_issuer: env.DBA_ISSUER || 'https://devicebasedauth.org',
@@ -29,7 +31,8 @@ export function handleConfig(env) {
     // Where users add money: tally, shared with the other sites (durable-objects/tally.js)
     topup_url: topupUrl(env),
     // The generated price list (PRINCIPLES.md §4.2.4)
-    prices_url: '/v1/prices'
+    prices_url: '/v1/prices',
+    books_url: '/v1/books'
   };
 
   return new Response(JSON.stringify(config), {
@@ -275,8 +278,7 @@ async function checkDurableObjects(env) {
  */
 async function checkR2Buckets(env) {
   const buckets = [
-    { name: 'CONTENT_BUCKET', binding: env.CONTENT_BUCKET },
-    { name: 'BACKUP_BUCKET', binding: env.BACKUP_BUCKET }
+    ...storageBindings(env)
   ];
 
   const results = {};
@@ -342,12 +344,9 @@ export async function checkClerk(env) {
 
   try {
     // Check required secrets are configured
-    checks.secretKeyConfigured = !!env.CLERK_SECRET_KEY;
-    checks.publishableKeyConfigured = !!env.CLERK_PUBLISHABLE_KEY;
-    checks.usingTestKeysInProduction = env.ENVIRONMENT === 'production' && (
-      (env.CLERK_SECRET_KEY || '').startsWith('sk_test_') ||
-      (env.CLERK_PUBLISHABLE_KEY || '').startsWith('pk_test_')
-    );
+    checks.secretKeyConfigured = sessionProvider().configured(env);
+    checks.publishableKeyConfigured = Boolean(sessionProvider().publishableKey(env));
+    checks.usingTestKeysInProduction = env.ENVIRONMENT === 'production' && sessionProvider().testKeys(env);
 
     const allConfigured = checks.secretKeyConfigured &&
                           checks.publishableKeyConfigured;

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HashBin Books</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <style>body{font:16px system-ui;line-height:1.6;background:#f4f7fb;color:#14283f}main{max-width:960px;margin:3rem auto;padding:2rem;background:white;border-radius:16px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:.4rem .6rem;border-bottom:1px solid #e1e8f0;text-align:right}th:first-child,td:first-child{text-align:left}.wrap{overflow-x:auto}a:focus-visible{outline:3px solid #3889da;outline-offset:3px}</style>
+</head>
+<body><main>
+  <h1>HashBin's books</h1>
+  <p>HashBin aims to keep its margin small. This page shows its monthly revenue and costs, so you can check.
+    The same figures are at <a href="/v1/books"><code>/v1/books</code></a> as JSON, and the prices they come from are at
+    <a href="/v1/prices"><code>/v1/prices</code></a>.</p>
+  <div class="wrap"><table>
+    <thead><tr><th scope="col">Month</th><th scope="col">Revenue</th><th scope="col">Kept after fees</th><th scope="col">Metered costs</th><th scope="col">Fixed costs</th><th scope="col">Surplus</th><th scope="col">Margin</th></tr></thead>
+    <tbody id="months"><tr><td colspan="7">Loading…</td></tr></tbody>
+  </table></div>
+  <ul id="notes"></ul>
+  <p><a href="/docs/pricing.html">Pricing</a> · <a href="/sitemap.html">Site map</a></p>
+</main><script type="module" src="/js/books.js"></script></body>
+</html>

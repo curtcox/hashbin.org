@@ -4,7 +4,7 @@ import { readDownloadLease, downloadLeaseEntries } from './download-leases.js';
 import { stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { funds, give, spend } from './tally.js';
-import { MIN_LEASE_CHARGE_UC } from '../utils/cost-policy.js';
+import { IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC } from '../utils/cost-policy.js';
 export { flushDownloadOutbox } from './download-outbox.js';
 
 // Identities that are a credential with its own monthly spending limit (credential-spend.js)
@@ -145,7 +145,7 @@ export async function handleDownloadBudget(owner, request) {
     }
     if (!downloadIdentityValid(profile, data.identity, now.getTime(), typeof data.cid === 'string' ? data.cid : undefined)) return reply({ funded: false, reason: 'invalid_identity' }, 401);
     const identity = data.identity, price = data.price_uc;
-    if (!Number.isSafeInteger(price) || price < 400 || !Number.isInteger(data.requests) || data.requests < 1 || data.requests > 250 ||
+    if (!Number.isSafeInteger(price) || price < IDENTIFIED_DOWNLOAD_UC || !Number.isInteger(data.requests) || data.requests < 1 || data.requests > 250 ||
       typeof data.request_id !== 'string' || !data.request_id.length || data.request_id.length > 100) return reply({ error: 'Invalid lease' }, 400);
     // Retrying a request after a lost DO response must not debit twice.
     const prior = await readDownloadLease(owner.state.storage, b, writes, data.request_id, now.getTime());

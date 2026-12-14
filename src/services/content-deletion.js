@@ -3,6 +3,7 @@
  * Handles hard deletion of content from R2 and ContentMetadata
  * Creates public deletion records for transparency
  */
+import { contentStore } from '../providers/storage/index.js';
 
 /**
  * Delete content completely from the system
@@ -42,10 +43,10 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
     // Delete from R2 if not inline content
     if (!isInline) {
       try {
-        await env.CONTENT_BUCKET.delete(hash_256t);
-        await env.CONTENT_BUCKET.delete(`${hash_256t}.meta`);
-        await env.CONTENT_BUCKET.delete(`${hash_256t}.disputed`);
-        await env.CONTENT_BUCKET.delete(`${hash_256t}.deleted`);
+        await contentStore(env).delete(hash_256t);
+        await contentStore(env).delete(`${hash_256t}.meta`);
+        await contentStore(env).delete(`${hash_256t}.disputed`);
+        await contentStore(env).delete(`${hash_256t}.deleted`);
         console.log(`Deleted R2 object: ${hash_256t}`);
       } catch (error) {
         // Log but don't fail - content might already be deleted from R2

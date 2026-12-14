@@ -7,6 +7,7 @@ import { adminActorId } from '../auth/admin.js';
 import { handleDeleteContent } from './content-deletion.js';
 import { hasScope } from '../auth/scopes.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
+import { contentStore } from '../providers/storage/index.js';
 
 /**
  * GET /api/admin/disputes
@@ -194,7 +195,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
 
     try {
       if (data.status === 'open' || data.status === 'under_review') {
-        await env.CONTENT_BUCKET.put(`${cid}.disputed`, JSON.stringify({
+        await contentStore(env).put(`${cid}.disputed`, JSON.stringify({
           dispute_id: currentDispute.dispute_id,
           status: data.status,
           updated_at: new Date().toISOString()
@@ -204,7 +205,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
           }
         });
       } else {
-        await env.CONTENT_BUCKET.delete(`${cid}.disputed`);
+        await contentStore(env).delete(`${cid}.disputed`);
       }
     } catch (markerError) {
       console.error('Error updating dispute marker:', markerError);

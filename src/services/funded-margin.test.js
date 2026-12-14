@@ -10,8 +10,9 @@ describe('funded margin monitoring', () => {
       const model = modelIdentifiedDownload(100, requests);
       expect(model.kept).toBeGreaterThanOrEqual(PRICE_FLOOR_COST_MULTIPLE * model.cost);
     }
-    expect(modelIdentifiedDownload(100).maxUnreportedCharge).toBe(0.001);
-    expect(modelIdentifiedDownload(1024 ** 3).maxUnreportedCharge).toBe(5);
+    // A full 250-request lease at $3 per million, whatever the file size.
+    expect(modelIdentifiedDownload(100).maxUnreportedCharge).toBe(0.00075);
+    expect(modelIdentifiedDownload(1024 ** 3).maxUnreportedCharge).toBe(0.00075);
   });
   it('alerts on cold lease overhead above 50% and accepts amortized leases', () => {
     expect(fundedMarginExceeded({ downloads: 1000, price_dollars: 0.004, lease_cost_dollars: FUNDED_LEASE_COST_DOLLARS * 1000 })).toBe(true);

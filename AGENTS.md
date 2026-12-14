@@ -17,6 +17,7 @@ ledger shared with devicebasedauth.org; `src/durable-objects/tally.js` meters ev
 | Why something finished was built the way it was | `done/<plan>.md`; older implementation write-ups are in `done/history/` |
 | How to operate, deploy or configure something | [`docs/README.md`](docs/README.md) |
 | The public API | [`docs/API.md`](docs/API.md) and the route table `API_ROUTES` in `src/api-routes.js` |
+| The protocol another server must follow | [`spec/protocol.md`](spec/protocol.md) and its vectors |
 
 ## Repository map
 
@@ -29,6 +30,7 @@ src/                     Main Worker (hashbin.org): API, cron jobs, Durable Obje
   api/                   One module per API area (content, oauth, payments, disputes, admin-*)
   auth/                  Authentication: middleware, scopes, OAuth, DPoP, admin, local auth
   durable-objects/       20 DO classes (bound in wrangler.toml) plus their helpers
+  providers/             The only code that touches Clerk (sign-in/) or R2 buckets (storage/)
   services/ utils/       Shared logic: pricing, cost policy and monitoring, deletion, backups
   integration/           Multi-module tests
   vendor/                Third-party code copied in unchanged (devicebasedauth.org verifier and its replay-cache DO); refresh by copying, never edit
@@ -47,6 +49,7 @@ scripts/                 Test runners, report generators, operator CLIs, first-p
 tests/                   Browser acceptance for the ai.hashbin.page credential host
 test-utils/              Clerk, Expo, alias, devicebasedauth.org and fake-tally fixtures for unit tests
 todo/ done/              Plans: open and finished (see "Plans and status" below)
+spec/                    Protocol spec and conformance vectors (upload, retention, Publish, aliases)
 docs/                    Operator and developer guides; docs/business/ models costs and risks
 docs/video-series/       Explainer video scripts, narration and Manim scenes
 ```
@@ -67,6 +70,7 @@ Node 22+. Run `npm install` first.
 | `npm run test:hosted` | Hosted sandbox tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
 | `npm run test:funded:local` | Funded-download acceptance in two isolated local Workers | nothing |
 | `npm run test:api` | Local API suites in `scripts/api-tests/` | `dev:local` running |
+| `npm run test:conformance` | Protocol vectors in `spec/vectors/` against the local server | `dev:local` running |
 | `npm test` | Unit tests plus legacy grep-based shell checks | `dev:local` running for the supplier checks |
 | `npm run verify:production` | Strict production post-deploy checks for all three origins | deployed site; optional `EXPECTED_GIT_SHA` |
 | `npm run status` | Tasks that can be worked on now (`tasklines next --limit 0`) | nothing |
@@ -99,6 +103,9 @@ there, and `POST /api/balance/dev-deposit` adds more
 - **A new Durable Object** needs its class exported from `src/index.js`, a binding and a
   migration in `wrangler.toml`, and the same binding in `wrangler.local.toml`
   (`src/wrangler-bindings.test.js` checks the first and last).
+- **Outside providers** (Clerk, R2) are reached only through `src/providers/`: `sessionProvider()`
+  for sign-in, `contentStore(env)` and `backupStore(env)` for objects. `src/providers/providers.test.js`
+  fails on a direct `@clerk/backend` import, `CLERK_*` key or `env.*_BUCKET` elsewhere.
 - **Errors** are JSON `{ error, ... }` with the right HTTP status.
 - **Frontend:** no framework, no bundler. Escape anything dynamic before it reaches
   `innerHTML` with `escapeHtml` from `/js/html.js`, or build nodes with `textContent`. Link
@@ -133,6 +140,8 @@ there, and `POST /api/balance/dev-deposit` adds more
 - The route index in `docs/API.md` (between the `GENERATED ROUTE INDEX` markers) is generated
   from `API_ROUTES` by `node scripts/docs/generate-api-route-index.mjs`;
   `src/docs-api-routes.test.js` fails if it drifts.
+- `spec/vectors/*.json` are the protocol's conformance tests. Change one only with
+  `spec/protocol.md` and the code, in the same commit.
 - `docs/video-series/narration/*.txt` is generated from `episodes/` by
   `docs/video-series/tools/extract_narration.py`.
 - `build-reports/` and `test-results/` are local output and are gitignored.
@@ -178,10 +187,13 @@ anything else would change.
 - Same bytes mean the same CID. Re-uploading existing content is charged as an extension.
 - Rate-limit counters in `src/auth/middleware.js` are per-isolate memory (best-effort).
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
-- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices` and
+- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices`, `/v1/books` and
   `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
-- Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
-- `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
+- Production sign-in offers Google and GitHub through Clerk (`todo/clerk_remaining.md` CL3), or
+  devicebasedauth.org alone (`src/api/dba-signin.js`); `hbs_` bearer tokens are HashBin's own
+  sign-in sessions (`src/auth/sign-in-sessions.js`). Each account can turn any of them off.
+- `frontend/js/auth-loader.js` uses a DBA sign-in session (`dba-signin.js`) first, then restores a
+  DBA browser device, before loading Clerk. Page API calls
   use `authenticatedFetch` from `utils.js` (or `authFetch` from `auth-loader.js`) so device requests
   get a fresh URL/method-bound proof and nonce/gate retries. Raw `getAuthHeaders()` without a
   method and URL returns no headers for devices; never treat a device credential as a bearer
@@ -202,15 +214,6 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§9.2** You can only create an account by signing in through Clerk, and production offers only
-  Google and GitHub there. DBA sign-in works only after that ("First sign in with Clerk and link
-  your DBA account", docs/devicebasedauth.md). Device sessions are refused on every
-  `ACCOUNT_SESSION` route (src/api-routes.js), and paying needs a DBA link
-  (src/durable-objects/tally.js), so a paying user needs both identities. Plan (owner decision
-  2026-12-09: HashBin works with DBA alone, without Clerk): let a DBA identity create the account and
-  reach every account route, and make Clerk optional linking or recovery. Task: `^dba-only-accounts`.
-- **§4.2.2** Identified downloads ($4/M, $0.02/GiB) are above the 50% ceiling; their reasons are
-  listed in docs/business/prices.md, and they are to be repriced. Task: `^sku-ceiling`.
 - **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
   user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
   balances now sit in tally. Plan: drop the row from the reserve sum and track balances
@@ -227,11 +230,8 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
   the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
   take them out of the storage margin (§4.2.2a, §4.2.3a). Task: `^fixed-costs`.
-- **§4.3.4, §4.3.5** There are no published books and no records of quarterly price reviews.
-  Plan: add dated review records under docs/business/ and publish aggregates. Task: `^reviews-and-books`.
-- **§3.3.1, §3.3.2** HashBin's protocol is described only by docs/API.md and frontend/openapi.json,
-  with no conformance vectors of its own. Clerk is called directly from about 11 modules, with no
-  provider adapter layer. Plan: add spec/ with vectors (upload, retention, Publish approval,
-  aliases), and put Clerk and R2 behind interfaces, as DBA's src/providers/ does. Task: `^spec-and-adapters`.
+- **§4.3.5** There are no records of quarterly price reviews. The books they review are published
+  at `GET /v1/books` and /books.html. Plan: add dated review records under docs/business/,
+  including the reserve held. Task: `^review-log`.
 
 Not yet audited: §3.3.4, §4.1.3, §4.1.7, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.

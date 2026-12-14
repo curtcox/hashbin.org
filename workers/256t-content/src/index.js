@@ -4,6 +4,7 @@ import { parseIdentity, confirmedFunding, takeFundedDownload, hardStopped, hands
 import { exclusive } from './mutex.js';
 import { COST_POLICY, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS } from '../../../src/utils/cost-policy.js';
 import { aliasSafety, resolveAlias, sampleAliasResolution } from '../../../src/utils/alias-resolution.js';
+import { contentStore } from '../../../src/providers/storage/index.js';
 const MAX_REQUESTS_PER_WINDOW = 30;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const ipWindows = new Map();
@@ -141,7 +142,7 @@ async function serveAlias(request, env, name, strict) {
 }
 
 async function loadMeta(env, cid) {
-  const metaObject = await env.CONTENT_BUCKET.get(`${cid}.meta`);
+  const metaObject = await contentStore(env).get(`${cid}.meta`);
   if (!metaObject) {
     return null;
   }
@@ -211,8 +212,8 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
   const meta = await loadMeta(env, cid);
   // Legacy sidecars need marker reads until rewritten by the owning metadata DO.
   if (meta?.version !== 2) {
-    if (await env.CONTENT_BUCKET.head(`${cid}.deleted`)) return textResponse(404, 'Not found');
-    if (await env.CONTENT_BUCKET.head(`${cid}.disputed`)) return textResponse(451, 'Unavailable for legal reasons');
+    if (await contentStore(env).head(`${cid}.deleted`)) return textResponse(404, 'Not found');
+    if (await contentStore(env).head(`${cid}.disputed`)) return textResponse(451, 'Unavailable for legal reasons');
   }
   if (meta?.deleted) return textResponse(404, 'Not found');
   if (meta?.disputed) return textResponse(451, 'Unavailable for legal reasons');
@@ -258,7 +259,7 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
     return finish(new Response(content, { status: 200, headers }));
   }
 
-  const object = await env.CONTENT_BUCKET.get(cid);
+  const object = await contentStore(env).get(cid);
   if (!object) {
     return textResponse(404, 'Not found');
   }
