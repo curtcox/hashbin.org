@@ -17,8 +17,10 @@ import { spenderOf } from '../auth/scopes.js';
 import { DBA_AUDIENCE, dbaVerifier } from '../auth/dba.js';
 import { verifyProvenance, provenanceMadeWith, VerificationError } from '../vendor/devicebasedauth/index.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
-export const PROVENANCE_PRICE_CENTS = 1;
+// Generated price in µ$ (src/pricing/skus.js).
+export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
 const MAX_STATEMENT_CHARS = 8192;
 
 export class ProvenanceError extends Error {
@@ -77,10 +79,10 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
   if (!link?.account) throw new ProvenanceError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: statements name the DBA account that published');
   const { entry, added } = await keepStatement(env, userId, link.account, cid, statement, async statementId => {
     const charged = await profile(env, userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount_cents: PROVENANCE_PRICE_CENTS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+      body: JSON.stringify({ amount_microdollars: PROVENANCE_PRICE_MICRODOLLARS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
     if (!charged.ok) { const error = await charged.json().catch(() => ({})); throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
   });
-  return json({ cid, ...statementView(entry), added, cost_cents: added ? PROVENANCE_PRICE_CENTS : 0 }, added ? 201 : 200);
+  return json({ cid, ...statementView(entry), added, cost_cents: added ? PROVENANCE_PRICE_MICRODOLLARS / 10_000 : 0, cost_microdollars: added ? PROVENANCE_PRICE_MICRODOLLARS : 0 }, added ? 201 : 200);
 });
 
 /**

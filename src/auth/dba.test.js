@@ -11,11 +11,12 @@ import { spenderOf } from './scopes.js';
 import { issuerSigner, signCredential, signAccessToken } from '../vendor/devicebasedauth/issuer.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { DBA_ACCOUNT, ISSUER, ORIGIN, STATUS_URI, newDevice, newIssuerKey, now, setupDba } from '../../test-utils/dba-fixture.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
-let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance;
+let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance, balanceMicrodollars;
 
 beforeEach(async () => {
-  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance } = await setupDba());
+  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance, balanceMicrodollars } = await setupDba());
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -283,17 +284,17 @@ it('serves normalized joined summaries for balance-only device and service crede
   const response = await call(await dbaRequest(device, { path: '/api/dba/summary' }));
   expect(response.status).toBe(200);
   const summary = await response.json();
-  expect(summary).toMatchObject({ site: 'hashbin.org', account: 'alice', status: 'active', refundable: false, cost_microdollars: 10000 });
+  expect(summary).toMatchObject({ site: 'hashbin.org', account: 'alice', status: 'active', refundable: false, cost_microdollars: PRICE_MICRODOLLARS.dba_summary });
   expect(Number.isSafeInteger(summary.balance_microdollars)).toBe(true);
   const before = await env.USER_PROFILES.get('alice').state.storage.get('profile');
-  const money = await balance('alice');
+  const money = await balanceMicrodollars('alice');
   const claims = credentialPayload([{ actions: ['hashbin:balance:read'] }], { svc: 'joined-view', exp: now() + 300 });
   delete claims.cnf;
   const token = await signAccessToken(claims, signer);
   const service = await call(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${token}` } }));
   expect(service.status).toBe(200);
   const after = await env.USER_PROFILES.get('alice').state.storage.get('profile');
-  expect(await balance('alice')).toBe(money - 1);
+  expect(await balanceMicrodollars('alice')).toBe(money - PRICE_MICRODOLLARS.dba_summary);
   expect(after.dba_credentials).toEqual(before.dba_credentials);
   expect((await call(await dbaRequest(device, { path: '/api/balance/history' }))).status).toBe(403);
 });

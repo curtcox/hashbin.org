@@ -28,7 +28,8 @@ The content page shows each statement in a "Where it came from" card, beside the
 
 HashBin checks the signature against devicebasedauth.org's keys, that the statement is for
 `hashbin.org`, that its SHA-256 is the stored bytes' SHA-256, and that its `sub` is the linked
-devicebasedauth.org account. It charges **1 cent** for a new statement; sending the same statement
+devicebasedauth.org account. It charges its generated price (SKU `provenance` in
+`GET /v1/prices`) for a new statement; sending the same statement
 again is free. Statements do not expire, and HashBin verifies each one once and keeps the result
 (devicebasedauth.org's keys rotate). Each content keeps its publisher's newest 8 statements.
 

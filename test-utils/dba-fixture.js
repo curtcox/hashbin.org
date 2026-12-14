@@ -115,6 +115,8 @@ export async function setupDba(options = {}) {
   t.call = request => worker.fetch(request, t.env, {});
   /** `user`'s money as hashbin shows it (their allowance in the fake tally, less unsettled use). */
   t.balance = async (user = 'alice') => (await (await t.env.USER_PROFILES.get(user).fetch('https://internal/balance')).json()).balance_cents;
+  // µ$ prices (src/pricing/) move the balance by fractions of a cent.
+  t.balanceMicrodollars = async (user = 'alice') => (await (await t.env.USER_PROFILES.get(user).fetch('https://internal/balance')).json()).balance_microdollars;
 
   /** Sign a webhook event (spec/events.md) with the issuer key. */
   t.signEvent = (payload, signer = t.signer) => signJws({ typ: 'dba-event+jwt', kid: t.issuerKey.kid },

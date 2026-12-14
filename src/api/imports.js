@@ -21,9 +21,11 @@ import { DBA_AUDIENCE, dbaIssuer } from '../auth/dba.js';
 import { handleUploadContent } from './content-upload.js';
 import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
 import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
-export const IMPORT_PRICE_CENTS = 1;
-export const SETUP_PRICE_CENTS = 1;
+// Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
+export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
+export const SETUP_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_setup;
 const PURPOSE = 'hashbin import sources v1';
 const RENEW_WITHIN_S = 7 * 86400;
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -113,11 +115,15 @@ function expected(vendor, record) {
         || (publish.size > 0 && g.actions.every(a => writes.has(a)) && g.resources.every(r => publish.has(r)))) };
 }
 
-export async function charge(env, auth, cents, requestId) {
+/**
+ * Charge `microdollars` (a generated price, src/pricing/) to the caller's balance.
+ * @returns {Promise<number>} what was charged, in cents (a fraction of a cent for most prices)
+ */
+export async function charge(env, auth, microdollars, requestId) {
   const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount_cents: cents, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+    body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
-  return cents;
+  return microdollars / 10_000;
 }
 
 /** The public view: never the key, the poll token or the credential. */
@@ -151,7 +157,7 @@ export const handlePutImport = guarded(async (request, env, vendor) => {
   if (!link?.account) throw new StepError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: imports read your files through your own devicebasedauth.org account');
   const existing = await getConfig(env, userId, vendor);
   const now = Date.now();
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `imports-setup:${vendor}:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `imports-setup:${vendor}:${crypto.randomUUID()}`);
   if (existing?.state === 'active' && existing.dba_account === link.account && JSON.stringify(existing.settings) === JSON.stringify(settings)) return json({ ...view(vendor, existing), cost_cents: cost });
   const { jkt, secret } = await newIdentity();
   const request_ = await credentialRequest(secret, { aud: IMPORT_VENDORS[vendor].audience, grants: grantsFor(vendor, settings), lifetime_seconds: settings.lifetime_days * 86400, name: `hashbin.org imports (${vendor})` }, link.account);
@@ -170,7 +176,7 @@ export const handleFinishImport = guarded(async (request, env, vendor) => {
   const record = await getConfig(env, userId, vendor);
   if (!record) throw new StepError(404, 'import_not_found', `No ${vendor} import source is set up`);
   if (record.state !== 'pending') return json({ ...view(vendor, record), cost_cents: 0 });
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `imports-finish:${vendor}:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `imports-finish:${vendor}:${crypto.randomUUID()}`);
   const polled = await pollEnrollment(env, (await unseal(env, userId, record.sealed, PURPOSE)).poll_url);
   if (polled.status === 'pending') return json({ ...view(vendor, record), cost_cents: cost });
   if (polled.status !== 'approved') {
@@ -251,7 +257,7 @@ export async function runImport(env, auth, vendor, source, retention, base, wait
   const userId = auth.user.userId;
   const found = await usable(env, userId, vendor, await getConfig(env, userId, vendor));
   if (!found.record) throw new StepError(409, found.reason, `The ${vendor} import source is not active: set it up and approve it on devicebasedauth.org (PUT /api/imports/${vendor})`);
-  const fee = await charge(env, auth, IMPORT_PRICE_CENTS, `imports-run:${vendor}:${crypto.randomUUID()}`);
+  const fee = await charge(env, auth, IMPORT_PRICE_MICRODOLLARS, `imports-run:${vendor}:${crypto.randomUUID()}`);
   const got = await fetchImport(env, found.secret, vendor, source);
   if (!got.bytes.byteLength) throw new StepError(400, 'empty_file', 'The file is empty');
   // Stored as an ordinary upload by this caller, at the usual price.
