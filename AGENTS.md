@@ -77,8 +77,14 @@ Node 22+. Run `npm install` first.
 
 Deployment CI (`.github/workflows/deploy.yml`) gates on the runtime audit, lint, file-size,
 unit, local API, browser, hosted-sandbox, DOM-sandbox and funded-download checks. Every push to
-`main` deploys production, the only environment, so don't push to `main` unless the owner asked
-you to. The first-party editors (`deploy-owned-apps.yml`, [docs](docs/owned-app-hosting.md)) and
+`main` deploys production, the only environment.
+
+Work directly on `main`: commit and push without asking, in small commits, once
+`npm run test:unit` and `npm run lint` pass. There is one real user (the owner), and easy
+iteration matters more than keeping the site up, so fix a broken deploy forward. Use a branch or
+pull request only when the owner asks for one or a change needs their review first.
+
+The first-party editors (`deploy-owned-apps.yml`, [docs](docs/owned-app-hosting.md)) and
 the AI credential host (`deploy-ai-host.yml`, [docs](docs/ai-host.md)) deploy only when the
 owner dispatches their workflows.
 
@@ -159,10 +165,10 @@ anything else would change.
 1. At the start, `tl next --who claude` lists what you can do (a hook prints it).
    `tl show REF` explains a task.
 2. Before working on a listed task, claim it: `tl start REF --who claude`. Commit the claim
-   on its own (on the branch for your pull request).
+   on its own.
 3. Add a note for the next session only when there is something it needs:
    `tl note REF "…"`, one line.
-4. Finish with evidence, in the pull request with the work: `tl done REF --note "…"`. Or give
+4. Finish with evidence, in the commit with the work: `tl done REF --note "…"`. Or give
    it back with a reason: `tl release REF --who claude --note "…"`. Name the task's ID in
    commits and pull requests (`L19: add NCII report type`).
 5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
