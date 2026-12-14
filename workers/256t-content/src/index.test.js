@@ -145,7 +145,7 @@ describe('content worker transient errors', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBe('60');
     expect(limited.headers.get('cache-control')).toBe('no-store');
-    expect(limited.headers.get('access-control-expose-headers')).toBe('X-Budget, X-Cache, Retry-After');
+    expect(limited.headers.get('access-control-expose-headers')).toBe('X-Budget, X-Cache, Retry-After, Link, X-HashBin-Limit-Reason');
     expect(limited.headers.get('access-control-allow-origin')).toBe('*');
     vi.advanceTimersByTime(60_000);
     const retry = await worker.fetch(request(cid), env);

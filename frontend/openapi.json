@@ -2687,6 +2687,12 @@
    "handler": "handler"
   },
   {
+   "pattern": "^\\/api\\/content\\/([^/]+)\\/availability$",
+   "methods": "GET",
+   "access": "public",
+   "handler": "handler"
+  },
+  {
    "pattern": "^\\/api\\/content\\/([^/]+)\\/disputes$",
    "methods": "GET",
    "access": "public",

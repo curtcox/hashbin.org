@@ -4,8 +4,8 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
-import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
-import { readCostSafety } from '../utils/cost-safety-state.js';
+import { retentionWithinCap } from '../utils/cost-policy.js';
+import { reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
 
 // Rate limiting constants
@@ -50,8 +50,19 @@ export class ContentMetadata {
     const method = request.method;
 
     try {
-      if (url.pathname === '/download/reserve' && method === 'POST') {
-        return await this.state.blockConcurrencyWhile(() => this.reserveDownloads(url.searchParams.get('funded') === 'true'));
+      if ((url.pathname === '/download/reserve' || url.pathname === '/availability/report') && method === 'POST') {
+        // Availability counts ride the reservation (S23); an idle file reports on its own.
+        const { report } = await request.json().catch(() => ({}));
+        return await this.state.blockConcurrencyWhile(async () => {
+          const accepted = report ? await recordAvailability(this.state.storage, report) : undefined;
+          const reply = url.pathname === '/availability/report' ? Response.json({})
+            : await reserveDownloads(this.state.storage, this.env, url.searchParams.get('funded') === 'true');
+          return Response.json({ ...await reply.json(), report_accepted: accepted }, { status: reply.status });
+        });
+      }
+      if (url.pathname === '/availability/stats' && method === 'GET') {
+        const stats = await availabilityStats(this.state.storage, url.searchParams.get('series'));
+        return stats ? Response.json(stats) : Response.json({ error: 'Not found' }, { status: 404 });
       }
       if (url.pathname === '/availability' && method === 'POST') {
         const { disputed } = await request.json();
@@ -202,44 +213,6 @@ export class ContentMetadata {
       if (scheduleRetry) await this.state.storage.setAlarm?.(Date.now() + 60000);
       throw error;
     }
-  }
-
-  // Reservations are deducted BEFORE serving and never returned. Isolate eviction
-  // can waste allowance but cannot create extra allowance. Serialize reservations
-  // across all colos; each lease lasts at most a minute for takedowns/brakes.
-  async reserveDownloads(funded = false) {
-    const content = await this.state.storage.get('content');
-    if (!content || content.deleted_at || !Number.isFinite(new Date(content.expires_at).getTime()) || new Date(content.expires_at).getTime() <= Date.now()) {
-      return Response.json({ count: 0 }, { status: 404 });
-    }
-    if (content.disputed || content.contested) return Response.json({ count: 0 }, { status: 451 });
-    const budget = (await this.state.storage.get('download-budget')) || { reserved: 0, purchases: {} };
-    const remaining = Math.max(0, downloadAllowance(content) - budget.reserved);
-    let count = Math.min(COST_POLICY.leaseSize, remaining);
-    budget.reserved += count;
-    // Bandwidth purchases prepay a finite request count at DOWNLOAD_PRICE_DOLLARS or more.
-    let safety;
-    try { safety = await readCostSafety(this.env); }
-    catch { return Response.json({ count: 0 }, { status: 503 }); }
-    if (safety.hard_stop) return Response.json({ count: 0 }, { status: 503 });
-    const brake = safety.brake;
-    if (!count && (!brake || funded)) {
-      for (const purchase of content.rate_limit_records || []) {
-        if (new Date(purchase.expires_at).getTime() <= Date.now()) continue;
-        const paidRequests = Math.min(purchase.max_requests || 0,
-          Math.floor((purchase.price_cents || 0) / 100 / DOWNLOAD_PRICE_DOLLARS));
-        const used = budget.purchases[purchase.record_id] || 0;
-        count = Math.min(COST_POLICY.leaseSize, Math.max(0, paidRequests - used));
-        if (count) {
-          budget.purchases[purchase.record_id] = used + count;
-          break;
-        }
-      }
-    }
-    if (!count) return Response.json({ count: 0 }, { status: 429 });
-    await this.state.storage.put('download-budget', budget);
-    return Response.json({ count, expires_at: Math.min(Date.now() + COST_POLICY.leaseSeconds * 1000,
-      new Date(content.expires_at).getTime()), allowance: downloadAllowance(content), reserved: budget.reserved });
   }
 
   /**

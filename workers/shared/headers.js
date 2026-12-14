@@ -12,7 +12,7 @@ export function baseHeaders(extra = {}) {
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Frame-Options': 'DENY',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Expose-Headers': 'X-Budget, X-Cache, Retry-After',
+    'Access-Control-Expose-Headers': 'X-Budget, X-Cache, Retry-After, Link, X-HashBin-Limit-Reason',
     'Cache-Control': 'public, max-age=3600',
     ...extra
   };

@@ -333,6 +333,7 @@ sections after this one describe the main routes in detail.
 | POST | `/api/content/rate-limit/purchase` | `ratelimit:purchase` |
 | GET | `/api/content/{id}/exists` | public |
 | GET | `/api/content/{id}/rate-limit` | public |
+| GET | `/api/content/{id}/availability` | public |
 | GET | `/api/content/{id}/disputes` | public |
 | GET | `/api/content/{id}/suppliers` | public |
 | GET | `/api/content/{id}` | public |
@@ -811,8 +812,21 @@ Content metadata (public). Includes `url` and `download_domain`.
 ### POST /api/content/{cid}/extend
 Extend retention (requires authentication; cost deducted from balance).
 
+### GET /api/content/{cid}/availability
+How many requests for the file 256t.us served and how many it refused with 429, and why (public,
+cached 60 seconds). `windows` holds `24h`, `7d`, `30d` and `lifetime`, each with `served`,
+`limited`, `limited_fraction` (`null` with no traffic), `limited_by` (`allowance`, `brake`,
+`requester`, `budget`), `served_by` and `unavailable` (404, 451 and 503 answers, not in the
+fraction). `allowance` gives the remaining included and purchased requests and
+`projected_exhaustion_at` at last week's rate. Counts are reported in batches, so they are lower
+bounds (`lower_bound: true`); the zone firewall's 429s never reach the Worker and are not counted
+(`waf_counted: false`). Inline CIDs return `404 not_tracked`.
+
 ### GET https://256t.us/{cid}[.{ext}]
 Download content (public, no cookies). Returns 451 for disputed content and 404 for deleted or expired content.
+Every 429 and 503 carries `Link: <https://hashbin.org/info.html?cid={cid}#availability>; rel="help"`
+and a body line with the same address; a 429 also says why in `X-HashBin-Limit-Reason`
+(`allowance`, `brake`, `requester` or `budget`). Both headers are readable from browser apps.
 
 ---
 

@@ -19,6 +19,7 @@ import { handleGetContent, handleCheckContentExists, handleExtendContent } from 
 import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
+import { handleGetAvailability } from './api/content-availability.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleAccountExport } from './api/account-export.js';
 import { handleBooks } from './api/books.js';
@@ -169,6 +170,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },
+  { method: 'GET', path: /^\/api\/content\/([^/]+)\/availability$/, access: PUBLIC, handler: (request, env, m) => handleGetAvailability(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/disputes$/, access: PUBLIC, handler: (request, env, m) => handleGetContentDisputes(request, env, m[1], request.user?.userId || null) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)\/suppliers$/, access: PUBLIC, handler: (request, env, m) => handleGetCIDSuppliers(request, env, m[1]) },
   { method: 'GET', path: /^\/api\/content\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetContent(request, env, m[1]) },

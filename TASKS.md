@@ -190,6 +190,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Planned: batched per-isolate counts reported with existing reservations, hourly/daily buckets in ContentMetadata, public per-file totals (hourly detail and cost-to-cover for payers), a per-user paid-content index including funded downloads, an availability page, `Link` and reason headers on 429s.
   WAF 429s are not counted, and the page will say so.
   `todo/availability_stats.md`
+  Phases 1-2 and the 429 headers done (2026-12-14); next: Phase 3 paid_content index and payer-only fields.
 - [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
 - [x] Sign in with devicebasedauth.org alongside Clerk ^S25 done:2026-11-27

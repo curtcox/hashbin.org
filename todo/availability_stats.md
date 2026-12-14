@@ -19,10 +19,17 @@ info and upload pages).
 
 ## Remaining work
 
-- [ ] Phase 1: count outcomes in the 256t.us Worker and report them to ContentMetadata.
-- [ ] Phase 2: store hourly and daily buckets in ContentMetadata; public availability API.
+- [x] Phase 1: count outcomes in the 256t.us Worker and report them to ContentMetadata
+  (2026-12-14: `workers/256t-content/src/availability.js`; reports carry an id, so a resent
+  report is counted once).
+- [x] Phase 2: store hourly and daily buckets in ContentMetadata; public availability API
+  (2026-12-14: `src/durable-objects/content-availability.js`, `GET /api/content/:cid/availability`).
+  Pruning runs on each day's first report instead of in the alarm. The payer-only parts
+  (`cost_to_cover`, `?series=`) wait for Phase 3's index; the DO already answers `series` and
+  `fixable_limited_7d`.
 - [ ] Phase 3: index the content each user has paid for; the per-user availability API.
-- [ ] Phase 4: make every 429 point at the statistics.
+- [ ] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure are
+  done (2026-12-14); the SDK release and the WAF custom response remain.
 - [ ] Phase 5: UI (info page card, account availability page) and docs.
 - [ ] Phase 6: cost model rows, monitoring and live acceptance (ops: WAF counts).
 

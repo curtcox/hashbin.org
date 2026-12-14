@@ -2,6 +2,7 @@ import { CID_PATTERN, decodeLengthPrefix, isInlineContent, extractInlineContent 
 import { baseHeaders, textResponse } from '../../shared/headers.js';
 import { parseIdentity, confirmedFunding, takeFundedDownload, hardStopped, handshake } from './funding.js';
 import { exclusive } from './mutex.js';
+import { countOutcome, claimReport, settleReport, scheduleFlush } from './availability.js';
 import { COST_POLICY, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS } from '../../../src/utils/cost-policy.js';
 import { aliasSafety, resolveAlias, sampleAliasResolution } from '../../../src/utils/alias-resolution.js';
 import { contentStore } from '../../../src/providers/storage/index.js';
@@ -15,7 +16,7 @@ function trim(map) {
   if (map.size >= MAX_LOCAL_ENTRIES) map.delete(map.keys().next().value);
 }
 
-async function takeDownload(env, cid, funded = false) {
+async function takeDownload(env, cid, funded = false, payment = {}) {
   const budgetKey = `${cid}:${funded}`;
   if (!env.CONTENT_METADATA) return 503;
   let budgets = budgetsByEnv.get(env);
@@ -24,10 +25,15 @@ async function takeDownload(env, cid, funded = false) {
   if (!lease) { trim(budgets); lease = {}; budgets.set(budgetKey, lease); }
   return exclusive(lease, async () => {
     if (!lease.expires_at || lease.expires_at <= Date.now()) {
+      // Availability counts ride the reservation a busy file makes anyway (S23).
+      const report = claimReport(env, cid);
+      let accepted = false;
       try {
         const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid))
-          .fetch(new Request(`https://internal/download/reserve${funded ? '?funded=true' : ''}`, { method: 'POST' }));
+          .fetch(new Request(`https://internal/download/reserve${funded ? '?funded=true' : ''}`, { method: 'POST',
+            ...(report ? { body: JSON.stringify({ report }) } : {}) }));
         const result = { ...await response.json(), status: response.status };
+        accepted = result.report_accepted === true;
         if (!Number.isInteger(result.count) || result.count < 0 || result.count > COST_POLICY.leaseSize ||
           (result.count > 0 && (!Number.isFinite(result.expires_at) || result.expires_at <= Date.now() ||
             result.expires_at > Date.now() + COST_POLICY.leaseSeconds * 1000))) {
@@ -37,9 +43,13 @@ async function takeDownload(env, cid, funded = false) {
       } catch {
         Object.assign(lease, { count: 0, status: 503, expires_at: Date.now() + 60000 });
         return 503;
-      }
+      } finally { settleReport(env, cid, report, accepted); }
     }
-    if (!lease.count) return lease.status >= 400 ? lease.status : 429;
+    if (!lease.count) {
+      payment.reason = lease.reason === 'brake' ? 'brake' : 'allowance';
+      return lease.status >= 400 ? lease.status : 429;
+    }
+    payment.source = lease.source === 'purchased' ? 'purchased' : 'included';
     lease.count -= 1;
     if (!lease.count) lease.expires_at = 0;
     return null;
@@ -109,6 +119,12 @@ function enforceRateLimit(request) {
   return null;
 }
 
+// Every 429 says why, and where to see the file's numbers (todo/availability_stats.md section 4).
+function limitedResponse(payment, reason, response = textResponse(429, 'Download allowance unavailable', { 'Retry-After': '60' })) {
+  payment.reason = reason;
+  return response;
+}
+
 async function serveAlias(request, env, name, strict) {
   let response;
   let cacheHit = false;
@@ -168,9 +184,9 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
   if (!confirmation?.funded) {
     if (identity) payment.payer = 'exhausted';
     const limited = enforceRateLimit(request);
-    if (limited) return limited;
+    if (limited) return limitedResponse(payment, 'requester', limited);
   }
-  const allowance = inline ? null : await takeDownload(env, cid, Boolean(confirmation?.funded));
+  const allowance = inline ? null : await takeDownload(env, cid, Boolean(confirmation?.funded), payment);
   if (allowance && allowance !== 429) return textResponse(allowance,
     allowance === 451 ? 'Unavailable for legal reasons' : 'Download allowance unavailable', { 'Retry-After': '60' });
   if (!inline && !allowance) {
@@ -180,18 +196,18 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
   else if (identity) {
     const funding = confirmation?.funded ? await takeFundedDownload(env, identity, price, ctx) : { funded: false };
     if (funding.invalid) { enforceRateLimit(request); return textResponse(401, 'Invalid download identity'); }
-    if (funding.funded) { payment.payer = 'funded'; payment.newLease = funding.new_lease; }
+    if (funding.funded) { payment.payer = 'funded'; payment.newLease = funding.new_lease; payment.source = 'funded'; }
     else {
       payment.payer = 'exhausted';
       // A cached confirmation may outlive the last affordable request.
       if (confirmation?.funded) {
         const limited = enforceRateLimit(request);
-        if (limited) return limited;
+        if (limited) return limitedResponse(payment, 'requester', limited);
       }
-      if (!inline || env.COST_SAFETY_ALLOWANCE_ONLY === 'true') return textResponse(429, 'Download allowance unavailable', { 'Retry-After': '60' });
+      if (!inline || env.COST_SAFETY_ALLOWANCE_ONLY === 'true') return limitedResponse(payment, 'budget');
     }
   } else if (allowance || env.COST_SAFETY_ALLOWANCE_ONLY === 'true') {
-    return textResponse(429, 'Download allowance unavailable', { 'Retry-After': '60' });
+    return limitedResponse(payment, payment.reason || 'allowance');
   }
 
   // Normalize irrelevant query strings; GET and HEAD share a GET cache key.
@@ -283,6 +299,16 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
   }));
 }
 
+async function linkAvailability(response, cid, reason) {
+  const limited = response.status === 429 ? reason || 'allowance' : null;
+  const page = `https://hashbin.org/info.html?cid=${encodeURIComponent(cid)}${limited ? `&limited=${limited}` : ''}#availability`;
+  const headers = new Headers(response.headers);
+  headers.set('Link', `<${page}>; rel="help"`);
+  if (limited) headers.set('X-HashBin-Limit-Reason', limited);
+  const body = await response.text();
+  return new Response(`${body}\nSee availability for this file: ${page}\n`, { status: response.status, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -342,6 +368,9 @@ export default {
     sampleDownload(env, match[1], response.status, Boolean(payment.cacheHit),
       payment.analyticsPayer || (payment.payer === 'exhausted' ? 'anon' : payment.payer), payment.price, payment.newLease);
     response.headers.set('X-Budget', payment.payer || 'anon');
+    if (response.status === 429 || response.status === 503) response = await linkAvailability(response, match[1], payment.reason);
+    if (!isInlineContent(match[1]) && countOutcome(env, match[1], { status: response.status, source: payment.source,
+      reason: payment.reason, cacheHit: payment.cacheHit })) scheduleFlush(env, match[1], ctx);
     return response;
   }
 };
