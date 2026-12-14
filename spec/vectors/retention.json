@@ -1,0 +1,269 @@
+{
+ "format": "hashbin-http-v1",
+ "vectors": [
+  {
+   "id": "retention-sets-the-expiry",
+   "says": "retention_months sets the expiry that many calendar months ahead.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=3",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201,
+      "body": {
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 3
+        }
+       }
+      }
+     },
+     "capture": {
+      "cid": "body.cid"
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "retention_months": 3,
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 3
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "retention-defaults-to-one-month",
+   "says": "Without retention_months an upload is kept one month.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201,
+      "body": {
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 1
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "retention-range",
+   "says": "Retention outside 1-120 whole months is 400.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=0",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 400
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=121",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 400
+     }
+    }
+   ]
+  },
+  {
+   "id": "extend-adds-months",
+   "says": "Anyone signed in may extend stored content; the months are added to its current expiry and charged to them.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid": "body.cid",
+      "first": "body.expires_at"
+     }
+    },
+    {
+     "as": "bob",
+     "method": "POST",
+     "path": "/api/content/{{cid}}/extend",
+     "json": {
+      "additional_months": 2
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid}}",
+       "months_added": 2,
+       "cost_microdollars": {
+        "$min": 1
+       },
+       "expires_at": {
+        "$months_after": {
+         "from": "{{first}}",
+         "months": 2
+        }
+       }
+      }
+     },
+     "capture": {
+      "after": "body.balance_microdollars",
+      "expires": "body.expires_at"
+     }
+    },
+    {
+     "as": "bob",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{after}}"
+      }
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "expires_at": "{{expires}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "extend-needs-whole-months",
+   "says": "An extension of fewer than one month is 400.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content/{{cid}}/extend",
+     "json": {
+      "additional_months": 0
+     },
+     "expect": {
+      "status": 400
+     }
+    }
+   ]
+  },
+  {
+   "id": "extend-unknown-cid",
+   "says": "Extending a CID nobody stored is 404.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content/AAAAAAF8{{run}}AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/extend",
+     "json": {
+      "additional_months": 1
+     },
+     "expect": {
+      "status": 404
+     }
+    }
+   ]
+  },
+  {
+   "id": "prepaid-retention-cap",
+   "says": "Retention prepaid beyond ten years from now is refused with 400 and not charged.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=120",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "before": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content/{{cid}}/extend",
+     "json": {
+      "additional_months": 1
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "retention_cap"
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{before}}"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

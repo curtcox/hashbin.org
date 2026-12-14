@@ -326,9 +326,20 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is done, remove
 its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1) are `^S21`.
 
-- [ ] Let a DBA identity create the account and reach every account route, with Clerk as optional linking or recovery ^dba-only-accounts
+- [x] Let a DBA identity create the account and reach every account route, with Clerk as optional linking or recovery ^dba-only-accounts done:2026-12-14
   §9.2. Accounts are created only through Clerk (production offers Google and GitHub); device sessions are refused on every ACCOUNT_SESSION route (src/api-routes.js), and paying needs a DBA link (src/durable-objects/tally.js), so a paying user needs both identities.
   Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
+  Plan: done/dba_only_accounts.md (owner decisions 2026-12-14: support OIDC sign-in and step-up device grants, each switchable per account; HashBin absorbs DBA's login price).
+  - [x] Sign in with devicebasedauth.org: create or open the account, HashBin sign-in sessions ^dba-signin who:claude done:2026-12-14
+    POST /api/auth/dba/signin/start|finish (src/api/dba-signin.js, src/providers/sign-in/dba.js): creates or opens the account, hbs_ sessions (src/auth/sign-in-sessions.js) count as the account's own sign-in; logout/delete/freshness handled; 15 tests in src/api/dba-signin.test.js. UI is ^dba-only-ui.
+  - [x] Step-up hashbin:account device grants reach account routes after online approval ^dba-step-up done:2026-12-14
+    hashbin:account (DBA_ACTIONS) is refused offline; on ACCOUNT_SESSION routes HashBin authorizes it online and requires an answered gate (src/auth/dba-auth.js); step_up_required passes through with gate_request; 7 tests in src/auth/dba-step-up.test.js. Operator: add hashbin:account to DBA's catalog.
+  - [x] Per-account sign-in methods: turn Clerk, DBA sign-in or step-up off ^sign-in-methods who:claude done:2026-12-14
+    Server side done in the dba-signin PR: GET/PUT /api/account/sign-in-methods, Clerk refused when off, hbs_ sessions ended; dba_step_up is stored but enforced with ^dba-step-up.
+    GET/PUT /api/account/sign-in-methods; Clerk refused (AUTH_SIGN_IN_METHOD_DISABLED), DBA sign-in sessions ended and refused, step-up refused (sign_in_method_disabled). Settings UI is ^dba-only-ui.
+  - [x] Sign-in UI, Account Settings and docs for DBA-only accounts ^dba-only-ui done:2026-12-14
+    Sign-in button (#dba-account-sign-in-btn), callback finishes sign-in when this tab holds a ticket, auth-loader uses hbs_ sessions first, Account Settings → Ways to sign in; Playwright frontend/tests/dba-account-signin.spec.js; FAQ, privacy, Terms, sitemap, README and docs/devicebasedauth.md updated.
+  All four parts done (plan in done/dba_only_accounts.md); §9.2 deviation removed from AGENTS.md. Operator steps are ^dba-account-catalog.
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
   MIN_LEASE_CHARGE_UC (8,358 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
@@ -355,10 +366,13 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
   - [x] Publish aggregate books ^published-books done:2026-12-13
     GET /v1/books (hashbin-books/1: 12 months of revenue, kept share, metered costs without double-counted Stripe fees, fixed costs, surplus, margin; cached an hour per edge) and /books.html; reserve held left to ^review-log
-- [ ] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters
+- [x] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters done:2026-12-14
   §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
-  - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors
-  - [ ] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces
+  - [x] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors who:claude done:2026-12-14
+    spec/protocol.md and 33 hashbin-http-v1 vectors in spec/vectors (upload, retention, Publish, aliases); runner spec/run-vectors.mjs; npm run test:conformance passes 33/33 locally and runs in CI's local API tests.
+  - [x] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces who:claude done:2026-12-14
+    src/providers/sign-in (Clerk: sessions, webhook) and src/providers/storage (contentStore/backupStore, plus an in-memory ObjectStore); providers.test.js forbids Clerk or bucket access elsewhere. Unit, lint, 16 local API suites, 33 vectors and funded acceptance pass.
+  Both parts done: spec/ with vectors (^spec-vectors) and src/providers/ (^provider-interfaces); AGENTS.md §3.3.1/§3.3.2 deviation removed.
 - [x] Bound unmetered and unbounded work found by the price model ^bound-unmetered who:claude done:2026-12-13
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
@@ -368,3 +382,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price done:2026-12-13
   docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
   Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered
+- [ ] Register hashbin:account in DBA's hashbin.org catalog (gates required) and confirm DBA bills the login price to the operator ^dba-account-catalog who:curt
+  Needed for step-up device grants (done/dba_only_accounts.md, Operator steps). HashBin already refuses hashbin:account offline and requires an answered gate.

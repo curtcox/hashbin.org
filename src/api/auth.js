@@ -8,7 +8,8 @@ import { validDownloadCaps } from '../utils/download-budget.js';
 import { authenticate, requireAuth } from '../auth/middleware.js';
 import { ALL_USER_SCOPES, parseCaveats, parseScopes } from '../auth/scopes.js';
 import { hashApiKey, generateKeyId, validateKeyName, validateExpiration, isSessionFresh } from '../auth/utils.js';
-import { createClerkClient } from '@clerk/backend';
+import { sessionProvider } from '../providers/sign-in/index.js';
+import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
 
 /**
@@ -109,6 +110,12 @@ export async function handleLogout(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
+  // HashBin's own sign-in sessions end here, at once
+  if (authResult.user.authMethod === 'dba_signin') {
+    await endSignInSessions(env, authResult.user.userId, { sid: authResult.user.sessionId });
+    return jsonResponse({ success: true, message: 'Signed out' }, 200);
+  }
+
   // Only Clerk sessions can be logged out
   if (authResult.user.authMethod !== 'clerk') {
     if (isLocalMode && authResult.user.authMethod === 'local') {
@@ -137,23 +144,13 @@ export async function handleLogout(request, env) {
   }
 
   try {
-    // Verify Clerk secret is configured
-    if (!env.CLERK_SECRET_KEY) {
-      throw new Error('CLERK_SECRET_KEY not configured');
-    }
-
-    // Create Clerk client
-    const clerkClient = createClerkClient({
-      secretKey: env.CLERK_SECRET_KEY
-    });
-
     // Revoke the session using Clerk Backend API
     // Note: The sessionId was extracted during authentication
     const sessionId = authResult.user.sessionId;
     
     if (sessionId && typeof sessionId === 'string' && sessionId.length > 0) {
       try {
-        await clerkClient.sessions.revokeSession(sessionId);
+        await sessionProvider().revokeSession(env, sessionId);
       } catch (clerkError) {
         // Log specific Clerk API errors for debugging (without sensitive data)
         if (env.LOG_LEVEL === 'debug' && env.ENVIRONMENT !== 'production') {
@@ -390,13 +387,15 @@ export async function handleUpdateApiKey(request, env, keyId) {
   if (authError) return authError;
 
   // Verify session is fresh (authenticated within last 5 minutes)
+  if (authResult.user.authMethod === 'dba_signin' && !signedInWithin(authResult.user, 5)) {
+    return jsonResponse({
+      error: 'FRESH_AUTH_REQUIRED',
+      message: 'This operation requires signing in again (within the last 5 minutes).'
+    }, 403);
+  }
   if (authResult.user.authMethod === 'clerk') {
     try {
-      if (!env.CLERK_SECRET_KEY) {
-        throw new Error('CLERK_SECRET_KEY not configured');
-      }
-      const clerkClient = createClerkClient({ secretKey: env.CLERK_SECRET_KEY });
-      const session = await clerkClient.sessions.getSession(authResult.user.sessionId);
+      const session = await sessionProvider().session(env, authResult.user.sessionId);
       if (!isSessionFresh(session, 5)) {
         return jsonResponse({
           error: 'FRESH_AUTH_REQUIRED',
@@ -460,11 +459,15 @@ export async function handleDeleteAccount(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  if (authResult.user.authMethod !== 'clerk') {
+  // A devicebasedauth.org sign-in must be recent instead (DBA signs in with a device every time)
+  if (authResult.user.authMethod === 'dba_signin' && !signedInWithin(authResult.user, 10)) {
+    return jsonResponse({ error: 'FRESH_AUTH_REQUIRED', message: 'Sign in with devicebasedauth.org again (within the last 10 minutes) to delete the account' }, 403);
+  }
+  if (authResult.user.authMethod !== 'clerk' && authResult.user.authMethod !== 'dba_signin') {
     return new Response(
       JSON.stringify({
         error: 'Invalid authentication method',
-        message: 'Use Clerk session to delete account'
+        message: 'Sign in to the account (Clerk or devicebasedauth.org) to delete it'
       }),
       {
         status: 403,
@@ -505,20 +508,15 @@ export async function handleDeleteAccount(request, env) {
   // For sensitive operations like account deletion, Clerk recommends requiring
   // "step-up authentication" where the user must re-authenticate recently with 2FA.
   // The frontend should handle prompting for re-authentication if the session is stale.
-  try {
-    const clerkClient = createClerkClient({ secretKey: env.CLERK_SECRET_KEY });
-    const clerkUser = await clerkClient.users.getUser(authResult.user.userId);
-    
-    // Check if user has TOTP (Time-based One-Time Password) 2FA enabled
-    // Note: Clerk may use different properties (totpEnabled, twoFactorEnabled)
-    // depending on the version. We check both for compatibility.
-    const hasTOTP = clerkUser.totpEnabled || clerkUser.twoFactorEnabled || false;
+  if (authResult.user.authMethod === 'clerk') try {
+    const provider = sessionProvider();
+    const hasTOTP = await provider.hasSecondFactor(env, authResult.user.userId);
     
     if (hasTOTP) {
       // If 2FA is enabled, verify the session is "fresh" (recently authenticated with 2FA)
       // This implements the "step-up authentication" pattern recommended by Clerk
       const sessionId = authResult.user.sessionId;
-      const session = await clerkClient.sessions.getSession(sessionId);
+      const session = await provider.session(env, sessionId);
       
       // Check session status
       if (session.status !== 'active') {
@@ -571,9 +569,9 @@ export async function handleDeleteAccount(request, env) {
   } catch (error) {
     // If Clerk API call fails, log the error but allow deletion to proceed
     // This prevents Clerk service outages from permanently blocking account deletion
-    // However, we only do this if CLERK_SECRET_KEY is not configured (development mode)
-    if (!env.CLERK_SECRET_KEY) {
-      console.warn('CLERK_SECRET_KEY not configured, skipping 2FA verification');
+    // However, we only do this if the sign-in provider is not configured (development mode)
+    if (!sessionProvider().configured(env)) {
+      console.warn('Sign-in provider not configured, skipping 2FA verification');
     } else {
       console.error('Error verifying 2FA status:', error.message);
       return new Response(

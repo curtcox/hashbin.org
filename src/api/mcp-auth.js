@@ -37,7 +37,7 @@ export function mcpResourceMetadata(env, request) {
   return {
     resource: `${origin}${MCP_PATH}`,
     authorization_servers: [...(dba ? [dba] : []), origin],
-    scopes_supported: [...DBA_ACTIONS.filter(action => action !== 'hashbin:session'), ...ALL_USER_SCOPES],
+    scopes_supported: [...DBA_ACTIONS.filter(action => action !== 'hashbin:session' && action !== 'hashbin:account'), ...ALL_USER_SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'HashBin',
     resource_documentation: `${origin}/llms.txt`
