@@ -330,9 +330,11 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   §9.2. Accounts are created only through Clerk (production offers Google and GitHub); device sessions are refused on every ACCOUNT_SESSION route (src/api-routes.js), and paying needs a DBA link (src/durable-objects/tally.js), so a paying user needs both identities.
   Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
   Plan: todo/dba_only_accounts.md (owner decisions 2026-12-14: support OIDC sign-in and step-up device grants, each switchable per account; HashBin absorbs DBA's login price).
-  - [/] Sign in with devicebasedauth.org: create or open the account, HashBin sign-in sessions ^dba-signin who:claude
+  - [x] Sign in with devicebasedauth.org: create or open the account, HashBin sign-in sessions ^dba-signin who:claude done:2026-12-14
+    POST /api/auth/dba/signin/start|finish (src/api/dba-signin.js, src/providers/sign-in/dba.js): creates or opens the account, hbs_ sessions (src/auth/sign-in-sessions.js) count as the account's own sign-in; logout/delete/freshness handled; 15 tests in src/api/dba-signin.test.js. UI is ^dba-only-ui.
   - [ ] Step-up hashbin:account device grants reach account routes after online approval ^dba-step-up
   - [/] Per-account sign-in methods: turn Clerk, DBA sign-in or step-up off ^sign-in-methods who:claude
+    Server side done in the dba-signin PR: GET/PUT /api/account/sign-in-methods, Clerk refused when off, hbs_ sessions ended; dba_step_up is stored but enforced with ^dba-step-up.
   - [ ] Sign-in UI, Account Settings and docs for DBA-only accounts ^dba-only-ui
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.

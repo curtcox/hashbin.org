@@ -17,6 +17,7 @@ import { dbaMethods } from './user-profile-dba.js';
 import { stepsMethods } from './user-profile-steps.js';
 import { provenanceMethods } from './user-profile-provenance.js';
 import { importsMethods } from './user-profile-imports.js';
+import { signInMethods } from './user-profile-sign-in.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
@@ -138,6 +139,7 @@ export class UserProfile {
       if (url.pathname === '/site-events/alias-expiring' && method === 'POST') { const { name, paid_through: paidThrough } = await request.json(); return Response.json({ staged: !!await stageAliasExpiring(this, { name, paid_through: paidThrough }) }); }
       if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
       if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
+      if (url.pathname.startsWith('/sign-in/')) return await this.handleSignIn(url.pathname, method, request);
       if (url.pathname.startsWith('/steps/')) return await this.handleSteps(url.pathname, method, request);
       if (url.pathname.startsWith('/provenance/')) return await this.handleProvenance(url.pathname, method, request);
       if (url.pathname.startsWith('/imports/')) return await this.handleImports(url.pathname, method, request);
@@ -763,4 +765,4 @@ export class UserProfile {
 }
 
 // Methods kept in sibling modules, installed so `this` and method names are unchanged.
-Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods, provenanceMethods, importsMethods);
+Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods, provenanceMethods, importsMethods, signInMethods);

@@ -293,6 +293,10 @@ sections after this one describe the main routes in detail.
 | POST | `/api/auth/dba/link/start` | `account-session` |
 | POST | `/api/auth/dba/link/finish` | `account-session` |
 | GET | `/api/auth/dba/credentials` | account session |
+| POST | `/api/auth/dba/signin/start` | public |
+| POST | `/api/auth/dba/signin/finish` | public |
+| GET | `/api/account/sign-in-methods` | account session |
+| PUT | `/api/account/sign-in-methods` | `account-session` |
 | POST | `/api/dba/events` | public |
 | POST | `/api/developers/apps` | `account-session` |
 | GET | `/api/developers/apps` | account session |

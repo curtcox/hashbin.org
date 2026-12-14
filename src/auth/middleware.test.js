@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { authenticate, AUTH_ERROR_CODES } from './middleware.js';
+import { authenticate, requireAuth, AUTH_ERROR_CODES } from './middleware.js';
 import { hashApiKey } from './utils.js';
 import { generateApiKey as mintApiKey } from './download-tokens.js';
 
@@ -309,6 +309,15 @@ describe('Authentication Middleware - P0 Security Tests', () => {
       expect(result.user).not.toBeNull();
       expect(result.user.userId).toBe('user_123');
       expect(result.error).toBeNull();
+    });
+
+    it('refuses a Clerk session for an account that turned Clerk sign-in off', async () => {
+      mockEnv.USER_PROFILES = createMockDurableObject('USER_PROFILES', {
+        getProfile: () => ({ user_id: 'user_123', deleted_at: null, sign_in_methods: { clerk: false } })
+      });
+      const result = await authenticate(new Request('http://test.com', { headers: { 'Authorization': 'Bearer valid_token' } }), mockEnv);
+      expect([result.authenticated, result.error]).toEqual([false, 'AUTH_SIGN_IN_METHOD_DISABLED']);
+      expect(requireAuth(result).status).toBe(403);
     });
 
     it('should extract user ID from valid JWT', async () => {
