@@ -21,6 +21,7 @@ import { signInMethods } from './user-profile-sign-in.js';
 import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
 import { handleUploadOperations } from './upload-operations.js';
+import { exportProfile } from './user-profile-export.js';
 import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
 
 export class UserProfile {
@@ -159,6 +160,10 @@ export class UserProfile {
       // Route to appropriate handler
       if (url.pathname === '/profile' && method === 'GET') {
         return await this.getProfile();
+      }
+      if (url.pathname === '/export' && method === 'GET') {
+        const exported = await exportProfile(this.state.storage);
+        return exported ? Response.json(exported) : Response.json({ error: 'Profile not found' }, { status: 404 });
       }
 
       if (url.pathname === '/profile' && method === 'POST') {

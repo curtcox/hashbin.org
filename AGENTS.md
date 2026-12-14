@@ -214,19 +214,12 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
-  user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
-  balances now sit in tally. Plan: drop the row from the reserve sum and track balances
-  separately. Task: `^reserve-balances`.
 - **§4.2.3a** Storage, alias and download prices are hand-set (src/utils/pricing.js,
   cost-policy.js) and only checked by the generator; balances and records are still in cents.
   Plan: generate those prices too, and move stored amounts to µ$. Task: `^micro-storage`.
 - **§4.3.1** Cloudflare billing notifications are not configured (task S21 in TASKS.md, "There is no hard
   spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
   notifications, or gate sign-up until they exist. Task: `^S21`.
-- **§3.1.1** Users cannot export their own data. The privacy page and Terms say to email or ask
-  for a copy, and the only export is the admin-only `GET /api/admin/export`. Plan: a user
-  `GET /api/account/export` in a documented format, like cronly's `cronly-account-export/1`. Task: `^user-export`.
 - **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
   the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
   take them out of the storage margin (§4.2.2a, §4.2.3a). Task: `^fixed-costs`.

@@ -250,6 +250,17 @@ async function loadDownloadSessions() {
   }
   if (!data.sessions.length) container.textContent = 'No download sessions.';
 }
+document.getElementById('account-export').addEventListener('click', async () => {
+  try {
+    const response = await authenticatedFetch('/api/account/export');
+    if (!response.ok) { await handleApiError(response); return; }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = 'hashbin-account-export.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  } catch (error) { showToast(error.message, 'error'); }
+});
 document.getElementById('download-browser-enable').addEventListener('click', async () => {
   try { await browseWithBudget(); } catch (error) { showToast(error.message, 'error'); }
 });

@@ -349,16 +349,18 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices done:2026-12-13
   §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
   Identified downloads and bandwidth purchases are a flat $3/M (300 uc, generated floor; owner decision 2026-12-13 to drop the size charge); MIN_LEASE_CHARGE_UC now 12,806 uc; only global_alias_year and alias_sale_fee_minimum stay above the ceiling, as abuse deterrents listed in docs/business/prices.md
-- [ ] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances
+- [x] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances done:2026-12-13
   §4.3.3. docs/business/reserve.org sums the "Unspent user balances" row, and README.md says "+ all unspent user balances". Those balances now sit in tally.
+  reserve.org sums only fixed costs, prepaid R2, chargebacks and buffer; balances (held in tally) are a separate table; README rule updated; AGENTS.md deviation removed
 - [x] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator done:2026-12-13
   §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
   src/pricing/ (skus.js, generate.js) generates every SKU's floor price from cost-policy.js; generate.test.js fails below the floor, warns above the ceiling, checks docs/business/prices.md; owner decisions 2026-12-13: alias changes 60/day, abuse-deterrent reasons, downloads repriced in ^sku-ceiling
 - [x] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator done:2026-12-13
   §4.1.6, §4.2.4. There is no machine-readable price list: GET /api/config carries no prices.
   GET /v1/prices (PUBLIC, cached an hour, any origin) serves the generated table with operator, platform, cost, generated price, ceiling, live price and margin per SKU; /api/config links it as prices_url; §4.1.6/§4.2.4 deviation removed
-- [ ] Let users export their own data from GET /api/account/export in a documented format ^user-export
+- [x] Let users export their own data from GET /api/account/export in a documented format ^user-export done:2026-12-13
   §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
+  GET /api/account/export (SESSION) serves hashbin-account-export/1 (docs/account-export.md): profile and every profile record with secrets redacted, apps, newest 100 transactions; account page button; privacy and Terms updated; §3.1.1 deviation removed
 - [ ] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs
   §4.2.2a, §4.2.3a. fixedMonthlyCents: 701 (src/utils/cost-policy.js) is recovered from the storage margin. Waits for tally's top-up fee (tally task topup-fee).
 - [ ] Dated price review records and published aggregate books ^reviews-and-books
