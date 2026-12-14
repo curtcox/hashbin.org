@@ -4,8 +4,22 @@
     {
       "name": "dev-local",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:local"],
+      "runtimeArgs": [
+        "run",
+        "dev:local"
+      ],
       "port": 8787
+    },
+    {
+      "name": "tally-local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../tally",
+        "run",
+        "dev:local"
+      ],
+      "port": 8790
     }
   ]
 }

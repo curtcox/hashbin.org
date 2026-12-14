@@ -34,7 +34,11 @@ info and upload pages).
   there is no `donation` role. Sorting considers the 100 most recently paid files.
 - [ ] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure are
   done (2026-12-14); the SDK release and the WAF custom response remain.
-- [ ] Phase 5: UI (info page card, account availability page) and docs.
+- [ ] Phase 5: UI (info page card, account availability page) and docs. Done 2026-12-14: the
+  `info.html#availability` card (with the `?limited=` banner), `/dashboard/availability/`, the
+  dashboard banner, sidebar and sitemap links, the purchase form pre-filled from `?requests=`, and
+  `docs/API.md`. Left: the hourly chart on the upload detail page, `docs/cost-safety.md` and a
+  public docs page.
 - [ ] Phase 6: cost model rows, monitoring and live acceptance (ops: WAF counts).
 
 Done means: anyone who gets a 429 from 256t.us can follow a link in the response to

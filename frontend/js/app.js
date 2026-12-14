@@ -361,7 +361,9 @@ function updateSidebarActiveNavigation() {
   // Find and activate the matching sidebar link
   sidebarLinks.forEach(link => {
     const href = link.getAttribute('href');
-    if (href && (currentPath === href || currentPath.startsWith(href.replace('.html', '')))) {
+    // A folder link covers its pages; /dashboard.html must not claim every /dashboard/ page.
+    if (href && (currentPath === href || currentPath === href.replace('.html', '') ||
+      (href.endsWith('/') && currentPath.startsWith(href)))) {
       link.classList.add('nav-active');
     }
   });

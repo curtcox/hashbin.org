@@ -1,0 +1,32 @@
+/* Availability numbers: served versus rate limited (S23, frontend/js/availability.js) */
+.availability-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(6rem, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.4rem 0;
+}
+.availability-label { color: var(--color-text-light); }
+.availability-bar {
+  display: flex;
+  height: 0.75rem;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+.availability-served { background: var(--color-success); }
+/* A striped fill marks the limited share apart from served by pattern as well as color. */
+.availability-limited {
+  background: repeating-linear-gradient(45deg, var(--color-error), var(--color-error) 3px, #fca5a5 3px, #fca5a5 6px);
+}
+.availability-text { font-variant-numeric: tabular-nums; }
+.availability-reasons { margin: 0.25rem 0 0.75rem 1.25rem; }
+.availability-note { color: var(--color-text-light); font-size: 0.875rem; margin-top: 0.75rem; }
+.availability-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.availability-table { width: 100%; border-collapse: collapse; }
+.availability-table th, .availability-table td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.availability-table td.number { font-variant-numeric: tabular-nums; text-align: right; }
+.availability-filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+@media (max-width: 640px) {
+  .availability-row { grid-template-columns: 1fr; gap: 0.25rem; }
+}

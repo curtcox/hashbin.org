@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/availability.css">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/disputes.css">
   
@@ -188,6 +189,14 @@
         <!-- Provenance statements and publish-step notes (js/content-provenance.js) -->
         <div class="info-card" id="provenance-card" style="display: none;"></div>
 
+        <!-- Availability: served versus rate limited, and why (js/availability.js) -->
+        <div class="info-card" id="availability">
+          <h3 style="margin-bottom: 1rem;">Availability</h3>
+          <div id="availability-content">
+            <p style="color: var(--color-text-light);">Loading availability…</p>
+          </div>
+        </div>
+
         <!-- Rate Limit Status Card -->
         <div class="info-card" id="rate-limit-card">
           <h3 style="margin-bottom: 1rem;">Rate Limit Status</h3>
@@ -236,8 +245,11 @@
   <script type="module">
     import { browseWithBudget } from '/js/download-budget-ui.js';
     import { renderProvenance } from '/js/content-provenance.js';
+    import { renderAvailabilityCard } from '/js/availability.js';
     const cid = new URLSearchParams(location.search).get('cid');
     if (cid) renderProvenance(document.getElementById('provenance-card'), cid).catch(() => {});
+    if (cid) renderAvailabilityCard(document.getElementById('availability-content'), cid, new URLSearchParams(location.search).get('limited'))
+      .then(() => { if (location.hash === '#availability') document.getElementById('availability').scrollIntoView(); }).catch(() => {});
     if (cid) document.getElementById('funded-download-link').href = `https://256t.us/a/${encodeURIComponent(cid)}`;
     document.getElementById('browse-with-budget').addEventListener('click', async () => {
       try { await browseWithBudget(cid); } catch (error) { document.getElementById('browse-budget-status').textContent = error.message; }

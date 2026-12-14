@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- git-sha: 7fb28c1efd569fd715c040eeb16bcb007d999dd8 -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="How often files you paid for were served or rate limited - HashBin.org">
+  <title>Availability - HashBin.org</title>
+  <link rel="icon" href="/img/hashbin-logo.png">
+  
+  <!-- Styles -->
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/auth.css">
+  <link rel="stylesheet" href="/css/availability.css">
+  
+</head>
+<body>
+  <!-- Navigation Header -->
+  <header class="nav-header"></header>
+
+  <!-- Main Content -->
+  <main>
+    <div class="container">
+      <div class="dashboard-layout">
+        <!-- Dashboard Sidebar -->
+        <aside class="dashboard-sidebar">
+          <nav>
+            <a href="/dashboard.html">
+              <span class="nav-icon">📊</span>
+              <span>Overview</span>
+            </a>
+            <a href="/api-keys.html">
+              <span class="nav-icon">🔑</span>
+              <span>API Keys</span>
+            </a>
+            <a href="/dashboard/uploads/">
+              <span class="nav-icon">📦</span>
+              <span>My Uploads</span>
+            </a>
+            <a href="/dashboard/availability/" class="nav-active">
+              <span class="nav-icon">📈</span>
+              <span>Availability</span>
+            </a>
+            <a href="/dashboard/suppliers/">
+              <span class="nav-icon">🔗</span>
+              <span>Suppliers</span>
+            </a>
+            <a href="/deposit.html">
+              <span class="nav-icon">💰</span>
+              <span>Add Funds</span>
+            </a>
+            <a href="/transactions.html">
+              <span class="nav-icon">💳</span>
+              <span>Transactions</span>
+            </a>
+            <a href="/account.html">
+              <span class="nav-icon">⚙️</span>
+              <span>Account Settings</span>
+            </a>
+            <a href="/developers">
+              <span class="nav-icon">🧩</span>
+              <span>Developers</span>
+            </a>
+          </nav>
+        </aside>
+
+        <section class="dashboard-content">
+          <h1>Availability</h1>
+          <p>How many requests for each file you paid to store or serve were answered, and how many were
+            rate limited (HTTP 429), over the last 7 days. <a href="/docs/api.html">API</a>:
+            <code>GET /api/user/availability</code>.</p>
+          <form class="availability-filters" id="filters">
+            <label>Sort by
+              <select id="sort">
+                <option value="last_paid_at">Most recently paid</option>
+                <option value="limited_fraction">Share limited</option>
+                <option value="limited">Requests limited</option>
+                <option value="served">Requests served</option>
+                <option value="projected_exhaustion_at">Allowance runs out first</option>
+              </select>
+            </label>
+            <label>Paid as
+              <select id="role">
+                <option value="">Any</option>
+                <option value="upload">Uploader</option>
+                <option value="extension">Extended retention</option>
+                <option value="bandwidth">Bought bandwidth</option>
+                <option value="funded">Funded downloads</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="limited-only"> Only files with more than 10% limited by allowance or the brake</label>
+          </form>
+          <p id="status" role="status">Loading…</p>
+          <table class="availability-table" id="table" hidden>
+            <thead><tr><th scope="col">File</th><th scope="col">Paid as</th><th scope="col">Served</th><th scope="col">Limited</th><th scope="col">Why</th><th scope="col">Remaining</th><th scope="col">Action</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="availability-note">Counts are at least these numbers: up to about a minute of traffic per edge location can be
+            missing. Requests refused by the network firewall never reach HashBin and are not counted. Sorting and filters consider
+            your 100 most recently paid files.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <p>&copy; 2026 HashBin.org | Open Source | 
+      <a href="/docs/">Documentation</a> | 
+      <a href="https://github.com/curtcox/hashbin.org" target="_blank">GitHub</a> |
+      <a href="/sitemap.html">Site Map</a>
+    </p>
+  </footer>
+
+  <!-- Scripts -->
+  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/availability-page.js"></script>
+</body>
+</html>

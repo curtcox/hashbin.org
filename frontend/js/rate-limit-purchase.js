@@ -279,9 +279,27 @@ function initializeForm() {
   
   // Initial updates
   currentMTBR = sliderToMTBR(parseFloat(mtbrSlider.value));
+  prefillFromAvailability(mtbrSlider, customMTBRToggle, customMTBRInput, customMTBRField);
   updateMTBRDisplay();
   updateDurationDisplay();
   updatePricing();
+}
+
+/**
+ * Opened from the availability numbers (?requests=N, last week's refused requests): offer that
+ * many requests over the next week, or until the content expires if sooner.
+ */
+function prefillFromAvailability(mtbrSlider, toggle, input, field) {
+  const requests = Number.parseInt(new URLSearchParams(window.location.search).get('requests') || '', 10);
+  if (!Number.isSafeInteger(requests) || requests < 1) return;
+  currentDuration = Math.min(7 * 86400, maxDuration);
+  currentMTBR = Math.max(100, Math.floor(currentDuration * 1000 / requests));
+  toggle.checked = true;
+  field.classList.add('active');
+  input.value = currentMTBR;
+  mtbrSlider.value = mtbrToSlider(currentMTBR);
+  document.getElementById('duration-slider').value = maxDuration > currentMTBR / 1000
+    ? (currentDuration - currentMTBR / 1000) / (maxDuration - currentMTBR / 1000) * 100 : 0;
 }
 
 /**

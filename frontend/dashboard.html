@@ -40,6 +40,10 @@
               <span class="nav-icon">📦</span>
               <span>My Uploads</span>
             </a>
+            <a href="/dashboard/availability/">
+              <span class="nav-icon">📈</span>
+              <span>Availability</span>
+            </a>
             <a href="/dashboard/aliases/">Aliases</a>
             <a href="/dashboard/suppliers/">
               <span class="nav-icon">🔗</span>
@@ -71,6 +75,9 @@
         <!-- Dashboard Content -->
         <div class="dashboard-content">
           <h1>Dashboard</h1>
+
+          <!-- Files limited by allowance or the brake (S23, js/availability.js) -->
+          <div class="alert alert-warning" id="availability-banner" role="status" hidden></div>
           
           <!-- Balance Card -->
           <div class="card">
@@ -136,7 +143,19 @@
     
     // Protect this page - require authentication
     await requireAuth();
-    
+
+    // In-app alert: paid files with more than 10% of requests limited by allowance or the brake.
+    import('/js/availability.js').then(({ fetchUserAvailability }) => fetchUserAvailability(new URLSearchParams({ limited_only: 'true', limit: '1' })))
+      .then(data => {
+        if (!data.total) return;
+        const banner = document.getElementById('availability-banner');
+        const link = document.createElement('a');
+        link.href = '/dashboard/availability/?limited_only=true';
+        link.textContent = 'See which files and what more bandwidth would cost';
+        banner.append(`${data.total} of your files had more than 10% of requests rate limited in the last 7 days. `, link);
+        banner.hidden = false;
+      }).catch(() => {});
+
     // Load and display balance on dashboard
     async function loadDashboardBalance() {
       const balanceEl = document.getElementById('dashboard-balance');
