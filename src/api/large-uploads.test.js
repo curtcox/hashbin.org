@@ -36,7 +36,8 @@ function profileFor(userId) {
       const path = new URL(request.url).pathname;
       if (path === '/balance') return Response.json({ balance_cents: profile.balance });
       if (path === '/balance/debit') {
-        const { amount_cents: amount } = await request.json();
+        const { amount_microdollars: micro } = await request.json();
+        const amount = micro / 10000;
         charges.push(amount);
         profile.balance -= amount;
         return Response.json({ balance_before_cents: profile.balance + amount, balance_after_cents: profile.balance });

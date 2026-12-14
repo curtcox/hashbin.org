@@ -1,7 +1,15 @@
 # Generated storage, alias and download prices; µ$ records (^micro-storage)
 
-PRINCIPLES.md §4.2.3a. Status: **quote for the owner, nothing changed.** The owner asked on
-2026-12-14 to see the generated prices before any live price or stored record changes.
+PRINCIPLES.md §4.2.3a. Status: **done 2026-12-14.** The owner chose option 2 (keep prices, µ$
+units) with storage at **$0.03 per decimal GB**, as advertised. The quote below also found that
+the code had been charging $0.03 per GiB (30,000 µ$/GiB-month, below the 1.5× floor) while the
+site said per GB; it now charges per GB (32,212 µ$/GiB-month), so large files cost about 7% more
+than before and small files less (whole-µ$ rounding instead of whole cents).
+
+Built: `calculateRetentionMicrodollars()` in `src/utils/pricing.js`; upload, extension and
+upload-in-parts debits and refunds send `amount_microdollars`; retention payments and
+transactions record `amount_microdollars` beside `amount_cents`; the web estimates and pricing
+page use decimal GB and show µ$. Tests: `src/utils/pricing.test.js`, `src/api/micro-storage.test.js`.
 
 ## Quote (live `GET /v1/prices`, 2026-12-14)
 
@@ -9,7 +17,7 @@ Generated = the floor price `floorPrice()` in `src/pricing/generate.js` (price �
 
 | SKU | Worst-case cost | Live price | Generated | Change | Set in |
 |-----|----------------:|-----------:|----------:|-------:|--------|
-| `storage_gib_month` | 18,769 µ$ | 32,212 µ$ ($0.03/GB-month) | 30,602 µ$ | −5.0% | `BASE_RATE_PER_GB_PER_MONTH` |
+| `storage_gib_month` | 18,769 µ$ | 32,212 µ$ ($0.03/GB-month; was really charged 30,000) | 30,602 µ$ | −5.0% | `BASE_RATE_PER_GB_PER_MONTH` |
 | `storage_minimum` | 6,133 µ$ | 10,000 µ$ (1¢) | 9,999 µ$ | −1 µ$ | whole-cent rounding in `calculateRetentionCost` |
 | `personal_alias_month` | 4,700 µ$ | 10,000 µ$ (1¢) | 7,663 µ$ | −23% | `PERSONAL_ALIAS_MONTHLY_CENTS` |
 | `global_alias_year` | 56,152 µ$ | 1,000,000 µ$ ($1) | 91,553 µ$ | keep | abuse deterrent (docs/business/prices.md) |

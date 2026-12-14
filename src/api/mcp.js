@@ -5,7 +5,7 @@
  * `invokeRoute`) as the caller already verified on /mcp, so it needs that route's own scope and
  * keeps its caveats, spend cap and price: a tool can do no more than the API.
  */
-import { calculateRetentionCost } from '../utils/pricing.js';
+import { calculateRetentionMicrodollars } from '../utils/pricing.js';
 
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const CID = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$', description: 'Content identifier' };
@@ -39,7 +39,7 @@ export const MCP_TOOLS = [
     dryRun: a => {
       const size = new TextEncoder().encode(a.content).length;
       if (size > MCP_PUBLISH_MAX_BYTES) return { error: 'content_too_large', message: `publish takes at most ${MCP_PUBLISH_MAX_BYTES} bytes; use POST /api/content` };
-      return { operation: 'publish', price_microdollars: (size <= INLINE_BYTES ? 0 : calculateRetentionCost(size, a.retention_months ?? 1)) * 10000 };
+      return { operation: 'publish', price_microdollars: size <= INLINE_BYTES ? 0 : calculateRetentionMicrodollars(size, a.retention_months ?? 1) };
     }
   },
   {

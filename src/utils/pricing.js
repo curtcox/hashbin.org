@@ -5,8 +5,18 @@
 
 import { COST_POLICY } from './cost-policy.js';
 
-// Base rate: $0.03 per GB per month
-export const BASE_RATE_PER_GB_PER_MONTH = 0.03;
+// Storage: $0.03 per GB (10^9 bytes) per month, charged in whole µ$ with a one-cent minimum per
+// upload or extension. Owner decision 2026-12-14: keep the advertised prices, charge in µ$
+// (done/micro_storage.md). src/pricing/skus.js reports the same rate per GiB.
+export const STORAGE_MICRODOLLARS_PER_GB_MONTH = 30_000;
+export const STORAGE_MINIMUM_MICRODOLLARS = 10_000;
+export const BASE_RATE_PER_GB_PER_MONTH = STORAGE_MICRODOLLARS_PER_GB_MONTH / 1e6;
+const MICRO_PER_CENT = 10_000;
+
+/** Whole µ$ for a cents amount that came from µ$ (cents may be fractional). */
+export function centsToMicrodollars(cents) {
+  return Math.round(cents * MICRO_PER_CENT);
+}
 
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
 export const GLOBAL_ALIAS_YEARLY_CENTS = 100;
@@ -23,33 +33,33 @@ const MINIMUM_RETENTION_MONTHS = 1;
 const INLINE_CONTENT_THRESHOLD = 64;
 
 /**
- * Calculate retention cost for content
+ * Retention cost in whole µ$: size in GB × months × the storage rate, rounded up to a whole µ$,
+ * at least STORAGE_MINIMUM_MICRODOLLARS. Content of 64 bytes or less lives in its CID and is free.
+ * @param {number} sizeBytes - Content size in bytes
+ * @param {number} retentionMonths - Number of months to retain
+ * @returns {number} Cost in µ$
+ */
+export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
+  if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || !Number.isInteger(retentionMonths) || retentionMonths > COST_POLICY.maxRetentionMonths || retentionMonths < 0) {
+    throw new Error('Size must be finite and non-negative; retention must be whole months, at most 120');
+  }
+  if (retentionMonths < MINIMUM_RETENTION_MONTHS) {
+    throw new Error(`Minimum retention is ${MINIMUM_RETENTION_MONTHS} month(s)`);
+  }
+  if (sizeBytes <= INLINE_CONTENT_THRESHOLD) return 0;
+  // The epsilon keeps float noise (300.00000000000006) from adding a µ$.
+  return Math.max(STORAGE_MINIMUM_MICRODOLLARS, Math.ceil(sizeBytes / 1e9 * retentionMonths * STORAGE_MICRODOLLARS_PER_GB_MONTH - 1e-6));
+}
+
+/**
+ * Retention cost in cents: calculateRetentionMicrodollars() / 10,000, so it may be a fraction of
+ * a cent. Debits and refunds send the µ$ amount (centsToMicrodollars).
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} retentionMonths - Number of months to retain
  * @returns {number} Cost in cents
  */
 export function calculateRetentionCost(sizeBytes, retentionMonths) {
-  if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || !Number.isInteger(retentionMonths) || retentionMonths > COST_POLICY.maxRetentionMonths || retentionMonths < 0) {
-    throw new Error('Size must be finite and non-negative; retention must be whole months, at most 120');
-  }
-
-  if (retentionMonths < MINIMUM_RETENTION_MONTHS) {
-    throw new Error(`Minimum retention is ${MINIMUM_RETENTION_MONTHS} month(s)`);
-  }
-
-  if (sizeBytes <= INLINE_CONTENT_THRESHOLD) {
-    return 0;
-  }
-
-  // Convert bytes to GB
-  const sizeGB = sizeBytes / (1024 * 1024 * 1024);
-
-  // Calculate cost in dollars
-  const costDollars = sizeGB * retentionMonths * BASE_RATE_PER_GB_PER_MONTH;
-
-  // No minimum charge: round up to the next whole cent, so any stored content costs at
-  // least $0.01. The epsilon keeps float noise (300.00000000000006) from adding a cent.
-  return Math.max(1, Math.ceil(costDollars * 100 - 1e-9));
+  return calculateRetentionMicrodollars(sizeBytes, retentionMonths) / MICRO_PER_CENT;
 }
 
 /**
@@ -68,7 +78,9 @@ export function calculateMinimumRetentionCost(sizeBytes) {
  */
 export function formatCents(cents) {
   const dollars = cents / 100;
-  return `$${dollars.toFixed(2)}`;
+  // µ$ prices make cents fractional: show them to the µ$ (at most six decimals), never rounded away.
+  if (Number.isInteger(cents)) return `$${dollars.toFixed(2)}`;
+  return `$${dollars.toFixed(6).replace(/0+$/, '')}`;
 }
 
 /**

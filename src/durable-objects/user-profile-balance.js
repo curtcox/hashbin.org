@@ -93,8 +93,11 @@ export const balanceMethods = {
       );
     }
 
-    const amount_cents = data.amount_cents;
-    if (!Number.isSafeInteger(amount_cents) || amount_cents <= 0) {
+    // Refunds of µ$ charges send amount_microdollars; cents may then be a fraction.
+    const amount_cents = data.amount_microdollars !== undefined
+      ? (Number.isSafeInteger(data.amount_microdollars) && data.amount_microdollars > 0 ? data.amount_microdollars / MICRO_PER_CENT : NaN)
+      : data.amount_cents;
+    if (!(data.amount_microdollars !== undefined ? Number.isFinite(amount_cents) : Number.isSafeInteger(amount_cents)) || amount_cents <= 0) {
       return new Response(
         JSON.stringify({
           error: 'Invalid amount',

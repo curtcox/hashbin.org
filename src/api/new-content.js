@@ -5,6 +5,7 @@
  */
 import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { undoDebit } from './content.js';
+import { centsToMicrodollars } from '../utils/pricing.js';
 
 /**
  * @param {object} env Worker environment
@@ -22,7 +23,7 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ hash_256t: cid, size_bytes, uploader_id: user_id, retention_months,
-      amount_cents: cost_cents, payment_id: transactionId, content_type: contentType })
+      amount_cents: cost_cents, amount_microdollars: centsToMicrodollars(cost_cents), payment_id: transactionId, content_type: contentType })
   }));
   if (!metadataResponse.ok) {
     if (metadataResponse.status < 500) await undoDebit(userProfileStub, cost_cents, spender);
@@ -34,7 +35,7 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
     await env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(user_id)).fetch(new Request('http://internal/transaction', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transaction_id: transactionId, type: 'upload_payment', user_id, amount_cents: -cost_cents,
+      body: JSON.stringify({ transaction_id: transactionId, type: 'upload_payment', user_id, amount_cents: -cost_cents, amount_microdollars: -centsToMicrodollars(cost_cents),
         balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents,
         cid, retention_months })
     }));

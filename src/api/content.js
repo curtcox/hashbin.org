@@ -7,13 +7,13 @@ import { admitCircle, extensionResource } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
-import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
+import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
   const response = await profile.fetch(new Request('http://internal/balance/deposit', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount_cents: amount, spender })
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount_microdollars: centsToMicrodollars(amount), spender })
   }));
   if (!response.ok) throw new Error('Failed to restore balance after rejected retention change');
 }
@@ -252,7 +252,7 @@ export async function handleExtendContent(request, env, cid) {
         new Request('http://internal/balance/debit', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ amount_cents: cost_cents, spender })
+          body: JSON.stringify({ amount_microdollars: centsToMicrodollars(cost_cents), spender })
         })
       );
 
@@ -276,6 +276,7 @@ export async function handleExtendContent(request, env, cid) {
         body: JSON.stringify({
           months_to_add: months_to_add,
           amount_cents: cost_cents,
+          amount_microdollars: centsToMicrodollars(cost_cents),
           payer_id: userId,
           payment_id: transactionId
         })
@@ -324,6 +325,7 @@ export async function handleExtendContent(request, env, cid) {
           type: 'cid_extension',
           user_id: userId,
           amount_cents: -cost_cents,
+          amount_microdollars: -centsToMicrodollars(cost_cents),
           balance_before_cents: debitData.balance_before_cents,
           balance_after_cents: debitData.balance_after_cents,
           cid: cid,

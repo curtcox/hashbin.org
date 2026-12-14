@@ -8,7 +8,7 @@ import { admitCircle } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { calculateRetentionCost, checkBalanceSufficient, generateInsufficientBalanceMessage } from '../utils/pricing.js';
+import { calculateRetentionCost, centsToMicrodollars, checkBalanceSufficient, generateInsufficientBalanceMessage } from '../utils/pricing.js';
 import { getContentSize, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { MAX_MULTIPART_UPLOAD_BYTES, UPLOAD_PART_BYTES } from '../utils/upload-limits.js';
 import { buildContentUrl } from '../utils/content-domain.js';
@@ -163,7 +163,7 @@ async function completeUpload(request, env, auth, cid) {
   const poor = await balanceRefusal(profile, session.size_bytes, session.retention_months);
   if (poor) return poor;
   const spender = spenderOf(auth);
-  const debit = await profile.fetch(post('/balance/debit', { amount_cents: cost, spender }));
+  const debit = await profile.fetch(post('/balance/debit', { amount_microdollars: centsToMicrodollars(cost), spender }));
   if (!debit.ok) return Response.json(await debit.json(), { status: debit.status });
   const debitData = await debit.json();
   const recorded = await recordNewContent(env, { cid, size_bytes: session.size_bytes, retention_months: session.retention_months,

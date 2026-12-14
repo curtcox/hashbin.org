@@ -57,7 +57,8 @@ export async function handlePublish(request, env) {
   if (!consumed.ok) return json({ error: 'approval_used' }, 409);
   const uploadUrl = new URL('/api/content', url);
   uploadUrl.searchParams.set('retention_months', claims.retention_months);
-  uploadUrl.searchParams.set('max_cost_cents', claims.cost_cents);
+  // The cap is whole cents; the approved µ$ price may be a fraction of one.
+  uploadUrl.searchParams.set('max_cost_cents', Math.ceil(claims.cost_cents));
   const headers = new Headers(request.headers);
   headers.delete('x-hashbin-approval');
   return handleUploadContent(new Request(uploadUrl, { method: 'POST', headers, body: bytes }), env, { appId: claims.app_id, verifiedAuth: auth, waitUntil: request.waitUntil });

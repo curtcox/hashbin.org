@@ -149,7 +149,7 @@ export async function give(owner, profile, cents, key, reason, { local = true } 
   const account = tallyAccount(profile, owner.env);
   if (!account) return { ok: false, status: 409, body: { error: 'dba_link_required', message: 'This account has no devicebasedauth.org link to pay back to' } };
   const meter = meterOf(owner);
-  const micro = cents * MICRO_PER_CENT;
+  const micro = Math.round(cents * MICRO_PER_CENT); // cents may be a fraction from µ$ charges
   const refunded = local ? await meter.refund(account, micro) : { refunded_microdollars: 0, remainder_microdollars: micro };
   if (refunded.remainder_microdollars > 0) {
     const credited = await serviceCredit(owner.env, account, refunded.remainder_microdollars, key || `hashbin-credit-${crypto.randomUUID()}`, reason);

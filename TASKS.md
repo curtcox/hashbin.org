@@ -399,9 +399,10 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
   Upload history in rows (profile row no longer grows; GET /api/user/uploads pages before its per-file lookups, other sorts over the newest 200); alias alarm sweeps receipts 256 per alarm; ExpirationIndex one row per file, paged, rows removed after deletion; repeated provenance statements answered before hashing. Already bounded: remindExpiring (1,000), personal aliases (1,000 cap), forced JWKS refetch (30 s cooldown), ensureTransactionIndex (one-time, paid history)
-- [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
+- [x] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices who:claude done:2026-12-14
   §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).
-  Quote for the owner in todo/micro_storage.md (2026-12-14): storage −5%, personal alias −23%, whole-µ$ rounding instead of whole cents; awaiting a choice of option 1–3.
+  Quote for the owner in done/micro_storage.md (2026-12-14): storage −5%, personal alias −23%, whole-µ$ rounding instead of whole cents; awaiting a choice of option 1–3.
+  Owner chose prices as advertised in µ$: $0.03 per decimal GB (code had charged per GiB), whole-µ$ rounding, 1¢ minimum; debits/refunds/records in µ$; deviation §4.2.3a now owner-approved. done/micro_storage.md
 - [x] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price done:2026-12-13
   docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
   Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered

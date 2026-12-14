@@ -274,6 +274,7 @@ export class ContentMetadata {
         {
           payment_id: data.payment_id || null,
           amount_cents: data.amount_cents,
+          ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
           months_added: data.retention_months,
           payer_id: data.uploader_id,
           created_at: created_at.toISOString()
@@ -416,6 +417,8 @@ export class ContentMetadata {
     const payment = {
       payment_id: data.payment_id || null,
       amount_cents: data.amount_cents,
+      // µ$ prices make amount_cents a fraction; this is the exact amount (older records lack it).
+      ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
       months_added: data.months_to_add,
       payer_id: data.payer_id || null,
       created_at: new Date().toISOString()

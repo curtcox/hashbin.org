@@ -8,7 +8,7 @@ import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { MAX_UPLOAD_BYTES, uploadTooLargeResponse } from '../utils/upload-limits.js';
-import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
+import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { generate256tHash, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
@@ -251,7 +251,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
           new Request('http://internal/balance/debit', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ amount_cents: extensionCost, spender })
+            body: JSON.stringify({ amount_microdollars: centsToMicrodollars(extensionCost), spender })
           })
         );
 
@@ -275,6 +275,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
           body: JSON.stringify({
             months_to_add: minRetention,
             amount_cents: extensionCost,
+            amount_microdollars: centsToMicrodollars(extensionCost),
             payer_id: userId,
             payment_id: transactionId
           })
@@ -300,6 +301,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
               type: 'cid_extension',
               user_id: userId,
               amount_cents: -extensionCost,
+              amount_microdollars: -centsToMicrodollars(extensionCost),
               balance_before_cents: debitData.balance_before_cents,
               balance_after_cents: debitData.balance_after_cents,
               cid: hash_256t,
@@ -351,7 +353,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            amount_cents: cost_cents,
+            amount_microdollars: centsToMicrodollars(cost_cents),
             spender
           })
         })

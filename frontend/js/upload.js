@@ -216,7 +216,7 @@ function updateCostDisplay() {
   // Round each file's charge before summing, just as the API does.
   const costCents = pending.reduce((sum, content) => sum + calculateCost(content.file.size, months), 0);
   document.getElementById('cost-amount').textContent = formatCents(costCents);
-  document.getElementById('cost-breakdown').textContent = `${pending.length} unique file${pending.length === 1 ? '' : 's'} remaining × ${formatRetentionLabel(months)} @ $${BASE_RATE_PER_GB_PER_MONTH}/GB/month. Each file's charge is rounded up to a whole cent.`;
+  document.getElementById('cost-breakdown').textContent = `${pending.length} unique file${pending.length === 1 ? '' : 's'} remaining × ${formatRetentionLabel(months)} @ $${BASE_RATE_PER_GB_PER_MONTH}/GB/month. Each file is charged to the micro-dollar, at least one cent.`;
   document.getElementById('inline-notice').style.display = uniqueContents().some(content => isInlineContent(content.cid)) ? 'block' : 'none';
   const sufficient = costCents === 0 || (currentBalance !== null && currentBalance >= costCents);
   const balanceStatus = document.getElementById('balance-status');
@@ -241,12 +241,14 @@ function updateCostDisplay() {
 
 function calculateCost(sizeBytes, months) {
   if (sizeBytes <= 64) return 0;
-  const costDollars = sizeBytes / (1024 * 1024 * 1024) * months * BASE_RATE_PER_GB_PER_MONTH;
-  return Math.max(1, Math.ceil(costDollars * 100 - 1e-9));
+  // Cents, possibly fractional: the server charges whole µ$ (1 cent = 10,000 µ$), at least 1 cent.
+  const micro = Math.ceil(sizeBytes / 1e9 * months * BASE_RATE_PER_GB_PER_MONTH * 1e6 - 1e-6);
+  return Math.max(10000, micro) / 10000;
 }
 
 function formatCents(cents) {
-  return '$' + (cents / 100).toFixed(2);
+  if (Number.isInteger(cents)) return '$' + (cents / 100).toFixed(2);
+  return '$' + (cents / 100).toFixed(6).replace(/0+$/, '');
 }
 
 function formatRetentionLabel(months) {
