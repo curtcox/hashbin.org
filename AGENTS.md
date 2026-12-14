@@ -216,10 +216,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   Plan: price in µ$ rather than whole cents, then list any SKU still above 50% with its reason. Tasks: `^micro-prices`, `^sku-ceiling`.
 - **§4.1.1 and AGENTS.md "Money is integer cents"** The rule above conflicts with micro-dollars
   and produces the 1¢ minimum SKUs. Plan: move prices to µ$, then update the rule. Task: `^micro-prices`.
-- **§4.3.3** docs/business/reserve.org counts unspent user balances in the reserve (its "Unspent
-  user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
-  balances now sit in tally. Plan: drop the row from the reserve sum and track balances
-  separately. Task: `^reserve-balances`.
 - **§4.2.3** Prices are hand-set constants (src/utils/pricing.js), not generated from the cost
   model. No CI test checks every SKU against the floor (only src/api/dba-summary.test.js does, for
   one SKU), and nothing warns above the ceiling. Plan: build a generator over cost-policy.js, with
