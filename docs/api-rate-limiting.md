@@ -7,7 +7,7 @@ the rate-limit purchase API below. Inline content (64 bytes or less, encoded in 
 has no allowance and can't be bought for.
 
 Paying per identity rather than per file is a separate mechanism:
-[funded downloads](API.md#funded-downloads-on-256tus).
+[funded downloads](funded-downloads-api.md).
 
 ## Endpoints
 

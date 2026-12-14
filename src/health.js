@@ -29,7 +29,8 @@ export function handleConfig(env) {
     // Where users add money: tally, shared with the other sites (durable-objects/tally.js)
     topup_url: topupUrl(env),
     // The generated price list (PRINCIPLES.md §4.2.4)
-    prices_url: '/v1/prices'
+    prices_url: '/v1/prices',
+    books_url: '/v1/books'
   };
 
   return new Response(JSON.stringify(config), {
