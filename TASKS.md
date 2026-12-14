@@ -363,5 +363,6 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
 - [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
   §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).
-- [ ] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price
+- [x] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price done:2026-12-13
   docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
+  Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered
