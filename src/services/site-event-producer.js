@@ -25,6 +25,15 @@ export const LOW_BALANCE_CENTS = 100;
 export const EXPIRING_BEFORE_MS = 7 * 86400000;
 const REMINDERS = 'evexp:';
 const MAX_REMINDERS = 1000;
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** subetha.us, or in local development a loopback LOCAL_SUBETHA_ORIGIN (DBA's joined four-Worker stack). */
+export function subethaOrigin(env) {
+  if (env.ENVIRONMENT !== 'local' || !env.LOCAL_SUBETHA_ORIGIN) return 'https://subetha.us';
+  const url = new URL(env.LOCAL_SUBETHA_ORIGIN);
+  if (url.protocol !== 'http:' || !LOOPBACK.has(url.hostname) || url.pathname !== '/' || url.username || url.password) throw new Error('LOCAL_SUBETHA_ORIGIN must be a loopback http origin');
+  return url.origin;
+}
 const TOPIC = /^(?:@[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[A-Za-z0-9_-]{1,64}|t_[a-z2-7]{26})$/;
 
 /**
@@ -178,7 +187,7 @@ async function attempt(object, message) {
   if (grant.refused) { await recordConsent(object, { dba_account: message.dba_account, refused: true }); return 'done'; }
   if (!grant.types.includes(message.type)) return 'done';
   const event = await signHashbinEvent(env, { acct: message.dba_account, jti: message.jti, type: message.type, data: message.data });
-  const response = await (env.SUBETHA_FETCH || fetch)(`https://subetha.us/${grant.topic}`, {
+  const response = await (env.SUBETHA_FETCH || fetch)(`${subethaOrigin(env)}/${grant.topic}`, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(3000),
     headers: { Authorization: `Bearer ${grant.token}`, 'Content-Type': 'application/jwt', 'Idempotency-Key': message.jti }, body: event
   });

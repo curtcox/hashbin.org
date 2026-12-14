@@ -46,6 +46,9 @@ audience owner with scope `events:issue`), HashBin produces `content.published`:
    final. A DBA refusal clears the stored consent until DBA's next notice.
 
 Event data is `{ cid, size_bytes, charged_microdollars }`. Tokens and events are never logged.
+`GET /api/auth/dba/link` shows the consented types as `site_events`. In local development
+(`ENVIRONMENT = "local"`) a loopback `LOCAL_SUBETHA_ORIGIN` replaces `https://subetha.us`, for
+devicebasedauth.org's four-Worker joined stack (`npm run dev:joined` there).
 
 ## Account and expiry events
 

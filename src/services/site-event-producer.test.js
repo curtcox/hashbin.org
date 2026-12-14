@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupDba, ORIGIN, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
 import { siteEventJwks } from './site-events.js';
-import { SITE_EVENT_PRICE_MICRODOLLARS, SITE_EVENT_ATTEMPTS } from './site-event-producer.js';
+import { SITE_EVENT_PRICE_MICRODOLLARS, SITE_EVENT_ATTEMPTS, subethaOrigin } from './site-event-producer.js';
 import { verifySiteEvent } from '../vendor/devicebasedauth/site-events.js';
 import { generateKeyPair } from '../vendor/devicebasedauth/jose.js';
 
@@ -36,6 +36,7 @@ describe('HashBin site events (DBA B11 J7)', () => {
     expect((await consent([], 4)).status).toBe(204);
     expect((await consent([], 9, 'someone_else')).status).toBe(204);
     expect(await (await internal('/site-events/consent')).json()).toEqual({ types: ['content.published'] });
+    expect(await (await t.call(t.session('/api/auth/dba/link'))).json()).toMatchObject({ linked: true, site_events: ['content.published'] });
     expect((await t.call(new Request(`${ORIGIN}/api/dba/events`, { method: 'POST', body: 'eyJhbGciOiJub25lIn0.e30.' }))).status).toBe(400);
   });
 
@@ -99,5 +100,14 @@ describe('HashBin site events (DBA B11 J7)', () => {
       Object.assign(t.env, saved);
     }
     expect(await staged()).toHaveLength(0);
+  });
+});
+
+describe('subethaOrigin', () => {
+  it('is subetha.us except for a loopback origin in local development', () => {
+    expect(subethaOrigin({})).toBe('https://subetha.us');
+    expect(subethaOrigin({ LOCAL_SUBETHA_ORIGIN: 'http://localhost:8790' })).toBe('https://subetha.us');
+    expect(subethaOrigin({ ENVIRONMENT: 'local', LOCAL_SUBETHA_ORIGIN: 'http://localhost:8790/' })).toBe('http://localhost:8790');
+    for (const bad of ['https://evil.example', 'http://localhost:8790/x', 'http://user@localhost:8790']) expect(() => subethaOrigin({ ENVIRONMENT: 'local', LOCAL_SUBETHA_ORIGIN: bad })).toThrow();
   });
 });

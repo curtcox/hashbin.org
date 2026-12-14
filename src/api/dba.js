@@ -37,13 +37,15 @@ function notConfigured() {
 }
 
 /**
- * GET /api/auth/dba/link: { linked, account, linked_at, issuer }
+ * GET /api/auth/dba/link: { linked, account, linked_at, issuer, site_events }. `site_events` is
+ * the event types the owner turned on at DBA, as its last signed notice said (B4 J7).
  */
 export async function handleGetDbaLink(request, env) {
   const { user } = await authenticate(request, env);
-  const response = await profileCall(env, user.userId, '/dba/link');
+  const [response, consent] = await Promise.all([profileCall(env, user.userId, '/dba/link'), profileCall(env, user.userId, '/site-events/consent')]);
   const { link } = response.ok ? await response.json() : { link: null };
-  return json({ linked: Boolean(link), account: link?.account || null, linked_at: link?.linked_at || null, issuer: dbaIssuer(env) });
+  const { types } = consent.ok ? await consent.json() : { types: [] };
+  return json({ linked: Boolean(link), account: link?.account || null, linked_at: link?.linked_at || null, issuer: dbaIssuer(env), site_events: link ? types : [] });
 }
 
 /**
