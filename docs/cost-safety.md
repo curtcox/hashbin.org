@@ -366,7 +366,7 @@ Analytics adds a payer blob (`funded`, `file`, `anon`) and estimated price/lease
 coordination cost. The hourly monitor alerts when sampled funded delivery cost
 plus coordination exceeds 50% of price. The deterministic model includes cold
 one-request leases as well as full leases. Every lease keeps at least the minimum
-lease charge (`MIN_LEASE_CHARGE_UC` in `src/utils/cost-policy.js`, $0.00008315), which
+lease charge (`MIN_LEASE_CHARGE_UC` in `src/utils/cost-policy.js`, $0.00008358), which
 covers its coordination and every download it serves, so cold, low-volume leases meet
 the margin floor; the content Worker leases at least the 21 requests that charge pays
 for at the floor price. Idle/unreported leased requests still count toward the caps;

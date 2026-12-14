@@ -84,10 +84,16 @@ export const PRICE_FLOOR_COST_MULTIPLE = 1.5;
 
 // The least a funded lease keeps, in micro-cents (PRINCIPLES.md §4.2.1). A lease used fewer times
 // than this covers keeps this much when its remainder is returned; busier leases are unaffected.
-// It must meet the floor for the lease's overhead plus every download served under it, so solve
-// kept·M ≥ 1.5·(lease + (M / price)·download) at the lowest price.
-export const MIN_LEASE_CHARGE_UC = Math.ceil(PRICE_FLOOR_COST_MULTIPLE * FUNDED_LEASE_COST_DOLLARS * 1e8 /
-  (COST_POLICY.revenueKept - PRICE_FLOOR_COST_MULTIPLE * DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
+// It must meet the floor for the lease's overhead plus every download served under it:
+// kept·M ≥ 1.5·(lease + ⌈M / price⌉·download) at the lowest price.
+export const MIN_LEASE_CHARGE_UC = (() => {
+  const floorMet = charge => COST_POLICY.revenueKept * charge >= PRICE_FLOOR_COST_MULTIPLE *
+    (FUNDED_LEASE_COST_DOLLARS + Math.ceil(charge / MIN_IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD_COST_DOLLARS) * 1e8;
+  let charge = Math.ceil(PRICE_FLOOR_COST_MULTIPLE * FUNDED_LEASE_COST_DOLLARS * 1e8 /
+    (COST_POLICY.revenueKept - PRICE_FLOOR_COST_MULTIPLE * DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
+  while (!floorMet(charge)) charge++;
+  return charge;
+})();
 
 // tally (../tally docs/PLAN.md §7): every charge reaches the meter as whole cents, and settling
 // costs tally at most S = 21 µ$ per settle_amount (10,000 µ$) settled, plus the meter's own row

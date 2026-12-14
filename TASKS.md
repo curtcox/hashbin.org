@@ -331,7 +331,7 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
-  MIN_LEASE_CHARGE_UC (8,315 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
+  MIN_LEASE_CHARGE_UC (8,358 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
 - [ ] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices
   §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
 - [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices
