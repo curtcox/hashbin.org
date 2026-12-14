@@ -318,6 +318,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Work down the file size ratchet ^B21
   Per-type size limits run in the pre-push hook, unit tests and deploy CI (`scripts/check-file-sizes.mjs`); the baseline is empty.
   The split Diagram Editor is deployed (owned-app run 45635242813).
+- [/] Update vendored tally client to client-v0.1.1 ^tally-client-0-1-1 needs:js who:claude
 
 ## Ecosystem principles
 
