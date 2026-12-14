@@ -358,7 +358,7 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
   - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors
   - [ ] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces
-- [ ] Bound unmetered and unbounded work found by the price model ^bound-unmetered
+- [/] Bound unmetered and unbounded work found by the price model ^bound-unmetered who:claude
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
 - [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
