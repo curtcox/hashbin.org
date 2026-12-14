@@ -27,7 +27,9 @@ export function handleConfig(env) {
     max_upload_bytes: MAX_UPLOAD_BYTES,
     api_key_scopes: USER_SCOPES,
     // Where users add money: tally, shared with the other sites (durable-objects/tally.js)
-    topup_url: topupUrl(env)
+    topup_url: topupUrl(env),
+    // The generated price list (PRINCIPLES.md §4.2.4)
+    prices_url: '/v1/prices'
   };
 
   return new Response(JSON.stringify(config), {

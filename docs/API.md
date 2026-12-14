@@ -277,6 +277,7 @@ sections after this one describe the main routes in detail.
 | POST | `/api/downloads/sign` | `downloads:spend` |
 | GET, HEAD | `/health` | public |
 | GET | `/api/config` | public |
+| GET, HEAD | `/v1/prices` | public |
 | POST | `/api/auth/callback` | public |
 | GET | `/api/auth/session` | account session |
 | POST | `/api/auth/logout` | account session |

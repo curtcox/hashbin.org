@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { generatePrices, checkPrices, floorPrice, ceilingPrice, marginOf } from './generate.js';
 import { SKUS } from './skus.js';
 import { renderPriceReport } from './report.js';
+import { handlePrices } from './handler.js';
 import { COST_POLICY, PRICE_FLOOR_COST_MULTIPLE } from '../utils/cost-policy.js';
 
 describe('price generator (PRINCIPLES.md §4.2.3)', () => {
@@ -53,5 +54,14 @@ describe('price generator (PRINCIPLES.md §4.2.3)', () => {
 
   it('keeps docs/business/prices.md current (npm run prices)', () => {
     expect(readFileSync(new URL('../../docs/business/prices.md', import.meta.url), 'utf8')).toBe(renderPriceReport());
+  });
+
+  it('serves the table at GET /v1/prices with public caching (§4.2.4)', async () => {
+    const response = handlePrices();
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(response.headers.get('cache-control')).toContain('public');
+    const body = await response.json();
+    expect(body).toEqual(JSON.parse(JSON.stringify(table)));
+    expect(body.skus.storage_gib_month).toMatchObject({ margin: expect.any(Number), cost_microdollars: expect.any(Number) });
   });
 });

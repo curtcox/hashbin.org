@@ -422,6 +422,46 @@
         }
       }
     },
+    "/v1/prices": {
+      "get": {
+        "summary": "Prices",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      },
+      "head": {
+        "summary": "Prices",
+        "x-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Scope or policy refused"
+          }
+        }
+      }
+    },
     "/api/auth/callback": {
       "post": {
         "summary": "Auth Callback",

@@ -174,7 +174,7 @@ anything else would change.
 - Same bytes mean the same CID. Re-uploading existing content is charged as an extension.
 - Rate-limit counters in `src/auth/middleware.js` are per-isolate memory (best-effort).
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
-- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp` and
+- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices` and
   `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
 - Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
 - `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
@@ -220,9 +220,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   below the floor and warns above the ceiling (docs/business/prices.md), but the live prices are
   still hand-set whole-cent constants that it only checks. Plan: charge the generated µ$ prices.
   Task: `^micro-prices`.
-- **§4.1.6, §4.2.4** There is no machine-readable price list: `GET /api/config` carries no prices.
-  Plan: serve `GET /v1/prices` from the generator, labeled with operator and platform, including
-  margins. Task: `^price-list`.
 - **§4.3.1** Cloudflare billing notifications are not configured (task S21 in TASKS.md, "There is no hard
   spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
   notifications, or gate sign-up until they exist. Task: `^S21`.

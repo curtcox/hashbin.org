@@ -341,8 +341,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator done:2026-12-13
   §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
   src/pricing/ (skus.js, generate.js) generates every SKU's floor price from cost-policy.js; generate.test.js fails below the floor, warns above the ceiling, checks docs/business/prices.md; owner decisions 2026-12-13: alias changes 60/day, abuse-deterrent reasons, downloads repriced in ^sku-ceiling
-- [ ] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator
+- [x] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator done:2026-12-13
   §4.1.6, §4.2.4. There is no machine-readable price list: GET /api/config carries no prices.
+  GET /v1/prices (PUBLIC, cached an hour, any origin) serves the generated table with operator, platform, cost, generated price, ceiling, live price and margin per SKU; /api/config links it as prices_url; §4.1.6/§4.2.4 deviation removed
 - [ ] Let users export their own data from GET /api/account/export in a documented format ^user-export
   §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
 - [ ] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs
