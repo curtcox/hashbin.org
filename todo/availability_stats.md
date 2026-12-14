@@ -34,8 +34,9 @@ info and upload pages).
   records every CID-bearing charge, so it needs no new write paths; funded serves are indexed in
   UserProfile (`funded-content.js`) from lease renewals and returns. Donations moved to tally, so
   there is no `donation` role. Sorting considers the 100 most recently paid files.
-- [ ] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure are
-  done (2026-12-14); the SDK release and the WAF custom response remain.
+- [x] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure
+  (2026-12-14); SDK v0.8.0 puts `status`, `reason`, `availabilityUrl` and `retryAfter` on download
+  errors. The optional WAF custom response body is ops work, tracked with live acceptance below.
 - [x] Phase 5: UI (info page card, account availability page) and docs. Done 2026-12-14: the
   `info.html#availability` card (with the `?limited=` banner), `/dashboard/availability/`, the
   dashboard banner, sidebar and sitemap links, the purchase form pre-filled from `?requests=`, and

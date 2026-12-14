@@ -55,15 +55,25 @@ describe('immutable browser SDK releases', () => {
     }
     expect(read('_headers').toString()).toContain('/sdk/v0.6.0/*\n  Cache-Control: public, max-age=31536000, immutable');
   });
-  it('v0.7.0 pins self-hosted content fallback and the latest module/cache bytes', () => {
+  it('v0.7.0 pins self-hosted content fallback', () => {
     const manifest = JSON.parse(read('sdk/v0.7.0/integrity.json'));
     for (const file of ['hashbin.js', 'hashbin-cache.js']) {
       const source = read(`sdk/v0.7.0/${file}`);
       expect(manifest.files[file].integrity).toBe(sri(source));
       expect(manifest.files[file].sha256).toBe(createHash('sha256').update(source).digest('hex'));
-      expect(source).toEqual(read(`sdk/${file}`));
     }
     expect(read('_headers').toString()).toContain('/sdk/v0.7.0/*\n  Cache-Control: public, max-age=31536000, immutable');
+  });
+  it('v0.8.0 pins rate-limit reasons and availability links on download errors, and the latest module/cache bytes', () => {
+    const manifest = JSON.parse(read('sdk/v0.8.0/integrity.json'));
+    for (const file of ['hashbin.js', 'hashbin-cache.js']) {
+      const source = read(`sdk/v0.8.0/${file}`);
+      expect(manifest.files[file].integrity).toBe(sri(source));
+      expect(manifest.files[file].sha256).toBe(createHash('sha256').update(source).digest('hex'));
+      expect(source).toEqual(read(`sdk/${file}`));
+    }
+    expect(read('sdk/v0.8.0/hashbin.js').toString()).toContain('availabilityUrl');
+    expect(read('_headers').toString()).toContain('/sdk/v0.8.0/*\n  Cache-Control: public, max-age=31536000, immutable');
     expect(read('docs/sdk.html').toString()).toContain(`integrity="${manifest.integrity}"`);
   });
 

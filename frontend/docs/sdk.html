@@ -30,11 +30,11 @@
     <section class="card"><h2>Resolve an alias (v0.5.0)</h2><pre><code>const cid = await client.resolveAlias('my-document');
 const response = await client.retrieve(cid); // Verifies the bytes against the CID.</code></pre><p>Without an allowance this resolves the global name. Authorize <code>aliases:read</code> to use your personal override. Names can change; keep the CID when you need an immutable reference. <a href="/docs/aliases.html">Alias rules, home-page and todo examples</a>. Personal resolution falls back to the global name when no active personal record exists; check the API response’s <code>source</code> if your app requires a personal result. A private mapping does not make CID content private. <a href="/docs/aliases.html#security">Alias security guidance</a>.</p></section>
     <section class="card" id="load"><h2>1. Load and configure</h2>
-      <p>The immutable <a href="/sdk/v0.7.0/hashbin.js">v0.7.0 release</a> has no mutable module dependencies. This tag enforces Subresource Integrity and exposes <code>window.hashbin</code>:</p>
-      <pre><code>&lt;script type="module" src="https://hashbin.org/sdk/v0.7.0/hashbin.js"
-  integrity="sha384-K9w0gFkAbvv/pTnPWddDQBOd5GnfO66M7VBaqUXIFrlqbGGOHSKSN3KlMs2WyWC+"
+      <p>The immutable <a href="/sdk/v0.8.0/hashbin.js">v0.8.0 release</a> has no mutable module dependencies. This tag enforces Subresource Integrity and exposes <code>window.hashbin</code>:</p>
+      <pre><code>&lt;script type="module" src="https://hashbin.org/sdk/v0.8.0/hashbin.js"
+  integrity="sha384-pWTxYRazIcrEsoE46XkrMXFLDH+Pqe2HDXd9SM9WHHqdzUYtVxqyJCTssfwcGviu"
   crossorigin="anonymous"&gt;&lt;/script&gt;</code></pre>
-      <p>Each release's <a href="/sdk/v0.7.0/integrity.json">integrity.json</a> lists SRI and SHA-256 hashes for its files. Offline-first apps can vendor the exact file instead and check it against those hashes in their tests; a vendored copy loads offline and is served by your own verified cache. v0.2.0 through v0.6.0 remain available unchanged.</p>
+      <p>Each release's <a href="/sdk/v0.8.0/integrity.json">integrity.json</a> lists SRI and SHA-256 hashes for its files. Offline-first apps can vendor the exact file instead and check it against those hashes in their tests; a vendored copy loads offline and is served by your own verified cache. v0.2.0 through v0.7.0 remain available unchanged.</p>
       <p>Use <code>window.hashbin.createClient()</code> from a following module script after the SDK loads. Pinning requires deliberate upgrades for fixes. For automatic updates, import the latest module instead:</p>
       <pre><code>import { createClient } from 'https://hashbin.org/sdk/hashbin.js';
 
@@ -115,6 +115,12 @@ const valid = await hashbin.verifyCID(saved.cid, bytes);
 if (!valid) throw new Error('Content does not match its CID');</code></pre>
       <p><code>retrieve()</code> reads the complete body, verifies the length prefix and inline bytes up to 64 bytes or SHA-512 above that, then returns a Response. It does not stream unverified content. <code>publish()</code> and <code>save()</code> verify their returned CID. <code>verifyCID(cid, content)</code> accepts strings, Blobs, ArrayBuffers and typed-array views; a false result means the bytes must not be used.</p>
     </section>
+    <section class="card" id="rate-limited"><h2>Rate-limited downloads (v0.8.0)</h2>
+      <p>When 256t.us refuses a download, the error from <code>retrieve()</code> or <code>retrieveContent()</code> carries <code>status</code>, <code>retryAfter</code> (seconds), and for a 429 <code>reason</code> (<code>allowance</code>, <code>brake</code>, <code>requester</code> or <code>budget</code>) and <code>availabilityUrl</code>, the file's served-versus-limited numbers:</p>
+      <pre><code>try { await client.retrieve(cid); }
+catch (error) {
+  if (error.status === 429) show(`Busy (${error.reason}). See ${error.availabilityUrl}`);
+}</code></pre></section>
     <section class="card" id="self-hosted"><h2>Self-hosted content with fallback (v0.7.0)</h2>
       <p>A site can serve its own copies of the 256t content it depends on, such as gallery examples, so they keep loading when HashBin cannot be reached. Put each file at <code>&lt;dir&gt;/&lt;cid&gt;</code> and list the CIDs in <code>&lt;dir&gt;/index.json</code>:</p>
       <pre><code>{ "format": "256t-self-hosted/v1", "cids": ["AAAAAAEA…"] }</code></pre>

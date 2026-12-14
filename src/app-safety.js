@@ -10,9 +10,10 @@ import sdk05 from '../frontend/sdk/v0.5.0/integrity.json' with { type: 'json' };
 
 import sdk06 from '../frontend/sdk/v0.6.0/integrity.json' with { type: 'json' };
 import sdk07 from '../frontend/sdk/v0.7.0/integrity.json' with { type: 'json' };
+import sdk08 from '../frontend/sdk/v0.8.0/integrity.json' with { type: 'json' };
 
-export const LATEST_SDK = 'v0.7.0';
-const SDK_HASHES = new Set([sdk03, sdk04, sdk05, sdk06, sdk07].flatMap(release => Object.values(release.files).map(file => file.sha256)));
+export const LATEST_SDK = 'v0.8.0';
+const SDK_HASHES = new Set([sdk03, sdk04, sdk05, sdk06, sdk07, sdk08].flatMap(release => Object.values(release.files).map(file => file.sha256)));
 export async function isReleasedSdk(source) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
   return SDK_HASHES.has([...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join(''));

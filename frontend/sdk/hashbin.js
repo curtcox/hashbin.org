@@ -197,7 +197,15 @@ async function retrieveVerified(cid, { fetch: fetchImpl, selfHosted, contentUrl 
     }
   }
   const response = await fetchImpl(contentUrl);
-  if (!response.ok) throw new Error(`Failed to retrieve content (${response.status}).`);
+  if (!response.ok) {
+    // A 429 says why, and links to the file's availability numbers (hashbin.org S23).
+    throw Object.assign(new Error(`Failed to retrieve content (${response.status}).`), {
+      status: response.status,
+      reason: response.headers.get('X-HashBin-Limit-Reason') || null,
+      availabilityUrl: response.headers.get('Link')?.match(/<([^>]+)>;\s*rel="help"/)?.[1] || null,
+      retryAfter: Number(response.headers.get('Retry-After')) || null
+    });
+  }
   if (!await verifyCID(cid, await response.clone().arrayBuffer())) throw new Error('Retrieved content does not match CID.');
   return response;
 }

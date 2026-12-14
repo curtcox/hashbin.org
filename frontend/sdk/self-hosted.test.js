@@ -59,3 +59,13 @@ describe('self-hosted 256t content', () => {
     expect(plain.getContentUrl(cid, { extension: '.txt', download: true })).toBe(`https://256t.us/${cid}.txt?download=true`);
   });
 });
+
+describe('rate-limited downloads (hashbin.org S23)', () => {
+  it('says why a 429 happened and where its availability numbers are', async () => {
+    const page = `https://hashbin.org/info.html?cid=${cid}&limited=allowance#availability`;
+    const fetch = vi.fn(async () => new Response('Download allowance unavailable', { status: 429,
+      headers: { 'X-HashBin-Limit-Reason': 'allowance', Link: `<${page}>; rel="help"`, 'Retry-After': '60' } }));
+    const error = await retrieveContent(cid, { fetch }).catch(caught => caught);
+    expect(error).toMatchObject({ status: 429, reason: 'allowance', availabilityUrl: page, retryAfter: 60 });
+  });
+});
