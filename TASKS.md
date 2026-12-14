@@ -186,7 +186,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Reservations recheck takedowns every minute.
   Local cache tests pass; regional acceptance remains.
   `docs/decisions/edge_cache.md`.
-- [ ] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23
+- [/] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23 who:claude
   Planned: batched per-isolate counts reported with existing reservations, hourly/daily buckets in ContentMetadata, public per-file totals (hourly detail and cost-to-cover for payers), a per-user paid-content index including funded downloads, an availability page, `Link` and reason headers on 429s.
   WAF 429s are not counted, and the page will say so.
   `todo/availability_stats.md`
