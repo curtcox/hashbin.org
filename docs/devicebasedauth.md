@@ -68,6 +68,13 @@ Buying or renewing an alias stays outside MCP.
   browser download sessions, link sign-in providers, link or unlink DBA, delete the account,
   admin keys). Those answer `403 session_required`. It still spends as the credential, under its
   cap, so revoking the device ends everything it could do.
+- **Account routes by step-up.** `hashbin:account` reaches those routes, one request at a time,
+  only online: HashBin asks DBA (`POST /api/v1/authorize`), and DBA asks the owner on another
+  device (`require.step_up`). Until the owner answers, the request gets
+  `403 step_up_required` with DBA's `gate_request`; retry with a fresh proof. An allow that no
+  person answered (no gates, or passed by timeout) is `403 step_up_not_granted`. Holding the
+  action offline counts for nothing. An account can turn step-up off (`dba_step_up`, under
+  Accounts without Clerk), which gives `403 sign_in_method_disabled`.
 - **Spending.** The tightest `limits.spend_usd_per_month` among its `hashbin:` grants becomes
   its `monthly_spend_limit_cents` (rounded down). Uploads, extensions, rate-limit purchases,
   alias purchases and renewals, and funded downloads all count against it.

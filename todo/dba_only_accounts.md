@@ -77,6 +77,9 @@ Clerk account only after that account links its DBA account. Device sessions nev
 - At devicebasedauth.org, the `hashbin.org` audience already registers
   `https://hashbin.org/auth/dba/callback` for linking. Sign-in uses the same client, so no new
   registration is needed. Confirm DBA charges the login price to the operator account.
+- Add `hashbin:account` to the `hashbin.org` action catalog at DBA, ideally with a policy that
+  requires gates, so DBA itself sends it online. HashBin already refuses it offline and requires an
+  answered gate either way. Step-up also needs `DBA_API_KEY`, which online grants need already.
 
 ## Done when
 

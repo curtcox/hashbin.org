@@ -332,9 +332,11 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Plan: todo/dba_only_accounts.md (owner decisions 2026-12-14: support OIDC sign-in and step-up device grants, each switchable per account; HashBin absorbs DBA's login price).
   - [x] Sign in with devicebasedauth.org: create or open the account, HashBin sign-in sessions ^dba-signin who:claude done:2026-12-14
     POST /api/auth/dba/signin/start|finish (src/api/dba-signin.js, src/providers/sign-in/dba.js): creates or opens the account, hbs_ sessions (src/auth/sign-in-sessions.js) count as the account's own sign-in; logout/delete/freshness handled; 15 tests in src/api/dba-signin.test.js. UI is ^dba-only-ui.
-  - [ ] Step-up hashbin:account device grants reach account routes after online approval ^dba-step-up
-  - [/] Per-account sign-in methods: turn Clerk, DBA sign-in or step-up off ^sign-in-methods who:claude
+  - [x] Step-up hashbin:account device grants reach account routes after online approval ^dba-step-up done:2026-12-14
+    hashbin:account (DBA_ACTIONS) is refused offline; on ACCOUNT_SESSION routes HashBin authorizes it online and requires an answered gate (src/auth/dba-auth.js); step_up_required passes through with gate_request; 7 tests in src/auth/dba-step-up.test.js. Operator: add hashbin:account to DBA's catalog.
+  - [x] Per-account sign-in methods: turn Clerk, DBA sign-in or step-up off ^sign-in-methods who:claude done:2026-12-14
     Server side done in the dba-signin PR: GET/PUT /api/account/sign-in-methods, Clerk refused when off, hbs_ sessions ended; dba_step_up is stored but enforced with ^dba-step-up.
+    GET/PUT /api/account/sign-in-methods; Clerk refused (AUTH_SIGN_IN_METHOD_DISABLED), DBA sign-in sessions ended and refused, step-up refused (sign_in_method_disabled). Settings UI is ^dba-only-ui.
   - [ ] Sign-in UI, Account Settings and docs for DBA-only accounts ^dba-only-ui
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
   §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
