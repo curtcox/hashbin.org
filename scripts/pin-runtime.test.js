@@ -26,6 +26,17 @@ describe('operator runtime pinning', () => {
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
+  it('a dry run verifies and quotes without uploading or writing the manifest', async () => {
+    const bytes = 'x'.repeat(2 * 1024 * 1024);
+    const publish = vi.fn();
+    const quote = await pinRuntime({ name: 'test', version: '1', prefix: 'https://upstream.example/', files: ['big.wasm'], hashes: { 'big.wasm': hash(bytes) }, manifestPath, publish, dryRun: true, fetchImpl: async () => new Response(bytes) });
+    expect(quote).toMatchObject({ dry_run: true, retention_months: 120, size_bytes: bytes.length, files: [{ file: 'big.wasm', cid: await computeCID(bytes), type: 'application/wasm' }] });
+    expect(quote.cost_cents).toBe(quote.files[0].cost_cents);
+    expect(quote.cost_cents).toBeGreaterThan(0);
+    expect(publish).not.toHaveBeenCalled();
+    expect(JSON.parse(await readFile(manifestPath, 'utf8'))).toEqual({});
+  });
+
   it('verifies all bytes before spending on any uploads', async () => {
     const publish = vi.fn();
     const options = { name: 'test', version: '1', prefix: 'https://upstream.example/', files: ['good.js', 'bad.js'], hashes: { 'good.js': hash('good'), 'bad.js': hash('expected') }, manifestPath, publish,

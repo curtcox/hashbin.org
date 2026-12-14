@@ -95,6 +95,21 @@ A failed upload/retention check may leave uploaded content that needs an operato
 extension or cleanup; it never writes a partial manifest. Redeploy the run Worker
 after reviewing manifest changes.
 
+Pyodide 314.0.7 (Python Online's version) is prepared: its core hashes, copied from Python
+Online's `offline.config.json`, are in `workers/run-origin/pins/pyodide-314.0.7.sha256.json`.
+A `--dry-run` on 2026-12-14 verified all five files against them (13,531,207 bytes, 8¢ for 120
+months). To pin, after `node scripts/publish.mjs authorize --limit 5 --max-retention 120`:
+
+```sh
+node scripts/pin-runtime.mjs pyodide 314.0.7 https://cdn.jsdelivr.net/pyodide/v314.0.7/full/ \
+  pyodide.mjs pyodide.asm.mjs pyodide.asm.wasm python_stdlib.zip pyodide-lock.json \
+  --hashes workers/run-origin/pins/pyodide-314.0.7.sha256.json
+```
+
+Then commit `runtimes.json` (the run Worker deploys with it). Python Online's hosted mode can
+then load the core from `/r/pyodide/314.0.7/` and keep packages on the CDN through Pyodide's
+`packageBaseUrl`, since only the core is pinned.
+
 Renewal checklist: include **every CID in `workers/run-origin/runtimes.json`** in the
 operator's regular expiration-index review. Verify ownership, retention and remaining
 credit, extend before expiration and confirm that `/r/...` still serves the CID.

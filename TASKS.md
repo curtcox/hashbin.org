@@ -275,6 +275,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   H6 customer hosting is planned.
   `docs/hosted-run-origin.md`, `todo/hosted_run_origin.md`, `todo/app_hosting.md`, `todo/security_case_studies.md`
   - [ ] Pin the hosted runtimes ^B14-pins
+    Prepared 2026-12-14: hashes in workers/run-origin/pins/, pin-runtime --dry-run verified Pyodide 314.0.7 core (13.5 MB, 8¢ for 120 months). Waits on the owner: publish.mjs authorize, then the pin command in docs/hosted-run-origin.md; then PythonOnline loads the core from /r/.
   - [ ] Check hashbin.app's Public Suffix List eligibility ^B14-psl needs:ops who:curt #external
   - [ ] Measure Firefox restart and Safari retention ^B14-measure who:curt
 - [/] Automate the production deployment checklist ^B15 needs:ops who:curt #external
