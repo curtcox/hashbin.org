@@ -1,0 +1,281 @@
+{
+ "format": "hashbin-http-v1",
+ "vectors": [
+  {
+   "id": "upload-needs-sign-in",
+   "says": "An upload without credentials is refused before anything is stored.",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 401,
+      "body": {
+       "error": {
+        "$type": "string"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "upload-returns-the-cid",
+   "says": "An upload answers 201 with the 256t CID of exactly the bytes sent, its size and its expiry.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "size_bytes": 1344,
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 1
+        }
+       },
+       "cost_cents": {
+        "$type": "integer"
+       },
+       "cost_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "cid": "body.cid"
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "hash_256t": "{{cid}}",
+       "content_type": "text/plain",
+       "retention_months": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "inline-content-is-free",
+   "says": "Content of 64 bytes or fewer travels inside its CID and costs nothing to store.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "Tiny {{run}}",
+     "expect": {
+      "status": 201,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "cost_cents": 0,
+       "cost_microdollars": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "upload-charges-the-balance",
+   "says": "The price of an upload is taken from the uploader's balance.",
+   "steps": [
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "before": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201,
+      "body": {
+       "cost_microdollars": {
+        "$min": 1
+       }
+      }
+     },
+     "capture": {
+      "cost": "body.cost_microdollars",
+      "after": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{after}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "same-bytes-same-cid",
+   "says": "Uploading bytes that are already stored answers 200 with the same CID and extends their retention instead of storing a copy.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?retention_months=1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid": "body.cid",
+      "first": "body.expires_at"
+     }
+    },
+    {
+     "as": "bob",
+     "method": "POST",
+     "path": "/api/content?retention_months=1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid}}",
+       "expires_at": {
+        "$months_after": {
+         "from": "{{first}}",
+         "months": 1
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "max-cost-refuses-before-charging",
+   "says": "max_cost_cents below the price refuses the upload with 409 max_cost_exceeded and charges nothing.",
+   "steps": [
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "before": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?max_cost_cents=0",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 409,
+      "body": {
+       "error": "max_cost_exceeded",
+       "cost_cents": {
+        "$min": 1
+       },
+       "max_cost_cents": 0
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{before}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "max-cost-must-be-a-whole-number",
+   "says": "A negative or fractional max_cost_cents is 400 invalid_max_cost.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?max_cost_cents=-1",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_max_cost"
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content?max_cost_cents=1.5",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_max_cost"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "metadata-of-unknown-cid",
+   "says": "Metadata for a CID nobody stored is 404.",
+   "steps": [
+    {
+     "path": "/api/content/AAAAAAF8{{run}}AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "expect": {
+      "status": 404,
+      "body": {
+       "error": {
+        "$type": "string"
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
