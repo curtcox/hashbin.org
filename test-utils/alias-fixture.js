@@ -12,7 +12,9 @@ export function memoryState(initial = {}) {
   const values = new Map(Object.entries(structuredClone(initial)));
   let alarm = null;
   const storage = {
-    get: async key => structuredClone(values.get(key)),
+    get: async key => Array.isArray(key)
+      ? new Map(key.filter(k => values.has(k)).map(k => [k, structuredClone(values.get(k))]))
+      : structuredClone(values.get(key)),
     put: async (key, value) => {
       const entries = typeof key === 'string' ? [[key, value]] : Object.entries(key);
       if (entries.length > 128) throw new Error('Too many keys');
@@ -21,7 +23,7 @@ export function memoryState(initial = {}) {
         values.set(k, structuredClone(v));
       }
     },
-    list: async ({ prefix = '', limit = Infinity, end, reverse = false } = {}) => new Map([...values].filter(([key]) => key.startsWith(prefix) && (!end || key < end)).sort(([a], [b]) => reverse ? b.localeCompare(a) : a.localeCompare(b)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])),
+    list: async ({ prefix = '', limit = Infinity, start, end, startAfter, reverse = false } = {}) => new Map([...values].filter(([key]) => key.startsWith(prefix) && (!start || key >= start) && (!end || key < end) && (!startAfter || key > startAfter)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0) * (reverse ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])),
     delete: async keys => { for (const key of Array.isArray(keys) ? keys : [keys]) values.delete(key); },
     deleteAll: vi.fn(async () => values.clear()),
     getAlarm: async () => alarm,
@@ -51,7 +53,7 @@ export function aliasFixture({ tally: shared } = {}) {
     return { idFromName: name => name, get, objects };
   }
   env.USER_PROFILES = namespace(UserProfile, user_id => ({ profile: { user_id, balance_cents: 10000,
-    api_keys: [], oauth_grants: [], uploads: [], total_spent_cents: 0, total_deposited_cents: 10000 } }));
+    api_keys: [], oauth_grants: [], total_spent_cents: 0, total_deposited_cents: 10000 } }));
   env.PAYMENT_RECORDS = namespace(PaymentRecord);
   env.PLATFORM_STATS = namespace(PlatformStats);
   env.ALIAS_RECORDS = namespace(AliasRecord);

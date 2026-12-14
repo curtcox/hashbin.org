@@ -353,15 +353,18 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [ ] Dated price review records and published aggregate books ^reviews-and-books
   §4.3.4, §4.3.5. There are no published books and no records of quarterly price reviews.
   - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
-  - [ ] Publish aggregate books ^published-books
+  - [x] Publish aggregate books ^published-books done:2026-12-13
+    GET /v1/books (hashbin-books/1: 12 months of revenue, kept share, metered costs without double-counted Stripe fees, fixed costs, surplus, margin; cached an hour per edge) and /books.html; reserve held left to ^review-log
 - [ ] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters
   §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
   - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors
   - [ ] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces
-- [ ] Bound unmetered and unbounded work found by the price model ^bound-unmetered
+- [x] Bound unmetered and unbounded work found by the price model ^bound-unmetered who:claude done:2026-12-13
   §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
   Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
+  Upload history in rows (profile row no longer grows; GET /api/user/uploads pages before its per-file lookups, other sorts over the newest 200); alias alarm sweeps receipts 256 per alarm; ExpirationIndex one row per file, paged, rows removed after deletion; repeated provenance statements answered before hashing. Already bounded: remindExpiring (1,000), personal aliases (1,000 cap), forced JWKS refetch (30 s cooldown), ensureTransactionIndex (one-time, paid history)
 - [ ] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices
   §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).
-- [ ] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price
+- [x] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price done:2026-12-13
   docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
+  Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered

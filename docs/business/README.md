@@ -198,3 +198,6 @@ long for a link fails, and the text is lost unless it was saved to HashBin.
 [reserve]: https://curtcox.github.io/sheets/#AAAAAAqzlWh391fy5fKEJ-DHmirUJ94U4JlxDm2sevsUQtEYBo0kVBJ7O01IAvoF8rWL1q8Ot0ozMNIvOquk1AJvsTNkMg
 [fixed]: https://curtcox.github.io/sheets/#AAAAABt92_XhJo04Xw3Ate2pnIl1_dNPCzyTH9skYvnHaxrXDOxmLeRWm0FllRWsNRZG2kA2QdKyeyCfb4gMBiMby0dpYQ
 [floor]: https://curtcox.github.io/sheets/#AAAAAFEl6qEGaLAteXumTY90Rly1GLqcNNXWdlvvkXppO30DMC4RfwXzPvv3AZYtpeuffPU4C4LxwQo7QEw13KXYGtY45Q
+
+The live books, monthly revenue against metered and fixed costs, are public at `GET /v1/books`
+(`src/api/books.js`) and https://hashbin.org/books.html (PRINCIPLES.md §4.3.4).
