@@ -186,11 +186,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Reservations recheck takedowns every minute.
   Local cache tests pass; regional acceptance remains.
   `docs/decisions/edge_cache.md`.
-- [/] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23 who:claude
+- [x] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23 who:claude done:2026-12-14
   Planned: batched per-isolate counts reported with existing reservations, hourly/daily buckets in ContentMetadata, public per-file totals (hourly detail and cost-to-cover for payers), a per-user paid-content index including funded downloads, an availability page, `Link` and reason headers on 429s.
   WAF 429s are not counted, and the page will say so.
   `todo/availability_stats.md`
   Phases 1-2 and the 429 headers done (2026-12-14); next: Phase 3 paid_content index and payer-only fields.
+  Phases 1-5 and the cost rows and divergence monitor deployed 2026-12-14 (0705ac2..5f1ecd9); SDK v0.8.0; live checks of the routes pass. Owner-side live acceptance is ^S23-live.
 - [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
 - [x] Sign in with devicebasedauth.org alongside Clerk ^S25 done:2026-11-27
@@ -204,6 +205,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Regular Clerk/Google sign-in was restored and verified after the test.
   Publishing carries the verified original request into its internal upload so URL-bound proofs are not replayed; the regression test also checks approval reuse and revocation.
   `todo/dba_integration.md`
+- [ ] Live acceptance of availability statistics ^S23-live who:curt needs:ops #external
+  Seen in production: a file exhausting its allowance shows 429s with X-HashBin-Limit-Reason and Link, and its counts on info.html#availability; optionally give the zone WAF rate rule a custom body linking there (CF5). todo/availability_stats.md Phase 6.
 
 ## Backlog
 
@@ -237,6 +240,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Redirect/proxy to verified suppliers exists only in the main Worker's local-development `handleDownloadContent`.
   The 256t.us Worker needs the supplier list (or its ContentMetadata binding) to do it.
   `done/support_cid_redirects.md`
+  Owner decision 2026-12-14: redirect only. 302 to a random verified supplier, looked up at most once a minute per isolate, counted under the per-requester limit; no proxying and no per-request stats writes (clients verify bytes against the CID).
 - [/] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
   Done in code: account, key and grant budgets; serialized prepaid leases; scoped OAuth; signed links; revocable browser sessions; protected paths; brake bypass and hard stop; an ordered accounting outbox; cost monitoring.
   Unit tests and the native two-Worker acceptance (`npm run test:funded:local`) gate deployment.
