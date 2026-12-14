@@ -14,8 +14,12 @@ legal, tax, or insurance advice. Calc rule: =*= binds tighter than =/=, so write
 
 * Reserve: cash to keep in the LLC's account
 
-Inputs: paid GB, months owed, unspent balances, chargeback count, and the buffer. Prepaid storage is what it costs you
+Inputs: paid GB, months owed, chargeback count, and the buffer. Prepaid storage is what it costs you
 to keep serving everything users have already paid for if no new money came in.
+
+Unspent user balances are not part of the reserve. They are users' money, held in tally (the
+ledger shared with devicebasedauth.org), not HashBin's operating cash, so they are tracked
+separately below and never counted toward the reserve.
 
 #+NAME: reserve
 | Component                                        | Amount | Note                                             |
@@ -23,11 +27,21 @@ to keep serving everything users have already paid for if no new money came in.
 | 12 months of fixed costs                         |      0 | from the constants                               |
 | Paid GB currently stored                         |      2 | from /api/admin/stats                            |
 | Average months of retention still owed           |     24 | guess; longer retention means a bigger reserve   |
-| Unspent user balances                            |     20 | from PaymentRecord totals                        |
 | Prepaid storage you still owe (R2 cost)          |      0 | GB × months × R2 price                           |
 | Chargebacks you could absorb (count)             |      3 | guess                                            |
 | Bill-spike and incident buffer                   |    300 | guess; one bad month or one lawyer consult       |
 | Chargeback buffer                                |      0 | count × (dispute fee + typical deposit)          |
 |--------------------------------------------------+--------+--------------------------------------------------|
 | Reserve                                          |      0 |                                                  |
-#+TBLFM: @2$2=(12*$workersBase)+$domainOrg+$domainUs+$dmca+$agent+$insurance+$otherFixed;%.2f::@6$2=@3$2*@4$2*$r2;%.2f::@9$2=@7$2*($disputeFee+$depositSize);%.2f::@>$2=@2$2+@5$2+@6$2+@8$2+@9$2;%.2f
+#+TBLFM: @2$2=(12*$workersBase)+$domainOrg+$domainUs+$dmca+$agent+$insurance+$otherFixed;%.2f::@5$2=@3$2*@4$2*$r2;%.2f::@8$2=@6$2*($disputeFee+$depositSize);%.2f::@>$2=@2$2+@5$2+@7$2+@8$2;%.2f
+
+* Unspent user balances: tracked separately
+
+Users' unspent balances sit in tally, not in HashBin's account, so they are neither a cost to
+reserve for nor cash HashBin can spend. Record them here once a month next to the reserve, to see
+how much users have prepaid, but keep them out of the reserve sum.
+
+#+NAME: balances
+| Item                                             | Amount | Note                                             |
+|--------------------------------------------------+--------+--------------------------------------------------|
+| Unspent user balances (held in tally)            |     20 | from tally's balance totals; not in the reserve  |

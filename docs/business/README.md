@@ -90,15 +90,18 @@ within budget (pricing sheet, sections 3–4). The
 
 ### How much do I need to keep in reserve?
 
-**About $480 today**, kept in the LLC's account (reserve sheet). The rule:
+**About $460 today**, kept in the LLC's account (reserve sheet). The rule:
 
-> One year of fixed costs + the R2 cost of all prepaid retention still owed + all unspent user
-> balances + a chargeback buffer (count × ($15 dispute fee + typical deposit)) + about $300 for a
-> bill spike or a first lawyer consult.
+> One year of fixed costs + the R2 cost of all prepaid retention still owed + a chargeback buffer
+> (count × ($15 dispute fee + typical deposit)) + about $300 for a bill spike or a first lawyer
+> consult.
+
+Unspent user balances are not in the reserve: they are users' money, held in tally, and the reserve
+sheet tracks them in a separate table.
 
 The reserve grows with prepaid retention. Since R2 is half the storage price, setting aside half
 of every storage purchase until it's earned covers that part automatically. Read the inputs from
-`/api/admin/stats` and the payment totals once a month.
+`/api/admin/stats` once a month, and the balance totals from tally.
 
 ### Do I need to buy insurance?
 

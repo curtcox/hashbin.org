@@ -335,8 +335,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
 - [ ] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices
   §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
-- [ ] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances
+- [x] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances done:2026-12-13
   §4.3.3. docs/business/reserve.org sums the "Unspent user balances" row, and README.md says "+ all unspent user balances". Those balances now sit in tally.
+  reserve.org sums only fixed costs, prepaid R2, chargebacks and buffer; balances (held in tally) are a separate table; README rule updated; AGENTS.md deviation removed
 - [ ] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator
   §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
 - [ ] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator
