@@ -85,11 +85,10 @@ workflow after a client change to update the canonical site.
 - **Slides (Slidev Online):** staged from `curtcox/slidev` `online/dist`; the stager adds the
   migration modules and rehashes its offline manifest with the `slidevonline-` prefix. The
   publisher's `release.json` is kept out of that manifest.
-- **Gnuplot:** the WASM engine runs in a worker on the editor origin. It runs user Gnuplot
-  programs, not user JavaScript, but it shares the editor's storage, so the app-safety report
-  keeps an advisory for it. Keep per-save approval, verified assets and sanitized SVG output,
-  and don't add stored allowances to this origin. Removing the advisory means moving the runner
-  to an isolated execution origin with a narrow message protocol.
+- **Gnuplot:** the WASM engine runs in the SDK's opaque sandbox (`createSandbox({ origin:
+  'opaque' })`, `src/gnuplot-sandbox.js` there), not on the editor origin, so user Gnuplot
+  programs never share the editor's storage. The app-safety report has no worker advisory
+  (checked live 2026-12-14). Keep per-save approval, verified assets and sanitized SVG output.
 
 ## Moving existing work
 

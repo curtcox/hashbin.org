@@ -263,7 +263,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Left:** live Clerk sign-in in Safari and Firefox; Gnuplot's worker isolation.
   `docs/owned-app-hosting.md`, `todo/browser_client_safety.md`
   - [ ] Live Clerk sign-in checks in Safari and Firefox ^B13-browsers needs:ops who:curt #external
-  - [ ] Isolate the Gnuplot editor's worker ^B13-gnuplot
+  - [x] Isolate the Gnuplot editor's worker ^B13-gnuplot done:2026-12-14
+    Gnuplot runs its WASM engine in createSandbox({ origin: 'opaque' }) since 2026-10-30 (GnuPlotOnline src/gnuplot-sandbox.js); live checkApp on gnuplot.hashbin.page 2026-12-14 shows no worker-origin advisory
+  Gnuplot's worker advisory is gone (engine in the opaque SDK sandbox); left: live Clerk sign-in in Safari and Firefox.
 - [/] Security notes and case studies: published record of problems, detection, demonstration and fixes; HashBin-first remedies ^B14
   Security notes SN-2026-001–009 and the app safety checks are published.
   The hosted sandbox runs on `hashbin.app` with registry controls, a 20k/day app cap, a $5/month brake and SDK v0.4.0; Python Online's opt-in persistent home passes live persistence and isolation checks.
