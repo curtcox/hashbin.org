@@ -353,7 +353,8 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [ ] Dated price review records and published aggregate books ^reviews-and-books
   §4.3.4, §4.3.5. There are no published books and no records of quarterly price reviews.
   - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
-  - [ ] Publish aggregate books ^published-books
+  - [x] Publish aggregate books ^published-books done:2026-12-13
+    GET /v1/books (hashbin-books/1: 12 months of revenue, kept share, metered costs without double-counted Stripe fees, fixed costs, surplus, margin; cached an hour per edge) and /books.html; reserve held left to ^review-log
 - [ ] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters
   §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
   - [ ] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors

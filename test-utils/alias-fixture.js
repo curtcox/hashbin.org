@@ -12,7 +12,9 @@ export function memoryState(initial = {}) {
   const values = new Map(Object.entries(structuredClone(initial)));
   let alarm = null;
   const storage = {
-    get: async key => structuredClone(values.get(key)),
+    get: async key => Array.isArray(key)
+      ? new Map(key.filter(k => values.has(k)).map(k => [k, structuredClone(values.get(k))]))
+      : structuredClone(values.get(key)),
     put: async (key, value) => {
       const entries = typeof key === 'string' ? [[key, value]] : Object.entries(key);
       if (entries.length > 128) throw new Error('Too many keys');

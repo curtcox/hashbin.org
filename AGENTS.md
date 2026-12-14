@@ -178,7 +178,7 @@ anything else would change.
 - Same bytes mean the same CID. Re-uploading existing content is charged as an extension.
 - Rate-limit counters in `src/auth/middleware.js` are per-isolate memory (best-effort).
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
-- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices` and
+- `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices`, `/v1/books` and
   `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
 - Production sign-in offers Google and GitHub only (`todo/clerk_remaining.md` CL3).
 - `frontend/js/auth-loader.js` restores a DBA browser device before loading Clerk. Page API calls
@@ -225,8 +225,9 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
   the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
   take them out of the storage margin (§4.2.2a, §4.2.3a). Task: `^fixed-costs`.
-- **§4.3.4, §4.3.5** There are no published books and no records of quarterly price reviews.
-  Plan: add dated review records under docs/business/ and publish aggregates. Task: `^reviews-and-books`.
+- **§4.3.5** There are no records of quarterly price reviews. The books they review are published
+  at `GET /v1/books` and /books.html. Plan: add dated review records under docs/business/,
+  including the reserve held. Task: `^review-log`.
 - **§3.3.1, §3.3.2** HashBin's protocol is described only by docs/API.md and frontend/openapi.json,
   with no conformance vectors of its own. Clerk is called directly from about 11 modules, with no
   provider adapter layer. Plan: add spec/ with vectors (upload, retention, Publish approval,
