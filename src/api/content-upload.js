@@ -10,9 +10,9 @@ import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { MAX_UPLOAD_BYTES, uploadTooLargeResponse } from '../utils/upload-limits.js';
 import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { generate256tHash, isInlineContent, validate256tCID } from '../utils/hash256t.js';
-import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
+import { recordNewContent } from './new-content.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
 
@@ -378,96 +378,12 @@ export async function handleUploadContent(request, env, publishContext = null, e
     }
     // For inline content, no R2 storage needed - content is in the CID itself
 
-    // Create content metadata
-    const transactionId = crypto.randomUUID();
-    const metadataResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/content', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          hash_256t: hash_256t,
-          size_bytes: size_bytes,
-          uploader_id: userId,
-          retention_months: retention_months,
-          amount_cents: cost_cents,
-          payment_id: transactionId,
-          content_type: contentType || 'application/octet-stream'
-        })
-      })
-    );
-
-    if (!metadataResponse.ok) {
-      if (metadataResponse.status < 500) await undoDebit(userProfileStub, cost_cents, spender);
-      return metadataResponse;
-    }
-    const metadata = await metadataResponse.json();
-
-    // Record transaction (only if cost > 0)
-    if (!isInline && cost_cents > 0) {
-      const paymentRecordId = env.PAYMENT_RECORDS.idFromName(userId);
-      const paymentRecordStub = env.PAYMENT_RECORDS.get(paymentRecordId);
-
-      await paymentRecordStub.fetch(
-        new Request('http://internal/transaction', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            transaction_id: transactionId,
-            type: 'upload_payment',
-            user_id: userId,
-            amount_cents: -cost_cents,
-            balance_before_cents: debitData.balance_before_cents,
-            balance_after_cents: debitData.balance_after_cents,
-            cid: hash_256t,
-            retention_months: retention_months
-          })
-        })
-      );
-    }
-
-    // Add to user's upload history
-    await userProfileStub.fetch(
-      new Request('http://internal/uploads', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          content_hash: hash_256t,
-          app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
-          grant_id: authResult.user.oauth?.grantId || null,
-          size_bytes: size_bytes,
-          payment_id: transactionId,
-          alias: publishContext?.alias
-        })
-      })
-    );
-
-    // Record platform statistics
-    await recordContentUpload(env, size_bytes, isInline);
-    if (!isInline && cost_cents > 0) {
-      await recordPayment(env, 'upload_payment', cost_cents);
-    }
-
-    // Register with ExpirationIndex for expiration tracking (skip inline content)
-    if (!isInline && metadata.expires_at) {
-      try {
-        const expirationIndexId = env.EXPIRATION_INDEX.idFromName('global');
-        const expirationIndexStub = env.EXPIRATION_INDEX.get(expirationIndexId);
-        
-        await expirationIndexStub.fetch(
-          new Request('http://internal/register', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              hash_256t: hash_256t,
-              expires_at: metadata.expires_at
-            })
-          })
-        );
-      } catch (error) {
-        // Log error but don't fail the upload
-        console.error('Failed to register with ExpirationIndex:', error);
-      }
-    }
+    const recorded = await recordNewContent(env, { cid: hash_256t, size_bytes, retention_months, cost_cents,
+      content_type: contentType, user_id: userId, spender, debit: debitData, inline: isInline,
+      app_id: authResult.user.oauth?.appId || publishContext?.appId, grant_id: authResult.user.oauth?.grantId,
+      alias: publishContext?.alias }, userProfileStub, contentMetadataStub);
+    if (recorded.response) return recorded.response;
+    const { metadata } = recorded;
 
     // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
     // the answer: they call a model, and the upload does not wait for them.

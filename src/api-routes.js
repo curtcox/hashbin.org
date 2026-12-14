@@ -15,20 +15,17 @@ import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
 import { handleCalculateRetention, handleMoneyMoved } from './api/retention-quote.js';
 import { handleLocalDevDeposit } from './api/local-payments.js';
-import { handleGetContent, handleCheckContentExists, handleExtendContent } from './api/content.js';
-import { handleUploadContent } from './api/content-upload.js';
-import { handleUploadOperation } from './api/upload-operation.js';
-import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
-import { handleGetAvailability, handleGetUserAvailability } from './api/content-availability.js';
+import { handleGetUserAvailability } from './api/content-availability.js';
+import { CONTENT_ROUTES } from './api-routes-content.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleAccountExport } from './api/account-export.js';
 import { handleBooks } from './api/books.js';
 import { handlePrices } from './pricing/handler.js';
-import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
+import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
-import { handleCreateDispute, handleGetAliasDisputes, handleListDisputes, handleGetDispute, handleGetContentDisputes } from './api/disputes.js';
-import { handleDeleteContent, handleAdminDeleteContent } from './api/content-deletion.js';
+import { handleCreateDispute, handleGetAliasDisputes, handleListDisputes, handleGetDispute } from './api/disputes.js';
+import { handleAdminDeleteContent } from './api/content-deletion.js';
 import { handleAdminListDisputes, handleAdminUpdateDispute, handleGetRepeatInfringers, handleGetAdminActions } from './api/admin-disputes.js';
 import { handleGetBackupFile, handleGetBackupStatus, handleListBackupFiles, handleRestoreObject, handleRunBackup } from './api/admin-backups.js';
 import { handleCreateDeveloperApp, handleListDeveloperApps, handleUpdateDeveloperApp, handleDeleteDeveloperApp, handleOAuthAuthorize, handleOAuthToken, handleDPoPNonce, handleOAuthRevoke, handleGetAccountSettings, handleUpdateAccountSettings, handleListAuthorizations, handleRevokeAllAuthorizations, handleRevokeAuthorization, handleUpdateAuthorization } from './api/oauth.js';
@@ -162,20 +159,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/balance/dev-deposit', access: SESSION, handler: handleLocalDevDeposit },
   { method: 'POST', path: '/api/payments/calculate', access: PUBLIC, handler: handleCalculateRetention },
 
-  // Content
-  { method: 'POST', path: '/api/content', access: 'content:write', handler: handleUploadContent, billable: true },
-  { method: 'POST', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'content:write', handler: handleUploadOperation, billable: true },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/operations\/([^/]+)$/, access: 'uploads:read', handler: handleUploadOperation },
-  { method: 'POST', path: /^\/api\/content\/([^/]+)\/upload$/, access: 'content:write', handler: (request, env, m) => handleUploadContent(request, env, null, m[1]), billable: true },
-  { method: 'POST', path: '/api/content/rate-limit/purchase', access: 'ratelimit:purchase', handler: handlePurchaseRateLimit, billable: true },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/exists$/, access: PUBLIC, handler: (request, env, m) => handleCheckContentExists(request, env, m[1]) },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/rate-limit$/, access: PUBLIC, handler: (request, env, m) => handleGetRateLimit(request, env, m[1]) },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/availability$/, access: PUBLIC, handler: (request, env, m) => handleGetAvailability(request, env, m[1]) },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/disputes$/, access: PUBLIC, handler: (request, env, m) => handleGetContentDisputes(request, env, m[1], request.user?.userId || null) },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)\/suppliers$/, access: PUBLIC, handler: (request, env, m) => handleGetCIDSuppliers(request, env, m[1]) },
-  { method: 'GET', path: /^\/api\/content\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetContent(request, env, m[1]) },
-  { method: 'POST', path: /^\/api\/content\/([^/]+)\/extend$/, access: 'content:extend', handler: (request, env, m) => handleExtendContent(request, env, m[1]), billable: true },
-  { method: 'DELETE', path: /^\/api\/content\/([^/]+)$/, access: ['content:delete', 'admin:takedown'], handler: (request, env, m) => handleDeleteContent(request, env, m[1]) },
+  ...CONTENT_ROUTES,
   { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: handleMoneyMoved },
   { method: 'GET', path: '/api/user/uploads', access: 'uploads:read', handler: handleGetUserUploads },
   { method: 'GET', path: '/api/user/availability', access: 'availability:read', handler: handleGetUserAvailability },
