@@ -17,7 +17,9 @@ function createMockState(profile) {
     storage: {
       get: async (key) => storage.get(key),
       put: async (key, value) => storage.set(key, value),
-      delete: async (key) => storage.delete(key)
+      delete: async (key) => storage.delete(key),
+      list: async ({ prefix = '' } = {}) => new Map([...storage].filter(([key]) => key.startsWith(prefix))),
+      async transaction(fn) { return fn(this); }
     }
   };
 }

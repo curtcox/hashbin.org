@@ -7,7 +7,7 @@
  * against DBA's JWKS, this site, the stored bytes' SHA-256 and the publisher's linked DBA account,
  * and keeps the result: statements do not expire, but issuer keys leave the JWKS after rotation.
  *
- * - POST   /api/content/:cid/provenance        { statement }  (the publisher, content:write, 1¢;
+ * - POST   /api/content/:cid/provenance        { statement }  (the publisher, content:write, the provenance SKU;
  *                                                 the same statement again is free)
  * - GET    /api/content/:cid/provenance        public: the kept statements, re-checkable by anyone
  * - DELETE /api/content/:cid/provenance/:jti   (the publisher)
@@ -15,7 +15,7 @@
 import { authenticate } from '../auth/middleware.js';
 import { spenderOf } from '../auth/scopes.js';
 import { DBA_AUDIENCE, dbaVerifier } from '../auth/dba.js';
-import { verifyProvenance, provenanceMadeWith, VerificationError } from '../vendor/devicebasedauth/index.js';
+import { decodeJws, verifyProvenance, provenanceMadeWith, VerificationError } from '../vendor/devicebasedauth/index.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
@@ -93,6 +93,15 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
 export async function keepStatement(env, userId, dbaAccount, cid, statement, charge) {
   const verifier = dbaVerifier(env);
   if (!verifier) throw new ProvenanceError(503, 'dba_unavailable', 'devicebasedauth.org is not configured here');
+  // The same statement again is free, so answer it from what is kept, before reading and hashing
+  // the content (up to 90 MB) or fetching keys: those bytes were verified when first kept.
+  let claimed;
+  try { claimed = decodeJws(statement, MAX_STATEMENT_CHARS).payload?.jti; } catch { claimed = undefined; }
+  const keptStatements = async () => (await call(env, userId, `/provenance/${encodeURIComponent(cid)}`)).statements || [];
+  if (typeof claimed === 'string') {
+    const same = (await keptStatements()).find(e => e.payload.jti === claimed && e.statement === statement && e.payload.sub === dbaAccount);
+    if (same) return { entry: same, added: false };
+  }
   const sha256 = await contentSha256(env, cid);
   let payload;
   const check = async force => (await verifyProvenance(statement, { jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: DBA_AUDIENCE, sha256 })).payload;
@@ -105,7 +114,7 @@ export async function keepStatement(env, userId, dbaAccount, cid, statement, cha
     throw e;
   }
   if (payload.sub !== dbaAccount) throw new ProvenanceError(403, 'wrong_publisher', 'The statement names another devicebasedauth.org account than the one linked to yours');
-  const kept = ((await call(env, userId, `/provenance/${encodeURIComponent(cid)}`)).statements || []).find(e => e.payload.jti === payload.jti);
+  const kept = (await keptStatements()).find(e => e.payload.jti === payload.jti);
   if (kept) return { entry: kept, added: false };
   await charge(payload.jti);
   const entry = { statement, payload, verified_at: Date.now() };
