@@ -1,5 +1,5 @@
 /**
- * Step-up device grants (todo/dba_only_accounts.md D2): hashbin:account reaches account routes only
+ * Step-up device grants (done/dba_only_accounts.md D2): hashbin:account reaches account routes only
  * after DBA answers online with a gate the owner approved.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,6 +1,6 @@
 /**
  * UserProfile methods for HashBin's own sign-in sessions (src/auth/sign-in-sessions.js) and the
- * account's sign-in methods (todo/dba_only_accounts.md D3). Installed on UserProfile.prototype
+ * account's sign-in methods (done/dba_only_accounts.md D3). Installed on UserProfile.prototype
  * (user-profile.js), so `this` is the Durable Object.
  *
  * A session is a row `signin:<sid>`, so logging out, turning its method off or deleting the account

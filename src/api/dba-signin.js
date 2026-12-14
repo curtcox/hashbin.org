@@ -1,6 +1,6 @@
 /**
  * Sign in with devicebasedauth.org, and the account's choice of sign-in methods
- * (todo/dba_only_accounts.md D1 and D3).
+ * (done/dba_only_accounts.md D1 and D3).
  *
  * POST /api/auth/dba/signin/start   public: { url, ticket, expires_in }
  * POST /api/auth/dba/signin/finish  public: { code, state, ticket } → { session, expires_in, user_id, created }

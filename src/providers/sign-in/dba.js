@@ -1,5 +1,5 @@
 /**
- * "Sign in with devicebasedauth.org" as a sign-in provider (todo/dba_only_accounts.md D1). It
+ * "Sign in with devicebasedauth.org" as a sign-in provider (done/dba_only_accounts.md D1). It
  * shares the OIDC client and callback with account linking (src/auth/dba.js, src/api/dba.js).
  *
  * The state, nonce and PKCE verifier travel as an encrypted ticket the browser keeps in

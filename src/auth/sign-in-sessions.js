@@ -1,6 +1,6 @@
 /**
  * HashBin's own sign-in sessions, for sign-in providers that hand back an identity rather than a
- * session of their own: today "Sign in with devicebasedauth.org" (todo/dba_only_accounts.md D1).
+ * session of their own: today "Sign in with devicebasedauth.org" (done/dba_only_accounts.md D1).
  *
  * The bearer token is `hbs_<HS256 JWT>` signed with OAUTH_SIGNING_KEY. The token alone is never
  * enough: its `sid` must still be a row in the account's UserProfile

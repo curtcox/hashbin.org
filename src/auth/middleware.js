@@ -28,7 +28,7 @@ export const AUTH_ERROR_CODES = {
   AUTH_DBA_PROOF_INVALID: 'AUTH_DBA_PROOF_INVALID',
   AUTH_DBA_NOT_LINKED: 'AUTH_DBA_NOT_LINKED',
   AUTH_DBA_UNAVAILABLE: 'AUTH_DBA_UNAVAILABLE',
-  // The account turned this way of signing in off (todo/dba_only_accounts.md D3)
+  // The account turned this way of signing in off (done/dba_only_accounts.md D3)
   AUTH_SIGN_IN_METHOD_DISABLED: 'AUTH_SIGN_IN_METHOD_DISABLED'
 };
 
@@ -580,7 +580,7 @@ async function authenticateUncached(request, env) {
               error: AUTH_ERROR_CODES.AUTH_USER_DELETED
             };
           }
-          // The account turned Clerk sign-in off (todo/dba_only_accounts.md D3).
+          // The account turned Clerk sign-in off (done/dba_only_accounts.md D3).
           if (!signInMethodsOf(profile).clerk) {
             return { authenticated: false, user: null, error: AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED };
           }

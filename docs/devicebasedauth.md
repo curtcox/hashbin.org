@@ -112,7 +112,7 @@ all isolates.
 
 ## Accounts without Clerk
 
-A DBA account is enough to have a HashBin account ([plan](../todo/dba_only_accounts.md)).
+A DBA account is enough to have a HashBin account ([plan](../done/dba_only_accounts.md)).
 `POST /api/auth/dba/signin/start` returns `{ url, ticket }`. The browser keeps the ticket (an
 encrypted record of the OIDC state, nonce and PKCE verifier, valid ten minutes) and goes to `url`.
 DBA returns it to `/auth/dba/callback`, which posts `{ code, state, ticket }` to
@@ -139,7 +139,7 @@ Each account chooses its ways in: `GET /api/account/sign-in-methods` (session) a
 ## Signing in to HashBin pages with this browser
 
 First sign in with Clerk and link your DBA account in **Account Settings**. Then sign out and
-choose **Sign in with devicebasedauth.org** beside the regular sign-in button. Approve the
+choose **Use this browser as a device** beside the regular sign-in button. (**Sign in with devicebasedauth.org**, beside it, is the account sign-in described under Accounts without Clerk.) Approve the
 browser at DBA for `hashbin:session`; the browser generates its own non-extractable WebCrypto
 key, stored in this origin's IndexedDB. The SDK is served from HashBin itself: official v1.4.0,
 source-integrity checked and minified by `scripts/vendor-dba-sdk.mjs`, with the resulting asset

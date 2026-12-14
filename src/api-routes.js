@@ -120,7 +120,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/auth/dba/link/start', access: ACCOUNT_SESSION, sensitive: true, handler: handleStartDbaLink },
   { method: 'POST', path: '/api/auth/dba/link/finish', access: ACCOUNT_SESSION, sensitive: true, handler: handleFinishDbaLink },
   { method: 'GET', path: '/api/auth/dba/credentials', access: SESSION, handler: handleListDbaCredentials },
-  // Sign in with devicebasedauth.org, and the account's sign-in methods (todo/dba_only_accounts.md)
+  // Sign in with devicebasedauth.org, and the account's sign-in methods (done/dba_only_accounts.md)
   { method: 'POST', path: '/api/auth/dba/signin/start', access: PUBLIC, handler: handleStartDbaSignIn },
   { method: 'POST', path: '/api/auth/dba/signin/finish', access: PUBLIC, handler: handleFinishDbaSignIn },
   { method: 'GET', path: '/api/account/sign-in-methods', access: SESSION, handler: handleGetSignInMethods },

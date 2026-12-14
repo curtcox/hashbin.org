@@ -138,3 +138,14 @@
   overflow-x: auto;
   font-size: var(--font-size-sm);
 }
+
+/* Ways to sign in (frontend/js/sign-in-methods.js) */
+.account-checkbox-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.5rem 0;
+}
+#sign-in-methods .btn {
+  margin-top: 0.5rem;
+}

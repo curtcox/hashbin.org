@@ -46,7 +46,7 @@ const oidcClients = new Map();
 /**
  * The DBA actions HashBin understands: hashbin:<scope> for every user scope, hashbin:session, and
  * hashbin:account, which reaches account routes only after an online step-up approval
- * (src/auth/dba-auth.js, todo/dba_only_accounts.md D2).
+ * (src/auth/dba-auth.js, done/dba_only_accounts.md D2).
  */
 export const DBA_ACTIONS = [...Object.keys(USER_SCOPES), 'session', 'account'].map(scope => `${DBA_NAMESPACE}:${scope}`);
 

@@ -1,5 +1,5 @@
 /**
- * Sign in with devicebasedauth.org (todo/dba_only_accounts.md D1, D3), through the Worker with
+ * Sign in with devicebasedauth.org (done/dba_only_accounts.md D1, D3), through the Worker with
  * the fake DBA issuer of test-utils/dba-fixture.js.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
