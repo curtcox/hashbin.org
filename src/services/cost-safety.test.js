@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContentMetadata } from '../durable-objects/content-metadata.js';
 import { InfrastructureCost } from '../durable-objects/infrastructure-cost.js';
 import { UserProfile } from '../durable-objects/user-profile.js';
-import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
+import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { priceUsage, runCostMonitor } from './cost-monitor.js';
 import { calculateRateLimitPrice } from '../utils/rate-limit-pricing.js';
@@ -28,13 +28,14 @@ const reserve = object => object.fetch(new Request('https://internal/download/re
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('prepaid cost safety', () => {
-  it('keeps storage plus all reserved downloads within kept payment for size and retention boundaries', () => {
+  it('keeps storage plus all reserved downloads within the margin floor for size and retention boundaries', () => {
     for (const size of [65, 1024, 1024 ** 2, Math.floor(1024 ** 3 / 3), 1024 ** 3, 5 * 1024 ** 3]) {
       for (const months of [1, 12, 120]) {
         const charge = calculateRetentionCost(size, months);
         const file = content({ size_bytes: size, retention_months: months, retention_payments: [{ amount_cents: charge }] });
-        const cost = size / 1e9 * months * P.r2StoragePerGBMonth + downloadAllowance(file) * DOWNLOAD_COST_DOLLARS + 0.00003;
-        expect(cost).toBeLessThanOrEqual(charge / 100 * P.revenueKept);
+        const cost = size / 1e9 * months * P.r2StoragePerGBMonth + downloadAllowance(file) * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS;
+        // HashBin's margin floor (PRINCIPLES.md §4.2.1): kept revenue covers 1.5 × the worst case.
+        expect(1.5 * cost).toBeLessThanOrEqual(charge / 100 * P.revenueKept + 1e-12);
       }
     }
     expect(downloadAllowance(content({ size_bytes: 64 }))).toBe(0);

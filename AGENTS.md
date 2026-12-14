@@ -216,10 +216,10 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   user balances" row is in the sum), and README.md says "+ all unspent user balances". Those
   balances now sit in tally. Plan: drop the row from the reserve sum and track balances
   separately. Task: `^reserve-balances`.
-- **§4.2.3** Prices are hand-set constants (src/utils/pricing.js), not generated from the cost
-  model. No CI test checks every SKU against the floor (only src/api/dba-summary.test.js does, for
-  one SKU), and nothing warns above the ceiling. Plan: build a generator over cost-policy.js, with
-  a per-SKU floor test that fails and a ceiling warning. Task: `^price-generator`.
+- **§4.2.3, §4.2.3a** src/pricing/ generates a price for every SKU from cost-policy.js, and CI fails
+  below the floor and warns above the ceiling (docs/business/prices.md), but the live prices are
+  still hand-set whole-cent constants that it only checks. Plan: charge the generated µ$ prices.
+  Task: `^micro-prices`.
 - **§4.1.6, §4.2.4** There is no machine-readable price list: `GET /api/config` carries no prices.
   Plan: serve `GET /v1/prices` from the generator, labeled with operator and platform, including
   margins. Task: `^price-list`.

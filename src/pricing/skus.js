@@ -1,0 +1,198 @@
+// The SKU cost model (PRINCIPLES.md §4.2.3): each paid action's worst-case marginal cost, built
+// only from the rates in src/utils/cost-policy.js, next to the live price it is charged today.
+// src/pricing/generate.js turns this into the price table and checks the margin band.
+// All amounts are micro-dollars (µ$). Operation counts cite the code they were counted from.
+
+import {
+  COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, MIN_IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
+  METER_ROWS_PER_CHARGE, UPLOAD_COST_DOLLARS, downloadAllowance, downloadCostDollars, joinedSummaryWorstCostMicrodollars,
+} from '../utils/cost-policy.js';
+import { IMPORT_PRICE_CENTS, SETUP_PRICE_CENTS as IMPORT_SETUP_CENTS } from '../api/imports.js';
+import { PROVENANCE_PRICE_CENTS } from '../api/content-provenance.js';
+import { LIVING_PRICE_CENTS, SETUP_PRICE_CENTS as LIVING_SETUP_CENTS } from '../services/living.js';
+import { STEP_PRICE_CENTS } from '../services/publish-steps.js';
+import { PUBLISH_BACK_PRICE_CENTS } from '../api/publish-back.js';
+import { SITE_EVENT_PRICE_CENTS } from '../services/site-event-producer.js';
+import {
+  BASE_RATE_PER_GB_PER_MONTH, DBA_SUMMARY_CENTS, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
+  ALIAS_SALE_MINIMUM_FEE_CENTS,
+} from '../utils/pricing.js';
+
+const CENT = 10_000; // µ$
+const GIB_IN_GB = 1024 ** 3 / 1e9;
+const ONE_CENT_FILE = { size_bytes: 65, retention_months: 1, retention_payments: [{ amount_cents: 1 }], r2_meta_version: 2 };
+
+/** Cost, in µ$, of one action made of these Cloudflare operations. */
+export function operationsCost({ worker = 0, cpuMs = 0, doRequests = 0, rowsRead = 0, rowsWritten = 0, r2A = 0, r2B = 0 }) {
+  return worker * P.workerPerMillion + cpuMs * P.workerCpuPerMillionMs + doRequests * P.doPerMillion +
+    rowsRead * P.doRowsReadPerMillion + rowsWritten * P.doRowsWrittenPerMillion +
+    r2A * P.r2ClassAPerMillion + r2B * P.r2ClassBPerMillion;
+}
+
+// Every charge writes the tally meter's rows (cost-policy.js); settlement is inside the (1 − k) share.
+const METER = METER_ROWS_PER_CHARGE * P.doRowsWrittenPerMillion;
+const DOWNLOAD = DOWNLOAD_COST_DOLLARS * 1e6;
+
+// Operation bundles shared by paid actions (counted 2026-12-13 from the code paths):
+// authentication with an API key (src/auth/middleware.js), a debit through the profile and tally's
+// meter with a lease renewal (user-profile-balance.js, tally.js), and a transaction record
+// (payment-record.js).
+const AUTH = { doRequests: 3, rowsRead: 3, rowsWritten: 1 };
+const DEBIT = { doRequests: 1, rowsRead: 5, rowsWritten: 5 };
+const RECORD = { doRequests: 1, rowsRead: 4, rowsWritten: 6 };
+const plus = (...bundles) => bundles.reduce((sum, bundle) => {
+  for (const [key, value] of Object.entries(bundle)) sum[key] = (sum[key] || 0) + value;
+  return sum;
+}, {});
+const WHOLE_CENT = 'Whole-cent meter: 1¢ is the smallest price until ^micro-prices.';
+// devicebasedauth.org charges HashBin 10 µ$ per event token or receipt (docs/site-events.md).
+const DBA_EVENT_FEE = 10;
+
+export const SKUS = {
+  storage_gib_month: {
+    description: 'Retention of one GiB for one month, with its included download allowance',
+    unit: 'GiB-month', charge: 'rent',
+    // R2 storage plus the allowance downloadAllowance() grants per GB-month (cost-policy.js).
+    cost_microdollars: GIB_IN_GB * (P.r2StoragePerGBMonth * 1e6 + P.downloadsPerGBMonth * DOWNLOAD),
+    price_microdollars: Math.round(BASE_RATE_PER_GB_PER_MONTH * GIB_IN_GB * 1e6),
+    basis: `R2 storage at $${P.r2StoragePerGBMonth}/GB-month and ${P.downloadsPerGBMonth} included downloads per GB-month at ${DOWNLOAD.toFixed(2)} µ$ each.`,
+  },
+  storage_minimum: {
+    description: 'The smallest retention charge (one cent), for a file above 64 bytes',
+    unit: 'upload', charge: 'action',
+    // The upload's operations and the allowance downloadAllowance() grants a one-cent file.
+    cost_microdollars: (UPLOAD_COST_DOLLARS + downloadAllowance(ONE_CENT_FILE) * downloadCostDollars(ONE_CENT_FILE)) * 1e6,
+    price_microdollars: CENT,
+    basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus the ${downloadAllowance(ONE_CENT_FILE)} downloads downloadAllowance() grants a one-cent file.`,
+  },
+  identified_download: {
+    description: 'One funded download of a small file (GET, HEAD or cache hit) on 256t.us',
+    unit: 'request', charge: 'action',
+    cost_microdollars: DOWNLOAD + FUNDED_LEASE_COST_DOLLARS * 1e6 / P.leaseSize,
+    price_microdollars: MIN_IDENTIFIED_DOWNLOAD_UC / 100,
+    basis: `DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full ${P.leaseSize}-request lease.`,
+    ceiling_reason: 'The $4-per-million price predates the cost model; listed now and repriced in ^sku-ceiling (owner decision 2026-12-13).',
+  },
+  identified_download_gib: {
+    description: 'One funded download of a 1 GiB file',
+    unit: 'request', charge: 'action',
+    cost_microdollars: DOWNLOAD + FUNDED_LEASE_COST_DOLLARS * 1e6 / P.leaseSize,
+    price_microdollars: 2 * CENT,
+    basis: 'R2 egress is free, so a large download costs what a small one does; the $0.02/GiB price scales with size.',
+    ceiling_reason: 'Size-proportional bandwidth deterrent, far above cost because R2 egress is free; repriced in ^sku-ceiling (owner decision 2026-12-13).',
+  },
+  funded_lease_minimum: {
+    description: 'The least a funded download lease keeps',
+    unit: 'lease', charge: 'action',
+    // Worst case: every request the minimum pays for at the lowest price is served under it.
+    // The lease allowance already counts the balance transaction, so no separate meter rows.
+    cost_microdollars: FUNDED_LEASE_COST_DOLLARS * 1e6 + Math.ceil(MIN_LEASE_CHARGE_UC / MIN_IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD,
+    price_microdollars: MIN_LEASE_CHARGE_UC / 100,
+    basis: `The lease allowance (8 DO requests, 20 row reads, 24 row writes) plus the ${Math.ceil(MIN_LEASE_CHARGE_UC / MIN_IDENTIFIED_DOWNLOAD_UC)} downloads it pays for.`,
+  },
+  dba_summary: {
+    description: 'One devicebasedauth.org joined-account summary refresh',
+    unit: 'summary', charge: 'action',
+    cost_microdollars: joinedSummaryWorstCostMicrodollars() + METER,
+    price_microdollars: DBA_SUMMARY_CENTS * CENT,
+    basis: `joinedSummaryWorstCostMicrodollars(): 8 DO requests, 20 row writes and up to ${P.joinedSummaryMaxTransactions} receipts read twice.`,
+    ceiling_reason: 'Whole-cent meter: 1¢ is the smallest price until ^micro-prices.',
+  },
+  personal_alias_month: {
+    description: 'One personal alias for one month',
+    unit: 'alias-month', charge: 'rent',
+    // 31 days of the maximum daily changes plus two 250-byte records (src/utils/alias-names.test.js).
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 10, doRequests: 4, rowsRead: 6, rowsWritten: 13 }, AUTH, RECORD)) +
+      31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
+      2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
+    price_microdollars: PERSONAL_ALIAS_MONTHLY_CENTS * CENT,
+    basis: `${P.aliasChangesPerDay} changes a day for 31 days, each a Worker request, a DO request, 4 row reads and 2 writes.`,
+  },
+  global_alias_year: {
+    description: 'One global alias for one year',
+    unit: 'alias-year', charge: 'rent',
+    // A claim or renewal (src/durable-objects/alias-record.js) plus a year of the maximum changes.
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 10, rowsRead: 130, rowsWritten: 34 }, AUTH)) +
+      12 * 31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
+      2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
+    price_microdollars: GLOBAL_ALIAS_YEARLY_CENTS * CENT,
+    basis: 'A claim or renewal plus a year of the maximum daily changes, priced as for personal aliases.',
+    ceiling_reason: 'Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.',
+  },
+  alias_sale_fee_minimum: {
+    description: 'The smallest seller fee on an alias sale',
+    unit: 'sale', charge: 'action',
+    // Listing, offer and transfer; each returned competing offer adds 2 DO requests (up to 99).
+    cost_microdollars: operationsCost(plus({ worker: 2, cpuMs: 20, doRequests: 10 + 2 * 99, rowsRead: 20 + 4 * 99, rowsWritten: 20 + 4 * 99 }, AUTH)) + 2 * METER,
+    price_microdollars: ALIAS_SALE_MINIMUM_FEE_CENTS * CENT,
+    basis: 'Listing, held offer and transfer across the alias record and both profiles, and up to 99 returned offers.',
+    ceiling_reason: 'Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.',
+  },
+  site_event: {
+    description: 'One site event delivered to devicebasedauth.org (content.published, balance and alias events)',
+    unit: 'event', charge: 'action',
+    // Staged inside the request that caused it, delivered from the profile alarm.
+    cost_microdollars: operationsCost(plus({ doRequests: 2, rowsRead: 58, rowsWritten: 3 }, DEBIT, RECORD)) + 3 * DBA_EVENT_FEE + METER,
+    price_microdollars: SITE_EVENT_PRICE_CENTS * CENT,
+    basis: 'Staging (58 row reads), alarm delivery and a transaction record, plus up to two DBA event tokens and a receipt at 10 µ$ each.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  import_run: {
+    description: 'One import of a file at a fixed version (the upload is charged separately)',
+    unit: 'import', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 4, rowsRead: 10, rowsWritten: 6, r2B: 1 }, AUTH)) + METER,
+    price_microdollars: IMPORT_PRICE_CENTS * CENT,
+    basis: 'The request, 4 DO requests and an R2 read around the upload; DBA import fees are paid from the user\'s own DBA balance.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  import_setup: {
+    description: 'Setting up or finishing an import source',
+    unit: 'setup', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 3, rowsRead: 3, rowsWritten: 1 }, DEBIT)) + METER,
+    price_microdollars: IMPORT_SETUP_CENTS * CENT,
+    basis: 'The request, 4 DO requests and a debit.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  provenance: {
+    description: 'Attaching one provenance statement to content',
+    unit: 'statement', charge: 'action',
+    // Verifying the statement reads and hashes the content (up to 90 MB).
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 300, doRequests: 4, rowsRead: 4, rowsWritten: 1, r2B: 1 }, AUTH, DEBIT)) + METER,
+    price_microdollars: PROVENANCE_PRICE_CENTS * CENT,
+    basis: 'The request, an R2 read and up to 300 ms hashing it, 5 DO requests and a debit.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  living_run: {
+    description: 'One run of a living document (the upload is charged separately)',
+    unit: 'run', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 8, rowsRead: 12, rowsWritten: 4, r2B: 1 }, AUTH)) + METER,
+    price_microdollars: LIVING_PRICE_CENTS * CENT,
+    basis: 'The request, 8 DO requests and an R2 read around the upload; model and import fees are paid from the user\'s own DBA balance.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  living_setup: {
+    description: 'Creating a living document',
+    unit: 'setup', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 6, rowsRead: 6, rowsWritten: 1, r2B: 1 }, DEBIT)) + METER,
+    price_microdollars: LIVING_SETUP_CENTS * CENT,
+    basis: 'The request, 7 DO requests, an R2 read and a debit.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  publish_step: {
+    description: 'One Publish step (summary, alt text, translation or keywords)',
+    unit: 'step', charge: 'action',
+    // Steps read the whole object into memory; the model fee is paid from the user's DBA balance.
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 300, doRequests: 5, rowsRead: 4, rowsWritten: 2, r2B: 1 }, DEBIT)) + METER,
+    price_microdollars: STEP_PRICE_CENTS * CENT,
+    basis: 'The request, an R2 read of the whole object, 6 DO requests and a debit, all charged to the first step.',
+    ceiling_reason: WHOLE_CENT,
+  },
+  publish_back: {
+    description: 'Publishing content back to its source (for example a GitHub repository)',
+    unit: 'publish', charge: 'action',
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 50, doRequests: 3, rowsRead: 3, r2B: 1 }, DEBIT)) + METER,
+    price_microdollars: PUBLISH_BACK_PRICE_CENTS * CENT,
+    basis: 'The request, 4 DO requests, an R2 read and a debit.',
+    ceiling_reason: WHOLE_CENT,
+  },
+};
