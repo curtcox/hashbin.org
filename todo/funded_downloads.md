@@ -34,8 +34,9 @@ and acceptance checklist are in `docs/cost-safety.md`.
 - Whole-cent balance accounting means month rollover refunds whole cents of float;
   fractional cents remain reusable credit. Returned remainders are credited exactly once.
 - Durable outbox events make payment/revenue recording retryable and idempotent.
-- Cost modeling includes singleton leases: these can exceed the minimum price.
-  The hourly monitor alerts when sampled funded costs exceed 50% of price.
+- Cost modeling includes singleton leases, which keep the minimum lease charge
+  (`MIN_LEASE_CHARGE_UC`) so they cover their cost. The hourly monitor alerts when
+  sampled funded costs exceed 50% of price.
 - The unreported-charge bound is 250 requests **per outstanding identity/price lease**;
   $0.001 is the floor-priced case, not the bound for larger files.
 - Funding checks honor unused requests in an active prepaid lease when its earlier
@@ -138,16 +139,17 @@ reach those limits.
 | How callers identify themselves | **All three:** a header (API key or OAuth token), signed URLs, and a 256t.us login cookie. |
 | Who pays when the file still has allowance | **The file's allowance first.** The requester's budget pays only after the file's own allowance (included or purchased) runs out. |
 | The cost brake and per-IP limits | **Funded requests bypass both.** That covers the Worker's 30 per minute limit, the WAF's 5 per 10 seconds, and `COST_SAFETY_ALLOWANCE_ONLY` and the automatic brake. A separate hard stop answers 503. |
-| Price | **The greater of $4 per million and $0.02 per GiB**, the same floor bandwidth purchases use. |
+| Price | **$3 per million, whatever the size** (2026-12-13, `^sku-ceiling`; it was the greater of $4 per million and $0.02 per GiB), the same price bandwidth purchases use. |
 | Key caps vs account caps | **Both apply.** The account caps limit the total; key caps limit each key within it. |
 | When an identity can't pay | **Treat it as anonymous** (it may get 429), and add `X-Budget: exhausted`. |
 
 ## Why funded requests bypass the brake
 
-Funded downloads are paid for before they're served. At the $4/M floor, HashBin keeps
-$4 × 0.92 = $3.68/M after Stripe. A download costs about $1.24/M
+Funded downloads are paid for before they're served. At $3/M, HashBin keeps
+$3 × 0.92 = $2.76/M after Stripe. A download costs about $1.24/M
 (`DOWNLOAD_COST_DOLLARS`). Full leases amortize coordination across up to 250
-requests; cold singleton leases can cost more than the price. The current model
+requests; cold singleton leases keep the minimum lease charge, which covers their
+coordination and downloads. The current model
 includes receipts, cleanup and accounting at 8 DO requests, 20 row reads and
 24 row writes per lease, pending invoice calibration. Prepayment bounds the
 account's spending; it does not guarantee a positive margin on every funded
@@ -204,7 +206,7 @@ download_budget: {
 }
 ```
 
-- Amounts are stored in **micro-cents** (uc, 10⁻⁶ ¢). One request at $4/M costs 400 uc.
+- Amounts are stored in **micro-cents** (uc, 10⁻⁶ ¢). One request at $3/M costs 300 uc.
 - A key with no caps can't spend. An OAuth grant counts as a key. Its existing monthly
   `spending_limit` is also checked against download spending, together with its other
   spending (`user-profile.js:1385`).
@@ -232,8 +234,8 @@ locally, and asks again when it runs out or expires.
   identity/price lease. That is $0.001 at the minimum price and more for larger
   files; idle returns normally run after 25 seconds. The budget UI explains this exposure.
 - The price is per request, computed from the size in the CID's length prefix, so it
-  needs no R2 read: `identifiedDownloadPriceUc(size)` in `cost-policy.js`, the greater
-  of 400 uc and 2 ¢ per GiB. GET, HEAD and cache hits cost the same, as they do today.
+  needs no R2 read: `identifiedDownloadPriceUc(size)` in `cost-policy.js`, a flat
+  300 uc (`IDENTIFIED_DOWNLOAD_UC`), since R2 egress is free. GET, HEAD and cache hits cost the same, as they do today.
 - Revoking a key or session, or a takedown, takes effect within one lease period (60
   seconds). That matches how fast takedowns reach the file's own allowance today.
 

@@ -14,6 +14,7 @@ recalculate; **Share** gives a link holding your edits.
 | [Cash reserve][reserve] | How much cash to keep | [reserve.org](reserve.org) |
 | [Fixed costs][fixed] | What the fixed costs are, where each number comes from, and what they leave out | [fixed-costs.org](fixed-costs.org) |
 | [Price floor][floor] | The least HashBin can charge and still collect more than it pays Stripe and Cloudflare, counting every charge a customer can cause | [price-floor.org](price-floor.org) |
+| Generated prices | Each SKU's worst-case cost, generated price, ceiling, live price and margin, checked by CI | [prices.md](prices.md) (`npm run prices`) |
 
 What to change so HashBin never owes Stripe and Cloudflare more than it collects (prices,
 download allowances, caching, cost monitoring) is planned in
@@ -159,7 +160,8 @@ Fixed since (2026-10):
   covered.
 - 256t.us caches downloads with the Cache API and needs fewer R2 reads per download (task S22).
 - Bandwidth purchases have a floor of $4 per million downloads, so small files no longer
-  sell below cost (tasks B9, L22).
+  sell below cost (tasks B9, L22). Since 2026-12-13 every download is $3 per million whatever
+  its size, the generated floor (`^sku-ceiling`).
 - Copyright reports no longer expire. A recorded counter-notice restores the content after
   12 weekdays unless the reporter reports a court action (task S19).
 - The report form has an intimate image category: the content is blocked at once, the report
@@ -199,3 +201,6 @@ long for a link fails, and the text is lost unless it was saved to HashBin.
 [reserve]: https://curtcox.github.io/sheets/#AAAAAAqzlWh391fy5fKEJ-DHmirUJ94U4JlxDm2sevsUQtEYBo0kVBJ7O01IAvoF8rWL1q8Ot0ozMNIvOquk1AJvsTNkMg
 [fixed]: https://curtcox.github.io/sheets/#AAAAABt92_XhJo04Xw3Ate2pnIl1_dNPCzyTH9skYvnHaxrXDOxmLeRWm0FllRWsNRZG2kA2QdKyeyCfb4gMBiMby0dpYQ
 [floor]: https://curtcox.github.io/sheets/#AAAAAFEl6qEGaLAteXumTY90Rly1GLqcNNXWdlvvkXppO30DMC4RfwXzPvv3AZYtpeuffPU4C4LxwQo7QEw13KXYGtY45Q
+
+The live books, monthly revenue against metered and fixed costs, are public at `GET /v1/books`
+(`src/api/books.js`) and https://hashbin.org/books.html (PRINCIPLES.md §4.3.4).

@@ -3,6 +3,7 @@ import { setupDba, ISSUER, DBA_ACCOUNT, now, newIssuerKey } from '../../test-uti
 import { issuerSigner, signProvenance } from '../vendor/devicebasedauth/issuer.js';
 import { resetDbaAuth } from '../auth/dba.js';
 import { MAX_STATEMENTS_PER_CID } from '../durable-objects/user-profile-provenance.js';
+import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
 // DBA STATUS B17 VX12: devicebasedauth.org provenance statements attached to published content.
 
@@ -17,7 +18,8 @@ const actions = { kind: 'github.actions', asserted_by: 'workload', repository: '
 const statement = (over = {}, signer = t.signer) => signProvenance({ iss: ISSUER, aud: 'hashbin.org', sub: DBA_ACCOUNT, jti: jti(), iat: now(), content: { sha256, size: BYTES.length, media_type: 'text/plain' }, source: actions, ...over }, signer);
 const attach = (body, user = 'alice', cid = CID) => t.call(t.session(`/api/content/${cid}/provenance`, { method: 'POST', body: JSON.stringify(body) }, user));
 const read = async (cid = CID) => (await t.call(new Request(`http://localhost:8787/api/content/${cid}/provenance`))).json();
-const balance = async () => (await (await t.call(t.session('/api/balance'))).json()).balance_cents;
+// In µ$: prices (src/pricing/) are fractions of a cent.
+const balance = async () => (await (await t.call(t.session('/api/balance'))).json()).balance_microdollars;
 
 beforeEach(async () => {
   resetDbaAuth();
@@ -30,20 +32,25 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('provenance statements (DBA B17 VX12)', () => {
-  it('verifies a workload statement once, charges 1¢ and shows it publicly', async () => {
+  it('verifies a workload statement once, charges its price and shows it publicly', async () => {
     await t.link();
     const before = await balance();
     const jws = await statement();
     const response = await attach({ statement: jws });
     expect(response.status).toBe(201);
-    expect(response.headers.get('X-Cost-Microdollars')).toBe('10000');
+    expect(response.headers.get('X-Cost-Microdollars')).toBe(String(PRICE_MICRODOLLARS.provenance));
     const body = await response.json();
-    expect(body).toMatchObject({ cid: CID, kind: 'github.actions', asserted_by: 'workload', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'alice/site', run_id: '42' }, cost_cents: 1, added: true });
-    expect(await balance()).toBe(before - 1);
+    expect(body).toMatchObject({ cid: CID, kind: 'github.actions', asserted_by: 'workload', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'alice/site', run_id: '42' }, cost_cents: PRICE_MICRODOLLARS.provenance / 10000, added: true });
+    expect(await balance()).toBe(before - PRICE_MICRODOLLARS.provenance);
 
+    // The same statement again is answered from what is kept, without reading the content.
+    const bucket = t.env.CONTENT_BUCKET;
+    t.env.CONTENT_BUCKET = { get: vi.fn(bucket.get) };
     const again = await attach({ statement: jws });
     expect(again.status).toBe(200);
-    expect(await balance()).toBe(before - 1); // the same statement is not charged twice
+    expect(t.env.CONTENT_BUCKET.get).not.toHaveBeenCalled();
+    t.env.CONTENT_BUCKET = bucket;
+    expect(await balance()).toBe(before - PRICE_MICRODOLLARS.provenance); // the same statement is not charged twice
 
     const shown = await read();
     expect(shown.issuer).toBe(ISSUER);

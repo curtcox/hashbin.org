@@ -1,6 +1,7 @@
 import { verifyApiKey, verifyDownloadToken, verifyDownloadOAuth, signDownloadToken } from '../../../src/auth/download-tokens.js';
 import { exclusive } from './mutex.js';
 import { readCostSafety } from '../../../src/utils/cost-safety-state.js';
+import { MIN_LEASE_CHARGE_UC } from '../../../src/utils/cost-policy.js';
 
 const byEnv = new WeakMap();
 function state(env) {
@@ -72,10 +73,12 @@ export async function takeFundedDownload(env, identity, price, ctx) {
     if (!entry.expires_at || entry.expires_at <= Date.now() || entry.remaining < price) {
       const exhaustedQuickly = entry.lease_id && entry.remaining === 0 && entry.expires_at > Date.now();
       entry.requests = exhaustedQuickly ? Math.min(250, entry.requests * 2) : 1;
-      const result = await call(env, identity, 'lease', { price_uc: price, requests: entry.requests, request_id: crypto.randomUUID(),
+      // A lease is charged at least MIN_LEASE_CHARGE_UC, so ask for as many requests as that pays for.
+      const requests = entry.requests = Math.min(250, Math.max(entry.requests, Math.ceil(MIN_LEASE_CHARGE_UC / price)));
+      const result = await call(env, identity, 'lease', { price_uc: price, requests, request_id: crypto.randomUUID(),
         ...(entry.lease_id ? { lease_id: entry.lease_id, unused_uc: entry.remaining } : {}) });
       if (!result.funded) return result;
-      if (!Number.isSafeInteger(result.lease_uc) || result.lease_uc < price || result.lease_uc > price * entry.requests ||
+      if (!Number.isSafeInteger(result.lease_uc) || result.lease_uc < price || result.lease_uc > price * requests ||
         !Number.isFinite(result.expires_at) || result.expires_at <= Date.now() || result.expires_at > Date.now() + 60000) throw new Error('Invalid funded lease');
       newLease = true;
       Object.assign(entry, result, { remaining: result.lease_uc });

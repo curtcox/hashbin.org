@@ -10,7 +10,8 @@ export const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
 export const EXPOSED_HEADERS = 'X-Cost-Microdollars, X-Balance-Microdollars';
 
 const firstNumber = (body, fields) => {
-  for (const field of fields) if (Number.isSafeInteger(body[field])) return body[field];
+  // Cents may be fractional now that prices are whole µ$ (src/pricing/).
+  for (const field of fields) if (Number.isFinite(body[field])) return body[field];
   return null;
 };
 
@@ -37,12 +38,13 @@ export async function withConventions(response, billable = false) {
   const headers = new Headers(response.headers);
   const balance = firstNumber(body, BALANCE_FIELDS);
   if (refusal) {
-    const required = Number.isSafeInteger(body.required_cents) ? body.required_cents * MICROS_PER_CENT : null;
+    const required = Number.isFinite(body.required_cents) ? Math.round(body.required_cents * MICROS_PER_CENT) : null;
     if (required !== null && body.required_microdollars === undefined) body.required_microdollars = required;
     body.code ??= 'insufficient_balance';
     body.links = { deposit: DEPOSIT_URL, ...(body.links && typeof body.links === 'object' ? body.links : {}) };
   } else {
-    body.cost_microdollars ??= cost * MICROS_PER_CENT;
+    // µ$ prices make cents fractional; the µ$ amount is whole.
+    body.cost_microdollars ??= Math.round(cost * MICROS_PER_CENT);
     headers.set('X-Cost-Microdollars', String(body.cost_microdollars));
   }
   if (balance !== null) {

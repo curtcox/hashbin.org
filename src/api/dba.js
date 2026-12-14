@@ -69,7 +69,7 @@ export async function handleStartDbaLink(request, env) {
  * The HashBin user whose link to this DBA account is no longer real: their profile no
  * longer names it, or the account was deleted or moved. Such a link may be taken over.
  */
-async function staleOwner(env, account, ownerId) {
+export async function staleOwner(env, account, ownerId) {
   const response = await profileCall(env, ownerId, '/profile');
   if (response.status === 404) return true;
   if (!response.ok) return false;
@@ -148,6 +148,8 @@ export async function handleFinishDbaLink(request, env) {
  */
 export async function handleUnlinkDba(request, env) {
   const { user } = await authenticate(request, env);
+  // An account made by signing in with devicebasedauth.org has no other way in.
+  if (user.userId.startsWith('dba_')) return json({ error: 'last_sign_in_method', message: 'This account was created with devicebasedauth.org and has no other way to sign in, so it cannot be unlinked' }, 409);
   const response = await profileCall(env, user.userId, '/dba/link', 'DELETE', {});
   if (!response.ok) return json(await response.json().catch(() => ({ error: 'unlink_failed' })), response.status);
   const { unlinked } = await response.json();

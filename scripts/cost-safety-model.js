@@ -1,6 +1,6 @@
 // Deterministic model; run `node scripts/cost-safety-model.js` to refresh the
 // tables in docs/business/price-floor.org. No invented traffic distributions.
-import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, downloadAllowance, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS } from '../src/utils/cost-policy.js';
+import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS, MIN_LEASE_CHARGE_UC } from '../src/utils/cost-policy.js';
 import { calculateRetentionCost } from '../src/utils/pricing.js';
 
 export function modelFile(sizeBytes, months = 1) {
@@ -9,15 +9,16 @@ export function modelFile(sizeBytes, months = 1) {
   const allowance = downloadAllowance(file);
   const storageMonth = sizeBytes / 1e9 * P.r2StoragePerGBMonth;
   return { cents, allowance, kept: cents / 100 * P.revenueKept,
-    worstMonth: storageMonth + allowance * DOWNLOAD_COST_DOLLARS + 0.00003,
-    worstLifetime: months * storageMonth + allowance * DOWNLOAD_COST_DOLLARS + 0.00003 };
+    worstMonth: storageMonth + allowance * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS,
+    worstLifetime: months * storageMonth + allowance * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS };
 }
 
 export function modelIdentifiedDownload(sizeBytes, requestsPerLease = 250) {
-  const price = identifiedDownloadPriceUc(sizeBytes) / 1e8;
+  // A lease used fewer times than its minimum charge covers still keeps that charge.
+  const price = Math.max(identifiedDownloadPriceUc(sizeBytes) * requestsPerLease, MIN_LEASE_CHARGE_UC) / requestsPerLease / 1e8;
   const cost = DOWNLOAD_COST_DOLLARS + FUNDED_LEASE_COST_DOLLARS / requestsPerLease;
   return { price, cost, kept: price * P.revenueKept, margin: price * P.revenueKept - cost,
-    maxUnreportedCharge: price * 250 };
+    maxUnreportedCharge: identifiedDownloadPriceUc(sizeBytes) * 250 / 1e8 };
 }
 
 if (process.argv[1]?.endsWith('/cost-safety-model.js')) {
@@ -40,7 +41,7 @@ if (process.argv[1]?.endsWith('/cost-safety-model.js')) {
   console.log('|-');
   // One GiB, twelve prepaid months, with the entire allowance used immediately.
   const cohort = modelFile(1024 ** 3, 12);
-  const downloadCost = cohort.allowance * DOWNLOAD_COST_DOLLARS + 0.00003;
+  const downloadCost = cohort.allowance * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS;
   for (let month = 1; month <= 12; month++) {
     console.log(`| ${month} | ${month === 1 ? cohort.kept.toFixed(5) : '0'} | ${(1024 ** 3 / 1e9 * P.r2StoragePerGBMonth).toFixed(5)} | ${(cohort.kept - downloadCost - month * 1024 ** 3 / 1e9 * P.r2StoragePerGBMonth).toFixed(5)} |`);
   }

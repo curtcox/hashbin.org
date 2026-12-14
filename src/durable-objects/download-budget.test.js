@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { UserProfile } from './user-profile.js';
-import { identifiedDownloadPriceUc } from '../utils/cost-policy.js';
+import { identifiedDownloadPriceUc, MIN_LEASE_CHARGE_UC as MIN } from '../utils/cost-policy.js';
 import { flushDownloadOutbox } from './download-outbox.js';
 import { withTally } from '../../test-utils/fake-tally.js';
 
@@ -45,11 +45,11 @@ function lease(f, options = {}) { return f.call('lease', { identity, price_uc: 4
 afterEach(() => vi.useRealTimers());
 
 describe('funded download accounting', () => {
-  it('prices small files at 400 micro-cents and large files at 2 cents/GiB', () => {
-    expect(identifiedDownloadPriceUc(0)).toBe(400);
-    expect(identifiedDownloadPriceUc(1000)).toBe(400);
-    expect(identifiedDownloadPriceUc(1024 ** 3)).toBe(2000000);
-    expect(identifiedDownloadPriceUc(1024 ** 3 + 1)).toBe(2000001);
+  it('prices every file at 300 micro-cents, whatever its size', () => {
+    expect(identifiedDownloadPriceUc(0)).toBe(300);
+    expect(identifiedDownloadPriceUc(1000)).toBe(300);
+    expect(identifiedDownloadPriceUc(1024 ** 3)).toBe(300);
+    expect(identifiedDownloadPriceUc(2 ** 52)).toBe(300);
     expect(() => identifiedDownloadPriceUc(NaN)).toThrow();
   });
   it('requires explicit account and key opt-in', async () => {
@@ -83,20 +83,22 @@ describe('funded download accounting', () => {
     expect(f.read().download_budget.spend.account.day_uc).toBe(first.lease_uc);
     await f.call('return', { identity, lease_id: first.lease_id, unused_uc: 99600 });
     await f.call('return', { identity, lease_id: first.lease_id, unused_uc: 99600 });
-    expect(f.read().download_budget.spend.account.day_uc).toBe(400);
+    // A lease used once keeps the minimum lease charge (cost-policy.js), not one request's price.
+    expect(f.read().download_budget.spend.account.day_uc).toBe(MIN);
     await lease(f); // This lease remains spent even after its local TTL.
-    expect(f.read().download_budget.spend.account.day_uc).toBe(100400);
+    expect(f.read().download_budget.spend.account.day_uc).toBe(MIN + 100000);
   });
   it('rolls day and month at UTC midnight, refunds whole-cent float, keeps fractional credit', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-01-31T23:59:59Z'));
-    const f = profileFixture(); await enabled(f);
-    const first = await (await lease(f)).json();
+    const f = profileFixture(); await enabled(f, caps(10, 10), caps(10, 10));
+    // One 2-cent request: an unused lease refunds all but the minimum lease charge.
+    const first = await (await lease(f, { price_uc: 2000000, requests: 1 })).json();
     expect(first.expires_at).toBe(Date.parse('2026-02-01T00:00:00Z'));
     vi.setSystemTime(new Date('2026-02-01T00:00:01Z'));
     await f.call('return', { identity, lease_id: first.lease_id, unused_uc: first.lease_uc });
     const b = f.read().download_budget;
     expect(b.spend.account).toEqual({ day_uc: 0, month_uc: 0 });
-    expect(b.float_uc).toBe(0); expect((await f.balance())).toBe(10);
+    expect(b.float_uc).toBe(1000000 - MIN); expect((await f.balance())).toBe(9);
     expect(f.events().some(e => e.transaction?.type === 'download_refund')).toBe(true);
   });
   it('applies a grant spending limit (migrated from dollars) alongside other spending and download caps', async () => {
@@ -183,11 +185,11 @@ it.each(['revoked', 'hard_stop', 'invalid_request'])('preserves an unused-credit
   const renewal = await lease(f, { lease_id: first.lease_id, unused_uc: 99600,
     ...(failure === 'invalid_request' ? { requests: 0 } : {}) });
   expect(renewal.status).toBe(failure === 'revoked' ? 401 : failure === 'hard_stop' ? 503 : 400);
-  expect(f.read().download_budget.spend.account.day_uc).toBe(400);
-  expect(f.read().download_budget.float_uc).toBe(999600);
+  expect(f.read().download_budget.spend.account.day_uc).toBe(MIN);
+  expect(f.read().download_budget.float_uc).toBe(1000000 - MIN);
   expect(f.events().filter(e => e.revenue_cents < 0)).toHaveLength(1);
   await f.call('return', { identity, lease_id: first.lease_id, unused_uc: 99600 });
-  expect(f.read().download_budget.float_uc).toBe(999600);
+  expect(f.read().download_budget.float_uc).toBe(1000000 - MIN);
 });
 
 it('does not charge again when a returned lease allocation is retried', async () => {
@@ -232,7 +234,8 @@ it('reads legacy profile leases and migrates their returned receipts without los
   const first = await (await lease(f, { request_id: 'legacy' })).json();
   const profile = f.read();
   const receipt = f.values.get('download-lease:legacy');
-  delete receipt.price_uc; delete receipt.requests;
+  // A lease from before the minimum lease charge refunds every unused request.
+  delete receipt.price_uc; delete receipt.requests; delete receipt.charge_uc; delete receipt.min_uc;
   profile.download_budget.leases.legacy = receipt;
   f.values.set('profile', profile);
   f.values.delete('download-lease:legacy');
@@ -265,14 +268,14 @@ it('commits the balance and retry receipt together when an allocation write fail
 });
 
 it('does not accumulate completed leases in the profile balance record', async () => {
-  const f = profileFixture(); await enabled(f);
+  const f = profileFixture(); await enabled(f, caps(2, 2), caps(2, 2));
   for (let i = 0; i < 100; i++) {
     const next = await (await lease(f)).json();
     await f.call('return', { identity, lease_id: next.lease_id, unused_uc: next.lease_uc - 400 });
   }
   expect(f.read().download_budget.leases).toEqual({});
   expect([...f.values.keys()].filter(key => key.startsWith('download-lease:'))).toHaveLength(100);
-  expect(f.read().download_budget.spend.account.day_uc).toBe(40000);
+  expect(f.read().download_budget.spend.account.day_uc).toBe(100 * MIN);
 });
 
 it('keeps active browser sessions when pruning abandoned handshakes', async () => {
@@ -319,20 +322,21 @@ it('retries a failed return write without losing or duplicating the refund', asy
   f.state.storage.put = put;
   await f.call('return', returned);
   await f.call('return', returned);
-  expect(f.read().download_budget.spend.account.day_uc).toBe(400);
-  expect(f.read().download_budget.float_uc).toBe(999600);
+  expect(f.read().download_budget.spend.account.day_uc).toBe(MIN);
+  expect(f.read().download_budget.float_uc).toBe(1000000 - MIN);
   expect(f.events().filter(e => e.revenue_cents < 0)).toHaveLength(1);
 });
 
 it('keeps a large undelivered accounting backlog outside the profile', async () => {
-  const f = profileFixture(); await enabled(f);
+  const f = profileFixture({ balance_cents: 20 }); await enabled(f, caps(20, 20), caps(20, 20));
   for (let i = 0; i < 1500; i++) await lease(f, { requests: 1 });
-  expect(f.events()).toHaveLength(1501);
+  const debits = Math.ceil(1500 * MIN / 1000000);
+  expect(f.events()).toHaveLength(1500 + debits);
   expect(f.read().download_outbox).toEqual([]);
-  expect(f.read().download_outbox_pending).toBe(1501);
+  expect(f.read().download_outbox_pending).toBe(1500 + debits);
   expect(JSON.stringify(f.read()).length).toBeLessThan(5000);
-  expect((await f.balance())).toBe(9);
-  expect(f.read().download_budget.spend.account.month_uc).toBe(600000);
+  expect((await f.balance())).toBe(20 - debits);
+  expect(f.read().download_budget.spend.account.month_uc).toBe(1500 * MIN);
 });
 
 it('drains accounting in ordered bounded batches and reschedules while work remains', async () => {

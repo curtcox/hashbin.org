@@ -14,7 +14,7 @@
     "verify": "scripts/verify-deployment.sh https://hashbin.org",
     "verify:production": "node scripts/verify-production.mjs",
     "verify:workers-dev": "scripts/verify-deployment.sh production",
-    "lint": "eslint src workers scripts frontend/js frontend/sdk",
+    "lint": "eslint src workers scripts spec frontend/js frontend/sdk",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
     "test": "npm run test:unit && bash scripts/test-grep-patterns.sh && bash scripts/test-auth-gate.sh && bash scripts/test-api-keys.sh && bash scripts/test-upload-balance.sh && bash scripts/test-rate-limiting.sh && bash scripts/test-git-sha-injection.sh && bash scripts/test-transaction-history.sh && bash scripts/test-supplier-validation.sh && bash scripts/test-supplier-integration.sh",
     "status": "tasklines next --limit 0",
@@ -37,6 +37,7 @@
     "test:supplier:validation": "bash scripts/test-supplier-validation.sh",
     "test:supplier:integration": "bash scripts/test-supplier-integration.sh",
     "test:api": "bash scripts/run-all-api-tests.sh",
+    "test:conformance": "node scripts/check-conformance.mjs",
     "test:api:health": "bash scripts/api-tests/test-local-health.sh",
     "test:api:auth": "bash scripts/api-tests/test-local-auth.sh",
     "test:api:funded": "node scripts/api-tests/test-local-funded-downloads.mjs",
@@ -54,7 +55,8 @@
     "test:api:errors": "bash scripts/api-tests/test-local-errors.sh",
     "test:api:concurrent": "bash scripts/api-tests/test-local-concurrent.sh",
     "prepare": "node scripts/install-git-hooks.mjs",
-    "docs:generate": "node scripts/docs/generate-api-route-index.mjs && node scripts/docs/generate-openapi.mjs && node scripts/docs/generate-tool-catalog.mjs"
+    "docs:generate": "node scripts/docs/generate-api-route-index.mjs && node scripts/docs/generate-openapi.mjs && node scripts/docs/generate-tool-catalog.mjs",
+    "prices": "node scripts/generate-prices.mjs"
   },
   "keywords": [
     "256t",

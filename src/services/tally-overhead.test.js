@@ -3,7 +3,7 @@
 // floor computed on kept revenue (retention, downloads, the joined summary) still holds.
 import { describe, expect, it } from 'vitest';
 import { COST_POLICY, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, identifiedDownloadPriceUc, joinedSummaryWorstCostMicrodollars, tallyOverheadMicrodollars } from '../utils/cost-policy.js';
-import { DBA_SUMMARY_CENTS } from '../utils/pricing.js';
+import { DBA_SUMMARY_MICRODOLLARS } from '../api/dba-summary.js';
 import { MICRO_PER_CENT } from '../durable-objects/tally.js';
 
 const setAside = cents => cents * MICRO_PER_CENT * (1 - COST_POLICY.revenueKept);
@@ -17,8 +17,10 @@ describe("tally's share of a charge", () => {
   });
 
   it('leaves the joined summary above its floor', () => {
-    const kept = DBA_SUMMARY_CENTS * MICRO_PER_CENT * COST_POLICY.revenueKept;
-    expect(kept).toBeGreaterThanOrEqual(1.5 * (joinedSummaryWorstCostMicrodollars() + tallyOverheadMicrodollars(DBA_SUMMARY_CENTS)));
+    // Settlement is inside the (1 − k) share, so the floor counts the summary and the meter's rows.
+    const kept = DBA_SUMMARY_MICRODOLLARS * COST_POLICY.revenueKept;
+    expect(kept).toBeGreaterThanOrEqual(1.5 * joinedSummaryWorstCostMicrodollars());
+    expect(DBA_SUMMARY_MICRODOLLARS * (1 - COST_POLICY.revenueKept)).toBeGreaterThanOrEqual(tallyOverheadMicrodollars(1) * DBA_SUMMARY_MICRODOLLARS / MICRO_PER_CENT);
   });
 
   it('leaves warm identified downloads with a margin: the float draws 1¢ at a time', () => {

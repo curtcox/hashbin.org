@@ -106,7 +106,7 @@ async function carryLocalBalance(owner, profile, account) {
   await meterOf(owner).refresh?.(account);
 }
 
-/** The JSON body and status for a charge tally refused. */
+/** The JSON body and status for a charge tally refused. `cents` may be a fraction of a cent. */
 export function refusal(env, result, cents) {
   if (result.code === 'dba_link_required') {
     return { status: 402, body: { error: 'dba_link_required', message: 'Link devicebasedauth.org to pay on hashbin; your money is kept by tally, shared with the other sites', required_cents: cents, link_url: LINK_DBA_URL, topup_url: topupUrl(env) } };
@@ -117,7 +117,7 @@ export function refusal(env, result, cents) {
   const available = Math.floor((result.available_microdollars || 0) / MICRO_PER_CENT);
   // 400, as hashbin has always answered a short balance; the body now says where to add money.
   return { status: 400, body: { error: 'insufficient_balance', message: 'Insufficient balance for this transaction', balance_cents: available, required_cents: cents,
-    shortfall_cents: Math.max(cents - available, 0), required_microdollars: cents * MICRO_PER_CENT, topup_url: topupUrl(env) } };
+    shortfall_cents: Math.max(cents - available, 0), required_microdollars: Math.round(cents * MICRO_PER_CENT), topup_url: topupUrl(env) } };
 }
 
 /**
@@ -125,9 +125,15 @@ export function refusal(env, result, cents) {
  * Returns `{ ok: true, balance_before_cents, balance_after_cents }` or `{ ok: false, status, body }`.
  */
 export async function spend(owner, profile, cents, account = tallyAccount(profile, owner.env)) {
+  return spendMicrodollars(owner, profile, cents * MICRO_PER_CENT, account);
+}
+
+/** As spend, for an amount in whole micro-dollars (PRINCIPLES.md §4.1.1). */
+export async function spendMicrodollars(owner, profile, microdollars, account = tallyAccount(profile, owner.env)) {
+  const cents = microdollars / MICRO_PER_CENT;
   if (!account) return { ok: false, ...refusal(owner.env, { code: 'dba_link_required' }, cents) };
   const before = await funds(owner, profile);
-  const result = await meterOf(owner).authorize(account, cents * MICRO_PER_CENT);
+  const result = await meterOf(owner).authorize(account, microdollars);
   if (!result.ok) return { ok: false, ...refusal(owner.env, result, cents) };
   await scheduleSettlement(owner, result.flush_at);
   return { ok: true, balance_before_cents: before.balance_cents, balance_after_cents: (await funds(owner, profile)).balance_cents };

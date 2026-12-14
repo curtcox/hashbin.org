@@ -12,6 +12,7 @@
 import { dbaIssuer } from '../auth/dba.js';
 import { isText } from './publish-steps.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
+import { contentStore } from '../providers/storage/index.js';
 
 export const MODERATION_PATH = '/api/v1/openai/moderations';
 /** Raises a critical alert whenever DBA refuses it. */
@@ -43,7 +44,7 @@ export async function disputedText(env, cid, contentType) {
   let bytes;
   if (isInlineContent(cid)) bytes = extractInlineContent(cid);
   else {
-    const object = await env.CONTENT_BUCKET.get(cid, { range: { offset: 0, length: MAX_BYTES } });
+    const object = await contentStore(env).get(cid, { range: { offset: 0, length: MAX_BYTES } });
     if (!object) return null;
     bytes = new Uint8Array(await object.arrayBuffer());
   }

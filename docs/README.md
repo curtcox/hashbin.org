@@ -9,6 +9,8 @@ finished ones in [`../done/`](../done/).
 | Doc | What it covers |
 |-----|----------------|
 | [API.md](API.md) | REST API reference: a generated index of every route and its access, then content, auth, payments, OAuth details |
+| [Protocol spec](../spec/protocol.md) | Upload, retention, Publish approval and aliases, with conformance vectors any server can run |
+| [funded-downloads-api.md](funded-downloads-api.md) | Funded downloads on 256t.us: budget, signed-link and session endpoints, headers |
 | [Alias guide](../frontend/docs/aliases.html) | Global/personal names, home-page publishing, a todo app with named backups, content-host limits and security |
 | [browser-client-safety.md](browser-client-safety.md) | Browser save flows (hosted approval, DPoP allowances), token lifetimes, shared origins, SRI, migration |
 | [account-export.md](account-export.md) | `GET /api/account/export`: the self-serve `hashbin-account-export/1` export of everything held for an account |

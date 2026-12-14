@@ -5,6 +5,7 @@
 
 import { adminActorId } from '../auth/admin.js';
 import { checkCaveats, hasScope } from '../auth/scopes.js';
+import { contentStore } from '../providers/storage/index.js';
 
 /**
  * DELETE /api/content/{cid}
@@ -95,7 +96,7 @@ export async function handleDeleteContent(request, env, cid) {
     }
 
     try {
-      await env.CONTENT_BUCKET.put(`${cid}.deleted`, JSON.stringify({
+      await contentStore(env).put(`${cid}.deleted`, JSON.stringify({
         deleted_at: new Date().toISOString(),
         deleted_by: deletedBy,
         reason
@@ -104,7 +105,7 @@ export async function handleDeleteContent(request, env, cid) {
           contentType: 'application/json'
         }
       });
-      await env.CONTENT_BUCKET.delete(`${cid}.disputed`);
+      await contentStore(env).delete(`${cid}.disputed`);
     } catch (markerError) {
       console.error('Error writing deletion marker:', markerError);
     }

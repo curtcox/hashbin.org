@@ -301,7 +301,7 @@ export async function handleGetOAuthAuthorizePage(request, env) {
           </div>
         </dl>
         <div class="actions">
-          <button class="approve" id="approve-button">Approve access</button>
+          <button class="approve" id="approve-button" disabled>Approve access</button>
           <button class="deny" id="deny-button">Deny</button>
         </div>
         <div class="status" id="status-message">Sign in to HashBin if prompted, then approve to continue.</div>
@@ -421,6 +421,8 @@ export async function handleGetOAuthAuthorizePage(request, env) {
         approveButton.disabled = false;
       }
     });
+    // Enabled only now: a click before this script ran would have done nothing.
+    approveButton.disabled = false;
   </script>
 </body>
 </html>`);

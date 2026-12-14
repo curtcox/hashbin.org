@@ -115,24 +115,20 @@ class X2_Pricing(Ep):
         self.at("forty-three thousand two hundred minutes", LaggedStart(*[FadeIn(t) for t in ticks], lag_ratio=0.003), FadeIn(count),
                 FadeIn(count_label), rt=1.0)
         self.go(counting(count, 43200), rt=1.0)
-        rect = Rectangle(width=10, height=1.6, stroke_color=GOLD, fill_color=GOLD, fill_opacity=0.35).next_to(timeline, UP, buff=0.05)
-        h_lab = T("1 MB each", 18, GOLD).next_to(rect, LEFT, buff=0.1)
-        area = T("≈ 42 GB maximum", 30, WHITE, weight=BOLD).move_to(rect)
-        self.at("about forty-two gigabytes", FadeOut(count), FadeOut(count_label), GrowFromEdge(rect, DOWN), FadeIn(h_lab), rt=0.8)
-        self.go(FadeIn(area), rt=0.4)
-        formula = T("price = size × ⌊duration ÷ min. time⌋ × $0.02 per GB, rounded up", 24).next_to(title, DOWN, buff=0.3)
-        self.at("two cents per gigabyte", Write(formula), rt=1.2)
-        price = T("$0.85", 40, GOLD, weight=BOLD).next_to(formula, DOWN, buff=0.3)
-        self.at("eighty-five cents", FadeIn(price, scale=0.6), rt=0.6)
+        self.at("at most forty-three thousand two hundred downloads", Indicate(VGroup(count, count_label), color=GOLD), rt=0.8)
+        formula = T("price = ⌊duration ÷ min. time⌋ × $3 per million, rounded up", 24).next_to(title, DOWN, buff=0.3)
+        self.at("three dollars per million", Write(formula), rt=1.2)
+        price = T("$0.13", 40, GOLD, weight=BOLD).next_to(formula, DOWN, buff=0.3)
+        self.at("thirteen cents", FadeIn(price, scale=0.6), rt=0.6)
 
-        self.at("the same picture as storage pricing", FadeOut(VGroup(ticks, area, price)), Indicate(rect, color=GOLD), rt=0.8)
-        table = rows_table([["1 MB", "1 per hour", "30 days", "$0.02"], ["1 MB", "1 per minute", "30 days", "$0.85"],
-                            ["10 MB", "1 per minute", "30 days", "$8.44"], ["1 MB", "1 per second", "30 days", "$50.63"]],
+        table = rows_table([["1 MB", "1 per hour", "30 days", "$0.01"], ["1 MB", "1 per minute", "30 days", "$0.13"],
+                            ["10 MB", "1 per minute", "30 days", "$0.13"], ["1 MB", "1 per second", "30 days", "$7.78"]],
                            [1.6, 2.4, 1.8, 1.6], size=22, header=["File", "Rate", "For", "Price"])
         table.move_to(UP * 0.4 + LEFT * 0.0)
-        self.go(FadeOut(rect), FadeOut(h_lab), FadeOut(timeline), FadeIn(table[0]), rt=0.5)
-        self.at("Once an hour costs two cents", FadeIn(table[1]), rt=0.4)
+        self.at("doesn't change the price", FadeOut(VGroup(ticks, count, count_label, price, timeline)), FadeIn(table[0]), rt=0.5)
+        self.at("Once an hour costs one cent", FadeIn(table[1]), rt=0.4)
         self.at("Once a minute", FadeIn(table[2]), FadeIn(table[3]), rt=0.4)
+        self.go(Indicate(table[3], color=GOLD), rt=0.6)
         self.at("Once a second", FadeIn(table[4]), rt=0.4)
         sixty = T("60× the possible downloads", 20, GREY_A).next_to(table[4], RIGHT, buff=0.3)
         self.at("sixty times as many", FadeIn(sixty), rt=0.4)

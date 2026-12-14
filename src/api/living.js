@@ -20,8 +20,8 @@ import { dbaIssuer } from '../auth/dba.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { StepError, signedFetch } from '../services/step-keys.js';
 import { answerText, isText } from '../services/publish-steps.js';
-import { LIVING_ID, LIVING_PRICE_CENTS, MAX_DATA_BYTES, MAX_LIVING, SETUP_PRICE_CENTS, brokerPath, cronlyJob, livingDocument, livingRequest, newLivingId, outputType, readTemplate } from '../services/living.js';
-import { IMPORT_PRICE_CENTS, call, charge, fetchImport, getConfig, guarded, usable as usableImport } from './imports.js';
+import { LIVING_ID, LIVING_PRICE_MICRODOLLARS, MAX_DATA_BYTES, MAX_LIVING, SETUP_PRICE_MICRODOLLARS, brokerPath, cronlyJob, livingDocument, livingRequest, newLivingId, outputType, readTemplate } from '../services/living.js';
+import { IMPORT_PRICE_MICRODOLLARS, call, charge, fetchImport, getConfig, guarded, usable as usableImport } from './imports.js';
 import { validateSyncSource } from './import-syncs.js';
 import { contentBytes, getConfig as getStepsConfig, usable as usableSteps } from './publish-steps.js';
 import { handleUploadContent } from './content-upload.js';
@@ -80,7 +80,7 @@ export const handleCreateLiving = guarded(async (request, env) => {
   const owned = (await call(env, userId, '/aliases')).personal ?? [];
   if (!owned.some(a => a.name === alias)) throw new StepError(404, 'alias_not_found', `You have no personal alias "${alias}"; buy one first (POST /api/user/aliases/personal)`);
   if ((await call(env, userId, '/imports/living')).living.length >= MAX_LIVING) throw new StepError(409, 'living_limit', `At most ${MAX_LIVING} living documents per account`);
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `living-create:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `living-create:${crypto.randomUUID()}`);
   const now = Date.now();
   const record = { id: newLivingId(), alias, template_cid: body.template_cid, ...(body.prompt !== undefined ? { prompt } : {}), ...(data ? { data } : {}), retention_months: retention,
     runs: 0, last_cid: null, last_run_at: null, last_error: null, created_at: now, updated_at: now };
@@ -129,7 +129,7 @@ async function run(request, env, auth, record) {
   const userId = auth.user.userId;
   const steps = await usableSteps(env, userId, await getStepsConfig(env, userId));
   if (!steps.record) throw new StepError(409, steps.reason, 'Publish steps are not active: set them up again (PUT /api/steps)');
-  const fee = await charge(env, auth, LIVING_PRICE_CENTS + (record.data ? IMPORT_PRICE_CENTS : 0), `living-run:${record.id}:${crypto.randomUUID()}`);
+  const fee = await charge(env, auth, LIVING_PRICE_MICRODOLLARS + (record.data ? IMPORT_PRICE_MICRODOLLARS : 0), `living-run:${record.id}:${crypto.randomUUID()}`);
   const source = await template(env, userId, record.template_cid);
   const { prompt, template: text } = readTemplate({ ...source, override: record.prompt });
   const data = record.data ? await readData(env, userId, record.data) : null;

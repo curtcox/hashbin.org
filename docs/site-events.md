@@ -37,8 +37,8 @@ audience owner with scope `events:issue`), HashBin produces `content.published`:
    site events on, changes or stops them. HashBin stores the newest version in the profile of the
    user linked to that DBA account; anything else is ignored.
 2. When an upload is recorded in the user's history and the owner consented, HashBin charges
-   **1¢** (owner-approved 2026-11-30: the smallest ledger unit; the worst case is well under a
-   cent) with an idempotent balance receipt keyed by the event id, and stages one event (at most
+   the event's generated price (SKU `site_event` in `GET /v1/prices`, a fraction of a cent that
+   covers the worst case at the margin floor) with an idempotent balance receipt keyed by the event id, and stages one event (at most
    50 pending). The upload itself never fails because of an event.
 3. The profile alarm records the fee in balance history (`site_event`), asks devicebasedauth.org
    for a 5-minute publish token, signs the event then and posts it to the owner's subetha topic
@@ -49,7 +49,7 @@ Event data is `{ cid, size_bytes, charged_microdollars }`. Tokens and events are
 
 ## Account and expiry events
 
-The same consent, 1¢ fee (owner-approved 2026-11-30 for HashBin events, its smallest ledger unit),
+The same consent, generated fee (SKU `site_event`),
 outbox and delivery produce:
 
 | Type | When | Data |
@@ -62,7 +62,7 @@ outbox and delivery produce:
 
 HashBin has no account freeze, so it never sends `account.frozen`. After an account event is
 published, HashBin posts it to devicebasedauth.org's `POST /api/v1/joined/event-receipt` (DBA
-charges the operator 10 µ$, inside the 1¢), so the joined view refreshes its cached summary;
+charges the operator 10 µ$, counted in the event's cost), so the joined view refreshes its cached summary;
 receipts are best effort and never retried.
 
 ## Remaining delivery work

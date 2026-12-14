@@ -148,7 +148,7 @@
         <div class="faq-item">
           <div class="faq-question">Are there any additional fees?</div>
           <div class="faq-answer">
-            Storage costs $0.03 per GB per month and includes a finite download allowance. When it runs out, downloads pause unless you prepay additional bandwidth at the greater of $0.02 per GB or $4 per million requests. Card fees are shown before checkout; see the pricing page for the exact total and account limits.
+            Storage costs $0.03 per GB per month and includes a finite download allowance. When it runs out, downloads pause unless you prepay additional bandwidth at $3 per million requests, whatever the file size. Card fees are shown before checkout; see the pricing page for the exact total and account limits.
           </div>
         </div>
         
@@ -181,7 +181,7 @@
         <div class="faq-item">
           <div class="faq-question">What authentication methods do you support?</div>
           <div class="faq-answer">
-            We use Clerk for OAuth authentication, supporting Google and GitHub accounts. We don't handle passwords directly - authentication is managed securely through these trusted providers.
+            Sign in with a Google or GitHub account (through Clerk), or with devicebasedauth.org, which needs no other account. We don't handle passwords: each account chooses which of these ways it can be signed in to, in Account Settings.
           </div>
         </div>
         
@@ -246,7 +246,7 @@
         <p>If you can't find the answer you're looking for, please refer to our <a href="/terms.html">Terms of Service</a> for detailed information about policies and procedures, or reach out through the support channels listed there.</p>
       </section>
     </div>
-    <section class="card" style="max-width: 900px; margin: 2rem auto;"><h2>Funded downloads</h2><p>Download spending is optional and disabled by default. Enable it in Account settings and set daily and monthly caps for the account and each API key or app. The file’s allowance pays first; afterward each GET, HEAD and cache hit costs the greater of $4 per million requests and $0.02 per GiB. Charges use your live balance and stay within every applicable cap. Unreported leases may stay charged (up to 250 requests per lease); cap changes and revocation apply within 60 seconds. Use protected /a/ or signed /s/ links for funded downloads. Whole cents fund reusable spending credit; at month end unused whole cents return to your balance and fractional cents remain available as credit.</p><p><a href="/account.html">Manage download budget</a></p></section>
+    <section class="card" style="max-width: 900px; margin: 2rem auto;"><h2>Funded downloads</h2><p>Download spending is optional and disabled by default. Enable it in Account settings and set daily and monthly caps for the account and each API key or app. The file’s allowance pays first; afterward each GET, HEAD and cache hit costs $3 per million requests, whatever the file size. Requests are funded in leases of up to 250 for up to 60 seconds, and each lease is charged at least $0.00012806 (about 43 requests at $3 per million), so a lease used only once still covers its cost. Charges use your live balance and stay within every applicable cap. Unreported leases may stay charged (up to 250 requests per lease); cap changes and revocation apply within 60 seconds. Use protected /a/ or signed /s/ links for funded downloads. Whole cents fund reusable spending credit; at month end unused whole cents return to your balance and fractional cents remain available as credit.</p><p><a href="/account.html">Manage download budget</a></p></section>
   </main>
 
   <!-- Footer -->

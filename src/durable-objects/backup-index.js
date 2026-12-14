@@ -10,7 +10,9 @@
  *   snapshots/{run_id}/manifest.json            written last; complete: true
  */
 
+import { ROW_PREFIX as EXPIRATION_ROW_PREFIX } from './expiration-index.js';
 import { DERIVED_BINDINGS, INDEXED_BINDINGS, SINGLETONS, BACKUP_PATH } from '../utils/backup.js';
+import { backupStore } from '../providers/storage/index.js';
 
 const BATCH_SIZE = 50;
 const KEEP_RUNS = 30;
@@ -178,7 +180,9 @@ export class BackupIndex {
    */
   async backfillContentIndex(expirationEntries) {
     const additions = {};
-    for (const cids of Object.values(expirationEntries)) {
+    for (const [key, cids] of Object.entries(expirationEntries)) {
+      // Rows are `exp:<date>:<cid>`; older snapshots hold one array per date.
+      if (key.startsWith(EXPIRATION_ROW_PREFIX)) { additions[`${indexPrefix('CONTENT_METADATA')}${key.slice(EXPIRATION_ROW_PREFIX.length + 11)}`] = 1; continue; }
       if (!Array.isArray(cids)) continue;
       for (const cid of cids) additions[`${indexPrefix('CONTENT_METADATA')}${cid}`] = 1;
     }
@@ -193,7 +197,7 @@ export class BackupIndex {
   async writePart(run, binding, lines) {
     if (lines.length === 0) return;
     const key = `snapshots/${run.id}/${binding}/${String(run.part).padStart(5, '0')}.jsonl`;
-    await this.env.BACKUP_BUCKET.put(key, `${lines.join('\n')}\n`, {
+    await backupStore(this.env).put(key, `${lines.join('\n')}\n`, {
       httpMetadata: { contentType: 'application/x-ndjson' }
     });
   }
@@ -215,7 +219,7 @@ export class BackupIndex {
       errors: run.errors,
       complete: true
     };
-    await this.env.BACKUP_BUCKET.put(`snapshots/${run.id}/manifest.json`, JSON.stringify(manifest, null, 2), {
+    await backupStore(this.env).put(`snapshots/${run.id}/manifest.json`, JSON.stringify(manifest, null, 2), {
       httpMetadata: { contentType: 'application/json' }
     });
     await this.state.storage.put('last_run', manifest);
@@ -229,14 +233,14 @@ export class BackupIndex {
   }
 
   async pruneOldRuns() {
-    const listing = await this.env.BACKUP_BUCKET.list({ prefix: 'snapshots/', delimiter: '/' });
+    const listing = await backupStore(this.env).list({ prefix: 'snapshots/', delimiter: '/' });
     const runs = (listing.delimitedPrefixes || []).sort();
     for (const prefix of runs.slice(0, Math.max(0, runs.length - KEEP_RUNS))) {
       let cursor;
       do {
-        const objects = await this.env.BACKUP_BUCKET.list({ prefix, cursor });
+        const objects = await backupStore(this.env).list({ prefix, cursor });
         const keys = objects.objects.map(object => object.key);
-        if (keys.length > 0) await this.env.BACKUP_BUCKET.delete(keys);
+        if (keys.length > 0) await backupStore(this.env).delete(keys);
         cursor = objects.truncated ? objects.cursor : undefined;
       } while (cursor);
     }

@@ -73,6 +73,8 @@ export class PaymentRecord {
       type: data.type, // deposit | upload_payment | cid_extension | donation_received | rate_limit_purchase | content_deletion
       user_id: data.user_id,
       amount_cents: data.amount_cents,
+      // µ$ prices (src/pricing/): the exact amount when amount_cents is a fraction of a cent.
+      ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
       balance_before_cents: data.balance_before_cents,
       balance_after_cents: data.balance_after_cents,
       stripe_session_id: data.stripe_session_id || null,

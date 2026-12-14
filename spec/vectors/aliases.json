@@ -1,0 +1,565 @@
+{
+ "format": "hashbin-http-v1",
+ "vectors": [
+  {
+   "id": "alias-free-name",
+   "says": "An unclaimed name reports status free and its yearly price.",
+   "steps": [
+    {
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "name": "n{{run}}",
+       "status": "free",
+       "cid": null,
+       "yearly_price_cents": {
+        "$min": 1
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-claim-and-resolve",
+   "says": "Claiming names a CID; anyone can then read and resolve it, and the owner is never disclosed.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "name": "n{{run}}",
+       "status": "owned",
+       "cid": "{{cid1}}",
+       "paid_through": {
+        "$months_after": {
+         "from": "now",
+         "months": 12
+        }
+       }
+      }
+     }
+    },
+    {
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "status": "owned",
+       "cid": "{{cid1}}",
+       "is_owner": false
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "is_owner": true
+      }
+     }
+    },
+    {
+     "path": "/api/aliases/n{{run}}/resolve",
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid1}}",
+       "source": "global"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-claim-is-idempotent",
+   "says": "Repeating a claim with the same request_id answers the same and charges once.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "start": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "after": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "cid": "{{cid1}}"
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{after}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-one-owner",
+   "says": "A name someone owns cannot be claimed by another account.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "bob",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-2"
+     },
+     "expect": {
+      "status": 409,
+      "body": {
+       "error": "name_taken"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-names-fold-to-lowercase",
+   "says": "Names are case-insensitive and reported in lowercase.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/N{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "name": "n{{run}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-value-must-be-a-cid",
+   "says": "A value that is not a complete CID is 400 invalid_cid.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "not-a-cid",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_cid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-only-owner-repoints",
+   "says": "Only the owner may change the CID a name points to.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "Second file {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid2": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "bob",
+     "method": "PUT",
+     "path": "/api/aliases/n{{run}}/value",
+     "json": {
+      "cid": "{{cid2}}"
+     },
+     "expect": {
+      "status": 403
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/aliases/n{{run}}/value",
+     "json": {
+      "cid": "{{cid2}}"
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid2}}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-personal-override",
+   "says": "A personal alias changes what a name resolves to for its owner only.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "Second file {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid2": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "bob",
+     "method": "POST",
+     "path": "/api/user/aliases/personal",
+     "json": {
+      "name": "n{{run}}",
+      "cid": "{{cid2}}",
+      "months": 1,
+      "request_id": "personal-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "bob",
+     "path": "/api/aliases/n{{run}}/resolve",
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid2}}",
+       "source": "personal"
+      }
+     }
+    },
+    {
+     "path": "/api/aliases/n{{run}}/resolve",
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": "{{cid1}}",
+       "source": "global"
+      }
+     }
+    },
+    {
+     "as": "bob",
+     "method": "DELETE",
+     "path": "/api/user/aliases/personal/n{{run}}",
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "as": "bob",
+     "path": "/api/user/aliases",
+     "expect": {
+      "status": 200,
+      "body": {
+       "personal": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "alias-stale-listing-price",
+   "says": "Buying at a price other than the current listing is 409, and nothing changes hands.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/claim",
+     "json": {
+      "cid": "{{cid1}}",
+      "years": 1,
+      "request_id": "claim-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/aliases/n{{run}}/listing",
+     "json": {
+      "price_cents": 300
+     },
+     "expect": {
+      "status": 200
+     }
+    },
+    {
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "listing_price_cents": 300
+      }
+     }
+    },
+    {
+     "as": "bob",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "before": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "bob",
+     "method": "POST",
+     "path": "/api/aliases/n{{run}}/buy",
+     "json": {
+      "price_cents": 299,
+      "request_id": "buy-1"
+     },
+     "expect": {
+      "status": 409
+     }
+    },
+    {
+     "as": "bob",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{before}}"
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/aliases/n{{run}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "is_owner": true
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
