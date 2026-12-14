@@ -19,7 +19,7 @@ import { handleGetContent, handleCheckContentExists, handleExtendContent } from 
 import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
-import { handleGetAvailability } from './api/content-availability.js';
+import { handleGetAvailability, handleGetUserAvailability } from './api/content-availability.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleAccountExport } from './api/account-export.js';
 import { handleBooks } from './api/books.js';
@@ -178,6 +178,7 @@ const API_ROUTES = [
   { method: 'DELETE', path: /^\/api\/content\/([^/]+)$/, access: ['content:delete', 'admin:takedown'], handler: (request, env, m) => handleDeleteContent(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/donate\/cid\/([^/]+)$/, access: PUBLIC, handler: handleMoneyMoved },
   { method: 'GET', path: '/api/user/uploads', access: 'uploads:read', handler: handleGetUserUploads },
+  { method: 'GET', path: '/api/user/availability', access: 'availability:read', handler: handleGetUserAvailability },
   // Publish-time steps through devicebasedauth.org's model broker (DBA B17 VX10; src/api/publish-steps.js)
   { method: 'GET', path: '/api/steps', access: SESSION, handler: handleGetSteps },
   { method: 'PUT', path: '/api/steps', access: ACCOUNT_SESSION, sensitive: true, handler: handlePutSteps, billable: true },

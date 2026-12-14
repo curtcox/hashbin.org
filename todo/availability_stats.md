@@ -27,7 +27,11 @@ info and upload pages).
   Pruning runs on each day's first report instead of in the alarm. The payer-only parts
   (`cost_to_cover`, `?series=`) wait for Phase 3's index; the DO already answers `series` and
   `fixable_limited_7d`.
-- [ ] Phase 3: index the content each user has paid for; the per-user availability API.
+- [x] Phase 3: index the content each user has paid for; the per-user availability API
+  (2026-12-14). The index lives in PaymentRecord (`src/durable-objects/paid-content.js`), which
+  records every CID-bearing charge, so it needs no new write paths; funded serves are indexed in
+  UserProfile (`funded-content.js`) from lease renewals and returns. Donations moved to tally, so
+  there is no `donation` role. Sorting considers the 100 most recently paid files.
 - [ ] Phase 4: make every 429 point at the statistics. Headers, body line and CORS exposure are
   done (2026-12-14); the SDK release and the WAF custom response remain.
 - [ ] Phase 5: UI (info page card, account availability page) and docs.

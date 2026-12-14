@@ -3,6 +3,7 @@ import { findSpender, recordSpend, rollSpend, spendRoomCents } from '../utils/cr
 import { readDownloadLease, downloadLeaseEntries } from './download-leases.js';
 import { stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
+import { recordFundedContent, listFundedContent } from './funded-content.js';
 import { funds, give, spend } from './tally.js';
 import { IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC } from '../utils/cost-policy.js';
 export { flushDownloadOutbox } from './download-outbox.js';
@@ -84,6 +85,7 @@ async function saveDownloadBudget(owner, profile, now, writes) {
 
 export async function handleDownloadBudget(owner, request) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
+  if (path === '/download/funded-content' && method === 'GET') return Response.json({ items: await listFundedContent(owner.state.storage, url.searchParams.get('cid')) });
   const profile = await owner.state.storage.get('profile');
   if (!profile || profile.deleted_at) return Response.json({ error: 'Profile not found' }, { status: 404 });
   const now = new Date();
@@ -91,7 +93,11 @@ export async function handleDownloadBudget(owner, request) {
   const writes = new Map();
   const data = ['POST', 'PUT', 'DELETE'].includes(method) ? await request.json() : {};
   // Returns from the previous UTC window must be reconciled before rolling it over.
-  if (path === '/download/lease' || path === '/download/return') await returnLease(owner, profile, b, data.identity, data, writes, now);
+  if (path === '/download/lease' || path === '/download/return') {
+    await returnLease(owner, profile, b, data.identity, data, writes, now);
+    // Which files the returned lease served (S23); a failure never refuses the lease.
+    try { await recordFundedContent(owner.state.storage, data.cids, now); } catch (error) { console.warn('Funded content index skipped', error.message); }
+  }
   await rollover(owner, profile, b, now);
   let debited = 0;
   const reply = async (body, status = 200) => {

@@ -194,7 +194,7 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
     payment.payer = payment.payer === 'exhausted' ? 'exhausted' : 'file';
   }
   else if (identity) {
-    const funding = confirmation?.funded ? await takeFundedDownload(env, identity, price, ctx) : { funded: false };
+    const funding = confirmation?.funded ? await takeFundedDownload(env, identity, price, ctx, inline ? null : cid) : { funded: false };
     if (funding.invalid) { enforceRateLimit(request); return textResponse(401, 'Invalid download identity'); }
     if (funding.funded) { payment.payer = 'funded'; payment.newLease = funding.new_lease; payment.source = 'funded'; }
     else {

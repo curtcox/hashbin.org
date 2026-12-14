@@ -49,6 +49,7 @@ and account deletion can never be reached with a key or app token.
 | `content:extend` | `POST /api/content/{cid}/extend` (spends) |
 | `content:delete` | `DELETE /api/content/{cid}` for content you uploaded |
 | `uploads:read` | `GET /api/user/uploads` |
+| `availability:read` | `GET /api/user/availability` |
 | `balance:read` | `GET /api/balance` |
 | `account:read` | The cross-site name for `balance:read`: `GET /api/balance`, `GET /api/dba/summary`, the MCP balance tool |
 | `transactions:read` | `GET /api/balance/history` |
@@ -341,6 +342,7 @@ sections after this one describe the main routes in detail.
 | DELETE | `/api/content/{id}` | `content:delete` or `admin:takedown` |
 | POST | `/api/donate/cid/{id}` | public |
 | GET | `/api/user/uploads` | `uploads:read` |
+| GET | `/api/user/availability` | `availability:read` |
 | GET | `/api/steps` | account session |
 | PUT | `/api/steps` | `account-session` |
 | POST | `/api/steps/finish` | `account-session` |
@@ -820,7 +822,18 @@ cached 60 seconds). `windows` holds `24h`, `7d`, `30d` and `lifetime`, each with
 fraction). `allowance` gives the remaining included and purchased requests and
 `projected_exhaustion_at` at last week's rate. Counts are reported in batches, so they are lower
 bounds (`lower_bound: true`); the zone firewall's 429s never reach the Worker and are not counted
-(`waf_counted: false`). Inline CIDs return `404 not_tracked`.
+(`waf_counted: false`). Inline CIDs return `404 not_tracked`. A signed-in caller who paid to
+store or serve the file (uploaded, extended, bought bandwidth, or had a funded download) also gets
+`cost_to_cover` (last week's `allowance` and `brake` refusals priced as a bandwidth purchase) and,
+with `?series=hourly|daily`, the buckets; those answers are `private, no-store`.
+
+### GET /api/user/availability
+Scope `availability:read`. The 7-day window, allowance and `cost_to_cover` for each file the
+caller paid to store or serve. Query: `sort` (`last_paid_at`, `limited_fraction`, `limited`,
+`served`, `projected_exhaustion_at`), `order`, `role` (`upload`, `extension`, `bandwidth`,
+`funded`), `limited_only=true` (more than 10% refused by `allowance` or `brake`), `limit` (≤ 50)
+and `offset`. Sorting and filtering consider the 100 most recently paid files (`considered`).
+Funded downloads add at most 100 new files a month.
 
 ### GET https://256t.us/{cid}[.{ext}]
 Download content (public, no cookies). Returns 451 for disputed content and 404 for deleted or expired content.

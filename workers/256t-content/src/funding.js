@@ -63,7 +63,7 @@ export async function confirmedFunding(env, identity, price, cid) {
   }
   return confirmation;
 }
-export async function takeFundedDownload(env, identity, price, ctx) {
+export async function takeFundedDownload(env, identity, price, ctx, cid = null) {
   const leases = state(env).leases, key = `${idKey(identity)}:${price}`;
   // A per-identity queue ensures one lease cannot be duplicated by concurrent waiters.
   let entry = leases.get(key);
@@ -75,8 +75,10 @@ export async function takeFundedDownload(env, identity, price, ctx) {
       entry.requests = exhaustedQuickly ? Math.min(250, entry.requests * 2) : 1;
       // A lease is charged at least MIN_LEASE_CHARGE_UC, so ask for as many requests as that pays for.
       const requests = entry.requests = Math.min(250, Math.max(entry.requests, Math.ceil(MIN_LEASE_CHARGE_UC / price)));
+      // The files the previous lease served go with its return (S23 availability for funded payers).
+      const cids = entry.cids; entry.cids = {};
       const result = await call(env, identity, 'lease', { price_uc: price, requests, request_id: crypto.randomUUID(),
-        ...(entry.lease_id ? { lease_id: entry.lease_id, unused_uc: entry.remaining } : {}) });
+        ...(entry.lease_id ? { lease_id: entry.lease_id, unused_uc: entry.remaining, cids } : {}) });
       if (!result.funded) return result;
       if (!Number.isSafeInteger(result.lease_uc) || result.lease_uc < price || result.lease_uc > price * requests ||
         !Number.isFinite(result.expires_at) || result.expires_at <= Date.now() || result.expires_at > Date.now() + 60000) throw new Error('Invalid funded lease');
@@ -87,14 +89,17 @@ export async function takeFundedDownload(env, identity, price, ctx) {
         ctx.waitUntil(new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(25000, result.expires_at - Date.now())))).then(() => {
           return exclusive(entry, async () => {
             if (entry.lease_id !== leaseId) return;
-            const unused = entry.remaining;
-            entry.expires_at = 0; entry.remaining = 0; delete entry.lease_id;
-            await call(env, identity, 'return', { lease_id: leaseId, unused_uc: unused });
+            const unused = entry.remaining, cids = entry.cids;
+            entry.expires_at = 0; entry.remaining = 0; delete entry.lease_id; entry.cids = {};
+            await call(env, identity, 'return', { lease_id: leaseId, unused_uc: unused, cids });
           });
         }).catch(error => console.warn('Unused download lease remains spent', error.message)));
       }
     }
     entry.remaining -= price;
+    // Bounded like the server's per-month index; later files still count in ContentMetadata.
+    if (cid && (entry.cids ||= {})[cid] !== undefined) entry.cids[cid] += 1;
+    else if (cid && Object.keys(entry.cids).length < 100) entry.cids[cid] = 1;
     return { funded: true, new_lease: newLease };
   });
 }

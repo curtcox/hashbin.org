@@ -1,5 +1,6 @@
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest } from '../utils/backup.js';
+import { indexPaidContent, listPaidContent } from './paid-content.js';
 
 /**
  * PaymentRecord Durable Object
@@ -25,6 +26,10 @@ export class PaymentRecord {
       if (url.pathname === '/transaction' && method === 'POST') {
         const data = await request.json();
         return await this.state.blockConcurrencyWhile(() => this.createTransaction(data));
+      }
+
+      if (url.pathname === '/paid-content' && method === 'GET') {
+        return Response.json({ items: await this.state.blockConcurrencyWhile(() => listPaidContent(this.state.storage, url.searchParams.get('cid'))) });
       }
 
       if (url.pathname === '/transactions' && method === 'GET') {
@@ -118,6 +123,7 @@ export class PaymentRecord {
       types[transaction.type] = (types[transaction.type] || 0) + 1;
       await storage.put('transaction-types', types);
       await storage.put('transaction-count', sequence);
+      await indexPaidContent(storage, transaction);
       // Retain the legacy recent-ID view for old readers without growing one
       // value past SQLite DO's 128 KiB per-value limit.
       await storage.put('transactions', recent.slice(0, 100));

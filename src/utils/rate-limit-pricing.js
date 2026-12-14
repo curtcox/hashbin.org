@@ -9,6 +9,14 @@ import { IDENTIFIED_DOWNLOAD_UC } from './cost-policy.js';
 export const MINIMUM_MTBR_MS = 100;
 
 /**
+ * What buying bandwidth for this many requests costs, in whole cents (rounded up).
+ * @param {number} requests how many requests to buy
+ */
+export function bandwidthPriceCents(requests) {
+  return Math.ceil(requests * IDENTIFIED_DOWNLOAD_UC / 1e6);
+}
+
+/**
  * Calculate rate limit purchase price
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} mtbrMs - Minimum time between requests in milliseconds
@@ -38,7 +46,7 @@ export function calculateRateLimitPrice(sizeBytes, mtbrMs, durationSeconds) {
   const maxBytes = sizeBytes * maxRequests;
   // R2 egress is free, so every request costs the same whatever the size (^sku-ceiling).
   // Micro-cents are integers, so this rounds up to the next cent exactly.
-  const priceCents = Math.ceil(maxRequests * IDENTIFIED_DOWNLOAD_UC / 1e6);
+  const priceCents = bandwidthPriceCents(maxRequests);
 
   return {
     maxRequests,

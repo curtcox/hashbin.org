@@ -23,6 +23,7 @@ export const USER_SCOPES = {
   'content:extend': 'Extend how long content is kept, paid from your balance.',
   'content:delete': 'Delete content you uploaded.',
   'uploads:read': 'List the content you uploaded.',
+  'availability:read': 'Read how often files you paid for were served or rate limited.',
   'balance:read': 'Read your current balance.',
   'account:read': 'Read your account summary and balance (the cross-site name for balance:read).',
   'transactions:read': 'Read your balance history.',

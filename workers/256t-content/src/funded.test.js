@@ -30,7 +30,8 @@ beforeEach(async () => {
     oauth_grants: [{ grant_id: 'grant', app_id: 'app', scopes: ['downloads:spend'], spending_limit: 1, spending_used: 0 }] };
   stored = structuredClone(profile);
   rows = new Map();
-  const state = { storage: { get: async id => structuredClone(id === 'profile' ? stored : rows.get(id)),
+  const read = id => structuredClone(id === 'profile' ? stored : rows.get(id));
+  const state = { storage: { get: async id => Array.isArray(id) ? new Map(id.filter(k => rows.has(k)).map(k => [k, read(k)])) : read(id),
     put: async (key, value) => {
       for (const [id, data] of typeof key === 'string' ? [[key, value]] : Object.entries(key)) {
         if (id === 'profile') stored = structuredClone(data); else rows.set(id, structuredClone(data));
@@ -140,6 +141,8 @@ describe('funded content delivery', () => {
     await Promise.all(tasks);
     // The return refunds the unused requests down to the minimum lease charge.
     expect(stored.download_budget.spend.account.day_uc).toBe(MIN);
+    // The return names the file it served, so the payer sees its availability (S23).
+    expect(rows.get(`funded:${cid}`)).toMatchObject({ served: 2, month: '2026-10' });
   });
 });
 
