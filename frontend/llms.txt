@@ -14,7 +14,8 @@ Pay to publish content addressed by a 256t hash; download published content for 
 
 Existing balances and prices use integer cents. GET /api/dba/summary normalizes to integer
 micro-dollars (1 cent = 10,000 µ$), with account status, UTC spending and links. It requires
-hashbin:balance:read (or balance:read on a key); each refresh costs 1 cent, owner-approved.
+hashbin:balance:read (or balance:read on a key); each refresh costs its generated
+µ$ price (SKU dba_summary in GET /v1/prices).
 Read-only joined-view service tokens create no device or credential entry and cannot publish.
 DBA caches summaries for 60 seconds. A bounded history scan refuses oversized histories rather
 than reporting incomplete spending. History is available on /transactions.html with transactions:read.

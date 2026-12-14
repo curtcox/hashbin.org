@@ -85,3 +85,4 @@ export function checkPrices(table) {
   }
   return { violations, warnings };
 }
+

@@ -224,18 +224,14 @@ export async function maintainPersonalAliases(owner) {
       atRisk && end - EXPIRING_BEFORE_MS > now ? end - EXPIRING_BEFORE_MS : Infinity);
   }
   if (renewed.length) charge(profile, writes, total, renewed, months, true, lastPaid);
-  const receipts = await storage.list({ prefix: RECEIPTS });
-  for (const [key, receipt] of await storage.list({ prefix: 'balance-receipt:' })) receipts.set(key, receipt);
-  for (const [key, receipt] of await storage.list({ prefix: 'alias-change-receipt:' })) receipts.set(key, receipt);
-  for (const [key, receipt] of receipts) {
-    // A receipt remains the proof for an unfinished cross-object operation.
-    // At most 1,000 unacknowledged alias money operations can be in flight.
-    if (receipt.requires_ack && !receipt.consumed) continue;
-    if (receipt.until <= now) removed.push(key); else next = Math.min(next, receipt.until);
-  }
+  const sweep = await sweepReceipts(storage, now);
+  removed.push(...sweep.removed);
+  if (sweep.state !== undefined) writes[SWEEP] = sweep.state;
+  next = Math.min(next, sweep.next);
   if (Object.keys(writes).length || removed.length) {
     await storage.transaction(async txn => {
       for (let i = 0; i < removed.length; i += 128) await txn.delete(removed.slice(i, i + 128));
+      if (writes[SWEEP] === null) { delete writes[SWEEP]; await txn.delete(SWEEP); }
       const entries = Object.entries(writes);
       for (let i = 0; i < entries.length; i += 128) await txn.put(Object.fromEntries(entries.slice(i, i + 128)));
     });
@@ -244,6 +240,43 @@ export async function maintainPersonalAliases(owner) {
     try { await stageAliasExpiring(owner, { name: alias.name, paid_through: alias.paid_through, personal: true }); } catch (error) { console.error('Site event staging skipped', error.message); }
   }
   return Math.min(next, renewed.length ? now + 1000 : Infinity);
+}
+
+// Receipts are swept a page per alarm, so an account with many of them never makes one alarm
+// read them all. A pass that spans alarms keeps its place, and the earliest expiry it saw, in SWEEP.
+const SWEEP = 'receipt-sweep';
+const SWEEP_PREFIXES = [RECEIPTS, 'balance-receipt:', 'alias-change-receipt:'];
+export const SWEEP_PAGE = 256;
+
+/**
+ * One page of the receipt sweep.
+ * @returns {Promise<{removed: string[], next: number, state: object|null|undefined}>} state is
+ *   undefined when nothing needs writing, null to clear a finished pass
+ */
+export async function sweepReceipts(storage, now) {
+  const stored = await storage.get(SWEEP);
+  const pass = stored ? { ...stored } : { prefix: 0, after: null, next: Infinity, pages: 0 };
+  const removed = [];
+  let budget = SWEEP_PAGE;
+  while (budget > 0 && pass.prefix < SWEEP_PREFIXES.length) {
+    const rows = await storage.list({ prefix: SWEEP_PREFIXES[pass.prefix], limit: budget, ...(pass.after ? { startAfter: pass.after } : {}) });
+    for (const [key, receipt] of rows) {
+      pass.after = key;
+      // A receipt remains the proof for an unfinished cross-object operation.
+      // At most 1,000 unacknowledged alias money operations can be in flight.
+      if (receipt.requires_ack && !receipt.consumed) continue;
+      if (receipt.until <= now) removed.push(key); else pass.next = Math.min(pass.next ?? Infinity, receipt.until);
+    }
+    if (rows.size < budget) { pass.prefix++; pass.after = null; }
+    budget -= rows.size;
+  }
+  if (pass.prefix < SWEEP_PREFIXES.length) {
+    pass.pages = (pass.pages || 0) + 1;
+    return { removed, next: now + 1000, state: pass };
+  }
+  // A pass that spanned alarms may have missed receipts written behind it: look again within a day.
+  const next = stored ? Math.min(pass.next ?? Infinity, now + DAY) : pass.next;
+  return { removed, next, state: stored ? null : undefined };
 }
 
 /** Count a global repoint once, even if its AliasRecord retries after a crash. */

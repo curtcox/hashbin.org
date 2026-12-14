@@ -16,7 +16,7 @@ HashBin.org is a content distribution platform built on Cloudflare's edge comput
 
 - **256t Content Addressing**: Permanent, verifiable content addressing using 256t specification
 - **Free Public Access**: All published content is freely accessible to everyone
-- **Social sign-in**: Google or GitHub through Clerk (Apple and Microsoft are supported by Clerk but not enabled)
+- **Sign-in**: Google or GitHub through Clerk, or devicebasedauth.org alone, with no Clerk account needed (Apple and Microsoft are supported by Clerk but not enabled)
 - **Browser Publishing**: Approve each save on HashBin without giving the client credentials, or opt into a capped DPoP allowance for silent saves
 - **Verified Browser SDK**: Verify retrieved bytes and returned CIDs; pin an immutable SDK release with SRI
 - **API Key Management**: Generate up to 25 scoped API keys for programmatic access

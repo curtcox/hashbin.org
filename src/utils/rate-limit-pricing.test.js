@@ -11,7 +11,7 @@ import {
 
 describe('Rate Limit Pricing Tests', () => {
   
-  // TEST-PRICE-001: Price should be size × max_requests × rate_per_byte
+  // TEST-PRICE-001: Price is max_requests at $3 per million, whatever the size
   describe('TEST-PRICE-001: Price calculation formula', () => {
     it('should calculate price correctly using formula', () => {
       const sizeBytes = 1048576; // 1 MB
@@ -26,8 +26,8 @@ describe('Rate Limit Pricing Tests', () => {
       // Max bytes = 1048576 × 2,592,000 (actual calculation from implementation)
       expect(result.maxBytes).toBe(sizeBytes * result.maxRequests);
       
-      // Price should be calculated based on max bytes
-      expect(result.priceCents).toBeGreaterThan(0);
+      // 2,592,000 requests at 300 micro-cents is 777.6 cents, rounded up.
+      expect(result.priceCents).toBe(778);
     });
   });
 

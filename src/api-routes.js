@@ -20,6 +20,8 @@ import { handleUploadContent } from './api/content-upload.js';
 import { handleUploadOperation } from './api/upload-operation.js';
 import { handlePurchaseRateLimit, handleGetRateLimit } from './api/rate-limit.js';
 import { handleGetUserUploads } from './api/user.js';
+import { handleBooks } from './api/books.js';
+import { handlePrices } from './pricing/handler.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier, handleGetCIDSuppliers } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
@@ -49,6 +51,7 @@ import { handlePublishBack } from './api/publish-back.js';
 import { handleCreateLiving, handleDeleteLiving, handleGetLiving, handleRunLiving } from './api/living.js';
 import { handleCreateSync, handleDeleteSync, handleGetSyncs, handleSyncEvent } from './api/import-syncs.js';
 import { handleLeakedKeys } from './api/leaked-keys.js';
+import { handleFinishDbaSignIn, handleGetSignInMethods, handlePutSignInMethods, handleStartDbaSignIn } from './api/dba-signin.js';
 
 /**
  * API route table. Every route declares its access: PUBLIC, SESSION (a sign-in: the
@@ -96,6 +99,10 @@ const API_ROUTES = [
 
   { method: ['GET', 'HEAD'], path: '/health', access: PUBLIC, handler: (request, env) => handleHealth(env) },
   { method: 'GET', path: '/api/config', access: PUBLIC, handler: (request, env) => handleConfig(env) },
+  // The generated price list (src/pricing/, docs/business/prices.md)
+  { method: ['GET', 'HEAD'], path: '/v1/prices', access: PUBLIC, handler: handlePrices },
+  // The aggregate books (src/api/books.js), cached an hour per edge
+  { method: ['GET', 'HEAD'], path: '/v1/books', access: PUBLIC, handler: handleBooks },
 
   // Account and credentials
   { method: 'POST', path: '/api/auth/callback', access: PUBLIC, handler: handleAuthCallback },
@@ -113,6 +120,11 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/auth/dba/link/start', access: ACCOUNT_SESSION, sensitive: true, handler: handleStartDbaLink },
   { method: 'POST', path: '/api/auth/dba/link/finish', access: ACCOUNT_SESSION, sensitive: true, handler: handleFinishDbaLink },
   { method: 'GET', path: '/api/auth/dba/credentials', access: SESSION, handler: handleListDbaCredentials },
+  // Sign in with devicebasedauth.org, and the account's sign-in methods (done/dba_only_accounts.md)
+  { method: 'POST', path: '/api/auth/dba/signin/start', access: PUBLIC, handler: handleStartDbaSignIn },
+  { method: 'POST', path: '/api/auth/dba/signin/finish', access: PUBLIC, handler: handleFinishDbaSignIn },
+  { method: 'GET', path: '/api/account/sign-in-methods', access: SESSION, handler: handleGetSignInMethods },
+  { method: 'PUT', path: '/api/account/sign-in-methods', access: ACCOUNT_SESSION, sensitive: true, handler: handlePutSignInMethods },
   // devicebasedauth.org revocation webhook (signed by DBA's issuer key)
   { method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: handleDbaEvent },
   { method: 'POST', path: '/api/developers/apps', access: ACCOUNT_SESSION, sensitive: true, handler: handleCreateDeveloperApp },

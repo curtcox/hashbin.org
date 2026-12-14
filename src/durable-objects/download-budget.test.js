@@ -45,11 +45,11 @@ function lease(f, options = {}) { return f.call('lease', { identity, price_uc: 4
 afterEach(() => vi.useRealTimers());
 
 describe('funded download accounting', () => {
-  it('prices small files at 400 micro-cents and large files at 2 cents/GiB', () => {
-    expect(identifiedDownloadPriceUc(0)).toBe(400);
-    expect(identifiedDownloadPriceUc(1000)).toBe(400);
-    expect(identifiedDownloadPriceUc(1024 ** 3)).toBe(2000000);
-    expect(identifiedDownloadPriceUc(1024 ** 3 + 1)).toBe(2000001);
+  it('prices every file at 300 micro-cents, whatever its size', () => {
+    expect(identifiedDownloadPriceUc(0)).toBe(300);
+    expect(identifiedDownloadPriceUc(1000)).toBe(300);
+    expect(identifiedDownloadPriceUc(1024 ** 3)).toBe(300);
+    expect(identifiedDownloadPriceUc(2 ** 52)).toBe(300);
     expect(() => identifiedDownloadPriceUc(NaN)).toThrow();
   });
   it('requires explicit account and key opt-in', async () => {
@@ -268,7 +268,7 @@ it('commits the balance and retry receipt together when an allocation write fail
 });
 
 it('does not accumulate completed leases in the profile balance record', async () => {
-  const f = profileFixture(); await enabled(f);
+  const f = profileFixture(); await enabled(f, caps(2, 2), caps(2, 2));
   for (let i = 0; i < 100; i++) {
     const next = await (await lease(f)).json();
     await f.call('return', { identity, lease_id: next.lease_id, unused_uc: next.lease_uc - 400 });

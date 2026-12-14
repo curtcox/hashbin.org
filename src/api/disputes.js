@@ -7,6 +7,7 @@ import { hashIP } from '../utils/ip-hash.js';
 import { NCII_CLAIM_TYPE } from '../durable-objects/dispute-record.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { triageDispute } from '../services/dispute-triage.js';
+import { contentStore } from '../providers/storage/index.js';
 
 // Intimate-image reports are seen only by administrators: the explanation, links and
 // statement can identify the person shown, and the uploader must not learn who reported
@@ -160,7 +161,7 @@ export async function handleCreateDispute(request, env) {
     if (!availabilityResponse.ok) throw new Error('Failed to publish content availability');
 
     try {
-      await env.CONTENT_BUCKET.put(`${data.cid}.disputed`, JSON.stringify({
+      await contentStore(env).put(`${data.cid}.disputed`, JSON.stringify({
         dispute_id: disputeData.dispute.dispute_id,
         created_at: disputeData.dispute.created_at
       }), {

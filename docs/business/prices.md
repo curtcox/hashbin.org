@@ -15,29 +15,30 @@ floor fails CI; one above the ceiling must list its reason.
 |-----|------|----------:|---------------------:|-------------:|-----------:|-------:|--------|
 | `storage_gib_month` | GiB-month | 18769.0071 | 30602 | 40802 | $0.0322 | 36.7% | in band |
 | `storage_minimum` | upload | 6132.538 | 9999 | 13331 | $0.0100 | 33.3% | in band |
-| `identified_download` | request | 1.3409 | 3 | 3 | $0.000004 | 63.6% | above ceiling |
-| `identified_download_gib` | request | 1.3409 | 3 | 3 | $0.0200 | 100.0% | above ceiling |
-| `funded_lease_minimum` | lease | 51.26 | 84 | 111 | $0.000084 | 33.3% | in band |
-| `dba_summary` | summary | 53.5 | 88 | 116 | $0.0100 | 99.4% | above ceiling |
+| `identified_download` | request | 1.3409 | 3 | 3 | $0.000003 | 51.4% | in band |
+| `bandwidth_request` | request | 1.24 | 3 | 3 | $0.000003 | 55.1% | in band |
+| `funded_lease_minimum` | lease | 78.54 | 129 | 170 | $0.000128 | 33.3% | in band |
+| `dba_summary` | summary | 53.5 | 88 | 116 | $0.000088 | 33.9% | in band |
 | `personal_alias_month` | alias-month | 4699.8605 | 7663 | 10217 | $0.0100 | 48.9% | in band |
 | `global_alias_year` | alias-year | 56152.3705 | 91553 | 122070 | $1.0000 | 93.9% | above ceiling |
 | `alias_sale_fee_minimum` | sale | 454.069 | 741 | 987 | $0.1000 | 99.5% | above ceiling |
-| `site_event` | event | 46.667 | 77 | 101 | $0.0100 | 99.5% | above ceiling |
-| `import_run` | import | 11.723 | 20 | 25 | $0.0100 | 99.9% | above ceiling |
-| `import_setup` | setup | 9.308 | 16 | 20 | $0.0100 | 99.9% | above ceiling |
-| `provenance` | statement | 16.872 | 28 | 36 | $0.0100 | 99.8% | above ceiling |
-| `living_run` | run | 10.325 | 17 | 22 | $0.0100 | 99.9% | above ceiling |
-| `living_setup` | setup | 10.121 | 17 | 22 | $0.0100 | 99.9% | above ceiling |
-| `publish_step` | step | 16.569 | 28 | 36 | $0.0100 | 99.8% | above ceiling |
-| `publish_back` | publish | 9.268 | 16 | 20 | $0.0100 | 99.9% | above ceiling |
+| `site_event` | event | 46.667 | 77 | 101 | $0.000077 | 34.1% | in band |
+| `import_run` | import | 11.723 | 20 | 25 | $0.000020 | 36.3% | in band |
+| `import_setup` | setup | 9.308 | 16 | 20 | $0.000016 | 36.8% | in band |
+| `provenance` | statement | 16.872 | 28 | 36 | $0.000028 | 34.5% | in band |
+| `living_run` | run | 10.325 | 17 | 22 | $0.000017 | 34.0% | in band |
+| `living_setup` | setup | 10.121 | 17 | 22 | $0.000017 | 35.3% | in band |
+| `publish_step` | step | 16.569 | 28 | 36 | $0.000028 | 35.7% | in band |
+| `publish_back` | publish | 9.268 | 16 | 20 | $0.000016 | 37.0% | in band |
+| `publish_steps_setup` | setup | 9.308 | 16 | 20 | $0.000016 | 36.8% | in band |
 
 ## What each cost covers
 
 - `storage_gib_month`: Retention of one GiB for one month, with its included download allowance. R2 storage at $0.015/GB-month and 2000 included downloads per GB-month at 1.24 µ$ each.
 - `storage_minimum`: The smallest retention charge (one cent), for a file above 64 bytes. UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus the 4909 downloads downloadAllowance() grants a one-cent file.
-- `identified_download`: One funded download of a small file (GET, HEAD or cache hit) on 256t.us. DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full 250-request lease.
-- `identified_download_gib`: One funded download of a 1 GiB file. R2 egress is free, so a large download costs what a small one does; the $0.02/GiB price scales with size.
-- `funded_lease_minimum`: The least a funded download lease keeps. The lease allowance (8 DO requests, 20 row reads, 24 row writes) plus the 21 downloads it pays for.
+- `identified_download`: One funded download (GET, HEAD or cache hit) on 256t.us, of a file of any size. DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full 250-request lease. R2 egress is free, so the size does not change the cost or the price.
+- `bandwidth_request`: One request of a prepaid bandwidth purchase for a file (the total rounds up to a cent). DOWNLOAD_COST_DOLLARS: the request, two R2 reads and the content Worker's CPU; reservations come in leases of up to 250 requests.
+- `funded_lease_minimum`: The least a funded download lease keeps. The lease allowance (8 DO requests, 20 row reads, 24 row writes) plus the 43 downloads it pays for.
 - `dba_summary`: One devicebasedauth.org joined-account summary refresh. joinedSummaryWorstCostMicrodollars(): 8 DO requests, 20 row writes and up to 10000 receipts read twice.
 - `personal_alias_month`: One personal alias for one month. 60 changes a day for 31 days, each a Worker request, a DO request, 4 row reads and 2 writes.
 - `global_alias_year`: One global alias for one year. A claim or renewal plus a year of the maximum daily changes, priced as for personal aliases.
@@ -50,19 +51,9 @@ floor fails CI; one above the ceiling must list its reason.
 - `living_setup`: Creating a living document. The request, 7 DO requests, an R2 read and a debit.
 - `publish_step`: One Publish step (summary, alt text, translation or keywords). The request, an R2 read of the whole object, 6 DO requests and a debit, all charged to the first step.
 - `publish_back`: Publishing content back to its source (for example a GitHub repository). The request, 4 DO requests, an R2 read and a debit.
+- `publish_steps_setup`: Setting up or finishing Publish steps. The request, 4 DO requests and a debit, as for import setup.
 
 ## Above the ceiling, with reasons (PRINCIPLES.md §4.2.2)
 
-- `identified_download`: The $4-per-million price predates the cost model; listed now and repriced in ^sku-ceiling (owner decision 2026-12-13).
-- `identified_download_gib`: Size-proportional bandwidth deterrent, far above cost because R2 egress is free; repriced in ^sku-ceiling (owner decision 2026-12-13).
-- `dba_summary`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
 - `global_alias_year`: Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.
 - `alias_sale_fee_minimum`: Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.
-- `site_event`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `import_run`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `import_setup`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `provenance`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `living_run`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `living_setup`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `publish_step`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.
-- `publish_back`: Whole-cent meter: 1¢ is the smallest price until ^micro-prices.

@@ -1,0 +1,547 @@
+{
+ "format": "hashbin-http-v1",
+ "vectors": [
+  {
+   "id": "publish-app-lookup",
+   "says": "GET /api/publish/app names an active app only for one of its exact redirect URIs.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "path": "/api/publish/app?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb",
+     "expect": {
+      "status": 200,
+      "body": {
+       "app_name": "Conformance {{run}}",
+       "redirect_uri": "https://{{run}}.example/cb"
+      }
+     }
+    },
+    {
+     "path": "/api/publish/app?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fother",
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_client"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-review-then-approve",
+   "says": "Review returns a price and an approval without storing or charging; the same bytes with the approval store them once.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": {
+        "$type": "integer"
+       }
+      }
+     },
+     "capture": {
+      "before": "body.balance_microdollars"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb&retention_months=2",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "retention_months": 2,
+       "cost_cents": {
+        "$type": "integer"
+       },
+       "approval": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "approval": "body.approval",
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "path": "/api/balance",
+     "expect": {
+      "status": 200,
+      "body": {
+       "balance_microdollars": "{{before}}"
+      }
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 404
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "{{approval}}"
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "cid": "{{cid}}",
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 2
+        }
+       }
+      }
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 200,
+      "body": {
+       "retention_months": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-approval-is-single-use",
+   "says": "An approval stores content once; using it again is 409 approval_used.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb&retention_months=2",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "retention_months": 2,
+       "cost_cents": {
+        "$type": "integer"
+       },
+       "approval": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "approval": "body.approval",
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "{{approval}}"
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "cid": "{{cid}}",
+       "expires_at": {
+        "$months_after": {
+         "from": "now",
+         "months": 2
+        }
+       }
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "{{approval}}"
+     },
+     "expect": {
+      "status": 409,
+      "body": {
+       "error": "approval_used"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-approval-binds-the-bytes",
+   "says": "An approval for other bytes is 400 approval_mismatch, and nothing is stored.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb&retention_months=2",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "retention_months": 2,
+       "cost_cents": {
+        "$type": "integer"
+       },
+       "approval": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "approval": "body.approval",
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "Different bytes {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "{{approval}}"
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "approval_mismatch"
+      }
+     }
+    },
+    {
+     "path": "/api/content/{{cid}}",
+     "expect": {
+      "status": 404
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-approval-binds-the-account",
+   "says": "Another account cannot use someone's approval.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb&retention_months=2",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 200,
+      "body": {
+       "cid": {
+        "$cid_of_request": true
+       },
+       "retention_months": 2,
+       "cost_cents": {
+        "$type": "integer"
+       },
+       "approval": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "approval": "body.approval",
+      "cid": "body.cid"
+     }
+    },
+    {
+     "as": "mallory",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "{{approval}}"
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "approval_mismatch"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-approval-must-verify",
+   "says": "An approval the server did not sign is 400 approval_expired.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "headers": {
+      "X-HashBin-Approval": "not-an-approval"
+     },
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "approval_expired"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-unknown-app",
+   "says": "Review for an unregistered client is 400 invalid_client.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id=app_{{run}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_client"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-raw-bytes-only",
+   "says": "Multipart bodies are refused, so the approval always binds the stored bytes.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb",
+     "text": "--x\r\n\r\n--x--\r\n",
+     "type": "multipart/form-data; boundary=x",
+     "expect": {
+      "status": 400,
+      "body": {
+       "error": "invalid_content_type"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "publish-needs-sign-in",
+   "says": "Review without credentials is refused.",
+   "steps": [
+    {
+     "as": "dev",
+     "method": "POST",
+     "path": "/api/developers/apps",
+     "json": {
+      "app_name": "Conformance {{run}}",
+      "redirect_uris": [
+       "https://{{run}}.example/cb"
+      ]
+     },
+     "expect": {
+      "status": 201,
+      "body": {
+       "client_id": {
+        "$type": "string"
+       }
+      }
+     },
+     "capture": {
+      "client": "body.client_id"
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/api/publish?client_id={{client}}&redirect_uri=https%3A%2F%2F{{run}}.example%2Fcb",
+     "text": "HashBin conformance vector {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 401
+     }
+    }
+   ]
+  }
+ ]
+}

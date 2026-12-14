@@ -20,7 +20,6 @@ export const COST_POLICY = Object.freeze({
   runOriginMonthlyCapCents: 500,
   downloadsPerGBMonth: 2000,
   minimumDownloads: 5000,
-  downloadDollarsPerMillion: 4,
   maxRetentionMonths: 120,
   inlineUploadsPerHour: 60,
   uploadOperationsPerAccount: 100,
@@ -73,15 +72,6 @@ export function retentionWithinCap(expiresAt, months, now = new Date()) {
   return Number.isFinite(end.getTime()) && end <= cap;
 }
 
-// The lowest price of one identified download, in micro-cents (one millionth of a cent).
-export const MIN_IDENTIFIED_DOWNLOAD_UC = 400;
-
-// Micro-cents (one millionth of a cent). Round up so integer accounting never undercharges.
-export function identifiedDownloadPriceUc(sizeBytes) {
-  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) throw new Error('Invalid content size');
-  return Math.max(MIN_IDENTIFIED_DOWNLOAD_UC, Math.ceil(sizeBytes / 1024 ** 3 * 2 * 1e6));
-}
-
 // Planning allowance for checks, lease/return, receipt lookup/index/cleanup,
 // alarm/outbox, a balance transaction and two revenue events. Calibrate from
 // production usage. MIN_LEASE_CHARGE_UC makes a cold lease used once cover it.
@@ -91,15 +81,31 @@ export const FUNDED_LEASE_COST_DOLLARS = (8 * COST_POLICY.doPerMillion +
 // HashBin's margin floor (PRINCIPLES.md §4.2.1): price × revenueKept ≥ 1.5 × worst-case cost.
 export const PRICE_FLOOR_COST_MULTIPLE = 1.5;
 
+// The price of one identified download, in micro-cents (one millionth of a cent): the generated
+// floor for a download plus its share of a full lease, in whole µ$ (src/pricing/ checks it).
+// R2 egress is free, so a large file costs what a small one does and the price is flat
+// (owner decision 2026-12-13, ^sku-ceiling).
+export const IDENTIFIED_DOWNLOAD_UC = Math.ceil(PRICE_FLOOR_COST_MULTIPLE *
+  (DOWNLOAD_COST_DOLLARS + FUNDED_LEASE_COST_DOLLARS / COST_POLICY.leaseSize) * 1e6 / COST_POLICY.revenueKept) * 100;
+
+// Micro-cents. The size is still validated, though it no longer changes the price.
+// The same price in dollars, for prepaid bandwidth purchases (src/utils/rate-limit-pricing.js).
+export const DOWNLOAD_PRICE_DOLLARS = IDENTIFIED_DOWNLOAD_UC / 1e8;
+
+export function identifiedDownloadPriceUc(sizeBytes) {
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) throw new Error('Invalid content size');
+  return IDENTIFIED_DOWNLOAD_UC;
+}
+
 // The least a funded lease keeps, in micro-cents (PRINCIPLES.md §4.2.1). A lease used fewer times
 // than this covers keeps this much when its remainder is returned; busier leases are unaffected.
 // It must meet the floor for the lease's overhead plus every download served under it:
 // kept·M ≥ 1.5·(lease + ⌈M / price⌉·download) at the lowest price.
 export const MIN_LEASE_CHARGE_UC = (() => {
   const floorMet = charge => COST_POLICY.revenueKept * charge >= PRICE_FLOOR_COST_MULTIPLE *
-    (FUNDED_LEASE_COST_DOLLARS + Math.ceil(charge / MIN_IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD_COST_DOLLARS) * 1e8;
+    (FUNDED_LEASE_COST_DOLLARS + Math.ceil(charge / IDENTIFIED_DOWNLOAD_UC) * DOWNLOAD_COST_DOLLARS) * 1e8;
   let charge = Math.ceil(PRICE_FLOOR_COST_MULTIPLE * FUNDED_LEASE_COST_DOLLARS * 1e8 /
-    (COST_POLICY.revenueKept - PRICE_FLOOR_COST_MULTIPLE * DOWNLOAD_COST_DOLLARS * 1e8 / MIN_IDENTIFIED_DOWNLOAD_UC));
+    (COST_POLICY.revenueKept - PRICE_FLOOR_COST_MULTIPLE * DOWNLOAD_COST_DOLLARS * 1e8 / IDENTIFIED_DOWNLOAD_UC));
   while (!floorMet(charge)) charge++;
   return charge;
 })();

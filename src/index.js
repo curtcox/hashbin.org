@@ -6,7 +6,7 @@
 import { handleDownloadContent } from './api/content-download.js';
 import { applyRateLimit, authenticate } from './auth/middleware.js';
 import { handleOAuthCorsPreflight, withOAuthCors } from './auth/oauth-cors.js';
-import { handleClerkWebhook } from './api/clerk-webhook.js';
+import { handleClerkWebhook } from './providers/sign-in/clerk-webhook.js';
 import { gitShaInfo, setBundledGitSha } from './build-info.js';
 import { handleApiRoutes } from './api-routes.js';
 import { scheduledJobs } from './scheduled-jobs.js';
@@ -62,6 +62,7 @@ export default {
 
     // API and OAuth routes
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
+        url.pathname === '/v1/prices' || url.pathname === '/v1/books' ||
         url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json') {
       const response = await handleApiRoutes(url, request, env, ctx);
       return withOAuthCors(request, env, response);

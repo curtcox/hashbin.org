@@ -1,6 +1,7 @@
 // Native workerd acceptance: Node unit tests cannot reproduce cross-request
 // promise-context cancellation. Requires both local Workers; see the runbook.
 import assert from 'node:assert/strict';
+import { IDENTIFIED_DOWNLOAD_UC as PRICE, MIN_LEASE_CHARGE_UC as MIN } from '../../src/utils/cost-policy.js';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:8787';
 const content = process.env.CONTENT_BASE_URL || 'http://127.0.0.1:8788';
@@ -41,18 +42,24 @@ await Promise.all(Array.from({ length: 100 }, (_, i) => funded(undefined, undefi
 const signed = await api('/api/downloads/sign', 'POST', { cids: [cid] }, authorization);
 const signedPath = new URL(signed.urls[0].url).pathname;
 await funded(signedPath, {});
-while (served < 2500) {
-  // The last lease has already reserved the entire cap. Both credential forms
-  // must keep using that same paid remainder instead of creating new leases.
-  const mixSigned = served >= 2255;
-  await Promise.all(Array.from({ length: Math.min(25, 2500 - served) }, (_, i) =>
-    mixSigned && i % 2 ? funded(signedPath, {}) : funded()));
+// Leases continue until less than the minimum lease charge is left under the 1-cent cap.
+// After that the last lease is already paid for: both credential forms must keep using that
+// same remainder instead of creating new leases.
+const CAP = 1000000;
+let spent;
+for (;;) {
+  spent = (await api('/api/downloads/budget')).spend.account.month_uc;
+  const last = CAP - spent < MIN, left = spent / PRICE - served;
+  if (last && left <= 0) break;
+  await Promise.all(Array.from({ length: last ? Math.min(25, left) : 25 }, (_, i) =>
+    last && i % 2 ? funded(signedPath, {}) : funded()));
 }
 const exhausted = await request(`${content}/a/${cid}`, { headers: { Authorization: authorization } });
 assert.equal(exhausted.status, 429);
 assert.equal(exhausted.headers.get('X-Budget'), 'exhausted');
 const budget = await api('/api/downloads/budget');
-assert.equal(budget.spend.account.month_uc, 1000000);
+assert.equal(budget.spend.account.month_uc, spent);
+assert.ok(CAP - spent < MIN && spent > CAP - MIN - 250 * PRICE, `Spent ${spent} uc of the cap`);
 assert.equal(budget.balance_cents, before.balance_cents - 1);
 let recorded = false;
 for (let i = 0; i < 50; i++) {
@@ -61,4 +68,4 @@ for (let i = 0; i < 50; i++) {
   await new Promise(resolve => setTimeout(resolve, 100));
 }
 assert.equal(recorded, true, 'The accounting alarm must record the download debit');
-console.log('PASS: 2,500 funded GET/HEAD/signed requests, exact 1-cent cap, exhausted fallback and native accounting alarm');
+console.log(`PASS: ${served} funded GET/HEAD/signed requests, 1-cent cap spent to its last lease, exhausted fallback and native accounting alarm`);

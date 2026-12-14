@@ -4,8 +4,9 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
-import { COST_POLICY, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
+import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance, retentionWithinCap } from '../utils/cost-policy.js';
 import { readCostSafety } from '../utils/cost-safety-state.js';
+import { contentStore } from '../providers/storage/index.js';
 
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
@@ -176,16 +177,16 @@ export class ContentMetadata {
   }
 
   async publishMeta(content, scheduleRetry = true) {
-    if (!this.env.CONTENT_BUCKET?.put) return;
+    if (!contentStore(this.env)?.put) return;
     try {
       if (content.availability_version !== 2) {
         // Preserve pre-rollout marker state when a legacy record is extended.
-        if (await this.env.CONTENT_BUCKET.head?.(`${content.hash_256t}.deleted`)) content.deleted_at ||= new Date().toISOString();
-        if (await this.env.CONTENT_BUCKET.head?.(`${content.hash_256t}.disputed`)) content.disputed = true;
+        if (await contentStore(this.env).head?.(`${content.hash_256t}.deleted`)) content.deleted_at ||= new Date().toISOString();
+        if (await contentStore(this.env).head?.(`${content.hash_256t}.disputed`)) content.disputed = true;
         content.availability_version = 2;
         await this.state.storage.put('content', content);
       }
-      await this.env.CONTENT_BUCKET.put(`${content.hash_256t}.meta`, JSON.stringify({
+      await contentStore(this.env).put(`${content.hash_256t}.meta`, JSON.stringify({
         version: 2,
         expires_at: content.expires_at,
         deleted: Boolean(content.deleted_at),
@@ -216,7 +217,7 @@ export class ContentMetadata {
     const remaining = Math.max(0, downloadAllowance(content) - budget.reserved);
     let count = Math.min(COST_POLICY.leaseSize, remaining);
     budget.reserved += count;
-    // Existing bandwidth purchases also prepay a finite request count at >= $4/M.
+    // Bandwidth purchases prepay a finite request count at DOWNLOAD_PRICE_DOLLARS or more.
     let safety;
     try { safety = await readCostSafety(this.env); }
     catch { return Response.json({ count: 0 }, { status: 503 }); }
@@ -226,7 +227,7 @@ export class ContentMetadata {
       for (const purchase of content.rate_limit_records || []) {
         if (new Date(purchase.expires_at).getTime() <= Date.now()) continue;
         const paidRequests = Math.min(purchase.max_requests || 0,
-          Math.floor((purchase.price_cents || 0) / 100 / COST_POLICY.downloadDollarsPerMillion * 1e6));
+          Math.floor((purchase.price_cents || 0) / 100 / DOWNLOAD_PRICE_DOLLARS));
         const used = budget.purchases[purchase.record_id] || 0;
         count = Math.min(COST_POLICY.leaseSize, Math.max(0, paidRequests - used));
         if (count) {

@@ -1,12 +1,13 @@
 /**
  * /auth/dba/callback: devicebasedauth.org returns here with ?code&state (or ?error) after the
- * user approves linking. The server holds the matching state and PKCE verifier, so this page
+ * user approves signing in (frontend/js/dba-signin.js) or linking. The server holds the matching state and PKCE verifier, so this page
  * only forwards what it was given, then goes back to the account page.
  */
 
 import { requireAuth } from '/js/auth-gate.js';
 import { authenticatedFetch } from '/js/utils.js';
 import { renderNavHeader } from '/js/nav-header.js';
+import { finishDbaSignIn, signInPending } from '/js/dba-signin.js';
 
 const status = document.getElementById('dba-callback-status');
 const params = new URLSearchParams(window.location.search);
@@ -16,7 +17,18 @@ for (const name of ['code', 'state', 'error']) if (params.has(name)) body[name] 
 window.history.replaceState(null, '', window.location.pathname);
 
 renderNavHeader();
-if (await requireAuth()) {
+// Signing in (started from the sign-in buttons) rather than linking (started from Account Settings)
+if (signInPending()) {
+  document.querySelector('h1').textContent = 'Signing in with devicebasedauth.org';
+  status.textContent = 'Finishing sign-in…';
+  try {
+    const { created } = await finishDbaSignIn(body);
+    status.textContent = created ? 'Your HashBin account is ready. Opening Account Settings…' : 'Signed in. Opening Account Settings…';
+    window.location.replace(created ? '/account?welcome=dba' : '/account');
+  } catch (error) {
+    status.textContent = error.message;
+  }
+} else if (await requireAuth()) {
   try {
     if (!body.state) throw new Error('This page needs the response from devicebasedauth.org. Start linking from Account Settings.');
     const response = await authenticatedFetch('/api/auth/dba/link/finish', {

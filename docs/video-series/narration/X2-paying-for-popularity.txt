@@ -14,11 +14,11 @@ The limit is per file, shared by everyone who asks for it. Tiny files, sixty-fou
 
 How do you price an allowance? Hash Bin's answer is to charge for the most it could possibly cost.
 
-Say you want a one-megabyte file to be servable once a minute for thirty days. Thirty days has forty-three thousand two hundred minutes, so that's at most forty-three thousand two hundred downloads. Each one sends a megabyte, so the most this allowance could ever send is about forty-two gigabytes.
+Say you want a one-megabyte file to be servable once a minute for thirty days. Thirty days has forty-three thousand two hundred minutes, so that's at most forty-three thousand two hundred downloads.
 
-The price is two cents per gigabyte of that maximum, rounded up to the cent. Here, eighty-five cents.
+The price is three dollars per million of those possible downloads, rounded up to the cent. Here, thirteen cents.
 
-It's the same picture as storage pricing, a rectangle whose area is the price. This time it's file size times the number of possible requests. Once an hour costs two cents. Once a minute, eighty-five cents. Once a second, about fifty dollars, because that's sixty times as many possible downloads.
+The file's size doesn't change the price. Sending a big file costs Hash Bin no more than sending a small one, so a ten-megabyte file costs the same. Once an hour costs one cent. Once a minute, thirteen cents. Once a second, about eight dollars, because that's sixty times as many possible downloads.
 
 Notice you're paying for what could be sent, not what is. If the allowance goes unused, it isn't refunded. In exchange, the price is known in advance, and nobody gets a surprise bill because a file went viral.
 

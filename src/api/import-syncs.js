@@ -21,7 +21,7 @@ import { dbaVerifier, linkedUserId } from '../auth/dba.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { decodeJws, verifySiteEvent } from '../vendor/devicebasedauth/index.js';
 import { StepError } from '../services/step-keys.js';
-import { SETUP_PRICE_CENTS, call, charge, getConfig, guarded, runImport, vendorOf } from './imports.js';
+import { SETUP_PRICE_MICRODOLLARS, call, charge, getConfig, guarded, runImport, vendorOf } from './imports.js';
 
 export const MAX_SYNCS = 20;
 const SYNC_ID = /^syn_[a-z0-9]{16}$/;
@@ -118,7 +118,7 @@ export const handleCreateSync = guarded(async (request, env, vendor) => {
   if (!owned.some(a => a.name === alias)) throw new StepError(404, 'alias_not_found', `You have no personal alias "${alias}"; buy one first (POST /api/user/aliases/personal)`);
   const { syncs } = await call(env, userId, '/imports/syncs');
   if (syncs.length >= MAX_SYNCS) throw new StepError(409, 'sync_limit', `At most ${MAX_SYNCS} syncs per account`);
-  const cost = await charge(env, auth, SETUP_PRICE_CENTS, `imports-sync:${vendor}:${crypto.randomUUID()}`);
+  const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `imports-sync:${vendor}:${crypto.randomUUID()}`);
   const now = Date.now();
   const sync = { id: newSyncId(), vendor, source, alias, retention_months: retention, dba_account: config.dba_account, runs: 0, last_cid: null, last_run_at: null, last_error: null, seen: [], created_at: now, updated_at: now };
   await call(env, userId, `/imports/sync/${sync.id}`, 'PUT', sync);
