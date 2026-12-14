@@ -236,7 +236,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Replaced by L22 prepaid reservations.
   MTBR pacing remains only in the local-development download handler.
   `docs/api-rate-limiting.md`
-- [ ] Alternate-supplier fallback on 256t.us ^B10
+- [/] Alternate-supplier fallback on 256t.us ^B10 who:claude
   Redirect/proxy to verified suppliers exists only in the main Worker's local-development `handleDownloadContent`.
   The 256t.us Worker needs the supplier list (or its ContentMetadata binding) to do it.
   `done/support_cid_redirects.md`
