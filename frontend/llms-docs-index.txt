@@ -1,0 +1,277 @@
+# hashbin.org docs index for agents
+
+> Every docs entry (id, title, URL), by kind. The concepts and runnable examples in full are in https://hashbin.org/llms-docs.txt; search the same entries with https://hashbin.org/docs/search-index.json or the docs_search MCP tool.
+
+### Concepts
+
+- hashbin:concept/alias: Alias https://hashbin.org/docs/concepts/alias.html
+- hashbin:concept/balance: Balance https://hashbin.org/docs/concepts/balance.html
+- hashbin:concept/content-id: Content id (256t hash) https://hashbin.org/docs/concepts/content-id.html
+- hashbin:concept/dispute: Dispute https://hashbin.org/docs/concepts/dispute.html
+- hashbin:concept/funded-download: Funded download https://hashbin.org/docs/concepts/funded-download.html
+- hashbin:concept/import: Import https://hashbin.org/docs/concepts/import.html
+- hashbin:concept/living-document: Living document https://hashbin.org/docs/concepts/living-document.html
+- hashbin:concept/provenance: Provenance statement https://hashbin.org/docs/concepts/provenance.html
+- hashbin:concept/publish-step: Publish step https://hashbin.org/docs/concepts/publish-step.html
+- hashbin:concept/retention: Retention https://hashbin.org/docs/concepts/retention.html
+
+### Guides
+
+- hashbin:guide/aliases: Aliases https://hashbin.org/docs/aliases.html
+- hashbin:guide/api: API reference (narrative) https://hashbin.org/docs/api.html
+- hashbin:guide/browser-client-safety: Browser client safety https://hashbin.org/docs/browser-client-safety.html
+- hashbin:guide/content-security: Why uploads are served from 256t.us https://hashbin.org/docs/content-security.html
+- hashbin:guide/deposits: Deposits https://hashbin.org/docs/deposits.html
+- hashbin:guide/faq: Frequently asked questions https://hashbin.org/docs/faq.html
+- hashbin:guide/getting-started: Getting started https://hashbin.org/docs/
+- hashbin:guide/pricing: Pricing https://hashbin.org/docs/pricing.html
+- hashbin:guide/sdk: Browser SDK https://hashbin.org/docs/sdk.html
+
+### API operations
+
+- hashbin:op/delete_api_account_authorizations: DELETE /api/account/authorizations https://hashbin.org/docs/api/operations.html#delete_api_account_authorizations
+- hashbin:op/delete_api_account_authorizations_authorization_id: DELETE /api/account/authorizations/{authorization_id} https://hashbin.org/docs/api/operations.html#delete_api_account_authorizations_authorization_id
+- hashbin:op/delete_api_admin_keys_key_id: DELETE /api/admin/keys/{key_id} https://hashbin.org/docs/api/operations.html#delete_api_admin_keys_key_id
+- hashbin:op/delete_api_aliases_name_listing: DELETE /api/aliases/{name}/listing https://hashbin.org/docs/api/operations.html#delete_api_aliases_name_listing
+- hashbin:op/delete_api_aliases_name_offers_offer_id: DELETE /api/aliases/{name}/offers/{offer_id} https://hashbin.org/docs/api/operations.html#delete_api_aliases_name_offers_offer_id
+- hashbin:op/delete_api_auth_account: DELETE /api/auth/account https://hashbin.org/docs/api/operations.html#delete_api_auth_account
+- hashbin:op/delete_api_auth_apikeys_key_id: DELETE /api/auth/apikeys/{key_id} https://hashbin.org/docs/api/operations.html#delete_api_auth_apikeys_key_id
+- hashbin:op/delete_api_auth_dba_link: DELETE /api/auth/dba/link https://hashbin.org/docs/api/operations.html#delete_api_auth_dba_link
+- hashbin:op/delete_api_content_cid: DELETE /api/content/{cid} https://hashbin.org/docs/api/operations.html#delete_api_content_cid
+- hashbin:op/delete_api_content_cid_provenance_statement_id: DELETE /api/content/{cid}/provenance/{statement_id} https://hashbin.org/docs/api/operations.html#delete_api_content_cid_provenance_statement_id
+- hashbin:op/delete_api_developers_apps_app_id: DELETE /api/developers/apps/{app_id} https://hashbin.org/docs/api/operations.html#delete_api_developers_apps_app_id
+- hashbin:op/delete_api_downloads_sessions: DELETE /api/downloads/sessions https://hashbin.org/docs/api/operations.html#delete_api_downloads_sessions
+- hashbin:op/delete_api_imports_syncs_sync_id: DELETE /api/imports/syncs/{sync_id} https://hashbin.org/docs/api/operations.html#delete_api_imports_syncs_sync_id
+- hashbin:op/delete_api_imports_vendor: DELETE /api/imports/{vendor} https://hashbin.org/docs/api/operations.html#delete_api_imports_vendor
+- hashbin:op/delete_api_living_living_id: DELETE /api/living/{living_id} https://hashbin.org/docs/api/operations.html#delete_api_living_living_id
+- hashbin:op/delete_api_steps: DELETE /api/steps https://hashbin.org/docs/api/operations.html#delete_api_steps
+- hashbin:op/delete_api_suppliers_supplier_id: DELETE /api/suppliers/{supplier_id} https://hashbin.org/docs/api/operations.html#delete_api_suppliers_supplier_id
+- hashbin:op/delete_api_user_aliases_personal_name: DELETE /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations.html#delete_api_user_aliases_personal_name
+- hashbin:op/get_api_account_authorizations: GET /api/account/authorizations https://hashbin.org/docs/api/operations.html#get_api_account_authorizations
+- hashbin:op/get_api_account_circle: GET /api/account/circle https://hashbin.org/docs/api/operations.html#get_api_account_circle
+- hashbin:op/get_api_account_circle_attachment_id: GET /api/account/circle/{attachment_id} https://hashbin.org/docs/api/operations.html#get_api_account_circle_attachment_id
+- hashbin:op/get_api_account_circle_attachment_id_review: GET /api/account/circle/{attachment_id}/review https://hashbin.org/docs/api/operations.html#get_api_account_circle_attachment_id_review
+- hashbin:op/get_api_account_dispute_messages: GET /api/account/dispute-messages https://hashbin.org/docs/api/operations.html#get_api_account_dispute_messages
+- hashbin:op/get_api_account_export: GET /api/account/export https://hashbin.org/docs/api/operations.html#get_api_account_export
+- hashbin:op/get_api_account_settings: GET /api/account/settings https://hashbin.org/docs/api/operations.html#get_api_account_settings
+- hashbin:op/get_api_account_sign_in_methods: GET /api/account/sign-in-methods https://hashbin.org/docs/api/operations.html#get_api_account_sign_in_methods
+- hashbin:op/get_api_admin_actions: GET /api/admin/actions https://hashbin.org/docs/api/operations.html#get_api_admin_actions
+- hashbin:op/get_api_admin_alerts: GET /api/admin/alerts https://hashbin.org/docs/api/operations.html#get_api_admin_alerts
+- hashbin:op/get_api_admin_audit_log: GET /api/admin/audit-log https://hashbin.org/docs/api/operations.html#get_api_admin_audit_log
+- hashbin:op/get_api_admin_backups: GET /api/admin/backups https://hashbin.org/docs/api/operations.html#get_api_admin_backups
+- hashbin:op/get_api_admin_backups_backup_id_files: GET /api/admin/backups/{backup_id}/files https://hashbin.org/docs/api/operations.html#get_api_admin_backups_backup_id_files
+- hashbin:op/get_api_admin_backups_file: GET /api/admin/backups/file https://hashbin.org/docs/api/operations.html#get_api_admin_backups_file
+- hashbin:op/get_api_admin_cost_safety: GET /api/admin/cost-safety https://hashbin.org/docs/api/operations.html#get_api_admin_cost_safety
+- hashbin:op/get_api_admin_cost_safety_history: GET /api/admin/cost-safety/history https://hashbin.org/docs/api/operations.html#get_api_admin_cost_safety_history
+- hashbin:op/get_api_admin_costs: GET /api/admin/costs https://hashbin.org/docs/api/operations.html#get_api_admin_costs
+- hashbin:op/get_api_admin_costs_by_service: GET /api/admin/costs/by-service https://hashbin.org/docs/api/operations.html#get_api_admin_costs_by_service
+- hashbin:op/get_api_admin_disputes: GET /api/admin/disputes https://hashbin.org/docs/api/operations.html#get_api_admin_disputes
+- hashbin:op/get_api_admin_disputes_dispute_id_messages: GET /api/admin/disputes/{dispute_id}/messages https://hashbin.org/docs/api/operations.html#get_api_admin_disputes_dispute_id_messages
+- hashbin:op/get_api_admin_export: GET /api/admin/export https://hashbin.org/docs/api/operations.html#get_api_admin_export
+- hashbin:op/get_api_admin_health: GET /api/admin/health https://hashbin.org/docs/api/operations.html#get_api_admin_health
+- hashbin:op/get_api_admin_keys: GET /api/admin/keys https://hashbin.org/docs/api/operations.html#get_api_admin_keys
+- hashbin:op/get_api_admin_profitability: GET /api/admin/profitability https://hashbin.org/docs/api/operations.html#get_api_admin_profitability
+- hashbin:op/get_api_admin_repeat_infringers: GET /api/admin/repeat-infringers https://hashbin.org/docs/api/operations.html#get_api_admin_repeat_infringers
+- hashbin:op/get_api_admin_stats: GET /api/admin/stats https://hashbin.org/docs/api/operations.html#get_api_admin_stats
+- hashbin:op/get_api_admin_stats_content: GET /api/admin/stats/content https://hashbin.org/docs/api/operations.html#get_api_admin_stats_content
+- hashbin:op/get_api_admin_stats_financial: GET /api/admin/stats/financial https://hashbin.org/docs/api/operations.html#get_api_admin_stats_financial
+- hashbin:op/get_api_admin_stats_users: GET /api/admin/stats/users https://hashbin.org/docs/api/operations.html#get_api_admin_stats_users
+- hashbin:op/get_api_aliases_name: GET /api/aliases/{name} https://hashbin.org/docs/api/operations.html#get_api_aliases_name
+- hashbin:op/get_api_aliases_name_disputes: GET /api/aliases/{name}/disputes https://hashbin.org/docs/api/operations.html#get_api_aliases_name_disputes
+- hashbin:op/get_api_aliases_name_offers: GET /api/aliases/{name}/offers https://hashbin.org/docs/api/operations.html#get_api_aliases_name_offers
+- hashbin:op/get_api_aliases_name_resolve: GET /api/aliases/{name}/resolve https://hashbin.org/docs/api/operations.html#get_api_aliases_name_resolve
+- hashbin:op/get_api_auth_apikeys: GET /api/auth/apikeys https://hashbin.org/docs/api/operations.html#get_api_auth_apikeys
+- hashbin:op/get_api_auth_dba_credentials: GET /api/auth/dba/credentials https://hashbin.org/docs/api/operations.html#get_api_auth_dba_credentials
+- hashbin:op/get_api_auth_dba_link: GET /api/auth/dba/link https://hashbin.org/docs/api/operations.html#get_api_auth_dba_link
+- hashbin:op/get_api_auth_session: GET /api/auth/session https://hashbin.org/docs/api/operations.html#get_api_auth_session
+- hashbin:op/get_api_balance: GET /api/balance https://hashbin.org/docs/api/operations.html#get_api_balance
+- hashbin:op/get_api_balance_history: GET /api/balance/history https://hashbin.org/docs/api/operations.html#get_api_balance_history
+- hashbin:op/get_api_config: GET /api/config https://hashbin.org/docs/api/operations.html#get_api_config
+- hashbin:op/get_api_content_cid: GET /api/content/{cid} https://hashbin.org/docs/api/operations.html#get_api_content_cid
+- hashbin:op/get_api_content_cid_availability: GET /api/content/{cid}/availability https://hashbin.org/docs/api/operations.html#get_api_content_cid_availability
+- hashbin:op/get_api_content_cid_disputes: GET /api/content/{cid}/disputes https://hashbin.org/docs/api/operations.html#get_api_content_cid_disputes
+- hashbin:op/get_api_content_cid_disputes_dispute_id_messages: GET /api/content/{cid}/disputes/{dispute_id}/messages https://hashbin.org/docs/api/operations.html#get_api_content_cid_disputes_dispute_id_messages
+- hashbin:op/get_api_content_cid_exists: GET /api/content/{cid}/exists https://hashbin.org/docs/api/operations.html#get_api_content_cid_exists
+- hashbin:op/get_api_content_cid_notes: GET /api/content/{cid}/notes https://hashbin.org/docs/api/operations.html#get_api_content_cid_notes
+- hashbin:op/get_api_content_cid_operations_operation_id: GET /api/content/{cid}/operations/{operation_id} https://hashbin.org/docs/api/operations.html#get_api_content_cid_operations_operation_id
+- hashbin:op/get_api_content_cid_provenance: GET /api/content/{cid}/provenance https://hashbin.org/docs/api/operations.html#get_api_content_cid_provenance
+- hashbin:op/get_api_content_cid_rate_limit: GET /api/content/{cid}/rate-limit https://hashbin.org/docs/api/operations.html#get_api_content_cid_rate_limit
+- hashbin:op/get_api_content_cid_suppliers: GET /api/content/{cid}/suppliers https://hashbin.org/docs/api/operations.html#get_api_content_cid_suppliers
+- hashbin:op/get_api_dba_summary: GET /api/dba/summary https://hashbin.org/docs/api/operations.html#get_api_dba_summary
+- hashbin:op/get_api_developers_apps: GET /api/developers/apps https://hashbin.org/docs/api/operations.html#get_api_developers_apps
+- hashbin:op/get_api_developers_apps_app_id_run: GET /api/developers/apps/{app_id}/run https://hashbin.org/docs/api/operations.html#get_api_developers_apps_app_id_run
+- hashbin:op/get_api_developers_apps_app_id_safety: GET /api/developers/apps/{app_id}/safety https://hashbin.org/docs/api/operations.html#get_api_developers_apps_app_id_safety
+- hashbin:op/get_api_disputes: GET /api/disputes https://hashbin.org/docs/api/operations.html#get_api_disputes
+- hashbin:op/get_api_disputes_dispute_id: GET /api/disputes/{dispute_id} https://hashbin.org/docs/api/operations.html#get_api_disputes_dispute_id
+- hashbin:op/get_api_downloads_budget: GET /api/downloads/budget https://hashbin.org/docs/api/operations.html#get_api_downloads_budget
+- hashbin:op/get_api_downloads_sessions: GET /api/downloads/sessions https://hashbin.org/docs/api/operations.html#get_api_downloads_sessions
+- hashbin:op/get_api_imports: GET /api/imports https://hashbin.org/docs/api/operations.html#get_api_imports
+- hashbin:op/get_api_imports_syncs: GET /api/imports/syncs https://hashbin.org/docs/api/operations.html#get_api_imports_syncs
+- hashbin:op/get_api_living: GET /api/living https://hashbin.org/docs/api/operations.html#get_api_living
+- hashbin:op/get_api_public_deletions: GET /api/public/deletions https://hashbin.org/docs/api/operations.html#get_api_public_deletions
+- hashbin:op/get_api_public_deletions_cid: GET /api/public/deletions/{cid} https://hashbin.org/docs/api/operations.html#get_api_public_deletions_cid
+- hashbin:op/get_api_public_deletions_stats: GET /api/public/deletions/stats https://hashbin.org/docs/api/operations.html#get_api_public_deletions_stats
+- hashbin:op/get_api_publish_app: GET /api/publish/app https://hashbin.org/docs/api/operations.html#get_api_publish_app
+- hashbin:op/get_api_steps: GET /api/steps https://hashbin.org/docs/api/operations.html#get_api_steps
+- hashbin:op/get_api_suppliers: GET /api/suppliers https://hashbin.org/docs/api/operations.html#get_api_suppliers
+- hashbin:op/get_api_suppliers_supplier_id: GET /api/suppliers/{supplier_id} https://hashbin.org/docs/api/operations.html#get_api_suppliers_supplier_id
+- hashbin:op/get_api_user_aliases: GET /api/user/aliases https://hashbin.org/docs/api/operations.html#get_api_user_aliases
+- hashbin:op/get_api_user_availability: GET /api/user/availability https://hashbin.org/docs/api/operations.html#get_api_user_availability
+- hashbin:op/get_api_user_uploads: GET /api/user/uploads https://hashbin.org/docs/api/operations.html#get_api_user_uploads
+- hashbin:op/get_health: GET /health https://hashbin.org/docs/api/operations.html#get_health
+- hashbin:op/get_oauth_authorize: GET /oauth/authorize https://hashbin.org/docs/api/operations.html#get_oauth_authorize
+- hashbin:op/get_oauth_dpop_nonce: GET /oauth/dpop-nonce https://hashbin.org/docs/api/operations.html#get_oauth_dpop_nonce
+- hashbin:op/get_v1_books: GET /v1/books https://hashbin.org/docs/api/operations.html#get_v1_books
+- hashbin:op/get_v1_prices: GET /v1/prices https://hashbin.org/docs/api/operations.html#get_v1_prices
+- hashbin:op/get_well_known_jwks_json: GET /.well-known/jwks.json https://hashbin.org/docs/api/operations-2.html#get_well_known_jwks_json
+- hashbin:op/get_well_known_oauth_protected_resource: GET /.well-known/oauth-protected-resource https://hashbin.org/docs/api/operations-2.html#get_well_known_oauth_protected_resource
+- hashbin:op/get_well_known_oauth_protected_resource_mcp: GET /.well-known/oauth-protected-resource/mcp https://hashbin.org/docs/api/operations-2.html#get_well_known_oauth_protected_resource_mcp
+- hashbin:op/head_health: HEAD /health https://hashbin.org/docs/api/operations-2.html#head_health
+- hashbin:op/head_v1_books: HEAD /v1/books https://hashbin.org/docs/api/operations-2.html#head_v1_books
+- hashbin:op/head_v1_prices: HEAD /v1/prices https://hashbin.org/docs/api/operations-2.html#head_v1_prices
+- hashbin:op/patch_api_account_authorizations_authorization_id: PATCH /api/account/authorizations/{authorization_id} https://hashbin.org/docs/api/operations-2.html#patch_api_account_authorizations_authorization_id
+- hashbin:op/patch_api_account_settings: PATCH /api/account/settings https://hashbin.org/docs/api/operations-2.html#patch_api_account_settings
+- hashbin:op/patch_api_admin_disputes_dispute_id: PATCH /api/admin/disputes/{dispute_id} https://hashbin.org/docs/api/operations-2.html#patch_api_admin_disputes_dispute_id
+- hashbin:op/patch_api_aliases_name: PATCH /api/aliases/{name} https://hashbin.org/docs/api/operations-2.html#patch_api_aliases_name
+- hashbin:op/patch_api_auth_apikeys_key_id: PATCH /api/auth/apikeys/{key_id} https://hashbin.org/docs/api/operations-2.html#patch_api_auth_apikeys_key_id
+- hashbin:op/patch_api_developers_apps_app_id: PATCH /api/developers/apps/{app_id} https://hashbin.org/docs/api/operations-2.html#patch_api_developers_apps_app_id
+- hashbin:op/patch_api_suppliers_supplier_id: PATCH /api/suppliers/{supplier_id} https://hashbin.org/docs/api/operations-2.html#patch_api_suppliers_supplier_id
+- hashbin:op/patch_api_user_aliases_personal_name: PATCH /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations-2.html#patch_api_user_aliases_personal_name
+- hashbin:op/post_api_account_circle_activate: POST /api/account/circle/activate https://hashbin.org/docs/api/operations-2.html#post_api_account_circle_activate
+- hashbin:op/post_api_account_circle_attachment_id_check: POST /api/account/circle/{attachment_id}/check https://hashbin.org/docs/api/operations-2.html#post_api_account_circle_attachment_id_check
+- hashbin:op/post_api_account_circle_check: POST /api/account/circle/check https://hashbin.org/docs/api/operations-2.html#post_api_account_circle_check
+- hashbin:op/post_api_account_circle_prepare: POST /api/account/circle/prepare https://hashbin.org/docs/api/operations-2.html#post_api_account_circle_prepare
+- hashbin:op/post_api_admin_accounts_move: POST /api/admin/accounts/move https://hashbin.org/docs/api/operations-2.html#post_api_admin_accounts_move
+- hashbin:op/post_api_admin_alerts_alert_id_acknowledge: POST /api/admin/alerts/{alert_id}/acknowledge https://hashbin.org/docs/api/operations-2.html#post_api_admin_alerts_alert_id_acknowledge
+- hashbin:op/post_api_admin_alerts_test: POST /api/admin/alerts/test https://hashbin.org/docs/api/operations-2.html#post_api_admin_alerts_test
+- hashbin:op/post_api_admin_aliases_name_assign: POST /api/admin/aliases/{name}/assign https://hashbin.org/docs/api/operations-2.html#post_api_admin_aliases_name_assign
+- hashbin:op/post_api_admin_aliases_name_reclaim: POST /api/admin/aliases/{name}/reclaim https://hashbin.org/docs/api/operations-2.html#post_api_admin_aliases_name_reclaim
+- hashbin:op/post_api_admin_aliases_name_restore: POST /api/admin/aliases/{name}/restore https://hashbin.org/docs/api/operations-2.html#post_api_admin_aliases_name_restore
+- hashbin:op/post_api_admin_aliases_name_suspend: POST /api/admin/aliases/{name}/suspend https://hashbin.org/docs/api/operations-2.html#post_api_admin_aliases_name_suspend
+- hashbin:op/post_api_admin_apps_app_id_run_restore: POST /api/admin/apps/{app_id}/run/restore https://hashbin.org/docs/api/operations-2.html#post_api_admin_apps_app_id_run_restore
+- hashbin:op/post_api_admin_apps_app_id_run_suspend: POST /api/admin/apps/{app_id}/run/suspend https://hashbin.org/docs/api/operations-2.html#post_api_admin_apps_app_id_run_suspend
+- hashbin:op/post_api_admin_backups_run: POST /api/admin/backups/run https://hashbin.org/docs/api/operations-2.html#post_api_admin_backups_run
+- hashbin:op/post_api_admin_content_cid_delete: POST /api/admin/content/{cid}/delete https://hashbin.org/docs/api/operations-2.html#post_api_admin_content_cid_delete
+- hashbin:op/post_api_admin_cost_safety: POST /api/admin/cost-safety https://hashbin.org/docs/api/operations-2.html#post_api_admin_cost_safety
+- hashbin:op/post_api_admin_cost_safety_run_refresh: POST /api/admin/cost-safety/run/refresh https://hashbin.org/docs/api/operations-2.html#post_api_admin_cost_safety_run_refresh
+- hashbin:op/post_api_admin_costs_record: POST /api/admin/costs/record https://hashbin.org/docs/api/operations-2.html#post_api_admin_costs_record
+- hashbin:op/post_api_admin_keys: POST /api/admin/keys https://hashbin.org/docs/api/operations-2.html#post_api_admin_keys
+- hashbin:op/post_api_admin_restore: POST /api/admin/restore https://hashbin.org/docs/api/operations-2.html#post_api_admin_restore
+- hashbin:op/post_api_aliases_name_buy: POST /api/aliases/{name}/buy https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_buy
+- hashbin:op/post_api_aliases_name_claim: POST /api/aliases/{name}/claim https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_claim
+- hashbin:op/post_api_aliases_name_offers: POST /api/aliases/{name}/offers https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_offers
+- hashbin:op/post_api_aliases_name_offers_offer_id_accept: POST /api/aliases/{name}/offers/{offer_id}/accept https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_offers_offer_id_accept
+- hashbin:op/post_api_aliases_name_offers_offer_id_decline: POST /api/aliases/{name}/offers/{offer_id}/decline https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_offers_offer_id_decline
+- hashbin:op/post_api_aliases_name_renew: POST /api/aliases/{name}/renew https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_renew
+- hashbin:op/post_api_auth_apikeys: POST /api/auth/apikeys https://hashbin.org/docs/api/operations-2.html#post_api_auth_apikeys
+- hashbin:op/post_api_auth_callback: POST /api/auth/callback https://hashbin.org/docs/api/operations-2.html#post_api_auth_callback
+- hashbin:op/post_api_auth_dba_link_finish: POST /api/auth/dba/link/finish https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_link_finish
+- hashbin:op/post_api_auth_dba_link_start: POST /api/auth/dba/link/start https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_link_start
+- hashbin:op/post_api_auth_dba_signin_finish: POST /api/auth/dba/signin/finish https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_signin_finish
+- hashbin:op/post_api_auth_dba_signin_start: POST /api/auth/dba/signin/start https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_signin_start
+- hashbin:op/post_api_auth_link: POST /api/auth/link https://hashbin.org/docs/api/operations-2.html#post_api_auth_link
+- hashbin:op/post_api_auth_logout: POST /api/auth/logout https://hashbin.org/docs/api/operations-2.html#post_api_auth_logout
+- hashbin:op/post_api_balance_deposit: POST /api/balance/deposit https://hashbin.org/docs/api/operations-2.html#post_api_balance_deposit
+- hashbin:op/post_api_balance_dev_deposit: POST /api/balance/dev-deposit https://hashbin.org/docs/api/operations-2.html#post_api_balance_dev_deposit
+- hashbin:op/post_api_bulk: POST /api/bulk https://hashbin.org/docs/api/operations-2.html#post_api_bulk
+- hashbin:op/post_api_content: POST /api/content https://hashbin.org/docs/api/operations-2.html#post_api_content
+- hashbin:op/post_api_content_cid_disputes_appeal: POST /api/content/{cid}/disputes/appeal https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_disputes_appeal
+- hashbin:op/post_api_content_cid_disputes_dispute_id_messages: POST /api/content/{cid}/disputes/{dispute_id}/messages https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_disputes_dispute_id_messages
+- hashbin:op/post_api_content_cid_extend: POST /api/content/{cid}/extend https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_extend
+- hashbin:op/post_api_content_cid_operations_operation_id: POST /api/content/{cid}/operations/{operation_id} https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_operations_operation_id
+- hashbin:op/post_api_content_cid_provenance: POST /api/content/{cid}/provenance https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_provenance
+- hashbin:op/post_api_content_cid_steps: POST /api/content/{cid}/steps https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_steps
+- hashbin:op/post_api_content_cid_upload: POST /api/content/{cid}/upload https://hashbin.org/docs/api/operations-2.html#post_api_content_cid_upload
+- hashbin:op/post_api_content_rate_limit_purchase: POST /api/content/rate-limit/purchase https://hashbin.org/docs/api/operations-2.html#post_api_content_rate_limit_purchase
+- hashbin:op/post_api_dba_events: POST /api/dba/events https://hashbin.org/docs/api/operations-2.html#post_api_dba_events
+- hashbin:op/post_api_dba_leaked_keys: POST /api/dba/leaked-keys https://hashbin.org/docs/api/operations-2.html#post_api_dba_leaked_keys
+- hashbin:op/post_api_developers_apps: POST /api/developers/apps https://hashbin.org/docs/api/operations-2.html#post_api_developers_apps
+- hashbin:op/post_api_developers_apps_app_id_safety: POST /api/developers/apps/{app_id}/safety https://hashbin.org/docs/api/operations-2.html#post_api_developers_apps_app_id_safety
+- hashbin:op/post_api_disputes: POST /api/disputes https://hashbin.org/docs/api/operations-2.html#post_api_disputes
+- hashbin:op/post_api_disputes_appeal: POST /api/disputes/appeal https://hashbin.org/docs/api/operations-2.html#post_api_disputes_appeal
+- hashbin:op/post_api_disputes_messages: POST /api/disputes/messages https://hashbin.org/docs/api/operations-2.html#post_api_disputes_messages
+- hashbin:op/post_api_donate_cid_cid: POST /api/donate/cid/{cid} https://hashbin.org/docs/api/operations-2.html#post_api_donate_cid_cid
+- hashbin:op/post_api_downloads_session: POST /api/downloads/session https://hashbin.org/docs/api/operations-2.html#post_api_downloads_session
+- hashbin:op/post_api_downloads_sign: POST /api/downloads/sign https://hashbin.org/docs/api/operations-2.html#post_api_downloads_sign
+- hashbin:op/post_api_imports_sync_sync_id: POST /api/imports/sync/{sync_id} https://hashbin.org/docs/api/operations-2.html#post_api_imports_sync_sync_id
+- hashbin:op/post_api_imports_vendor_finish: POST /api/imports/{vendor}/finish https://hashbin.org/docs/api/operations-2.html#post_api_imports_vendor_finish
+- hashbin:op/post_api_imports_vendor_publish_back: POST /api/imports/{vendor}/publish-back https://hashbin.org/docs/api/operations-2.html#post_api_imports_vendor_publish_back
+- hashbin:op/post_api_imports_vendor_run: POST /api/imports/{vendor}/run https://hashbin.org/docs/api/operations-2.html#post_api_imports_vendor_run
+- hashbin:op/post_api_imports_vendor_syncs: POST /api/imports/{vendor}/syncs https://hashbin.org/docs/api/operations-2.html#post_api_imports_vendor_syncs
+- hashbin:op/post_api_living: POST /api/living https://hashbin.org/docs/api/operations-2.html#post_api_living
+- hashbin:op/post_api_living_living_id_run: POST /api/living/{living_id}/run https://hashbin.org/docs/api/operations-2.html#post_api_living_living_id_run
+- hashbin:op/post_api_payments_calculate: POST /api/payments/calculate https://hashbin.org/docs/api/operations-2.html#post_api_payments_calculate
+- hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-2.html#post_api_publish
+- hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-2.html#post_api_steps_finish
+- hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-2.html#post_api_suppliers
+- hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-2.html#post_api_suppliers_supplier_id_scan
+- hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-2.html#post_api_uploads
+- hashbin:op/post_api_uploads_upload_id_abort: POST /api/uploads/{upload_id}/abort https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_abort
+- hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_complete
+- hashbin:op/post_api_uploads_upload_id_parts_part: POST /api/uploads/{upload_id}/parts/{part} https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_parts_part
+- hashbin:op/post_api_user_aliases_personal: POST /api/user/aliases/personal https://hashbin.org/docs/api/operations-2.html#post_api_user_aliases_personal
+- hashbin:op/post_api_user_aliases_personal_name_renew: POST /api/user/aliases/personal/{name}/renew https://hashbin.org/docs/api/operations-3.html#post_api_user_aliases_personal_name_renew
+- hashbin:op/post_mcp: POST /mcp https://hashbin.org/docs/api/operations-3.html#post_mcp
+- hashbin:op/post_oauth_authorize: POST /oauth/authorize https://hashbin.org/docs/api/operations-3.html#post_oauth_authorize
+- hashbin:op/post_oauth_revoke: POST /oauth/revoke https://hashbin.org/docs/api/operations-3.html#post_oauth_revoke
+- hashbin:op/post_oauth_token: POST /oauth/token https://hashbin.org/docs/api/operations-3.html#post_oauth_token
+- hashbin:op/put_api_account_sign_in_methods: PUT /api/account/sign-in-methods https://hashbin.org/docs/api/operations-3.html#put_api_account_sign_in_methods
+- hashbin:op/put_api_aliases_name_listing: PUT /api/aliases/{name}/listing https://hashbin.org/docs/api/operations-3.html#put_api_aliases_name_listing
+- hashbin:op/put_api_aliases_name_value: PUT /api/aliases/{name}/value https://hashbin.org/docs/api/operations-3.html#put_api_aliases_name_value
+- hashbin:op/put_api_auth_apikeys_key_id_download_budget: PUT /api/auth/apikeys/{key_id}/download-budget https://hashbin.org/docs/api/operations-3.html#put_api_auth_apikeys_key_id_download_budget
+- hashbin:op/put_api_auth_dba_credentials_credential_id_download_budget: PUT /api/auth/dba/credentials/{credential_id}/download-budget https://hashbin.org/docs/api/operations-3.html#put_api_auth_dba_credentials_credential_id_download_budget
+- hashbin:op/put_api_developers_apps_app_id_run: PUT /api/developers/apps/{app_id}/run https://hashbin.org/docs/api/operations-3.html#put_api_developers_apps_app_id_run
+- hashbin:op/put_api_downloads_budget: PUT /api/downloads/budget https://hashbin.org/docs/api/operations-3.html#put_api_downloads_budget
+- hashbin:op/put_api_imports_vendor: PUT /api/imports/{vendor} https://hashbin.org/docs/api/operations-3.html#put_api_imports_vendor
+- hashbin:op/put_api_oauth_grants_grant_id_download_budget: PUT /api/oauth/grants/{grant_id}/download-budget https://hashbin.org/docs/api/operations-3.html#put_api_oauth_grants_grant_id_download_budget
+- hashbin:op/put_api_steps: PUT /api/steps https://hashbin.org/docs/api/operations-3.html#put_api_steps
+- hashbin:op/put_api_user_aliases_personal_name: PUT /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations-3.html#put_api_user_aliases_personal_name
+
+### Error codes
+
+- hashbin:error/dba_account_linked_elsewhere: dba_account_linked_elsewhere https://hashbin.org/docs/api/errors.html#dba_account_linked_elsewhere
+- hashbin:error/events_unavailable: events_unavailable https://hashbin.org/docs/api/errors.html#events_unavailable
+- hashbin:error/gate_pending: gate_pending https://hashbin.org/docs/api/errors.html#gate_pending
+- hashbin:error/insufficient_balance: insufficient_balance https://hashbin.org/docs/api/errors.html#insufficient_balance
+- hashbin:error/invalid_credentials: invalid_credentials https://hashbin.org/docs/api/errors.html#invalid_credentials
+- hashbin:error/invalid_summary: invalid_summary https://hashbin.org/docs/api/errors.html#invalid_summary
+- hashbin:error/online_required: online_required https://hashbin.org/docs/api/errors.html#online_required
+- hashbin:error/request_too_large: request_too_large https://hashbin.org/docs/api/errors.html#request_too_large
+- hashbin:error/sign_in_failed: sign_in_failed https://hashbin.org/docs/api/errors.html#sign_in_failed
+- hashbin:error/sign_in_method_disabled: sign_in_method_disabled https://hashbin.org/docs/api/errors.html#sign_in_method_disabled
+- hashbin:error/sign_in_unavailable: sign_in_unavailable https://hashbin.org/docs/api/errors.html#sign_in_unavailable
+- hashbin:error/step_up_not_granted: step_up_not_granted https://hashbin.org/docs/api/errors.html#step_up_not_granted
+- hashbin:error/summary_unavailable: summary_unavailable https://hashbin.org/docs/api/errors.html#summary_unavailable
+
+### Prices
+
+- hashbin:price/alias_sale_fee_minimum: alias_sale_fee_minimum https://hashbin.org/docs/api/prices.html#alias_sale_fee_minimum
+- hashbin:price/bandwidth_request: bandwidth_request https://hashbin.org/docs/api/prices.html#bandwidth_request
+- hashbin:price/dba_summary: dba_summary https://hashbin.org/docs/api/prices.html#dba_summary
+- hashbin:price/dispute_message: dispute_message https://hashbin.org/docs/api/prices.html#dispute_message
+- hashbin:price/funded_lease_minimum: funded_lease_minimum https://hashbin.org/docs/api/prices.html#funded_lease_minimum
+- hashbin:price/global_alias_year: global_alias_year https://hashbin.org/docs/api/prices.html#global_alias_year
+- hashbin:price/identified_download: identified_download https://hashbin.org/docs/api/prices.html#identified_download
+- hashbin:price/import_run: import_run https://hashbin.org/docs/api/prices.html#import_run
+- hashbin:price/import_setup: import_setup https://hashbin.org/docs/api/prices.html#import_setup
+- hashbin:price/living_run: living_run https://hashbin.org/docs/api/prices.html#living_run
+- hashbin:price/living_setup: living_setup https://hashbin.org/docs/api/prices.html#living_setup
+- hashbin:price/personal_alias_month: personal_alias_month https://hashbin.org/docs/api/prices.html#personal_alias_month
+- hashbin:price/provenance: provenance https://hashbin.org/docs/api/prices.html#provenance
+- hashbin:price/publish_back: publish_back https://hashbin.org/docs/api/prices.html#publish_back
+- hashbin:price/publish_step: publish_step https://hashbin.org/docs/api/prices.html#publish_step
+- hashbin:price/publish_steps_setup: publish_steps_setup https://hashbin.org/docs/api/prices.html#publish_steps_setup
+- hashbin:price/site_event: site_event https://hashbin.org/docs/api/prices.html#site_event
+- hashbin:price/storage_gib_month: storage_gib_month https://hashbin.org/docs/api/prices.html#storage_gib_month
+- hashbin:price/storage_minimum: storage_minimum https://hashbin.org/docs/api/prices.html#storage_minimum
+
+### MCP tools
+
+- hashbin:tool/balance: Balance https://hashbin.org/docs/api/tools.html#balance
+- hashbin:tool/delete_content: Delete content https://hashbin.org/docs/api/tools.html#delete_content
+- hashbin:tool/docs_search: Search the docs https://hashbin.org/docs/api/tools.html#docs_search
+- hashbin:tool/get_content: Get content details https://hashbin.org/docs/api/tools.html#get_content
+- hashbin:tool/list_aliases: List aliases https://hashbin.org/docs/api/tools.html#list_aliases
+- hashbin:tool/list_uploads: List uploads https://hashbin.org/docs/api/tools.html#list_uploads
+- hashbin:tool/publish: Publish text https://hashbin.org/docs/api/tools.html#publish
+- hashbin:tool/set_alias: Point an alias https://hashbin.org/docs/api/tools.html#set_alias

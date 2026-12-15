@@ -61,4 +61,12 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     const built = await buildDocsSite({ root, site: 'hashbin', origin: 'https://hashbin.org', siblings: [], entries: [], conceptsDir: 'docs/concepts', siblingManifestsDir: relative(root, join(ROOT, 'docs/site-manifests')), layout: page => page.body });
     expect(built.problems).toEqual(['hashbin:concept/x body: link to cronly:concept/no-such-thing does not resolve']);
   });
+  it('publishes the docs for agents as llms-docs.txt and its index, linked from llms.txt (^docs-second)', async () => {
+    const { files } = await buildDocs();
+    expect(files.get('frontend/llms-docs.txt')).toContain('(hashbin:concept/content-id)');
+    expect(files.get('frontend/llms-docs-index.txt')).toContain('- hashbin:op/post_api_imports_vendor_run: POST /api/imports/{vendor}/run https://hashbin.org/docs/api/');
+    const llms = readFileSync(join(ROOT, 'frontend/llms.txt'), 'utf8');
+    expect(llms).toContain('https://hashbin.org/llms-docs.txt');
+    expect(llms).toContain('https://hashbin.org/llms-docs-index.txt');
+  });
 });

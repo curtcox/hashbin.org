@@ -3,7 +3,9 @@
 Pay to publish content addressed by a 256t hash; download published content for free within its allowance.
 
 - API reference: https://hashbin.org/docs/api
-- OpenAPI: https://hashbin.org/openapi.json (exact routes plus x-route-patterns for regex routes)
+- Docs for agents (concepts in full): https://hashbin.org/llms-docs.txt, with an index of every docs entry at
+  https://hashbin.org/llms-docs-index.txt; search them with the docs_search MCP tool
+- OpenAPI: https://hashbin.org/openapi.json (exact routes plus x-route-patterns for regex routes, with their path templates)
 - MCP: https://hashbin.org/mcp (stateless JSON-RPC; tools balance, publish, list_uploads, get_content, list_aliases,
   set_alias, delete_content, each needing its API route's scope, and the free docs_search over the docs; catalog at https://hashbin.org/mcp/tools.json; bring
   an API key, DBA credential or devicebasedauth.org connector token: metadata at

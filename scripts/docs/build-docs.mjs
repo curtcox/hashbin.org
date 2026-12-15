@@ -16,6 +16,7 @@ import { SKUS } from '../../src/pricing/skus.js';
 import { escapeHtml } from '../../frontend/docs-kit/escape.js';
 import { firstSentence } from '../../frontend/docs-kit/publish.js';
 import { operationId } from './route-templates.mjs';
+import { llmsDocs, llmsDocsIndex } from '../../frontend/docs-kit/node/llms.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = 'hashbin';
@@ -115,15 +116,29 @@ ${body}
 `;
 }
 
+/**
+ * The docs as plain text for agents (DBA DX10), from the kit's llms.mjs: every concept in full in
+ * /llms-docs.txt, and the index of every entry in /llms-docs-index.txt (one file would outgrow the
+ * prose size limit), both linked from /llms.txt.
+ */
+function addLlmsDocs(files, entries) {
+  const origin = 'https://hashbin.org';
+  const intro = 'HashBin is pay-to-publish, free-to-download content addressed by 256t hashes. The API summary is https://hashbin.org/llms.txt and the OpenAPI document https://hashbin.org/openapi.json.';
+  files.set('frontend/llms-docs.txt', llmsDocs({ name: 'hashbin.org', origin, entries, intro, indexUrl: '/llms-docs-index.txt' }));
+  files.set('frontend/llms-docs-index.txt', llmsDocsIndex({ name: 'hashbin.org', origin, entries }));
+}
+
 /** Build HashBin's docs in memory. */
-export function buildDocs() {
-  return buildDocsSite({
+export async function buildDocs() {
+  const built = await buildDocsSite({
     root: ROOT, site: SITE, origin: 'https://hashbin.org',
     siblings: ['https://devicebasedauth.org', 'https://cronly.org', 'https://subetha.us'],
     synonyms: { cid: ['content id', 'hash'], hash: ['cid', 'content id'], pin: ['retention'], retention: ['pin', 'storage'], 'api key': ['token', 'scope'], money: ['balance', 'price', 'microdollars'], cost: ['price', 'microdollars'] },
     entries: [...operationEntries(), ...priceEntries(), ...toolEntries(), ...errorEntries()],
     conceptsDir: 'docs/concepts', siblingManifestsDir: 'docs/site-manifests', guidesDir: 'frontend/docs', guideUrl: name => `/docs/${name === 'index.html' ? '' : name}`, layout
   });
+  addLlmsDocs(built.files, built.entries);
+  return built;
 }
 
 /** Directories the build owns: a file in them it no longer makes is stale. */

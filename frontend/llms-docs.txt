@@ -1,0 +1,201 @@
+# hashbin.org docs for agents
+
+> Every concept in full, every runnable example with its steps, and an index of every docs entry (id, title, URL) at https://hashbin.org/llms-docs-index.txt. Generated from https://hashbin.org/docs/manifest.json (dba-docs/1); search the same entries with https://hashbin.org/docs/search-index.json or the docs_search MCP tool.
+
+HashBin is pay-to-publish, free-to-download content addressed by 256t hashes. The API summary is https://hashbin.org/llms.txt and the OpenAPI document https://hashbin.org/openapi.json.
+
+Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://hashbin.org/llms-docs-index.txt).
+
+## Concepts
+
+### Alias (hashbin:concept/alias)
+
+https://hashbin.org/docs/concepts/alias.html
+
+An alias is a name that points at one content id and can be repointed; global names are public, personal names only work for your account.
+
+Content is immutable, so an alias gives it a name you can change:
+`https://256t.us/@my-document` redirects to the current CID.
+
+- **Global names** cost $1.00 a year whatever their length, prepaid 1–10 years. One owner can
+  repoint the name for free, list it for sale or accept offers; a sale moves the CID and the
+  remaining term, less a 10% fee (at least 10¢).
+- **Personal names** are visible only to your account and cost 1¢ a month, prepaid 1–120 months.
+  An active personal alias overrides a global one of the same name for you.
+
+Names are 1–63 letters, digits, hyphens, underscores or dots. Changes can take up to a minute to
+reach everyone. See the [aliases guide](hashbin:guide/aliases).
+
+uses: hashbin:price/global_alias_year, hashbin:price/personal_alias_month, hashbin:price/alias_sale_fee_minimum
+see also: hashbin:concept/content-id, hashbin:concept/living-document
+used by: hashbin:guide/aliases, hashbin:op/delete_api_aliases_name_listing, hashbin:op/delete_api_aliases_name_offers_offer_id, hashbin:op/delete_api_user_aliases_personal_name, hashbin:op/get_api_aliases_name, hashbin:op/get_api_aliases_name_disputes, hashbin:op/get_api_aliases_name_offers, hashbin:op/get_api_aliases_name_resolve, hashbin:op/get_api_user_aliases, hashbin:op/patch_api_aliases_name, hashbin:op/patch_api_user_aliases_personal_name, hashbin:op/post_api_aliases_name_buy, hashbin:op/post_api_aliases_name_claim, hashbin:op/post_api_aliases_name_offers, hashbin:op/post_api_aliases_name_offers_offer_id_accept, hashbin:op/post_api_aliases_name_offers_offer_id_decline, hashbin:op/post_api_aliases_name_renew, hashbin:op/post_api_user_aliases_personal, hashbin:op/post_api_user_aliases_personal_name_renew, hashbin:op/put_api_aliases_name_listing, hashbin:op/put_api_aliases_name_value, hashbin:op/put_api_user_aliases_personal_name
+
+### Balance (hashbin:concept/balance)
+
+https://hashbin.org/docs/concepts/balance.html
+
+Your HashBin balance is prepaid money in integer micro-dollars, kept by tally, the ledger HashBin shares with devicebasedauth.org.
+
+Money is prepaid. You add it at tally, the ledger shared by hashbin.org, devicebasedauth.org,
+cronly and subetha, and HashBin charges uploads, extensions, aliases and other actions against it.
+Prices are integer [micro-dollars](dba:concept/microdollars) (µ$; one cent is 10,000 µ$), listed by `GET /v1/prices` and on
+the [prices](https://hashbin.org/docs/api/prices.html) page. A refused charge answers HTTP 402 with the amount needed.
+How a deposit amount is made up: [deposits](hashbin:guide/deposits).
+
+see also: hashbin:concept/retention, dba:concept/joined-account
+used by: hashbin:guide/deposits
+
+### Content id (256t hash) (hashbin:concept/content-id)
+
+https://hashbin.org/docs/concepts/content-id.html
+
+Content is addressed by a 256t hash of its bytes, so the same bytes always have the same id and anyone can check them.
+
+HashBin names every upload by a **256t** content id (CID): a hash of the content itself
+(SHA-512, encoded in Base64URL). It is:
+
+- **Deterministic**: the same bytes always produce the same id, so re-uploading content that is
+  already there extends it instead of storing a copy.
+- **Verifiable**: anyone who downloads the bytes can recompute the id; the browser SDK does.
+- **URL-safe**: `https://256t.us/{cid}` serves it.
+
+Files of 64 bytes or less are stored inside the id itself and are free. Content is immutable:
+nothing changes the bytes behind an id. To give content a name you can repoint, use an
+[alias](hashbin:concept/alias). Downloads come from 256t.us, a separate origin from hashbin.org
+([guide](hashbin:guide/content-security)).
+
+see also: hashbin:concept/retention, hashbin:concept/alias
+used by: hashbin:guide/api, hashbin:guide/content-security, hashbin:guide/getting-started, hashbin:guide/sdk
+
+### Dispute (hashbin:concept/dispute)
+
+https://hashbin.org/docs/concepts/dispute.html
+
+A report about content blocks it while the dispute is decided in tiers, with appeals and messages between uploader and reporter.
+
+A new report blocks the content: 256t.us answers HTTP 451 for it. A moderation screen runs, then
+the dispute is decided in tiers, automatically where the rules allow and otherwise by a person.
+Either side can appeal. The uploader can send the reporter private messages (each one is
+charged); the reporter's replies are free. Removal requests for non-consensual intimate images
+follow the TAKE IT DOWN process.
+
+uses: hashbin:price/dispute_message
+see also: hashbin:concept/content-id
+used by: hashbin:op/get_api_disputes, hashbin:op/get_api_disputes_dispute_id, hashbin:op/post_api_disputes, hashbin:op/post_api_disputes_appeal, hashbin:op/post_api_disputes_messages
+
+### Funded download (hashbin:concept/funded-download)
+
+https://hashbin.org/docs/concepts/funded-download.html
+
+Downloads use a file's included or purchased allowance first; after that, a requester with an enabled budget pays $3 per million requests.
+
+Paid files include 2,000 lifetime downloads per paid GB-month, aiming for at least 5,000 per
+file. When a file's allowance runs out, its downloads pause until someone buys bandwidth for it,
+at $3 per million requests whatever the file size.
+
+A requester can also pay for their own downloads: with an explicitly enabled account budget (and
+key or grant caps where they apply), each GET, HEAD or cache hit on 256t.us after the allowance is
+charged at the same rate. Charges are reserved in leases of up to 250 requests for 60 seconds,
+each with a small minimum. During a cost safety brake only the included allowance is served.
+
+uses: hashbin:price/identified_download, hashbin:price/bandwidth_request, hashbin:price/funded_lease_minimum
+see also: hashbin:concept/retention
+used by: hashbin:guide/pricing
+
+### Import (hashbin:concept/import)
+
+https://hashbin.org/docs/concepts/import.html
+
+An import copies one fixed version of a file from GitHub, OneDrive or SharePoint, or Google Drive into HashBin, with a signed statement of where it came from.
+
+devicebasedauth.org reads one fixed version of the file with the publisher's own grant (a commit,
+an `eTag`, a revision; never a moving path) and signs where the bytes came from. HashBin stores
+the bytes as an ordinary upload and keeps that [provenance statement](hashbin:concept/provenance)
+on the content. HashBin charges for each import plus the usual upload price, and for each setup
+step; the vendor account must first be connected on devicebasedauth.org (for GitHub, see its
+[GitHub guide](dba:guide/github)).
+
+uses: hashbin:price/import_run, hashbin:price/import_setup
+see also: hashbin:concept/provenance, hashbin:concept/living-document, dba:concept/provenance-statement
+used by: hashbin:op/delete_api_imports_syncs_sync_id, hashbin:op/delete_api_imports_vendor, hashbin:op/get_api_imports, hashbin:op/get_api_imports_syncs, hashbin:op/post_api_imports_sync_sync_id, hashbin:op/post_api_imports_vendor_finish, hashbin:op/post_api_imports_vendor_publish_back, hashbin:op/post_api_imports_vendor_run, hashbin:op/post_api_imports_vendor_syncs, hashbin:op/put_api_imports_vendor
+
+### Living document (hashbin:concept/living-document)
+
+https://hashbin.org/docs/concepts/living-document.html
+
+A living document is a page a model rewrites from fresh data on a schedule, each run published as a new version behind one personal alias.
+
+You write a template once. Each run reads its data file (if any) through an
+[import](hashbin:concept/import) source, has the model you chose rewrite the page, publishes the
+result as a new content-addressed version and points one of your personal
+[aliases](hashbin:concept/alias) at it. The alias always shows the latest version and every
+earlier version stays where it was.
+
+Creating one answers a [cronly job](cronly:concept/job) that runs it on a daily
+[schedule](cronly:concept/schedule). Each new version's `content.published` event names its alias,
+so a [subetha subscription](subetha:concept/subscription) can tell readers when the page changes.
+
+uses: hashbin:price/living_run, hashbin:price/living_setup
+see also: hashbin:concept/alias, hashbin:concept/import, cronly:concept/job, subetha:concept/subscription
+used by: hashbin:op/delete_api_living_living_id, hashbin:op/get_api_living, hashbin:op/post_api_living, hashbin:op/post_api_living_living_id_run
+
+### Provenance statement (hashbin:concept/provenance)
+
+https://hashbin.org/docs/concepts/provenance.html
+
+A provenance statement, signed by devicebasedauth.org, says which account put content on HashBin, where it came from and how that is known.
+
+A publisher can show where content came from: a
+[statement devicebasedauth.org signed](dba:concept/provenance-statement) that their
+account put content with this SHA-256 on HashBin, its source (a GitHub Actions run, a commit or
+release, a Claude artifact, a ChatGPT or Codex result, a OneDrive or Google Drive file at a
+version, and others) and how devicebasedauth.org knows that. The content page shows each statement
+in a "Where it came from" card. [Imports](hashbin:concept/import) attach one automatically. The
+format is devicebasedauth.org's `spec/provenance.md`.
+
+uses: hashbin:price/provenance
+see also: hashbin:concept/import, hashbin:concept/publish-step, dba:concept/provenance-statement
+
+### Publish step (hashbin:concept/publish-step)
+
+https://hashbin.org/docs/concepts/publish-step.html
+
+A publish step has a model write a summary, alt text, a translation, or a title and keywords for published content, kept as notes beside it.
+
+A publisher can have a model write a **summary**, **alt text** (PNG, JPEG, WebP and GIF images up
+to 700 KB), a **translation**, or a **title and keywords** for content they published.
+
+The model runs on the publisher's own devicebasedauth.org account, through its [model broker](dba:concept/broker) and a
+[provider link](dba:concept/provider-link) the publisher created there: the model usage is billed by that provider, and
+devicebasedauth.org charges its broker fee. HashBin charges for each step it runs and each setup
+step. Content is immutable, so steps never change it; their results are **notes** kept beside it.
+
+uses: hashbin:price/publish_step, hashbin:price/publish_steps_setup
+see also: hashbin:concept/provenance, hashbin:concept/living-document
+used by: hashbin:op/delete_api_steps, hashbin:op/get_api_steps, hashbin:op/post_api_steps_finish, hashbin:op/put_api_steps
+
+### Retention (hashbin:concept/retention)
+
+https://hashbin.org/docs/concepts/retention.html
+
+An upload is kept for the whole calendar months its publisher (or anyone else) prepaid, at $0.03 per GB-month with a one-cent minimum.
+
+HashBin is pay-to-publish and free to download. The uploader pays for **retention**: the file's
+size times the whole calendar months it is kept, at $0.03 per GB-month, charged to the
+micro-dollar and at least one cent per upload or extension.
+
+- Retention is bought 1 month to 10 years at a time and never runs past 10 years from today.
+- Anyone can extend it later; re-uploading existing content is charged as an extension.
+- The price is taken from your [balance](hashbin:concept/balance) up front; there are no recurring
+  charges.
+- Paid files include a download allowance ([funded downloads](hashbin:concept/funded-download)).
+
+Prices: [pricing guide](hashbin:guide/pricing).
+
+uses: hashbin:price/storage_gib_month, hashbin:price/storage_minimum
+see also: hashbin:concept/content-id, hashbin:concept/funded-download, hashbin:concept/balance
+used by: hashbin:guide/getting-started, hashbin:guide/pricing
+
+## Runnable examples
+
+Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
