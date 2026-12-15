@@ -345,7 +345,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   The split Diagram Editor is deployed (owned-app run 45635242813).
 - [x] Update vendored tally client to client-v0.1.1 ^tally-client-0-1-1 needs:js who:claude done:2026-12-13
   Synced and hash-pinned the five client-v0.1.1 files. 1321 unit tests, 24 portable vectors, lint (0 errors), size limits, 16 hosted and 20 DOM browser checks pass. Local funded acceptance passed 2500 requests. Deployment tracked by tally client-0-1-1-rollout.
-- [/] Publish a dba-docs/1 docs manifest and search index for DBA's federated docs (DBA B18 DX6, todo in ../device-based-auth/todo/interactive_docs.md) ^docs-manifest who:claude
+- [x] Publish a dba-docs/1 docs manifest and search index for DBA's federated docs (DBA B18 DX6, todo in ../device-based-auth/todo/interactive_docs.md) ^docs-manifest who:claude done:2026-12-14
+  frontend/docs/manifest.json (dba-docs/1, kit v1.0.7 vendored by sync-docs-kit) + sharded search-index.json: 108 operations (operationIds added to openapi.json), 19 prices, 7 MCP tools, 13 error codes collected from source, 10 concepts (docs/concepts), 9 guide pages; generated /docs/api/ and /docs/concepts/ pages with federated search; CORS in _headers; scripts/docs/build-docs.test.js (drift, validity, coverage). Left: regex routes (x-route-patterns) have no operation entries; wave-1 examples need DBA's example harness
 
 ## Ecosystem principles
 

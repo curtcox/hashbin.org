@@ -13,6 +13,7 @@
  "paths": {
   "/api/account/circle": {
    "get": {
+    "operationId": "get_api_account_circle",
     "summary": "Circle",
     "x-access": "session",
     "security": [
@@ -38,6 +39,7 @@
   },
   "/api/account/circle/prepare": {
    "post": {
+    "operationId": "post_api_account_circle_prepare",
     "summary": "Circle",
     "x-access": "account-session",
     "security": [
@@ -63,6 +65,7 @@
   },
   "/api/account/circle/activate": {
    "post": {
+    "operationId": "post_api_account_circle_activate",
     "summary": "Circle",
     "x-access": "circle:manage",
     "security": [
@@ -88,6 +91,7 @@
   },
   "/api/account/circle/check": {
    "post": {
+    "operationId": "post_api_account_circle_check",
     "summary": "Circle",
     "x-access": "session",
     "security": [
@@ -113,6 +117,7 @@
   },
   "/.well-known/jwks.json": {
    "get": {
+    "operationId": "get_well_known_jwks_json",
     "summary": "Site Event Jwks",
     "x-access": "public",
     "security": [],
@@ -134,12 +139,14 @@
   },
   "/api/bulk": {
    "post": {
+    "operationId": "post_api_bulk",
     "summary": "r",
     "x-access": [
      "uploads:read",
      "content:extend",
      "content:delete"
     ],
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -163,6 +170,7 @@
   },
   "/mcp": {
    "post": {
+    "operationId": "post_mcp",
     "summary": "r",
     "x-access": [
      "balance:read",
@@ -196,6 +204,7 @@
   },
   "/api/user/aliases": {
    "get": {
+    "operationId": "get_api_user_aliases",
     "summary": "User Aliases",
     "x-access": "aliases:read",
     "security": [
@@ -221,8 +230,10 @@
   },
   "/api/user/aliases/personal": {
    "post": {
+    "operationId": "post_api_user_aliases_personal",
     "summary": "User Aliases",
     "x-access": "aliases:purchase",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -246,6 +257,7 @@
   },
   "/api/downloads/budget": {
    "get": {
+    "operationId": "get_api_downloads_budget",
     "summary": "Downloads",
     "x-access": "session",
     "security": [
@@ -269,6 +281,7 @@
     }
    },
    "put": {
+    "operationId": "put_api_downloads_budget",
     "summary": "Downloads",
     "x-access": "session",
     "security": [
@@ -294,6 +307,7 @@
   },
   "/api/downloads/sessions": {
    "get": {
+    "operationId": "get_api_downloads_sessions",
     "summary": "Downloads",
     "x-access": "session",
     "security": [
@@ -317,6 +331,7 @@
     }
    },
    "delete": {
+    "operationId": "delete_api_downloads_sessions",
     "summary": "Downloads",
     "x-access": "session",
     "security": [
@@ -342,6 +357,7 @@
   },
   "/api/downloads/session": {
    "post": {
+    "operationId": "post_api_downloads_session",
     "summary": "Downloads",
     "x-access": "account-session",
     "security": [
@@ -367,6 +383,7 @@
   },
   "/api/downloads/sign": {
    "post": {
+    "operationId": "post_api_downloads_sign",
     "summary": "Downloads",
     "x-access": "downloads:spend",
     "security": [
@@ -392,6 +409,7 @@
   },
   "/health": {
    "get": {
+    "operationId": "get_health",
     "summary": "r",
     "x-access": "public",
     "security": [],
@@ -411,6 +429,7 @@
     }
    },
    "head": {
+    "operationId": "head_health",
     "summary": "r",
     "x-access": "public",
     "security": [],
@@ -432,6 +451,7 @@
   },
   "/api/config": {
    "get": {
+    "operationId": "get_api_config",
     "summary": "r",
     "x-access": "public",
     "security": [],
@@ -453,6 +473,7 @@
   },
   "/v1/prices": {
    "get": {
+    "operationId": "get_v1_prices",
     "summary": "Prices",
     "x-access": "public",
     "security": [],
@@ -472,6 +493,7 @@
     }
    },
    "head": {
+    "operationId": "head_v1_prices",
     "summary": "Prices",
     "x-access": "public",
     "security": [],
@@ -493,6 +515,7 @@
   },
   "/v1/books": {
    "get": {
+    "operationId": "get_v1_books",
     "summary": "Books",
     "x-access": "public",
     "security": [],
@@ -512,6 +535,7 @@
     }
    },
    "head": {
+    "operationId": "head_v1_books",
     "summary": "Books",
     "x-access": "public",
     "security": [],
@@ -533,6 +557,7 @@
   },
   "/api/auth/callback": {
    "post": {
+    "operationId": "post_api_auth_callback",
     "summary": "Auth Callback",
     "x-access": "public",
     "security": [],
@@ -554,6 +579,7 @@
   },
   "/api/auth/session": {
    "get": {
+    "operationId": "get_api_auth_session",
     "summary": "Session Info",
     "x-access": "session",
     "security": [
@@ -579,6 +605,7 @@
   },
   "/api/auth/logout": {
    "post": {
+    "operationId": "post_api_auth_logout",
     "summary": "Logout",
     "x-access": "session",
     "security": [
@@ -604,6 +631,7 @@
   },
   "/api/auth/link": {
    "post": {
+    "operationId": "post_api_auth_link",
     "summary": "Link Provider",
     "x-access": "account-session",
     "security": [
@@ -629,6 +657,7 @@
   },
   "/api/auth/apikeys": {
    "post": {
+    "operationId": "post_api_auth_apikeys",
     "summary": "Create Api Key",
     "x-access": "account-session",
     "security": [
@@ -652,6 +681,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_auth_apikeys",
     "summary": "List Api Keys",
     "x-access": "session",
     "security": [
@@ -677,6 +707,7 @@
   },
   "/api/auth/account": {
    "delete": {
+    "operationId": "delete_api_auth_account",
     "summary": "Delete Account",
     "x-access": "account-session",
     "security": [
@@ -702,6 +733,7 @@
   },
   "/api/auth/dba/link": {
    "get": {
+    "operationId": "get_api_auth_dba_link",
     "summary": "Get Dba Link",
     "x-access": "session",
     "security": [
@@ -725,6 +757,7 @@
     }
    },
    "delete": {
+    "operationId": "delete_api_auth_dba_link",
     "summary": "Unlink Dba",
     "x-access": "account-session",
     "security": [
@@ -750,6 +783,7 @@
   },
   "/api/auth/dba/link/start": {
    "post": {
+    "operationId": "post_api_auth_dba_link_start",
     "summary": "Start Dba Link",
     "x-access": "account-session",
     "security": [
@@ -775,6 +809,7 @@
   },
   "/api/auth/dba/link/finish": {
    "post": {
+    "operationId": "post_api_auth_dba_link_finish",
     "summary": "Finish Dba Link",
     "x-access": "account-session",
     "security": [
@@ -800,6 +835,7 @@
   },
   "/api/auth/dba/credentials": {
    "get": {
+    "operationId": "get_api_auth_dba_credentials",
     "summary": "List Dba Credentials",
     "x-access": "session",
     "security": [
@@ -825,6 +861,7 @@
   },
   "/api/auth/dba/signin/start": {
    "post": {
+    "operationId": "post_api_auth_dba_signin_start",
     "summary": "Start Dba Sign In",
     "x-access": "public",
     "security": [],
@@ -846,6 +883,7 @@
   },
   "/api/auth/dba/signin/finish": {
    "post": {
+    "operationId": "post_api_auth_dba_signin_finish",
     "summary": "Finish Dba Sign In",
     "x-access": "public",
     "security": [],
@@ -867,6 +905,7 @@
   },
   "/api/account/sign-in-methods": {
    "get": {
+    "operationId": "get_api_account_sign_in_methods",
     "summary": "Get Sign In Methods",
     "x-access": "session",
     "security": [
@@ -890,6 +929,7 @@
     }
    },
    "put": {
+    "operationId": "put_api_account_sign_in_methods",
     "summary": "Put Sign In Methods",
     "x-access": "account-session",
     "security": [
@@ -915,6 +955,7 @@
   },
   "/api/dba/events": {
    "post": {
+    "operationId": "post_api_dba_events",
     "summary": "Dba Event",
     "x-access": "public",
     "security": [],
@@ -936,6 +977,7 @@
   },
   "/api/developers/apps": {
    "post": {
+    "operationId": "post_api_developers_apps",
     "summary": "Create Developer App",
     "x-access": "account-session",
     "security": [
@@ -959,6 +1001,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_developers_apps",
     "summary": "List Developer Apps",
     "x-access": "session",
     "security": [
@@ -984,6 +1027,7 @@
   },
   "/api/publish/app": {
    "get": {
+    "operationId": "get_api_publish_app",
     "summary": "Publish App",
     "x-access": "public",
     "security": [],
@@ -1005,6 +1049,7 @@
   },
   "/api/publish": {
    "post": {
+    "operationId": "post_api_publish",
     "summary": "Publish",
     "x-access": "session",
     "security": [
@@ -1030,6 +1075,7 @@
   },
   "/oauth/authorize": {
    "post": {
+    "operationId": "post_oauth_authorize",
     "summary": "OAuth Authorize",
     "x-access": "account-session",
     "security": [
@@ -1053,6 +1099,7 @@
     }
    },
    "get": {
+    "operationId": "get_oauth_authorize",
     "summary": "Get OAuth Authorize Page",
     "x-access": "public",
     "security": [],
@@ -1074,6 +1121,7 @@
   },
   "/oauth/dpop-nonce": {
    "get": {
+    "operationId": "get_oauth_dpop_nonce",
     "summary": "DPo PNonce",
     "x-access": "public",
     "security": [],
@@ -1095,6 +1143,7 @@
   },
   "/oauth/token": {
    "post": {
+    "operationId": "post_oauth_token",
     "summary": "OAuth Token",
     "x-access": "public",
     "security": [],
@@ -1116,6 +1165,7 @@
   },
   "/oauth/revoke": {
    "post": {
+    "operationId": "post_oauth_revoke",
     "summary": "OAuth Revoke",
     "x-access": "public",
     "security": [],
@@ -1137,6 +1187,7 @@
   },
   "/api/account/settings": {
    "get": {
+    "operationId": "get_api_account_settings",
     "summary": "Get Account Settings",
     "x-access": "session",
     "security": [
@@ -1160,6 +1211,7 @@
     }
    },
    "patch": {
+    "operationId": "patch_api_account_settings",
     "summary": "Update Account Settings",
     "x-access": "session",
     "security": [
@@ -1185,6 +1237,7 @@
   },
   "/api/account/export": {
    "get": {
+    "operationId": "get_api_account_export",
     "summary": "Account Export",
     "x-access": "session",
     "security": [
@@ -1210,6 +1263,7 @@
   },
   "/api/account/authorizations": {
    "delete": {
+    "operationId": "delete_api_account_authorizations",
     "summary": "Revoke All Authorizations",
     "x-access": "session",
     "security": [
@@ -1233,6 +1287,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_account_authorizations",
     "summary": "List Authorizations",
     "x-access": "session",
     "security": [
@@ -1258,6 +1313,7 @@
   },
   "/api/dba/summary": {
    "get": {
+    "operationId": "get_api_dba_summary",
     "summary": "Dba Summary",
     "x-access": [
      "balance:read",
@@ -1286,6 +1342,7 @@
   },
   "/api/balance": {
    "get": {
+    "operationId": "get_api_balance",
     "summary": "Get Balance",
     "x-access": [
      "balance:read",
@@ -1314,6 +1371,7 @@
   },
   "/api/balance/history": {
    "get": {
+    "operationId": "get_api_balance_history",
     "summary": "Get Balance History",
     "x-access": "transactions:read",
     "security": [
@@ -1339,6 +1397,7 @@
   },
   "/api/balance/deposit": {
    "post": {
+    "operationId": "post_api_balance_deposit",
     "summary": "Money Moved",
     "x-access": "session",
     "security": [
@@ -1364,6 +1423,7 @@
   },
   "/api/balance/dev-deposit": {
    "post": {
+    "operationId": "post_api_balance_dev_deposit",
     "summary": "Local Dev Deposit",
     "x-access": "session",
     "security": [
@@ -1389,6 +1449,7 @@
   },
   "/api/payments/calculate": {
    "post": {
+    "operationId": "post_api_payments_calculate",
     "summary": "Calculate Retention",
     "x-access": "public",
     "security": [],
@@ -1410,8 +1471,10 @@
   },
   "/api/content": {
    "post": {
+    "operationId": "post_api_content",
     "summary": "Upload Content",
     "x-access": "content:write",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -1435,8 +1498,10 @@
   },
   "/api/content/rate-limit/purchase": {
    "post": {
+    "operationId": "post_api_content_rate_limit_purchase",
     "summary": "Purchase Rate Limit",
     "x-access": "ratelimit:purchase",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -1460,6 +1525,7 @@
   },
   "/api/user/uploads": {
    "get": {
+    "operationId": "get_api_user_uploads",
     "summary": "Get User Uploads",
     "x-access": "uploads:read",
     "security": [
@@ -1485,6 +1551,7 @@
   },
   "/api/user/availability": {
    "get": {
+    "operationId": "get_api_user_availability",
     "summary": "Get User Availability",
     "x-access": "availability:read",
     "security": [
@@ -1510,6 +1577,7 @@
   },
   "/api/steps": {
    "get": {
+    "operationId": "get_api_steps",
     "summary": "",
     "x-access": "session",
     "security": [
@@ -1533,8 +1601,10 @@
     }
    },
    "put": {
+    "operationId": "put_api_steps",
     "summary": "",
     "x-access": "account-session",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -1556,6 +1626,7 @@
     }
    },
    "delete": {
+    "operationId": "delete_api_steps",
     "summary": "",
     "x-access": "session",
     "security": [
@@ -1581,8 +1652,10 @@
   },
   "/api/steps/finish": {
    "post": {
+    "operationId": "post_api_steps_finish",
     "summary": "",
     "x-access": "account-session",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -1606,6 +1679,7 @@
   },
   "/api/imports": {
    "get": {
+    "operationId": "get_api_imports",
     "summary": "",
     "x-access": "session",
     "security": [
@@ -1631,6 +1705,7 @@
   },
   "/api/living": {
    "get": {
+    "operationId": "get_api_living",
     "summary": "",
     "x-access": "session",
     "security": [
@@ -1654,8 +1729,10 @@
     }
    },
    "post": {
+    "operationId": "post_api_living",
     "summary": "",
     "x-access": "account-session",
+    "x-billable": true,
     "security": [
      {
       "AccountCredential": []
@@ -1679,6 +1756,7 @@
   },
   "/api/imports/syncs": {
    "get": {
+    "operationId": "get_api_imports_syncs",
     "summary": "",
     "x-access": "session",
     "security": [
@@ -1704,6 +1782,7 @@
   },
   "/api/dba/leaked-keys": {
    "post": {
+    "operationId": "post_api_dba_leaked_keys",
     "summary": "Leaked Keys",
     "x-access": "public",
     "security": [],
@@ -1725,6 +1804,7 @@
   },
   "/api/disputes": {
    "post": {
+    "operationId": "post_api_disputes",
     "summary": "Create Dispute",
     "x-access": "public",
     "security": [],
@@ -1744,6 +1824,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_disputes",
     "summary": "List Disputes",
     "x-access": "public",
     "security": [],
@@ -1765,6 +1846,7 @@
   },
   "/api/disputes/appeal": {
    "post": {
+    "operationId": "post_api_disputes_appeal",
     "summary": "Reporter Appeal",
     "x-access": "public",
     "security": [],
@@ -1786,6 +1868,7 @@
   },
   "/api/disputes/messages": {
    "post": {
+    "operationId": "post_api_disputes_messages",
     "summary": "Reporter Messages",
     "x-access": "public",
     "security": [],
@@ -1807,6 +1890,7 @@
   },
   "/api/account/dispute-messages": {
    "get": {
+    "operationId": "get_api_account_dispute_messages",
     "summary": "Dispute Notices",
     "x-access": "session",
     "security": [
@@ -1832,6 +1916,7 @@
   },
   "/api/suppliers": {
    "post": {
+    "operationId": "post_api_suppliers",
     "summary": "Create Supplier",
     "x-access": "suppliers:write",
     "security": [
@@ -1855,6 +1940,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_suppliers",
     "summary": "List Suppliers",
     "x-access": "suppliers:read",
     "security": [
@@ -1880,6 +1966,7 @@
   },
   "/api/admin/keys": {
    "post": {
+    "operationId": "post_api_admin_keys",
     "summary": "Create Admin Key",
     "x-access": "admin-session",
     "security": [
@@ -1903,6 +1990,7 @@
     }
    },
    "get": {
+    "operationId": "get_api_admin_keys",
     "summary": "List Admin Keys",
     "x-access": "admin-session",
     "security": [
@@ -1928,6 +2016,7 @@
   },
   "/api/admin/disputes": {
    "get": {
+    "operationId": "get_api_admin_disputes",
     "summary": "Admin List Disputes",
     "x-access": "admin:disputes",
     "security": [
@@ -1953,6 +2042,7 @@
   },
   "/api/admin/repeat-infringers": {
    "get": {
+    "operationId": "get_api_admin_repeat_infringers",
     "summary": "Get Repeat Infringers",
     "x-access": "admin:disputes",
     "security": [
@@ -1978,6 +2068,7 @@
   },
   "/api/admin/actions": {
    "get": {
+    "operationId": "get_api_admin_actions",
     "summary": "Get Admin Actions",
     "x-access": "admin:disputes",
     "security": [
@@ -2003,6 +2094,7 @@
   },
   "/api/admin/stats": {
    "get": {
+    "operationId": "get_api_admin_stats",
     "summary": "Get Stats",
     "x-access": "admin:stats",
     "security": [
@@ -2028,6 +2120,7 @@
   },
   "/api/admin/stats/financial": {
    "get": {
+    "operationId": "get_api_admin_stats_financial",
     "summary": "Get Financial Stats",
     "x-access": "admin:stats",
     "security": [
@@ -2053,6 +2146,7 @@
   },
   "/api/admin/stats/content": {
    "get": {
+    "operationId": "get_api_admin_stats_content",
     "summary": "Get Content Stats",
     "x-access": "admin:stats",
     "security": [
@@ -2078,6 +2172,7 @@
   },
   "/api/admin/stats/users": {
    "get": {
+    "operationId": "get_api_admin_stats_users",
     "summary": "Get User Stats",
     "x-access": "admin:stats",
     "security": [
@@ -2103,6 +2198,7 @@
   },
   "/api/admin/health": {
    "get": {
+    "operationId": "get_api_admin_health",
     "summary": "Get Admin Health",
     "x-access": "admin:stats",
     "security": [
@@ -2128,6 +2224,7 @@
   },
   "/api/admin/alerts/test": {
    "post": {
+    "operationId": "post_api_admin_alerts_test",
     "summary": "Test Alert Webhook",
     "x-access": "admin:stats",
     "security": [
@@ -2153,6 +2250,7 @@
   },
   "/api/admin/alerts": {
    "get": {
+    "operationId": "get_api_admin_alerts",
     "summary": "Get Alerts",
     "x-access": "admin:stats",
     "security": [
@@ -2178,6 +2276,7 @@
   },
   "/api/admin/audit-log": {
    "get": {
+    "operationId": "get_api_admin_audit_log",
     "summary": "Get Audit Log",
     "x-access": "admin:stats",
     "security": [
@@ -2203,6 +2302,7 @@
   },
   "/api/admin/export": {
    "get": {
+    "operationId": "get_api_admin_export",
     "summary": "Export Data",
     "x-access": "admin:export",
     "security": [
@@ -2228,6 +2328,7 @@
   },
   "/api/admin/cost-safety": {
    "get": {
+    "operationId": "get_api_admin_cost_safety",
     "summary": "Cost Safety",
     "x-access": "admin:costs",
     "security": [
@@ -2251,6 +2352,7 @@
     }
    },
    "post": {
+    "operationId": "post_api_admin_cost_safety",
     "summary": "Cost Safety",
     "x-access": "admin:costs",
     "security": [
@@ -2276,6 +2378,7 @@
   },
   "/api/admin/cost-safety/run/refresh": {
    "post": {
+    "operationId": "post_api_admin_cost_safety_run_refresh",
     "summary": "Refresh Run Cost",
     "x-access": "admin:costs",
     "security": [
@@ -2301,6 +2404,7 @@
   },
   "/api/admin/cost-safety/history": {
    "get": {
+    "operationId": "get_api_admin_cost_safety_history",
     "summary": "Cost Safety",
     "x-access": "admin:costs",
     "security": [
@@ -2326,6 +2430,7 @@
   },
   "/api/admin/costs": {
    "get": {
+    "operationId": "get_api_admin_costs",
     "summary": "Get Costs",
     "x-access": "admin:costs",
     "security": [
@@ -2351,6 +2456,7 @@
   },
   "/api/admin/costs/by-service": {
    "get": {
+    "operationId": "get_api_admin_costs_by_service",
     "summary": "Get Costs By Service",
     "x-access": "admin:costs",
     "security": [
@@ -2376,6 +2482,7 @@
   },
   "/api/admin/costs/record": {
    "post": {
+    "operationId": "post_api_admin_costs_record",
     "summary": "Record Cost",
     "x-access": "admin:costs",
     "security": [
@@ -2401,6 +2508,7 @@
   },
   "/api/admin/profitability": {
    "get": {
+    "operationId": "get_api_admin_profitability",
     "summary": "Get Profitability",
     "x-access": "admin:costs",
     "security": [
@@ -2426,6 +2534,7 @@
   },
   "/api/admin/backups": {
    "get": {
+    "operationId": "get_api_admin_backups",
     "summary": "Get Backup Status",
     "x-access": "admin:backups",
     "security": [
@@ -2451,6 +2560,7 @@
   },
   "/api/admin/backups/run": {
    "post": {
+    "operationId": "post_api_admin_backups_run",
     "summary": "Run Backup",
     "x-access": "admin:backups",
     "security": [
@@ -2476,6 +2586,7 @@
   },
   "/api/admin/backups/file": {
    "get": {
+    "operationId": "get_api_admin_backups_file",
     "summary": "Get Backup File",
     "x-access": "admin:backups",
     "security": [
@@ -2501,6 +2612,7 @@
   },
   "/api/admin/restore": {
    "post": {
+    "operationId": "post_api_admin_restore",
     "summary": "Restore Object",
     "x-access": "admin:restore",
     "security": [
@@ -2526,6 +2638,7 @@
   },
   "/api/admin/accounts/move": {
    "post": {
+    "operationId": "post_api_admin_accounts_move",
     "summary": "Move Account",
     "x-access": "admin:accounts",
     "security": [
@@ -2551,6 +2664,7 @@
   },
   "/api/public/deletions/stats": {
    "get": {
+    "operationId": "get_api_public_deletions_stats",
     "summary": "Get Deletion Stats",
     "x-access": "public",
     "security": [],
@@ -2572,6 +2686,7 @@
   },
   "/api/public/deletions": {
    "get": {
+    "operationId": "get_api_public_deletions",
     "summary": "List Deletions",
     "x-access": "public",
     "security": [],
