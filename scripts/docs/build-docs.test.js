@@ -69,4 +69,12 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     expect(llms).toContain('https://hashbin.org/llms-docs.txt');
     expect(llms).toContain('https://hashbin.org/llms-docs-index.txt');
   });
+  it('owns the hrefs of data-ref links in hand-written pages, so they follow the reference (^docs-second)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'hashbin-guides-'));
+    mkdirSync(join(root, 'pages'));
+    writeFileSync(join(root, 'pages/a.html'), '<html><head><title>A</title></head><body><main><p><a href="/old.html" data-ref="dba:concept/account">account</a></p></main></body></html>');
+    const built = await buildDocsSite({ root, site: 'hashbin', origin: 'https://hashbin.org', siblings: [], entries: [], guidesDir: 'pages', guideUrl: name => `/${name}`, siblingManifestsDir: relative(root, join(ROOT, 'docs/site-manifests')), layout: page => page.body });
+    expect(built.files.get('pages/a.html')).toContain('<a href="https://devicebasedauth.org/docs/concepts/account.html" data-ref="dba:concept/account">');
+    expect(readFileSync(join(ROOT, 'frontend/docs/api.html'), 'utf8')).toMatch(/<a href="\/docs\/api\/operations(-\d+)?\.html#post_api_content" data-ref="hashbin:op\/post_api_content"/);
+  });
 });

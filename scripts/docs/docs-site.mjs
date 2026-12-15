@@ -54,8 +54,9 @@ function loadSiblingManifests(dir, site) {
 function loadGuides(kit, dir, site, urlFor) {
   const entries = []; const pages = [];
   for (const name of existsSync(dir) ? readdirSync(dir).filter(file => file.endsWith('.html')).sort() : []) {
-    const page = kit.readHtmlPage(readFileSync(join(dir, name), 'utf8'), name);
-    pages.push({ ...page, file: name });
+    const raw = readFileSync(join(dir, name), 'utf8');
+    const page = kit.readHtmlPage(raw, name);
+    pages.push({ ...page, file: name, raw });
     if (!page.meta) continue;
     if (kit.parseId(page.meta.id)?.site !== site) throw new Error(`${name}: dba-docs id ${page.meta.id} is not a ${site} id`);
     entries.push({ id: page.meta.id, kind: kit.parseId(page.meta.id).kind, site, title: page.meta.title || page.title, summary: page.meta.summary || page.description, url: urlFor(name), status: page.meta.status || 'stable', links: page.meta.links || {}, _render: { page } });
@@ -159,6 +160,13 @@ export async function buildDocsSite(config) {
   for (const [name, content] of manifest.files) files.set(`${out}/${name}`, content);
   const records = entries.flatMap(entry => kit.entryRecords(entry, entry._render?.page ? { page: entry._render.page } : entry.kind === 'concept' ? { headings: conceptHeadings.get(entry.id), body: entry._render.body.replace(/[#`*_>|-]+/g, ' ').replace(/\s+/g, ' ') } : {}));
   for (const [name, content] of kit.searchIndexFiles({ site: config.site, origin: config.origin, siblings: config.siblings, synonyms: config.synonyms || {} }, records)) files.set(`${out}/${name}`, content);
+
+  // Hand-written pages link to entries as <a href="…" data-ref="id">; the build owns those hrefs,
+  // so a link follows its entry when the reference is repacked or a sibling moves a page.
+  for (const item of pages) {
+    const text = item.raw.replace(/<a href="[^"]*" data-ref="([^"]+)"/g, (whole, id) => (urlOf(id) ? `<a href="${esc(safeHref(urlOf(id)))}" data-ref="${id}"` : whole));
+    if (text !== item.raw) files.set(`${config.guidesDir}/${item.file}`, text);
+  }
 
   // Links: every typed link and page reference must resolve, here or in a sibling manifest copy.
   const check = (id, where) => { if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`); else if (!resolve(id)) problems.push(`${where}: link to ${id} does not resolve`); };

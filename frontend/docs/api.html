@@ -92,6 +92,7 @@
       <section class="card" style="margin-bottom: 2rem;">
         <h2>Overview</h2>
         <p>The HashBin.org API provides programmatic access to content upload, metadata, and account management. All API requests must be made over HTTPS.</p>
+        <p>This page explains how the API fits together. Every route, its access and its price is in the generated <a href="/docs/api/operations.html">operations reference</a> (with <a href="/docs/api/">errors, prices and MCP tools</a>); the route names below link there.</p>
         
         <h3 style="margin-top: 1.5rem;">Base URL</h3>
         <div class="code-block">API: https://hashbin.org/api
@@ -114,14 +115,14 @@ DPoP: &lt;proof&gt;</div>
         <h2>Browser publishing and allowances</h2>
         <p>Prefer SDK <code>publish()</code> for a save button: HashBin reviews each document and charge on its own page, then returns a verified CID without giving the app credentials. For autosave or other delegated operations, use <code>authorize()</code> and <code>save()</code>. See the <a href="/docs/sdk">complete SDK examples and migration steps</a>.</p>
         <table class="param-table"><thead><tr><th>Route</th><th>Access and contract</th></tr></thead><tbody>
-          <tr><td><code>GET /api/publish/app</code></td><td>Public; validates <code>client_id</code> and exact <code>redirect_uri</code>, returning app name and shared-origin warnings.</td></tr>
-          <tr><td><code>POST /api/publish</code> (review)</td><td>Account session only. Query: <code>client_id</code>, <code>redirect_uri</code>, <code>retention_months</code>. Raw body with its content type. Returns CID, byte size, retention, exact cost, balance and a signed five-minute <code>approval</code>.</td></tr>
-          <tr><td><code>POST /api/publish</code> (approve)</td><td>Same account session, identical bytes/type, and <code>X-HashBin-Approval</code>. Consumes approval once and checks price before upload. The hosted page keeps the approval ticket; your client receives the result through the SDK.</td></tr>
-          <tr><td><code>GET /oauth/authorize</code></td><td>PKCE consent: <code>client_id</code>, registered <code>redirect_uri</code>, <code>response_type=code</code>, <code>scope</code>, <code>state</code>, <code>code_challenge</code>, <code>code_challenge_method=S256</code>. Optional <code>spending_limit</code> (USD/month), <code>max_retention_months</code>, <code>max_upload_bytes</code>, <code>dpop_jkt</code>.</td></tr>
-          <tr><td><code>POST /oauth/token</code> (code)</td><td>JSON: <code>grant_type=authorization_code</code>, <code>client_id</code>, <code>code</code>, <code>redirect_uri</code>, <code>code_verifier</code>. A bound code requires the matching DPoP proof.</td></tr>
-          <tr><td><code>POST /oauth/token</code> (refresh)</td><td>JSON: <code>grant_type=refresh_token</code>, required <code>client_id</code>, <code>refresh_token</code>; matching-key proof for a bound token. Optional <code>scope</code> requests fewer granted permissions.</td></tr>
-          <tr><td><code>GET /oauth/dpop-nonce</code></td><td>Returns <code>{nonce}</code>, valid for five minutes. No credential required; response is not cacheable.</td></tr>
-          <tr><td><code>POST /oauth/revoke</code></td><td>JSON: <code>{token, token_type_hint: "refresh_token"}</code> revokes the grant/family, including an already-rotated refresh token. Access-token revocation also identifies the grant. Invalid/already-revoked input returns 200 quietly.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#get_api_publish_app" data-ref="hashbin:op/get_api_publish_app"><code>GET /api/publish/app</code></a></td><td>Public; validates <code>client_id</code> and exact <code>redirect_uri</code>, returning app name and shared-origin warnings.</td></tr>
+          <tr><td><a href="/docs/api/operations-2.html#post_api_publish" data-ref="hashbin:op/post_api_publish"><code>POST /api/publish</code></a> (review)</td><td>Account session only. Query: <code>client_id</code>, <code>redirect_uri</code>, <code>retention_months</code>. Raw body with its content type. Returns CID, byte size, retention, exact cost, balance and a signed five-minute <code>approval</code>.</td></tr>
+          <tr><td><a href="/docs/api/operations-2.html#post_api_publish" data-ref="hashbin:op/post_api_publish"><code>POST /api/publish</code></a> (approve)</td><td>Same account session, identical bytes/type, and <code>X-HashBin-Approval</code>. Consumes approval once and checks price before upload. The hosted page keeps the approval ticket; your client receives the result through the SDK.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#get_oauth_authorize" data-ref="hashbin:op/get_oauth_authorize"><code>GET /oauth/authorize</code></a></td><td>PKCE consent: <code>client_id</code>, registered <code>redirect_uri</code>, <code>response_type=code</code>, <code>scope</code>, <code>state</code>, <code>code_challenge</code>, <code>code_challenge_method=S256</code>. Optional <code>spending_limit</code> (USD/month), <code>max_retention_months</code>, <code>max_upload_bytes</code>, <code>dpop_jkt</code>.</td></tr>
+          <tr><td><a href="/docs/api/operations-3.html#post_oauth_token" data-ref="hashbin:op/post_oauth_token"><code>POST /oauth/token</code></a> (code)</td><td>JSON: <code>grant_type=authorization_code</code>, <code>client_id</code>, <code>code</code>, <code>redirect_uri</code>, <code>code_verifier</code>. A bound code requires the matching DPoP proof.</td></tr>
+          <tr><td><a href="/docs/api/operations-3.html#post_oauth_token" data-ref="hashbin:op/post_oauth_token"><code>POST /oauth/token</code></a> (refresh)</td><td>JSON: <code>grant_type=refresh_token</code>, required <code>client_id</code>, <code>refresh_token</code>; matching-key proof for a bound token. Optional <code>scope</code> requests fewer granted permissions.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#get_oauth_dpop_nonce" data-ref="hashbin:op/get_oauth_dpop_nonce"><code>GET /oauth/dpop-nonce</code></a></td><td>Returns <code>{nonce}</code>, valid for five minutes. No credential required; response is not cacheable.</td></tr>
+          <tr><td><a href="/docs/api/operations-3.html#post_oauth_revoke" data-ref="hashbin:op/post_oauth_revoke"><code>POST /oauth/revoke</code></a></td><td>JSON: <code>{token, token_type_hint: "refresh_token"}</code> revokes the grant/family, including an already-rotated refresh token. Access-token revocation also identifies the grant. Invalid/already-revoked input returns 200 quietly.</td></tr>
         </tbody></table>
         <p>Hosted saves accept 1 byte to 5 MiB; fragment redirect handoffs accept up to 512 KiB. These limits are separate from the raw upload API's 90 MB ceiling. Publish rejects multipart reinterpretation and binds the user, app, bytes, type, retention and price. Errors include <code>400 approval_mismatch</code>, <code>400 approval_expired</code>, <code>409 approval_used</code> and <code>409 price_changed</code>; a failed approval requires a new review.</p>
         <h3>Token lifetime and DPoP</h3>
@@ -133,9 +134,9 @@ DPoP: SIGNED_PROOF_JWT</div>
         <h3>Registration and recovery</h3>
         <p>Known GitHub/GitLab shared hosts, or origins used by another registered app, require <code>shared_origin_acknowledged: true</code> on app creation or redirect updates. Otherwise the API returns <code>400 shared_origin_acknowledgement_required</code> with affected origins, app names and a guide link. Active registrations determine CORS; paths do not isolate sibling apps.</p>
         <table class="param-table"><thead><tr><th>Account-session route</th><th>Result</th></tr></thead><tbody>
-          <tr><td><code>GET /api/account/authorizations</code></td><td><code>authorizations</code> with limits, monthly spend, last use and recent uploads, plus bounded <code>security_events</code> for first use, refresh reuse revocation and reaching 80% of a monthly cap.</td></tr>
-          <tr><td><code>DELETE /api/account/authorizations/:id</code></td><td>A grant ID revokes that grant; an app ID revokes its grants.</td></tr>
-          <tr><td><code>DELETE /api/account/authorizations</code></td><td>Revokes every OAuth grant/refresh family. Separately managed API keys remain active.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#get_api_account_authorizations" data-ref="hashbin:op/get_api_account_authorizations"><code>GET /api/account/authorizations</code></a></td><td><code>authorizations</code> with limits, monthly spend, last use and recent uploads, plus bounded <code>security_events</code> for first use, refresh reuse revocation and reaching 80% of a monthly cap.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#delete_api_account_authorizations_authorization_id" data-ref="hashbin:op/delete_api_account_authorizations_authorization_id"><code>DELETE /api/account/authorizations/:id</code></a></td><td>A grant ID revokes that grant; an app ID revokes its grants.</td></tr>
+          <tr><td><a href="/docs/api/operations.html#delete_api_account_authorizations" data-ref="hashbin:op/delete_api_account_authorizations"><code>DELETE /api/account/authorizations</code></a></td><td>Revokes every OAuth grant/refresh family. Separately managed API keys remain active.</td></tr>
         </tbody></table>
       </section>
 
@@ -146,7 +147,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-get">GET</span>
-            <span class="endpoint-path">/api/auth/session</span>
+            <a href="/docs/api/operations.html#get_api_auth_session" data-ref="hashbin:op/get_api_auth_session" class="endpoint-path">/api/auth/session</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Get current user session information (signed-in session only)</p>
           
@@ -164,7 +165,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-get">GET</span>
-            <span class="endpoint-path">/api/auth/apikeys</span>
+            <a href="/docs/api/operations.html#get_api_auth_apikeys" data-ref="hashbin:op/get_api_auth_apikeys" class="endpoint-path">/api/auth/apikeys</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">List all API keys for authenticated user</p>
           
@@ -186,7 +187,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-post">POST</span>
-            <span class="endpoint-path">/api/auth/apikeys</span>
+            <a href="/docs/api/operations-2.html#post_api_auth_apikeys" data-ref="hashbin:op/post_api_auth_apikeys" class="endpoint-path">/api/auth/apikeys</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Create a new API key</p>
           
@@ -219,7 +220,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-get">GET</span>
-            <span class="endpoint-path">/api/balance</span>
+            <a href="/docs/api/operations.html#get_api_balance" data-ref="hashbin:op/get_api_balance" class="endpoint-path">/api/balance</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Get current wallet balance</p>
           
@@ -233,7 +234,7 @@ DPoP: SIGNED_PROOF_JWT</div>
 
       <section class="card" id="aliases" style="margin-bottom: 2rem;">
         <h2>Aliases</h2>
-        <p>Global and personal aliases are mutable names for CIDs. <code>GET /api/aliases/{name}/resolve</code> returns <code>{ cid, source }</code>; an identified caller's active personal alias takes precedence, otherwise resolution uses the global name. Use <code>aliases:read</code>, <code>aliases:write</code>, <code>aliases:purchase</code> and <code>aliases:sell</code> for delegated actions.</p>
+        <p>Global and personal aliases are mutable names for CIDs. <a href="/docs/api/operations.html#get_api_aliases_name_resolve" data-ref="hashbin:op/get_api_aliases_name_resolve"><code>GET /api/aliases/{name}/resolve</code></a> returns <code>{ cid, source }</code>; an identified caller's active personal alias takes precedence, otherwise resolution uses the global name. Use <code>aliases:read</code>, <code>aliases:write</code>, <code>aliases:purchase</code> and <code>aliases:sell</code> for delegated actions.</p>
         <p><code>https://256t.us/@name</code> redirects to the file with its content security restrictions intact. It supports basic HTML text and links, but cannot run a JavaScript app. A personal alias does not make the target bytes private.</p>
         <p><a href="/docs/aliases.html">Prices, lifecycle and API examples</a> · <a href="/docs/aliases.html#home-page">Personal home page</a> · <a href="/docs/aliases.html#todo-app">Todo app</a> · <a href="/docs/aliases.html#security">Security implications</a></p>
       </section>
@@ -245,7 +246,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-post">POST</span>
-            <span class="endpoint-path">/api/content</span>
+            <a href="/docs/api/operations-2.html#post_api_content" data-ref="hashbin:op/post_api_content" class="endpoint-path">/api/content</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Upload new content (requires authentication). The cost is deducted from your balance. Maximum upload size is 90 MB; larger requests get <code>413 Payload Too Large</code>.</p>
           <p>Send the raw bytes as the request body, or a <code>multipart/form-data</code> body with a <code>content</code> file field (and an optional <code>retention_months</code> field). The server computes the 256t hash.</p>
@@ -292,7 +293,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-get">GET</span>
-            <span class="endpoint-path">/api/content/:cid</span>
+            <a href="/docs/api/operations.html#get_api_content_cid" data-ref="hashbin:op/get_api_content_cid" class="endpoint-path">/api/content/:cid</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Get content metadata, including the dedicated content URL</p>
           
@@ -338,7 +339,7 @@ DPoP: SIGNED_PROOF_JWT</div>
         <div class="endpoint">
           <div>
             <span class="endpoint-method method-get">GET</span>
-            <span class="endpoint-path">/api/content/:cid/exists</span>
+            <a href="/docs/api/operations.html#get_api_content_cid_exists" data-ref="hashbin:op/get_api_content_cid_exists" class="endpoint-path">/api/content/:cid/exists</a>
           </div>
           <p style="margin-top: 0.5rem; color: var(--color-text-light);">Check if content exists</p>
           
@@ -361,45 +362,7 @@ DPoP: SIGNED_PROOF_JWT</div>
   }
 }</div>
         
-        <h3 style="margin-top: 1.5rem;">HTTP Status Codes</h3>
-        <table class="param-table">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>200</td>
-              <td>Success</td>
-            </tr>
-            <tr>
-              <td>400</td>
-              <td>Bad Request - Invalid parameters</td>
-            </tr>
-            <tr>
-              <td>401</td>
-              <td>Unauthorized - Missing or invalid authentication</td>
-            </tr>
-            <tr>
-              <td>402</td>
-              <td>Payment Required - Insufficient balance</td>
-            </tr>
-            <tr>
-              <td>404</td>
-              <td>Not Found - Resource does not exist</td>
-            </tr>
-            <tr>
-              <td>429</td>
-              <td>Too Many Requests - Rate limit exceeded</td>
-            </tr>
-            <tr>
-              <td>500</td>
-              <td>Internal Server Error</td>
-            </tr>
-          </tbody>
-        </table>
+        <p style="margin-top: 1rem;">The status says what kind of failure it is: <code>400</code> invalid parameters, <code>401</code> missing or invalid authentication, <code>402</code> a balance that cannot pay, <code>403</code> a scope or policy refusal, <code>404</code> nothing there, <code>429</code> a rate limit. Every error code the API returns, with its status, is in the generated <a href="/docs/api/errors.html">error code reference</a>.</p>
       </section>
     </div>
   </main>
