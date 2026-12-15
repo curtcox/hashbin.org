@@ -13,6 +13,7 @@ import { buildDocsSite, collectErrorCodes } from './docs-site.mjs';
 import { SKUS } from '../../src/pricing/skus.js';
 import { escapeHtml } from '../../frontend/docs-kit/escape.js';
 import { firstSentence } from '../../frontend/docs-kit/publish.js';
+import { operationId } from './route-templates.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = 'hashbin';
@@ -23,7 +24,12 @@ const OPERATION_PRICES = {
   put_api_steps: 'publish_steps_setup',
   post_api_steps_finish: 'publish_steps_setup',
   post_api_living: 'living_setup',
-  get_api_dba_summary: 'dba_summary'
+  get_api_dba_summary: 'dba_summary',
+  // Regex routes, by the operationIds of their templates (x-route-patterns in openapi.json).
+  post_api_aliases_name_claim: 'global_alias_year', post_api_aliases_name_buy: 'global_alias_year', post_api_aliases_name_renew: 'global_alias_year',
+  post_api_user_aliases_personal_name_renew: 'personal_alias_month', post_api_content_cid_steps: 'publish_step',
+  put_api_imports_vendor: 'import_setup', post_api_imports_vendor_finish: 'import_setup', post_api_imports_vendor_run: 'import_run',
+  post_api_imports_vendor_publish_back: 'publish_back', post_api_living_living_id_run: 'living_run', post_api_content_cid_provenance: 'provenance'
 };
 
 /** Concepts each operation uses, by path prefix (shown as "Related" and "Used by"). */
@@ -32,22 +38,33 @@ const OPERATION_CONCEPTS = [
   [/^\/api\/imports/, 'import'], [/^\/api\/(download-budget|funded)/, 'funded-download'], [/^\/api\/disputes/, 'dispute']
 ];
 
+/**
+ * Every operation: the exact paths, then each regex route's templates (x-route-patterns), so the
+ * reference covers every route in API_ROUTES.
+ */
+function operations(spec) {
+  const exact = Object.entries(spec.paths).flatMap(([path, methods]) => Object.entries(methods).map(([method, op]) => [path, method, op]));
+  const patterns = spec['x-route-patterns'].flatMap(route => route.templates.flatMap(path => [].concat(route.methods).map(method => [path, method.toLowerCase(),
+    { operationId: operationId(method, path), summary: route.summary, 'x-access': route.access, ...(route.billable ? { 'x-billable': true } : {}) }])));
+  return [...exact, ...patterns];
+}
+
 function operationEntries() {
   const spec = JSON.parse(readFileSync(join(ROOT, 'frontend/openapi.json'), 'utf8'));
-  const entries = [];
-  for (const [path, methods] of Object.entries(spec.paths)) {
-    for (const [method, op] of Object.entries(methods)) {
-      const price = OPERATION_PRICES[op.operationId];
-      const concepts = OPERATION_CONCEPTS.filter(([pattern]) => pattern.test(path)).map(([, slug]) => `${SITE}:concept/${slug}`);
-      entries.push({
-        id: `${SITE}:op/${op.operationId}`, kind: 'operation', site: SITE, title: `${method.toUpperCase()} ${path}`,
-        summary: `${op.summary} (${op['x-access'] === 'public' ? 'public' : `access: ${[].concat(op['x-access']).join(' or ')}`}).`,
-        url: `/docs/api/operations.html#${op.operationId}`, status: 'stable', method: method.toUpperCase(), path,
-        access: [].concat(op['x-access']).join(' '), billable: price ? `${SITE}:price/${price}` : null,
-        links: { ...(price || concepts.length ? { uses: [...(price ? [`${SITE}:price/${price}`] : []), ...concepts] } : {}) },
-        facets: { runnable: true }, _render: { billable: Boolean(op['x-billable']) }
-      });
-    }
+  const entries = []; const seen = new Set();
+  for (const [path, method, op] of operations(spec)) {
+    if (seen.has(op.operationId)) throw new Error(`operationId ${op.operationId} (${method.toUpperCase()} ${path}) is used twice`);
+    seen.add(op.operationId);
+    const price = OPERATION_PRICES[op.operationId];
+    const concepts = OPERATION_CONCEPTS.filter(([pattern]) => pattern.test(path)).map(([, slug]) => `${SITE}:concept/${slug}`);
+    entries.push({
+      id: `${SITE}:op/${op.operationId}`, kind: 'operation', site: SITE, title: `${method.toUpperCase()} ${path}`,
+      summary: `${op.summary} (${op['x-access'] === 'public' ? 'public' : `access: ${[].concat(op['x-access']).join(' or ')}`}).`,
+      url: `/docs/api/operations.html#${op.operationId}`, status: 'stable', method: method.toUpperCase(), path,
+      access: [].concat(op['x-access']).join(' '), billable: price ? `${SITE}:price/${price}` : null,
+      links: { ...(price || concepts.length ? { uses: [...(price ? [`${SITE}:price/${price}`] : []), ...concepts] } : {}) },
+      facets: { runnable: true }, _render: { billable: Boolean(op['x-billable']) }
+    });
   }
   return entries;
 }
