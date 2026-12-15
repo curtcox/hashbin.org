@@ -11,5 +11,6 @@
   "creates": [],
   "cleanup_note": "The text stays for the month it was paid for, then expires.",
   "languages": ["http", "javascript"],
-  "status": "beta"
+  "status": "beta",
+  "varies": ["balance_microdollars", "new_balance_cents"]
 }

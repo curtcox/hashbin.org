@@ -58,10 +58,10 @@
      "size_bytes": 36,
      "expires_at": "2027-01-15T08:00:00.000Z",
      "cost_cents": 0,
-     "new_balance_cents": 999,
+     "new_balance_cents": "<varies>",
      "url": "https://hashbin.org/<secret>",
      "cost_microdollars": 0,
-     "balance_microdollars": 9990000
+     "balance_microdollars": "<varies>"
     }
    }
   },
