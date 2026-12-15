@@ -1,0 +1,15 @@
+{
+  "id": "hashbin:example/upload-and-check",
+  "title": "Upload a text and read it back by its id",
+  "summary": "Store a short text for one month with a devicebasedauth.org device credential, then ask hashbin whether that content id exists. The id is the content's hash, so the same text always gets the same id.",
+  "sites": ["hashbin"],
+  "uses": ["hashbin:op/post_api_content", "hashbin:op/get_api_content_cid_exists"],
+  "vendors": [],
+  "requires": ["account:dba", "account:hashbin", "balance:hashbin"],
+  "grants": [{ "actions": ["hashbin:content:write"] }],
+  "cost": 20000,
+  "creates": [],
+  "cleanup_note": "The text stays for the month it was paid for, then expires.",
+  "languages": ["http", "javascript"],
+  "status": "beta"
+}

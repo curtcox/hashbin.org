@@ -77,4 +77,21 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     expect(built.files.get('pages/a.html')).toContain('<a href="https://devicebasedauth.org/docs/concepts/account.html" data-ref="dba:concept/account">');
     expect(readFileSync(join(ROOT, 'frontend/docs/api.html'), 'utf8')).toMatch(/<a href="\/docs\/api\/operations(-\d+)?\.html#post_api_content" data-ref="hashbin:op\/post_api_content"/);
   });
+  it('publishes runnable examples: entry, page, bundle, index, search record and llms-docs (DBA DX7)', async () => {
+    const { files, entries } = await buildDocs();
+    const entry = entries.find(item => item.id === 'hashbin:example/upload-and-check');
+    expect(entry).toMatchObject({ kind: 'example', url: '/docs/examples/upload-and-check.html' });
+    expect(entries.find(item => item.id === 'hashbin:op/post_api_content').links.used_by).toContain(entry.id);
+    expect(JSON.parse(files.get('frontend/docs/manifest-example.json')).entries.map(item => item.id)).toEqual([entry.id]);
+    const page = files.get('frontend/docs/examples/upload-and-check.html');
+    expect(page).toContain('data-bundle="/docs/examples/upload-and-check.json"');
+    expect(page).toContain('<script type="module" src="/js/docs-example.js"></script>');
+    expect(JSON.parse(files.get('frontend/docs/examples/upload-and-check.json'))).toMatchObject({ format: 'dba-docs-example/1', id: entry.id, cost: 20000 });
+    expect(files.get('frontend/docs/examples/index.html')).toContain('upload-and-check.html');
+    expect(JSON.parse(files.get('frontend/docs/kit-config.json')).runner).toBe(null);
+    const head = JSON.parse(files.get('frontend/docs/search-index.json'));
+    const records = (head.shards || []).flatMap(path => JSON.parse(files.get(`frontend${path}`)).records).concat(head.records || []);
+    expect(records.some(record => record.id === entry.id)).toBe(true);
+    expect(files.get('frontend/llms-docs.txt')).toContain('### Upload a text and read it back by its id (hashbin:example/upload-and-check)');
+  });
 });

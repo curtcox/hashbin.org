@@ -1,0 +1,2 @@
+# why: Anyone can check a content id; nothing about who uploaded it is shown.
+GET {{sites.hashbin}}/api/content/{{state.upload.cid}}/exists

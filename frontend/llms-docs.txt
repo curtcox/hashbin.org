@@ -195,3 +195,42 @@ Prices: [pricing guide](hashbin:guide/pricing).
 uses: hashbin:price/storage_gib_month, hashbin:price/storage_minimum
 see also: hashbin:concept/content-id, hashbin:concept/funded-download, hashbin:concept/balance
 used by: hashbin:guide/getting-started, hashbin:guide/pricing
+
+## Runnable examples
+
+Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
+
+### Upload a text and read it back by its id (hashbin:example/upload-and-check)
+
+https://hashbin.org/docs/examples/upload-and-check.html
+
+Store a short text for one month with a devicebasedauth.org device credential, then ask hashbin whether that content id exists. The id is the content's hash, so the same text always gets the same id.
+
+Uses: hashbin:op/post_api_content, hashbin:op/get_api_content_cid_exists. Spends at most 20000 µ$.
+
+Step 1: upload (http)
+
+```http
+# why: Upload the bytes; retention_months sets how long hashbin keeps them, and the price follows size and months.
+POST {{sites.hashbin}}/api/content?retention_months=1
+Content-Type: text/plain
+
+Hello from the hashbin docs example.
+```
+
+Step 2: exists (http)
+
+```http
+# why: Anyone can check a content id; nothing about who uploaded it is shown.
+GET {{sites.hashbin}}/api/content/{{state.upload.cid}}/exists
+```
+
+Step 3: summary (javascript)
+
+```javascript
+// why: The id is derived from the bytes, so uploading the same text again finds the same id.
+export async function run(ctx) {
+  ctx.show('table', [{ cid: ctx.state.upload.cid, exists: ctx.state.exists.exists ?? ctx.state.exists }]);
+  ctx.log(`Open it at ${ctx.sites.hashbin}/${ctx.state.upload.cid}`);
+}
+```

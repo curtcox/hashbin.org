@@ -27,6 +27,10 @@
 - hashbin:guide/pricing: Pricing https://hashbin.org/docs/pricing.html
 - hashbin:guide/sdk: Browser SDK https://hashbin.org/docs/sdk.html
 
+### Examples
+
+- hashbin:example/upload-and-check: Upload a text and read it back by its id https://hashbin.org/docs/examples/upload-and-check.html
+
 ### API operations
 
 - hashbin:op/delete_api_account_authorizations: DELETE /api/account/authorizations https://hashbin.org/docs/api/operations.html#delete_api_account_authorizations
@@ -209,7 +213,7 @@
 - hashbin:op/post_api_uploads_upload_id_abort: POST /api/uploads/{upload_id}/abort https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_abort
 - hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_complete
 - hashbin:op/post_api_uploads_upload_id_parts_part: POST /api/uploads/{upload_id}/parts/{part} https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_parts_part
-- hashbin:op/post_api_user_aliases_personal: POST /api/user/aliases/personal https://hashbin.org/docs/api/operations-2.html#post_api_user_aliases_personal
+- hashbin:op/post_api_user_aliases_personal: POST /api/user/aliases/personal https://hashbin.org/docs/api/operations-3.html#post_api_user_aliases_personal
 - hashbin:op/post_api_user_aliases_personal_name_renew: POST /api/user/aliases/personal/{name}/renew https://hashbin.org/docs/api/operations-3.html#post_api_user_aliases_personal_name_renew
 - hashbin:op/post_mcp: POST /mcp https://hashbin.org/docs/api/operations-3.html#post_mcp
 - hashbin:op/post_oauth_authorize: POST /oauth/authorize https://hashbin.org/docs/api/operations-3.html#post_oauth_authorize

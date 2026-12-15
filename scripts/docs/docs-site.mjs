@@ -15,6 +15,7 @@ import * as publish from '../../frontend/docs-kit/publish.js';
 import * as frontMatter from '../../frontend/docs-kit/front-matter.js';
 import * as markdown from '../../frontend/docs-kit/markdown.js';
 import * as escape from '../../frontend/docs-kit/escape.js';
+import { exampleEntries, examplePage, exampleBundle } from '../../frontend/docs-kit/node/examples.mjs';
 
 /** The vendored kit's modules, and its version from the release's integrity list. */
 function loadKit() {
@@ -96,6 +97,9 @@ function section(kit, entry, link) {
  * @param {string} [config.conceptsDir] relative to root
  * @param {string} [config.guidesDir] relative to root
  * @param {(file: string) => string} [config.guideUrl]
+ * @param {string} [config.examplesDir] relative to root: runnable examples (docs/examples/<slug>/), each
+ *   published as /docs/examples/<slug>.html and the runner's .json bundle
+ * @param {(path: string) => string} [config.sourceUrl] where a repo file can be read (examples' read-only versions)
  * @param {string} [config.siblingManifestsDir] relative to root: copies of the other sites' manifests
  *   (`node ../device-based-auth/scripts/sync-docs-manifests.mjs --site <site> --out <dir> --root ..`),
  *   through which dba:, hashbin:, cronly: and subetha: ids of the other sites resolve to absolute URLs
@@ -107,7 +111,8 @@ export async function buildDocsSite(config) {
   const files = new Map(); const problems = [];
   const concepts = config.conceptsDir ? loadConcepts(kit, join(config.root, config.conceptsDir), config.site) : [];
   const { entries: guides, pages } = config.guidesDir ? loadGuides(kit, join(config.root, config.guidesDir), config.site, config.guideUrl) : { entries: [], pages: [] };
-  const entries = [...config.entries, ...concepts, ...guides];
+  const examples = config.examplesDir ? exampleEntries(join(config.root, config.examplesDir), config) : [];
+  const entries = [...config.entries, ...concepts, ...guides, ...examples];
   kit.addReverseLinks(entries);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const siblings = kit.createResolver(config.siblingManifestsDir ? loadSiblingManifests(join(config.root, config.siblingManifestsDir), config.site) : []);
@@ -153,6 +158,17 @@ export async function buildDocsSite(config) {
     page(entry.url, entry.title, entry.summary, `<h1>${esc(entry.title)}</h1>\n<p class="lead">${esc(entry.summary)}</p>\n${rendered.html}\n${related.length ? `<h2>Related</h2><ul>${related.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : ''}${used.length ? `<h2>Used by</h2><ul>${used.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : ''}`);
   }
   if (concepts.length) page('/docs/concepts/index.html', 'Concepts', 'Each idea, explained once.', `<h1>Concepts</h1>\n<p class="lead">Each idea, explained once, with its rules and the operations that use it.</p>\n<ul class="docs-cards">${[...concepts].sort((a, b) => a.title.localeCompare(b.title)).map(entry => `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a><br>${esc(entry.summary)}</li>`).join('')}</ul>`);
+
+  // Example pages and the bundles the kit's example UI (and later the runner) loads.
+  const context = { resolve, url: urlOf, sourceUrl: config.sourceUrl };
+  for (const entry of examples) {
+    const slug = kit.slugOf(entry.id);
+    page(entry.url, entry.title, entry.summary, examplePage(entry, context));
+    files.set(`${out}/examples/${slug}.json`, `${JSON.stringify(exampleBundle(entry))}\n`);
+  }
+  if (examples.length) page('/docs/examples/index.html', 'Examples', 'Runnable examples.', `<h1>Examples</h1>\n<p class="lead">Every example ran on the local stack before it was published. Read what it does and what it should answer; each billable call names its price.</p>\n<ul class="docs-cards">${examples.map(entry => `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a>${entry.status === 'not_live' ? ' <span class="muted">(not live)</span>' : ''}<br>${esc(entry.summary)}</li>`).join('')}</ul>`);
+  // The kit's runtime configuration: no runner on this site yet, so Run and Preview stay disabled.
+  files.set(`${out}/kit-config.json`, `${JSON.stringify({ format: 'dba-docs-kit-config/1', kit: kit.version, site: config.site, origin: config.origin, siblings: config.siblings, runner: null })}\n`);
 
   // Manifest and search index, from the kit.
   const manifest = kit.manifestFiles({ site: config.site, origin: config.origin, generatedBy: `docs-kit ${kit.version}` }, entries);

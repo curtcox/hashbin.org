@@ -1,0 +1,5 @@
+# why: Upload the bytes; retention_months sets how long hashbin keeps them, and the price follows size and months.
+POST {{sites.hashbin}}/api/content?retention_months=1
+Content-Type: text/plain
+
+Hello from the hashbin docs example.
