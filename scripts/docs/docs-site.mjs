@@ -154,21 +154,47 @@ export async function buildDocsSite(config) {
   return { files, entries, problems };
 }
 
+/** Split a call's argument text at top-level commas, honouring quotes and brackets (from DBA's kit). */
+function splitArgs(text) {
+  const args = []; let depth = 0; let quote = null; let current = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (quote) { current += char; if (char === '\\') { current += text[++i] ?? ''; continue; } if (char === quote) quote = null; continue; }
+    if (char === "'" || char === '"' || char === '`') { quote = char; current += char; continue; }
+    if ('([{'.includes(char)) depth += 1;
+    if (')]}'.includes(char)) { if (depth === 0) { args.push(current.trim()); return args; } depth -= 1; }
+    if (char === ',' && depth === 0) { args.push(current.trim()); current = ''; continue; }
+    current += char;
+  }
+  return args;
+}
+const literal = arg => /^(['"])((?:\\.|(?!\1).)*)\1$/s.exec(arg || '')?.[2].replace(/\\(.)/g, '$1') ?? null;
+const templateText = arg => (/^`([^`]*)`$/.exec(arg || '')?.[1] || '').replace(/\$\{[^}]*\}/g, '…') || null;
+
 /**
- * Error codes in source files: a `code: 'x'` (or `error: 'x', code: 'x'`) in a JSON response
- * whose status is on the same line (`{ status: 4xx }`, `}, 4xx)` or `status: 4xx`).
+ * Error codes in source files: `new ApiError(status, 'code', 'message')` and
+ * `assert(condition, 'code', 'message'[, status])` calls with literal arguments, and a
+ * `code: 'x'` in a JSON response whose status is on the same line (`{ status: 4xx }`, `}, 4xx)`).
  * @param {string[]} paths absolute file paths
  * @returns {Map<string, { code: string, status: number, message: string | null }>}
  */
 export function collectErrorCodes(paths) {
   const codes = new Map();
+  const add = (code, status, message) => {
+    if (!code || !/^[a-z][a-z0-9_]{2,63}$/.test(code) || !(status >= 400 && status < 600) || codes.has(code)) return;
+    codes.set(code, { code, status, message: message && message !== code ? message : null });
+  };
   for (const path of paths) {
-    for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const text = readFileSync(path, 'utf8');
+    for (const match of text.matchAll(/new ApiError\(|\bassert\(/g)) {
+      const args = splitArgs(text.slice(match.index + match[0].length));
+      if (match[0].startsWith('new')) add(literal(args[1]), Number(args[0]), literal(args[2]) || templateText(args[2]));
+      else add(literal(args[1]), args[3] ? Number(args[3]) : 400, literal(args[2]) || templateText(args[2]));
+    }
+    for (const line of text.split('\n')) {
       const code = /\bcode: '([a-z][a-z0-9_]{2,63})'/.exec(line)?.[1];
       const status = Number(/status: (\d{3})\b|\}, (\d{3})\)/.exec(line)?.slice(1).find(Boolean));
-      if (!code || !(status >= 400 && status < 600) || codes.has(code)) continue;
-      const message = [/\berror: '([^']{4,200})'/, /\bmessage: '([^']{4,200})'/, /new Error\('([^']{4,200})'\)/].map(pattern => pattern.exec(line)?.[1]).find(text => text && text !== code) || null;
-      codes.set(code, { code, status, message });
+      add(code, status, [/\berror: '([^']{4,200})'/, /\bmessage: '([^']{4,200})'/, /new Error\('([^']{4,200})'\)/].map(pattern => pattern.exec(line)?.[1]).find(item => item && item !== code));
     }
   }
   return codes;
