@@ -420,3 +420,4 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   With DBA_MODERATION_KEY able to pay for Claude (DBA operator payer, or a Claude link with DISPUTE_REVIEW_PAYER=link), file a text harassment report in production: expect tier decisions on /disputes/view.html within a minute and a dispute_tier_decision log entry; then appeal it. docs/dispute-decisions.md
 - [ ] Email notices for dispute messages ^B1-email after:B1 who:curt needs:decide #external
   Pick an email provider; then mail the uploader (account email) and the reporter (contact email on the report) when the other side writes, without revealing either address. In-app notices exist: GET /api/account/dispute-messages.
+- [/] Docs second pass: kit v1.0.8, docs_search, llms docs, reference links, regex-route entries, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude
