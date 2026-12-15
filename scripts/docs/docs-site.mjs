@@ -42,6 +42,14 @@ function loadConcepts(kit, dir, site) {
   });
 }
 
+/** The other sites' manifest copies (each file a head with its origin, and entries). */
+function loadSiblingManifests(dir, site) {
+  if (!existsSync(dir)) throw new Error(`${dir} is missing: copy the other sites' manifests with sync-docs-manifests.mjs`);
+  const manifests = readdirSync(dir).filter(name => name.endsWith('.json')).sort().map(name => JSON.parse(readFileSync(join(dir, name), 'utf8')));
+  if (manifests.some(manifest => manifest.site === site)) throw new Error(`${dir} holds this site's own manifest`);
+  return manifests;
+}
+
 /** Guide entries from hand-written pages that carry a dba-docs block (§4.1). */
 function loadGuides(kit, dir, site, urlFor) {
   const entries = []; const pages = [];
@@ -87,6 +95,9 @@ function section(kit, entry, link) {
  * @param {string} [config.conceptsDir] relative to root
  * @param {string} [config.guidesDir] relative to root
  * @param {(file: string) => string} [config.guideUrl]
+ * @param {string} [config.siblingManifestsDir] relative to root: copies of the other sites' manifests
+ *   (`node ../device-based-auth/scripts/sync-docs-manifests.mjs --site <site> --out <dir> --root ..`),
+ *   through which dba:, hashbin:, cronly: and subetha: ids of the other sites resolve to absolute URLs
  * @returns {Promise<{ files: Map<string, string>, entries: object[], problems: string[] }>} files keyed by path relative to root
  */
 export async function buildDocsSite(config) {
@@ -98,8 +109,12 @@ export async function buildDocsSite(config) {
   const entries = [...config.entries, ...concepts, ...guides];
   kit.addReverseLinks(entries);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const siblings = kit.createResolver(config.siblingManifestsDir ? loadSiblingManifests(join(config.root, config.siblingManifestsDir), config.site) : []);
+  const resolve = id => byId.get(id) || siblings.get(id);
+  // A sibling's entry links to its own origin; this site's entries stay relative.
+  const urlOf = id => byId.get(id)?.url || siblings.url(id, config.origin);
   const { escapeHtml: esc, safeHref } = kit;
-  const link = id => `<a href="${esc(safeHref(byId.get(id)?.url || '#'))}" data-ref="${esc(id)}">${esc(byId.get(id)?.title || id)}</a>`;
+  const link = id => `<a href="${esc(safeHref(urlOf(id) || '#'))}" data-ref="${esc(id)}">${esc(resolve(id)?.title || id)}</a>`;
   const page = (path, title, description, body) => files.set(`${out}${path.slice('/docs'.length)}`, config.layout({ title, description, body, path }));
 
   // Reference pages: one per kind, split into numbered parts under the size limit; each entry's
@@ -130,7 +145,7 @@ export async function buildDocsSite(config) {
   // Concept pages.
   const conceptHeadings = new Map();
   for (const entry of concepts) {
-    const rendered = kit.renderMarkdown(entry._render.body, { resolve: id => byId.get(id)?.url || null, headingOffset: 1 });
+    const rendered = kit.renderMarkdown(entry._render.body, { resolve: id => urlOf(id) || null, headingOffset: 1 });
     conceptHeadings.set(entry.id, rendered.headings.map(heading => heading.text));
     const related = [...(entry.links.uses || []), ...(entry.links.see_also || [])];
     const used = entry.links.used_by || [];
@@ -145,9 +160,8 @@ export async function buildDocsSite(config) {
   const records = entries.flatMap(entry => kit.entryRecords(entry, entry._render?.page ? { page: entry._render.page } : entry.kind === 'concept' ? { headings: conceptHeadings.get(entry.id), body: entry._render.body.replace(/[#`*_>|-]+/g, ' ').replace(/\s+/g, ' ') } : {}));
   for (const [name, content] of kit.searchIndexFiles({ site: config.site, origin: config.origin, siblings: config.siblings, synonyms: config.synonyms || {} }, records)) files.set(`${out}/${name}`, content);
 
-  // Links: every typed link and page reference must resolve. Links to the other sites wait for
-  // copies of their manifests (docs/sibling-manifests/), so only this site's ids are accepted.
-  const check = (id, where) => { if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`); else if (!byId.has(id)) problems.push(`${where}: link to ${id} does not resolve`); };
+  // Links: every typed link and page reference must resolve, here or in a sibling manifest copy.
+  const check = (id, where) => { if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`); else if (!resolve(id)) problems.push(`${where}: link to ${id} does not resolve`); };
   for (const entry of entries) for (const [type, ids] of Object.entries(entry.links || {})) if (type !== 'used_by') for (const id of ids) check(id, `${entry.id} links.${type}`);
   for (const entry of concepts) for (const match of entry._render.body.matchAll(/\]\(((?:dba|hashbin|cronly|subetha|x):[a-z]+\/[^)\s]+)\)/g)) check(match[1], `${entry.id} body`);
   for (const item of pages) for (const id of item.refs) check(id, `${config.guidesDir}/${item.file}`);

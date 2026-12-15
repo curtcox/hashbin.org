@@ -4,7 +4,9 @@
  * API_ROUTES), the SKUs in src/pricing/skus.js, the MCP catalog frontend/mcp/tools.json, error
  * codes collected from src/ and workers/, docs/concepts/*.md, and frontend/docs/*.html pages that
  * carry a dba-docs block. Run `node scripts/docs/build-docs.mjs` after changing any of them;
- * `--check` only reports drift (scripts/docs/build-docs.test.js fails on it).
+ * `--check` only reports drift (scripts/docs/build-docs.test.js fails on it). Links to the other
+ * sites' ids (dba:, cronly:, subetha:) resolve through docs/site-manifests/; refresh those with
+ * `node ../device-based-auth/scripts/sync-docs-manifests.mjs --site hashbin --out docs/site-manifests --root ..`.
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -120,7 +122,7 @@ export function buildDocs() {
     siblings: ['https://devicebasedauth.org', 'https://cronly.org', 'https://subetha.us'],
     synonyms: { cid: ['content id', 'hash'], hash: ['cid', 'content id'], pin: ['retention'], retention: ['pin', 'storage'], 'api key': ['token', 'scope'], money: ['balance', 'price', 'microdollars'], cost: ['price', 'microdollars'] },
     entries: [...operationEntries(), ...priceEntries(), ...toolEntries(), ...errorEntries()],
-    conceptsDir: 'docs/concepts', guidesDir: 'frontend/docs', guideUrl: name => `/docs/${name === 'index.html' ? '' : name}`, layout
+    conceptsDir: 'docs/concepts', siblingManifestsDir: 'docs/site-manifests', guidesDir: 'frontend/docs', guideUrl: name => `/docs/${name === 'index.html' ? '' : name}`, layout
   });
 }
 

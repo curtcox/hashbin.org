@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildDocs, driftProblems, ROOT } from './build-docs.mjs';
-import { collectErrorCodes } from './docs-site.mjs';
+import { collectErrorCodes, buildDocsSite } from './docs-site.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { relative } from 'node:path';
 import { operationId } from './route-templates.mjs';
 import { manifestProblems } from '../../frontend/docs-kit/manifest.js';
 
@@ -46,5 +49,16 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     const headers = readFileSync(join(ROOT, 'frontend/_headers'), 'utf8');
     expect(headers).toMatch(/\/docs\/manifest\*\n {2}Access-Control-Allow-Origin: \*/);
     expect(headers).toMatch(/\/docs\/search-index\*\n {2}Access-Control-Allow-Origin: \*/);
+  });
+  it('resolves dba:, cronly: and subetha: links through the manifest copies and fails on unknown ones (^docs-second)', async () => {
+    const { files } = await buildDocs();
+    expect(files.get('frontend/docs/concepts/living-document.html')).toContain('href="https://cronly.org/docs/concepts/job.html" data-ref="cronly:concept/job"');
+    expect(files.get('frontend/docs/concepts/living-document.html')).toContain('https://subetha.us/docs/concepts/subscription.html');
+    expect(files.get('frontend/docs/concepts/balance.html')).toContain('https://devicebasedauth.org/docs/concepts/microdollars.html');
+    const root = mkdtempSync(join(tmpdir(), 'hashbin-docs-'));
+    mkdirSync(join(root, 'docs/concepts'), { recursive: true });
+    writeFileSync(join(root, 'docs/concepts/x.md'), '---\ntitle: X\nsummary: X.\nlinks:\n  see_also: [dba:concept/account]\n---\nSee [nothing](cronly:concept/no-such-thing) and [schedules](cronly:concept/schedule).\n');
+    const built = await buildDocsSite({ root, site: 'hashbin', origin: 'https://hashbin.org', siblings: [], entries: [], conceptsDir: 'docs/concepts', siblingManifestsDir: relative(root, join(ROOT, 'docs/site-manifests')), layout: page => page.body });
+    expect(built.problems).toEqual(['hashbin:concept/x body: link to cronly:concept/no-such-thing does not resolve']);
   });
 });
