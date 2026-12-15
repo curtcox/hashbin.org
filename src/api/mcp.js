@@ -3,9 +3,12 @@
  * four annotation hints explicit, so AI clients ask the user before anything that is not
  * read-only. Every tool runs an ordinary API route in-process (src/api-routes.js
  * `invokeRoute`) as the caller already verified on /mcp, so it needs that route's own scope and
- * keeps its caveats, spend cap and price: a tool can do no more than the API.
+ * keeps its caveats, spend cap and price: a tool can do no more than the API. The one exception,
+ * docs_search, reads only the public docs files (src/services/docs-mcp.js).
  */
 import { calculateRetentionMicrodollars } from '../utils/pricing.js';
+import { docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
+import { docsSearch } from '../services/docs-mcp.js';
 
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const CID = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$', description: 'Content identifier' };
@@ -73,7 +76,9 @@ export const MCP_TOOLS = [
     inputSchema: object({ cid: CID }, ['cid']),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     call: (a, invoke) => invoke('DELETE', `/api/content/${a.cid}`)
-  }
+  },
+  // The docs kit's tool (DBA DX10), answered from the published search index; no route, no price.
+  { ...docsSearchTool('hashbin.org'), annotations: read, scope: null, thirdParty: [], call: (a, invoke, env) => docsSearch(env, a) }
 ];
 
 /** Every scope that reaches /mcp: `account:read` (balance's cross-site name) and each tool's. */
@@ -106,7 +111,7 @@ function argumentProblem(schema, args) {
  * API route in-process with that identity; money headers from paid tools are passed on. `may(scope)`
  * says whether the caller holds a scope (for dry runs, which run no route).
  */
-export async function handleMcp(request, _env, invoke, may = () => false) {
+export async function handleMcp(request, env, invoke, may = () => false) {
   const raw = await request.arrayBuffer();
   if (raw.byteLength > MAX_MESSAGE_BYTES) return Response.json({ error: 'Request too large', code: 'request_too_large' }, { status: 413 });
   let message;
@@ -123,7 +128,7 @@ export async function handleMcp(request, _env, invoke, may = () => false) {
   const problem = argumentProblem(tool.inputSchema, args);
   if (problem) return result({ content: [{ type: 'text', text: JSON.stringify({ error: 'invalid_arguments', message: problem }) }], isError: true });
   if (message.params?._meta?.[DRY_RUN_META] === true) return result(await dryRun(tool, args, invoke, may));
-  const response = await tool.call(args, invoke);
+  const response = await tool.call(args, invoke, env);
   let body;
   try { body = await response.json(); } catch { body = { error: 'unexpected_response', status: response.status }; }
   if (tool.name === 'balance' && response.ok) body.balance_microdollars = Math.round(body.balance_cents * 10000);

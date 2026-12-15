@@ -53,6 +53,7 @@ as that caller, so it needs the route's own scope and keeps its caveats, spend c
 | `list_aliases` | `aliases:read` | `GET /api/user/aliases` | read-only |
 | `set_alias` | `aliases:write` | `PUT /api/user/aliases/personal/:name` | destructive (replaces the target) |
 | `delete_content` | `content:delete` | `DELETE /api/content/:cid` | destructive |
+| `docs_search` | any tool scope | none: reads the published `/docs/search-index*.json` (`src/services/docs-mcp.js`) | read-only, free |
 
 Buying or renewing an alias stays outside MCP.
 
