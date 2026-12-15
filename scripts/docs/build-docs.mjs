@@ -69,7 +69,7 @@ function toolEntries() {
 
 const sourceFiles = dir => readdirSync(dir).flatMap(name => {
   const path = join(dir, name);
-  if (statSync(path).isDirectory()) return name === 'vendor' ? [] : sourceFiles(path);
+  if (statSync(path).isDirectory()) return name === 'vendor' || name === 'node_modules' ? [] : sourceFiles(path);
   return /\.js$/.test(name) && !/\.test\.js$/.test(name) ? [path] : [];
 });
 
