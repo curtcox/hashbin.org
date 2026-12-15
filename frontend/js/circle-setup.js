@@ -44,7 +44,7 @@ try {
   const saved = await read('/api/account/circle');
   if (generation === 0) {
     if (saved.draft) { gate.value = saved.draft.gate; showDraft(saved, saved.draft.gate); }
-    status.textContent = saved.local ? saved.binding && saved.binding.state !== 'released' ? 'This account already has a pending or active binding. Open its saved draft in P2PMFA to review it.' : 'Ready to prepare. Nothing has been sent to DBA.' : 'Account-circle activation is not available on this server.';
-    if (!saved.local) form.hidden = true;
+    status.textContent = saved.available ? saved.binding && saved.binding.state !== 'released' ? 'This account already has a pending or active binding. Open its saved draft in P2PMFA to review it.' : 'Ready to prepare. Nothing has been sent to DBA.' : 'Account-circle activation is not available on this server.';
+    if (!saved.available) form.hidden = true;
   }
 } catch (error) { if (generation === 0) status.textContent = error.message || 'Account status was not confirmed.'; }

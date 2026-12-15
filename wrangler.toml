@@ -14,6 +14,9 @@ binding = "ASSETS"
 RUN_DOMAIN = "hashbin.app"
 ENVIRONMENT = "production"
 LOG_LEVEL = "warn"
+# Account circle bindings (docs/account-circle-binding.md): "on" lets accounts prepare and activate
+# one here; needs the DBA_API_KEY secret. Off: existing bindings are still enforced, none can be made.
+# CIRCLE_ACTIVATION = "on"
 CONTENT_DOMAIN = "256t.us"
 # devicebasedauth.org issuer for device-bound credentials and account linking (src/auth/dba.js).
 # Optional: unset means https://devicebasedauth.org.

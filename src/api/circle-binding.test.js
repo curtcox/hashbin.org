@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupDba, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
 import { admitCircle } from '../auth/circle-binding.js';
-import { circleResource } from '../utils/circle-binding.js';
+import { circleActivationEnabled, circleResource } from '../utils/circle-binding.js';
 import { generate256tHash } from '../utils/hash256t.js';
 import { uploadOperationResource } from '../utils/upload-operation.js';
 
@@ -119,6 +119,21 @@ describe('local-only circle setup', () => {
     const credential = await t.issue([{ actions: ['hashbin:circle:manage'], resources: [circleResource(draft)] }]);
     const response = await t.call(await t.dbaRequest(credential, { method: 'POST', path: '/api/account/circle/activate', body: {} }));
     expect(response.status).toBe(404);
+  });
+
+  it('turns activation on only in local mode or with CIRCLE_ACTIVATION = "on"', () => {
+    expect(circleActivationEnabled({ ENVIRONMENT: 'local' })).toBe(true);
+    expect(circleActivationEnabled({ ENVIRONMENT: 'production' })).toBe(false);
+    expect(circleActivationEnabled({ ENVIRONMENT: 'production', CIRCLE_ACTIVATION: 'yes' })).toBe(false);
+    expect(circleActivationEnabled({ ENVIRONMENT: 'production', CIRCLE_ACTIVATION: 'on' })).toBe(true);
+  });
+
+  it('opens activation in production only when CIRCLE_ACTIVATION is on', async () => {
+    t.env.ENVIRONMENT = 'production';
+    t.env.CIRCLE_ACTIVATION = 'on';
+    const credential = await t.issue([{ actions: ['hashbin:circle:manage'], resources: [circleResource(draft)] }]);
+    const response = await t.call(await t.dbaRequest(credential, { method: 'POST', path: '/api/account/circle/activate', body: {} }));
+    expect(response.status).not.toBe(404);
   });
 });
 

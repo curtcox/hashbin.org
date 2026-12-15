@@ -194,6 +194,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Phases 1-5 and the cost rows and divergence monitor deployed 2026-12-14 (0705ac2..5f1ecd9); SDK v0.8.0; live checks of the routes pass. Owner-side live acceptance is ^S23-live.
 - [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
+  Account circle activation in production: set the DBA_API_KEY secret (a funded verifier key of the hashbin.org audience owner), then CIRCLE_ACTIVATION = "on" in wrangler.toml [vars]; off, existing bindings are still enforced and none can be made (DBA B19)
 - [x] Sign in with devicebasedauth.org alongside Clerk ^S25 done:2026-11-27
   Direct browser sign-in implemented: non-extractable SDK key in IndexedDB; saved devices bypass Clerk; shared API transport signs each request and answers nonce/gate challenges; uploads and publishing use it too.
   A revoked device never silently falls back to Clerk.

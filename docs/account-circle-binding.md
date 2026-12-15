@@ -21,7 +21,7 @@ account. No production activation or P2PMFA staged-call acceptance is claimed.
    The circle must have at least two approvers, a minimum fifteen-second wait, enough active
    receiving approvers, and no pending weakening or notice.
 
-Preparation/activation require `ENVIRONMENT=local`; production returns 404. Set `DBA_API_KEY`
+Preparation/activation need `ENVIRONMENT=local` or, in production, the variable `CIRCLE_ACTIVATION = "on"` (off by default; otherwise they return 404 and `GET /api/account/circle` says `available: false`). Set `DBA_API_KEY`
 to a funded verifier key owned by HashBin's registered audience operator. The vendored verifier
 forwards `service_circle` to DBA's binding/authorization endpoints. It is copied unchanged
 from device-based-auth `main` at `cf8ba8d8efe62d3a18e832b0f6a0ccbbe80ee883` (B19 circles, frame 1.5).

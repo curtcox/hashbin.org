@@ -1,7 +1,7 @@
 /** Local-only opt-in. Once reserved, a binding survives every login and credential change. */
 import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer, dbaVerifier } from '../auth/dba.js';
-import { circleDescriptor, circleGate, circleJson, circleRefusal, circleRequired, circleResource, providerBindingMatches } from '../utils/circle-binding.js';
+import { circleActivationEnabled, circleDescriptor, circleGate, circleJson, circleRefusal, circleRequired, circleResource, providerBindingMatches } from '../utils/circle-binding.js';
 import { circleProvider, circleQuote } from '../services/circle-provider.js';
 
 /** Internal UserProfile call, never a client-selected account or URL. */
@@ -24,7 +24,7 @@ export async function handleCircle(request, env) {
   if (!auth.authenticated) return circleRefusal('unauthorized', 401);
   try {
     const saved = await readCircle(env, user.userId), path = new URL(request.url).pathname;
-    if (request.method === 'GET') return circleJson({ ...saved, local: env.ENVIRONMENT === 'local', resource: saved.draft ? circleResource(saved.draft) : null });
+    if (request.method === 'GET') return circleJson({ ...saved, local: env.ENVIRONMENT === 'local', available: circleActivationEnabled(env), resource: saved.draft ? circleResource(saved.draft) : null });
     if (path.endsWith('/check')) {
       const row = saved.binding;
       if (!circleRequired(row)) return circleJson(saved);
@@ -32,7 +32,7 @@ export async function handleCircle(request, env) {
       if (!providerBindingMatches(row, result)) return circleRefusal('circle_status_mismatch', 503);
       return circleProfile(env, user.userId, 'record', { id: row.id, result });
     }
-    if (env.ENVIRONMENT !== 'local') return circleRefusal('not_found', 404);
+    if (!circleActivationEnabled(env)) return circleRefusal('not_found', 404);
     const body = await request.json();
     if (!body || typeof body !== 'object' || Array.isArray(body)) return circleRefusal('invalid_circle_binding', 400);
     if (path.endsWith('/prepare')) {

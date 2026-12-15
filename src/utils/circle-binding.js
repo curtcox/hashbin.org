@@ -1,5 +1,11 @@
 /** Account-owned publishing protection. No credential, proof or private roster is stored. */
 export const CIRCLE_SCOPES = Object.freeze(['content:write', 'content:extend']);
+/**
+ * Whether accounts may prepare and activate a circle binding here: always in local mode, and in
+ * production only once the operator sets CIRCLE_ACTIVATION = "on" (with DBA_API_KEY in place).
+ * Enforcement of bindings that exist does not depend on this; only creating new ones does.
+ */
+export const circleActivationEnabled = env => env?.ENVIRONMENT === 'local' || env?.CIRCLE_ACTIVATION === 'on';
 export const circleRequired = binding => Boolean(binding && binding.state !== 'released');
 export const circleResource = row => `service-circle:${row.id}:${row.gate}:${row.service_account}`;
 export const circleDescriptor = (row, mode = 'enforce') => ({ binding: row.id, gate: row.gate, service_account: row.service_account, mode });
