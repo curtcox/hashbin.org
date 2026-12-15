@@ -4,7 +4,7 @@
 
 HashBin is pay-to-publish, free-to-download content addressed by 256t hashes. The API summary is https://hashbin.org/llms.txt and the OpenAPI document https://hashbin.org/openapi.json.
 
-Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://hashbin.org/llms-docs-index.txt).
+Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://hashbin.org/llms-docs-index.txt) when the id is this site's, and at the other site's own docs (its llms-docs.txt and index) when it is not.
 
 ## Concepts
 
@@ -195,7 +195,3 @@ Prices: [pricing guide](hashbin:guide/pricing).
 uses: hashbin:price/storage_gib_month, hashbin:price/storage_minimum
 see also: hashbin:concept/content-id, hashbin:concept/funded-download, hashbin:concept/balance
 used by: hashbin:guide/getting-started, hashbin:guide/pricing
-
-## Runnable examples
-
-Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
