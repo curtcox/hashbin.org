@@ -94,6 +94,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Then EIN, business bank account, and Stripe, Cloudflare, Clerk, domains and the DMCA registration in its name.
   Supplies `[LEGAL ENTITY NAME]` for L5–L7.
   Costs, risks and the reserve: `docs/business/`.
+  Owner 2026-12-16 (asked in session): confirmed: form the LLC first; legal pages wait for it
 - [/] Bound what one file can cost: download allowances tied to paid storage ^L22 needs:ops who:curt #external
   Prepaid reservations across isolates, capped by the storage reserve; target 2,000/paid GiB-month and a 5,000 minimum where affordable.
   Cache hits consume allowance; exhaustion returns 429; bandwidth purchases prepay counts at ≥ $4/M (now $3/M, ^sku-ceiling).
@@ -226,8 +227,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Site events (all producers, consent, prepaid delivery, J8 conventions, cross-site acceptance) and `POST /api/bulk` (up to 100 extend/info/delete ops); `done/site_events.md`, `docs/bulk-operations.md`.
   - [x] Cross-site acceptance of site events (HashBin, DBA, subetha, tally) ^B4-acceptance done:2026-12-14
     DBA joined stack (DBA 8691143, pins hashbin d975bfe) verifies HashBin's signed content.published on subetha with HashBin's JWKS, and no event after withdrawal; full suite incl. examples passed locally.
-- [ ] Peer-to-peer balance transfer ^B5 needs:decide who:curt
+- [-] Peer-to-peer balance transfer ^B5 needs:decide who:curt
   `todo/balance_transfer.md` — undecided whether it should exist
+  Owner 2026-12-16 (asked in session): not in HashBin; noted in tally as ^balance-transfers
 - [x] Uploads larger than 90 MB (multipart, up to R2's limits) ^B6 who:claude done:2026-12-14
   POST /api/uploads (open/parts/complete/abort) up to 5 GiB, verified against the CID before charging; publish.mjs sends big files in parts; checked in local workerd with 200 MB. `done/large_uploads.md`
 - [x] Sample third-party integration app ^B7
@@ -321,11 +323,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Fragment Kit v0.8.1 vendors it and reads the same manifest format; All twelve Fragment Kit editors are live on it, including Python Online, which self-hosts its gallery's 13 CIDs (2026-12-08).
   **Left:** canonical `*.hashbin.page` origins not restaged.
   `frontend/docs/sdk.html#self-hosted`
-- [ ] Agents can register apps by REST and MCP, without a browser ^B25 needs:decide who:curt
+- [ ] Agents can register apps by REST and MCP, without a browser ^B25 needs:js
   `POST /api/developers/apps` refuses every delegated credential and `/mcp` has no app tools, so registering Todo (2026-12-11) needed the owner's browser.
   Plan: an `apps:register` scope limited to origins the owner names, an `apps:read` scope, `register_app` and `list_apps` tools, a command-line script, and a check for other browser-only gaps.
   **Needs:** owner decisions D1–D5, chiefly changing the "never delegable" rule.
   `todo/agent_app_registration.md`
+  Owner 2026-12-16 (asked in session): D1-D5 accepted as recommended in todo/agent_app_registration.md
 - [x] Work down the file size ratchet ^B21
   Per-type size limits run in the pre-push hook, unit tests and deploy CI (`scripts/check-file-sizes.mjs`); the baseline is empty.
   The split Diagram Editor is deployed (owned-app run 45635242813).
@@ -386,8 +389,10 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Needed for step-up device grants (done/dba_only_accounts.md, Operator steps). HashBin already refuses hashbin:account offline and requires an answered gate.
 - [ ] Live acceptance of automatic dispute decisions ^B2-live after:B2 who:curt needs:ops #external
   With DBA_MODERATION_KEY able to pay for Claude (DBA operator payer, or a Claude link with DISPUTE_REVIEW_PAYER=link), file a text harassment report in production: expect tier decisions on /disputes/view.html within a minute and a dispute_tier_decision log entry; then appeal it. docs/dispute-decisions.md
-- [ ] Email notices for dispute messages ^B1-email after:B1 who:curt needs:decide #external
+- [ ] Email notices for dispute messages ^B1-email after:B1 needs:js #external
   Pick an email provider; then mail the uploader (account email) and the reporter (contact email on the report) when the other side writes, without revealing either address. In-app notices exist: GET /api/account/dispute-messages.
+  Owner 2026-12-16 (asked in session): Amazon SES, as DBA uses
+  - [ ] Verify hashbin.org in Amazon SES and store its sending key ^B1-ses needs:ops,secrets who:curt #external
 - [x] Docs second pass: kit v1.0.8, docs_search, llms docs, reference links, regex-route entries, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
   Kit v1.0.8; docs_search on /mcp; llms-docs(-index).txt; regex-route templates in the reference; dba:/cronly:/subetha: links via docs/site-manifests; api.html links the reference.
 - [x] Publish hashbin's first runnable docs example (upload-and-check) with kit v1.0.10 (DBA ^sibling-docs-second) ^docs-examples who:claude done:2026-12-15
