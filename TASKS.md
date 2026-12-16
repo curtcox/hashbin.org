@@ -205,8 +205,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/dba_integration.md`
 - [ ] Live acceptance of availability statistics ^S23-live who:curt needs:ops #external
   Seen in production: a file exhausting its allowance shows 429s with X-HashBin-Limit-Reason and Link, and its counts on info.html#availability; optionally give the zone WAF rate rule a custom body linking there (CF5). todo/availability_stats.md Phase 6.
-- [/] Fix dev-dependency vulnerabilities (vite critical, semver moderate) ^dev-audit-2026-12 who:claude needs:js
+- [x] Fix dev-dependency vulnerabilities (vite critical, semver moderate) ^dev-audit-2026-12 who:claude needs:js done:2026-12-16
   Root: vite (critical, GHSA-p4f5-76q4-ffq7 / dependabot#137) and semver (moderate, GHSA-rfgr-cjwv-66j6); examples/textpad-expo: semver (moderate). Runtime audit (npm audit --omit=dev) is 0. Fixable via npm audit fix.
+  npm audit fix in root and examples/textpad-expo: 0 vulnerabilities in both; 164 unit test files, lint (0 errors) and check:file-sizes pass.
 
 ## Backlog
 
@@ -264,7 +265,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Left:** runtime pins, PSL eligibility (`hashbin.app` expires 2027-10-28), Firefox restart and Safari retention measurements.
   H6 customer hosting is planned.
   `docs/hosted-run-origin.md`, `todo/hosted_run_origin.md`, `todo/app_hosting.md`, `todo/security_case_studies.md`
-  - [ ] Pin the hosted runtimes ^B14-pins
+  - [ ] Pin the hosted runtimes ^B14-pins needs:ops who:curt #external
     Prepared 2026-12-14: hashes in workers/run-origin/pins/, pin-runtime --dry-run verified Pyodide 314.0.7 core (13.5 MB, 8¢ for 120 months). Waits on the owner: publish.mjs authorize, then the pin command in docs/hosted-run-origin.md; then PythonOnline loads the core from /r/.
   - [ ] Check hashbin.app's Public Suffix List eligibility ^B14-psl needs:ops who:curt #external
   - [ ] Measure Firefox restart and Safari retention ^B14-measure who:curt
