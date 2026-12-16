@@ -389,8 +389,9 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Let users export their own data from GET /api/account/export in a documented format ^user-export done:2026-12-13
   §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
   GET /api/account/export (SESSION) serves hashbin-account-export/1 (docs/account-export.md): profile and every profile record with secrets redacted, apps, newest 100 transactions; account page button; privacy and Terms updated; §3.1.1 deviation removed
-- [ ] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs
-  §4.2.2a, §4.2.3a. fixedMonthlyCents: 701 (src/utils/cost-policy.js) is recovered from the storage margin. Waits for tally's top-up fee (tally task topup-fee).
+- [x] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs done:2026-12-16
+  §4.2.2a, §4.2.3a.
+  Owner approved 2026-12-16: tally's fee recovers them; no price change (pricing.org).
 - [ ] Dated price review records and published aggregate books ^reviews-and-books
   §4.3.4, §4.3.5. There are no published books and no records of quarterly price reviews.
   - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
@@ -424,3 +425,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Kit v1.0.8; docs_search on /mcp; llms-docs(-index).txt; regex-route templates in the reference; dba:/cronly:/subetha: links via docs/site-manifests; api.html links the reference.
 - [x] Publish hashbin's first runnable docs example (upload-and-check) with kit v1.0.10 (DBA ^sibling-docs-second) ^docs-examples who:claude done:2026-12-15
   Kit v1.0.10; /docs/examples/upload-and-check (page, bundle, index, search, llms-docs); Run/Preview off until a runner.
+- [ ] Set fixedMonthlyCents to HashBin's own bills ^fixed-cents-own who:claude needs:js
+  701 includes tally's Workers Paid; ours are 405. Affects /v1/books, loss alert.

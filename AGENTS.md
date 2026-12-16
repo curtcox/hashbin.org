@@ -232,9 +232,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.1** Cloudflare billing notifications are not configured (task S21 in TASKS.md, "There is no hard
   spending cap"), while sign-up is open to any Google or GitHub account. Plan: configure
   notifications, or gate sign-up until they exist. Task: `^S21`.
-- **§4.2.2a** Fixed costs (`fixedMonthlyCents: 701` in src/utils/cost-policy.js) are recovered from
-  the storage margin, not from the top-up fee. Plan: recover them through tally's top-up fee and
-  take them out of the storage margin (§4.2.2a, §4.2.3a). Task: `^fixed-costs`.
 - **§4.3.5** There are no records of quarterly price reviews. The books they review are published
   at `GET /v1/books` and /books.html. Plan: add dated review records under docs/business/,
   including the reserve held. Task: `^review-log`.
