@@ -144,7 +144,7 @@ integrates the daily maximum over the billing month. Older snapshots retain null
 measurements; no historical measurements are invented.
 AlertStore provides existing webhook delivery and hourly deduplication:
 
-- Costs exceed 92% of monthly earned revenue plus the fixed $7.01 budget.
+- Costs exceed 92% of monthly earned revenue plus the fixed $4.05 budget.
 - Month-end variable-cost projection exceeds $25.
 - Hourly cost rate exceeds 10 times the preceding day's hourly average.
 - Projection exceeds $50: latch the brake and send a critical alert.

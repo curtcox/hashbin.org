@@ -141,6 +141,15 @@ describe('hourly monitor', () => {
     expect((await (await object.fetch(new Request('https://internal/safety'))).json()).brake).toBe(true);
   });
 
+  it('alerts when month-to-date costs exceed kept revenue plus HashBin\'s $4.05 fixed bills', async () => {
+    const object = new InfrastructureCost(state(), {});
+    const snap = (hour, workers, revenue_cents = 0) => object.fetch(new Request('https://internal/snapshot', { method: 'POST',
+      body: JSON.stringify({ recorded_at: `2026-10-01T${hour}:00:00Z`, costs: { workers, r2_operations: 0, r2_storage: 0, durable_objects: 0 }, revenue_cents, top_files: [] }) })).then(r => r.json());
+    expect(P.fixedMonthlyCents).toBe(405);
+    expect((await snap('01', 405)).alerts.some(a => a.type === 'cost_exceeds_revenue')).toBe(false);
+    expect((await snap('02', 406)).alerts.some(a => a.type === 'cost_exceeds_revenue')).toBe(true);
+  });
+
   it('rejects unpriced operations and missing analytics instead of reporting zero cost', () => {
     const empty = { workers: [], operations: [], r2: [], invocations: [], periodic: [], storage: [] };
     expect(() => priceUsage({ ...empty, workers: null }, 1)).toThrow('Incomplete');

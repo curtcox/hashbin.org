@@ -14,7 +14,7 @@ export const COST_POLICY = Object.freeze({
   doRowsWrittenPerMillion: 1,
   doStoragePerGBMonth: 0.20,
   revenueKept: 0.92,
-  fixedMonthlyCents: 701,
+  fixedMonthlyCents: 405, // HashBin's five domains ($48.60/yr); Workers Paid belongs to tally
   projectionAlertCents: 2500,
   projectionBrakeCents: 5000,
   runOriginMonthlyCapCents: 500,

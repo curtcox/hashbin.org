@@ -49,7 +49,7 @@ export async function buildBooks(env) {
     notes: [
       'revenue_cents is what PlatformStats recorded as charged in the month; revenue_kept_cents is the share left after payment fees.',
       'metered_costs_cents are estimates from counted operations and published Cloudflare rates, not invoices.',
-      'fixed_costs_cents is the monthly fixed budget (domains, plans) in src/utils/cost-policy.js.',
+      'fixed_costs_cents is HashBin\'s monthly fixed bills (its five domains; shared Workers Paid belongs to tally) in src/utils/cost-policy.js.',
       'The reserve target is modelled in docs/business/reserve.org; the reserve held is recorded in each quarterly price review.',
     ],
     prices_url: '/v1/prices',

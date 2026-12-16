@@ -36,6 +36,7 @@ describe('GET /v1/books', () => {
     // Stripe fees are already outside the kept share
     expect(month.metered_costs_cents).toBe(300);
     expect(month.metered_costs_by_service_cents.stripe).toBeUndefined();
+    expect(month.fixed_costs_cents).toBe(405);
     expect(month.surplus_cents).toBe(9200 - 300 - COST_POLICY.fixedMonthlyCents);
     expect(books.months[0].margin).toBeNull();
     expect(JSON.stringify(books)).not.toMatch(/user/);
