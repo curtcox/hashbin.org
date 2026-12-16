@@ -44,7 +44,7 @@ TARGET_URL=https://hashbin.org bash scripts/validation/test-public-api.sh
 
 1. **Infrastructure** (`test-infrastructure.sh`) - INF-001 to INF-010
    - Health endpoint availability and response structure
-   - Integration status (Clerk, Stripe, R2, Durable Objects)
+   - Integration status (Clerk, tally, R2, Durable Objects)
    - Git SHA verification
    - TLS certificate validation
    - HTTP to HTTPS redirect
@@ -57,7 +57,7 @@ TARGET_URL=https://hashbin.org bash scripts/validation/test-public-api.sh
    - 404 handling
 
 3. **Public API** (`test-public-api.sh`) - API-001 to API-010
-   - Payment calculation endpoint
+   - Price calculation endpoint
    - Content retrieval (HEAD/GET)
    - CORS headers
    - Content-Type headers
@@ -95,10 +95,8 @@ TARGET_URL=https://hashbin.org bash scripts/validation/test-public-api.sh
    - Connection reuse (Keep-Alive/HTTP2)
 
 9. **Webhooks** (`test-webhooks.sh`) - HOOK-001 to HOOK-004
-   - Stripe webhook endpoint accessible
-   - Signature validation required
-   - Invalid signatures rejected
-   - POST-only enforcement
+   - Clerk webhook refuses missing and invalid signatures, and GET
+   - devicebasedauth.org event webhook refuses unsigned events
 
 10. **Edge/Geographic** (`test-edge.sh`) - GEO-001 to GEO-003
     - Cloudflare Ray ID present

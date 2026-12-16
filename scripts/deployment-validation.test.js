@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { handleHealth } from '../src/health.js';
 
 const client = fileURLToPath(new URL('./validation/lib/http-client.sh', import.meta.url));
 const shell = (source, ...args) => execFileSync('bash', ['-c', source, 'validation-test', client, ...args], { encoding: 'utf8' });
@@ -42,5 +44,15 @@ describe('deployment validation HTTP helpers', () => {
   ])('detects actual stack traces in %j', (body, expected) => {
     const result = shell('source "$1"; if has_stack_trace "$2"; then printf yes; else printf no; fi', JSON.stringify(body));
     expect(result).toBe(expected ? 'yes' : 'no');
+  });
+});
+
+describe('deployment validation health checks', () => {
+  it('expects only checks that /health reports', async () => {
+    const script = readFileSync(new URL('./validation/test-infrastructure.sh', import.meta.url), 'utf8');
+    const expected = [...new Set([...script.matchAll(/\.checks\.(\w+)/g)].map(match => match[1]))];
+    const { checks } = await (await handleHealth({ ENVIRONMENT: 'local' })).json();
+    expect(expected).toContain('tally');
+    expect(Object.keys(checks)).toEqual(expect.arrayContaining(expected));
   });
 });

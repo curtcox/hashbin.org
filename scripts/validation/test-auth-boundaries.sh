@@ -66,12 +66,12 @@ log_info "Testing delete account without authentication..."
 http_delete "$TARGET_URL/api/auth/account"
 assert_http_status "$HTTP_STATUS" "401" "AUTH-008" "Delete Account - No Auth"
 
-# AUTH-009: Checkout Create - No Auth
-log_info "Testing checkout create without authentication..."
+# AUTH-009: Deposit - No Auth (signed-in callers get 410: money is added in tally)
+log_info "Testing deposit endpoint without authentication..."
 http_post "$TARGET_URL/api/balance/deposit" \
   '{"amount":1000}' \
   "Content-Type: application/json"
-assert_http_status "$HTTP_STATUS" "401" "AUTH-009" "Checkout Create - No Auth"
+assert_http_status "$HTTP_STATUS" "401" "AUTH-009" "Deposit - No Auth"
 
 # AUTH-010: Rate Limit Purchase - No Auth
 log_info "Testing rate limit purchase without authentication..."

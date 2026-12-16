@@ -29,7 +29,7 @@ HEALTH_RESPONSE="$HTTP_BODY"
 log_info "Validating health response structure..."
 assert_json_field_exists "$HEALTH_RESPONSE" ".status" "INF-002" "Health Response Has Status Field"
 assert_json_field_exists "$HEALTH_RESPONSE" ".checks.clerk" "INF-002" "Health Response Has Clerk Check"
-assert_json_field_exists "$HEALTH_RESPONSE" ".checks.stripe" "INF-002" "Health Response Has Stripe Check"
+assert_json_field_exists "$HEALTH_RESPONSE" ".checks.tally" "INF-002" "Health Response Has tally Check"
 assert_json_field_exists "$HEALTH_RESPONSE" ".checks.r2" "INF-002" "Health Response Has R2 Check"
 assert_json_field_exists "$HEALTH_RESPONSE" ".checks.durableObjects" "INF-002" "Health Response Has Durable Objects Check"
 assert_json_field_exists "$HEALTH_RESPONSE" ".gitSha" "INF-002" "Health Response Has Git SHA"
@@ -45,13 +45,13 @@ else
   log_fail "INF-003" "Clerk Integration Status" "Unexpected status: $CLERK_STATUS"
 fi
 
-# INF-004: Stripe Integration Status
-log_info "Checking Stripe integration status..."
-STRIPE_STATUS=$(echo "$HEALTH_RESPONSE" | jq -r '.checks.stripe.status')
-if [ "$STRIPE_STATUS" = "operational" ] || [ "$STRIPE_STATUS" = "connected" ] || [ "$STRIPE_STATUS" = "degraded" ] || [ "$STRIPE_STATUS" = "down" ]; then
-  log_pass "INF-004" "Stripe Integration Status" "Status: $STRIPE_STATUS"
+# INF-004: tally Integration Status (the shared ledger that holds users' money)
+log_info "Checking tally integration status..."
+TALLY_STATUS=$(echo "$HEALTH_RESPONSE" | jq -r '.checks.tally.status')
+if [ "$TALLY_STATUS" = "operational" ]; then
+  log_pass "INF-004" "tally Integration Status" "Status: $TALLY_STATUS"
 else
-  log_fail "INF-004" "Stripe Integration Status" "Unexpected status: $STRIPE_STATUS"
+  log_fail "INF-004" "tally Integration Status" "Unexpected status: $TALLY_STATUS"
 fi
 
 # INF-005: R2 Storage Status
