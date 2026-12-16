@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Exactly how HashBin.org deposit amounts are calculated: credit, card payment cost, tax, and where each cent goes">
+  <meta name="description" content="Exactly how HashBin.org deposit amounts are calculated: credit, card payment cost, any top-up fee, tax, and where each cent goes">
   <title>Adding Money - HashBin.org</title>
   <link rel="icon" href="/img/hashbin-logo.png">
 
@@ -28,7 +28,7 @@
     .calc-row input { max-width: 10rem; }
     .calc-steps { margin-top: 1rem; line-height: 1.8; }
   </style>
-  <script type="application/json" id="dba-docs">{"id": "hashbin:guide/deposits", "kind": "guide", "title": "Deposits", "summary": "How a deposit amount is calculated: credit, card cost, tax and where each cent goes.", "links": {"explains": ["hashbin:concept/balance"]}}</script>
+  <script type="application/json" id="dba-docs">{"id": "hashbin:guide/deposits", "kind": "guide", "title": "Deposits", "summary": "How a deposit amount is calculated: credit, card cost, any top-up fee, tax and where each cent goes.", "links": {"explains": ["hashbin:concept/balance"]}}</script>
 </head>
 <body>
   <header class="nav-header"></header>
@@ -50,7 +50,7 @@
       </p>
       <ol>
         <li><strong>Link devicebasedauth.org</strong> on your <a href="/account.html#dba">account page</a>. Your tally account is your devicebasedauth.org account (a <a href="https://devicebasedauth.org/docs/concepts/joined-account.html" data-ref="dba:concept/joined-account">joined account</a>), so paying on HashBin needs the link.</li>
-        <li><strong>Add money at tally.</strong> tally takes the card payment and shows each line, including the card processor's fee, before you pay.</li>
+        <li><strong>Add money at tally.</strong> tally takes the card payment. It adds the card processor's fee, and may add a top-up fee towards the services' fixed costs, on top of your credit. Each is a separate line, shown before you pay, and is not refunded.</li>
         <li><strong>Set a HashBin allowance</strong> at tally: how much of your balance HashBin may spend. Your HashBin balance is that allowance, less what you have used here and HashBin has not yet reported to tally.</li>
       </ol>
 

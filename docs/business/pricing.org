@@ -110,7 +110,8 @@ price. See =docs/site-events.md=.
 
 * tally's share (2026-12-09)
 
-Money is in tally (../tally), which adds the card cost on top of each top-up, so the 8% that
+Money is in tally (../tally), which adds the card cost, and a top-up fee towards fixed costs once
+it is switched on (tally T27), on top of each top-up, so the 8% that
 =revenueKept= (0.92) sets aside no longer goes to card fees. tally's own cost of a charge is at most
 =ceil(p × 21 / 10,000)= µ$ for settling it (S = 21 µ$ per 10,000 µ$ settled, tally PLAN §7) plus two
 meter row writes here: 23 µ$ on the smallest charge, 1¢ (0.23%). =tallyOverheadMicrodollars= in

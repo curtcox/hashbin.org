@@ -945,8 +945,9 @@ purchases prepay finite requests at $3 per million, whatever the file size.
 Uploads accept 1–120 whole retention months. Extensions and donations cannot
 push outstanding retention beyond 10 years from today. Inline uploads are
 limited to 60 per account per UTC hour. Accounts under 30 days old may deposit
-at most $20 per checkout. The total card charge is
-ceil((credit_cents + 30) / 0.971); the existing $1 minimum credit remains.
+at most $20 per checkout. Money is
+added at tally, which puts the card cost and any top-up fee on top; its `GET /v1/prices` gives both,
+and the minimum credit.
 
 The admin endpoints (`admin:costs`: GET/POST /api/admin/cost-safety and its paginated
 `/history`, including completed-month reports, usage units and unknown-revenue handling) are
