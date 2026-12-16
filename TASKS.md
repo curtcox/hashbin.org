@@ -205,7 +205,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   `todo/dba_integration.md`
 - [ ] Live acceptance of availability statistics ^S23-live who:curt needs:ops #external
   Seen in production: a file exhausting its allowance shows 429s with X-HashBin-Limit-Reason and Link, and its counts on info.html#availability; optionally give the zone WAF rate rule a custom body linking there (CF5). todo/availability_stats.md Phase 6.
-- [ ] Fix dev-dependency vulnerabilities (vite critical, semver moderate) ^dev-audit-2026-12 who:claude needs:js
+- [/] Fix dev-dependency vulnerabilities (vite critical, semver moderate) ^dev-audit-2026-12 who:claude needs:js
   Root: vite (critical, GHSA-p4f5-76q4-ffq7 / dependabot#137) and semver (moderate, GHSA-rfgr-cjwv-66j6); examples/textpad-expo: semver (moderate). Runtime audit (npm audit --omit=dev) is 0. Fixable via npm audit fix.
 
 ## Backlog
