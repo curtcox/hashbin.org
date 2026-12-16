@@ -425,5 +425,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Kit v1.0.8; docs_search on /mcp; llms-docs(-index).txt; regex-route templates in the reference; dba:/cronly:/subetha: links via docs/site-manifests; api.html links the reference.
 - [x] Publish hashbin's first runnable docs example (upload-and-check) with kit v1.0.10 (DBA ^sibling-docs-second) ^docs-examples who:claude done:2026-12-15
   Kit v1.0.10; /docs/examples/upload-and-check (page, bundle, index, search, llms-docs); Run/Preview off until a runner.
-- [ ] Set fixedMonthlyCents to HashBin's own bills ^fixed-cents-own who:claude needs:js
+- [/] Set fixedMonthlyCents to HashBin's own bills ^fixed-cents-own who:claude needs:js
   701 includes tally's Workers Paid; ours are 405. Affects /v1/books, loss alert.
