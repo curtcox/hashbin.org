@@ -187,10 +187,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Local cache tests pass; regional acceptance remains.
   `docs/decisions/edge_cache.md`.
 - [x] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23 who:claude done:2026-12-14
-  Planned: batched per-isolate counts reported with existing reservations, hourly/daily buckets in ContentMetadata, public per-file totals (hourly detail and cost-to-cover for payers), a per-user paid-content index including funded downloads, an availability page, `Link` and reason headers on 429s.
-  WAF 429s are not counted, and the page will say so.
   `todo/availability_stats.md`
-  Phases 1-2 and the 429 headers done (2026-12-14); next: Phase 3 paid_content index and payer-only fields.
   Phases 1-5 and the cost rows and divergence monitor deployed 2026-12-14 (0705ac2..5f1ecd9); SDK v0.8.0; live checks of the routes pass. Owner-side live acceptance is ^S23-live.
 - [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
@@ -223,25 +220,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Code done; publishing is the owner's (B3-publish)
   - [ ] Publish hashbin-sdk to npm (npm run build:npm-sdk, then npm publish dist/npm/hashbin-sdk) ^B3-publish who:curt needs:secrets
 - [x] Developer webhooks and bulk operations ^B4 who:claude done:2026-12-14
-  Shared event foundation (DBA B11 J7): independently configured site signing keys, public JWKS and bounded event signing.
-  Producers/consent/prepaid delivery still pending; no production events enabled.
-  `done/site_events.md`; J7 producer: consented `content.published` at 1¢ (owner-approved 2026-11-30), staged when the upload is recorded, delivered from the profile alarm with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
-  Also `balance.deposited`, `balance.low` (below $1), `account.link_removed`, `alias.expiring` (7 days, at-risk aliases) and `content.expiring` (7-day reminders for uploads recorded while consented), each 1¢; account events send a best-effort DBA receipt.
-  No `account.frozen` (no freeze exists).
-  J8 (2026-12-01): `account:read` is the cross-site alias of `balance:read` (balance, DBA summary, MCP balance; DBA catalog `hashbin:account:read`), and balance history takes an opaque `cursor` (offset alias) with `next_cursor`.
-  Paid routes (declared `billable` in `API_ROUTES`) add `X-Cost-Microdollars`/`X-Balance-Microdollars` and µ$ fields; balance refusals are 402 with `required_microdollars` and `links.deposit` (`src/api/conventions.js`).
-  Bulk: POST /api/bulk runs up to 100 extend/info/delete operations, each through its own route (scope, caveats, price), with max_total_cost_cents and stop_on_error (docs/bulk-operations.md). All producers are built; only the cross-site acceptance is left.
+  Site events (all producers, consent, prepaid delivery, J8 conventions, cross-site acceptance) and `POST /api/bulk` (up to 100 extend/info/delete ops); `done/site_events.md`, `docs/bulk-operations.md`.
   - [x] Cross-site acceptance of site events (HashBin, DBA, subetha, tally) ^B4-acceptance done:2026-12-14
-    done/site_events.md: authorized delivery, denied topic/type/account, duplicate, expiry, key rotation, removed consent, bounded outages.
-    DBA joined stack (DBA 8691143, pins hashbin d975bfe) verifies HashBin's signed content.published on subetha with HashBin's JWKS, and no event after withdrawal; full suite incl. examples passed locally
-  Site events (all producers, consent, prepaid delivery, cross-site acceptance) and POST /api/bulk; done/site_events.md, docs/bulk-operations.md
+    DBA joined stack (DBA 8691143, pins hashbin d975bfe) verifies HashBin's signed content.published on subetha with HashBin's JWKS, and no event after withdrawal; full suite incl. examples passed locally.
 - [ ] Peer-to-peer balance transfer ^B5 needs:decide who:curt
   `todo/balance_transfer.md` — undecided whether it should exist
 - [x] Uploads larger than 90 MB (multipart, up to R2's limits) ^B6 who:claude done:2026-12-14
-  Follows the L9 decision
-  Owner decision 2026-12-14: R2 multipart parts through the Worker; on complete stream the object through a SHA-512 DigestStream, delete on mismatch, charge only after match. Plan: done/large_uploads.md
-  Server side in: /api/uploads open/parts/complete/abort, ContentMetadata lock + 24h alarm, 3 slots per account. Left: publish.mjs helper and local workerd check with a 200 MB file.
-  POST /api/uploads (open/parts/complete/abort) up to 5 GiB, verified against the CID before charging; publish.mjs sends big files in parts; checked in local workerd with 200 MB. done/large_uploads.md
+  POST /api/uploads (open/parts/complete/abort) up to 5 GiB, verified against the CID before charging; publish.mjs sends big files in parts; checked in local workerd with 200 MB. `done/large_uploads.md`
 - [x] Sample third-party integration app ^B7
   Textpad in three versions: web (`frontend/docs/textpad/app.html`), Expo and Flutter (`examples/`), each with a walkthrough at `/docs/textpad*.html` generated by `scripts/docs/generate-textpad-docs.py`.
 - [ ] Append-only event log to R2 for every state change (Decision #15, RPO ≤1h) ^B8
@@ -251,10 +236,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   MTBR pacing remains only in the local-development download handler.
   `docs/api-rate-limiting.md`
 - [x] Alternate-supplier fallback on 256t.us ^B10 who:claude done:2026-12-14
-  Redirect/proxy to verified suppliers exists only in the main Worker's local-development `handleDownloadContent`.
-  The 256t.us Worker needs the supplier list (or its ContentMetadata binding) to do it.
   `done/support_cid_redirects.md`
-  Owner decision 2026-12-14: redirect only. 302 to a random verified supplier, looked up at most once a minute per isolate, counted under the per-requester limit; no proxying and no per-request stats writes (clients verify bytes against the CID).
   256t.us 302s expired files to a random active verified supplier (list rides the cached 404 reservation refusal); tests in supplier-redirects.test.js and 256t-content index.test.js
 - [/] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
   Done in code: account, key and grant budgets; serialized prepaid leases; scoped OAuth; signed links; revocable browser sessions; protected paths; brake bypass and hard stop; an ordered accounting outbox; cost monitoring.
@@ -355,66 +337,48 @@ One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is
 its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1) are `^S21`.
 
 - [x] Let a DBA identity create the account and reach every account route, with Clerk as optional linking or recovery ^dba-only-accounts done:2026-12-14
-  §9.2. Accounts are created only through Clerk (production offers Google and GitHub); device sessions are refused on every ACCOUNT_SESSION route (src/api-routes.js), and paying needs a DBA link (src/durable-objects/tally.js), so a paying user needs both identities.
-  Owner decision 2026-12-09: HashBin works with DBA alone, without Clerk.
-  Plan: done/dba_only_accounts.md (owner decisions 2026-12-14: support OIDC sign-in and step-up device grants, each switchable per account; HashBin absorbs DBA's login price).
+  §9.2. Plan: `done/dba_only_accounts.md`. All four parts done; §9.2 deviation removed from AGENTS.md. Operator steps are ^dba-account-catalog.
   - [x] Sign in with devicebasedauth.org: create or open the account, HashBin sign-in sessions ^dba-signin who:claude done:2026-12-14
-    POST /api/auth/dba/signin/start|finish (src/api/dba-signin.js, src/providers/sign-in/dba.js): creates or opens the account, hbs_ sessions (src/auth/sign-in-sessions.js) count as the account's own sign-in; logout/delete/freshness handled; 15 tests in src/api/dba-signin.test.js. UI is ^dba-only-ui.
+    POST /api/auth/dba/signin/start|finish and `hbs_` sign-in sessions (`src/api/dba-signin.js`, `src/auth/sign-in-sessions.js`); 15 tests in `src/api/dba-signin.test.js`.
   - [x] Step-up hashbin:account device grants reach account routes after online approval ^dba-step-up done:2026-12-14
-    hashbin:account (DBA_ACTIONS) is refused offline; on ACCOUNT_SESSION routes HashBin authorizes it online and requires an answered gate (src/auth/dba-auth.js); step_up_required passes through with gate_request; 7 tests in src/auth/dba-step-up.test.js. Operator: add hashbin:account to DBA's catalog.
+    `hashbin:account` refused offline; online authorization + answered gate on `ACCOUNT_SESSION` routes (`src/auth/dba-auth.js`); 7 tests in `src/auth/dba-step-up.test.js`.
   - [x] Per-account sign-in methods: turn Clerk, DBA sign-in or step-up off ^sign-in-methods who:claude done:2026-12-14
-    Server side done in the dba-signin PR: GET/PUT /api/account/sign-in-methods, Clerk refused when off, hbs_ sessions ended; dba_step_up is stored but enforced with ^dba-step-up.
-    GET/PUT /api/account/sign-in-methods; Clerk refused (AUTH_SIGN_IN_METHOD_DISABLED), DBA sign-in sessions ended and refused, step-up refused (sign_in_method_disabled). Settings UI is ^dba-only-ui.
+    GET/PUT /api/account/sign-in-methods; Clerk, DBA sign-in sessions and step-up each enforced when off.
   - [x] Sign-in UI, Account Settings and docs for DBA-only accounts ^dba-only-ui done:2026-12-14
-    Sign-in button (#dba-account-sign-in-btn), callback finishes sign-in when this tab holds a ticket, auth-loader uses hbs_ sessions first, Account Settings → Ways to sign in; Playwright frontend/tests/dba-account-signin.spec.js; FAQ, privacy, Terms, sitemap, README and docs/devicebasedauth.md updated.
-  All four parts done (plan in done/dba_only_accounts.md); §9.2 deviation removed from AGENTS.md. Operator steps are ^dba-account-catalog.
+    Sign-in button, callback, auth-loader `hbs_` priority, Account Settings → Ways to sign in; Playwright `frontend/tests/dba-account-signin.spec.js`; docs updated.
 - [x] Raise the minimum lease charge so one request covers lease overhead ^min-lease-charge done:2026-12-13
-  §4.2.1. Funded downloads lose money on cold single-request leases (docs/business/price-floor.org, "Cold singleton requests can lose money"); src/services/funded-margin.test.js asserts that negative margin.
-  MIN_LEASE_CHARGE_UC (8,358 uc, derived in cost-policy.js) is the least a lease keeps; the 256t.us Worker leases at least that many requests; funded-margin.test.js checks 1–250 requests; docs, pricing, Terms and FAQ updated; §4.2.1 deviation removed
+  §4.2.1. MIN_LEASE_CHARGE_UC (8,358 uc, derived in cost-policy.js) is the least a lease keeps; 256t.us leases at least that many requests; funded-margin.test.js checks 1–250 requests; §4.2.1 deviation removed.
 - [x] Price in µ$ rather than whole cents, and update AGENTS.md's money rule ^micro-prices done:2026-12-13
-  §4.1.1, §4.2.2. AGENTS.md "Money is integer cents" produces the 1¢ minimum SKUs. B22's 1¢ per summary refresh was approved pending a µ$ meter.
-  10 former 1¢ SKUs now generated at the 1.5x floor (16–88 µ$) via PRICE_MICRODOLLARS; debits send amount_microdollars and tally spendMicrodollars; AGENTS.md money rule updated
+  §4.1.1, §4.2.2. 10 former 1¢ SKUs now generated at the 1.5x floor (16–88 µ$) via PRICE_MICRODOLLARS; debits send amount_microdollars and tally spendMicrodollars; AGENTS.md money rule updated.
 - [x] List each SKU still above the 50% ceiling with its reason ^sku-ceiling after:micro-prices done:2026-12-13
-  §4.2.2. The DBA summary costs 1¢ against a worst case of about 52 µ$; a content.published site event costs 1¢ (cronly charges 53 µ$); identified large-file downloads cost $0.02/GiB against about 26 µ$.
-  Identified downloads and bandwidth purchases are a flat $3/M (300 uc, generated floor; owner decision 2026-12-13 to drop the size charge); MIN_LEASE_CHARGE_UC now 12,806 uc; only global_alias_year and alias_sale_fee_minimum stay above the ceiling, as abuse deterrents listed in docs/business/prices.md
+  §4.2.2. Identified downloads and bandwidth purchases are a flat $3/M (300 uc, generated floor; owner decision 2026-12-13); MIN_LEASE_CHARGE_UC now 12,806 uc; only global_alias_year and alias_sale_fee_minimum stay above the ceiling, as abuse deterrents in docs/business/prices.md.
 - [x] Drop unspent user balances from the reserve sum and track them separately ^reserve-balances done:2026-12-13
-  §4.3.3. docs/business/reserve.org sums the "Unspent user balances" row, and README.md says "+ all unspent user balances". Those balances now sit in tally.
-  reserve.org sums only fixed costs, prepaid R2, chargebacks and buffer; balances (held in tally) are a separate table; README rule updated; AGENTS.md deviation removed
+  §4.3.3. reserve.org sums only fixed costs, prepaid R2, chargebacks and buffer; balances (held in tally) are a separate table; README rule updated; AGENTS.md deviation removed.
 - [x] Generate prices from cost-policy.js, with a per-SKU floor test and a ceiling warning ^price-generator done:2026-12-13
-  §4.2.3. Prices are hand-set constants (src/utils/pricing.js). Only src/api/dba-summary.test.js checks a SKU against the floor, and nothing warns above the ceiling.
-  src/pricing/ (skus.js, generate.js) generates every SKU's floor price from cost-policy.js; generate.test.js fails below the floor, warns above the ceiling, checks docs/business/prices.md; owner decisions 2026-12-13: alias changes 60/day, abuse-deterrent reasons, downloads repriced in ^sku-ceiling
+  §4.2.3. src/pricing/ (skus.js, generate.js) generates every SKU's floor price from cost-policy.js; generate.test.js checks floors, ceilings and docs/business/prices.md.
 - [x] Serve GET /v1/prices from the generator, labeled with operator and platform, with margins ^price-list after:price-generator done:2026-12-13
-  §4.1.6, §4.2.4. There is no machine-readable price list: GET /api/config carries no prices.
-  GET /v1/prices (PUBLIC, cached an hour, any origin) serves the generated table with operator, platform, cost, generated price, ceiling, live price and margin per SKU; /api/config links it as prices_url; §4.1.6/§4.2.4 deviation removed
+  §4.1.6, §4.2.4. GET /v1/prices (PUBLIC, cached an hour, any origin) serves the generated table; /api/config links it as prices_url; §4.1.6/§4.2.4 deviation removed.
 - [x] Let users export their own data from GET /api/account/export in a documented format ^user-export done:2026-12-13
-  §3.1.1. The privacy page and Terms say to email or ask for a copy; the only export is the admin-only GET /api/admin/export. Model: cronly's cronly-account-export/1.
-  GET /api/account/export (SESSION) serves hashbin-account-export/1 (docs/account-export.md): profile and every profile record with secrets redacted, apps, newest 100 transactions; account page button; privacy and Terms updated; §3.1.1 deviation removed
+  §3.1.1. GET /api/account/export (SESSION) serves hashbin-account-export/1 (docs/account-export.md); account page button; privacy and Terms updated; §3.1.1 deviation removed.
 - [x] Recover fixed costs through tally's top-up fee and take them out of the storage margin ^fixed-costs done:2026-12-16
-  §4.2.2a, §4.2.3a.
-  Owner approved 2026-12-16: tally's fee recovers them; no price change (pricing.org).
+  §4.2.2a, §4.2.3a. Owner approved 2026-12-16: tally's fee recovers them; no price change (pricing.org).
 - [ ] Dated price review records and published aggregate books ^reviews-and-books
   §4.3.4, §4.3.5. There are no published books and no records of quarterly price reviews.
   - [ ] Keep dated price review records under docs/business/ ^review-log who:curt
   - [x] Publish aggregate books ^published-books done:2026-12-13
     GET /v1/books (hashbin-books/1: 12 months of revenue, kept share, metered costs without double-counted Stripe fees, fixed costs, surplus, margin; cached an hour per edge) and /books.html; reserve held left to ^review-log
 - [x] Protocol spec with conformance vectors, and providers behind interfaces ^spec-and-adapters done:2026-12-14
-  §3.3.1, §3.3.2. The protocol is described only by docs/API.md and frontend/openapi.json, with no vectors. Clerk is called directly from about 11 modules.
+  §3.3.1, §3.3.2. Both parts done; AGENTS.md §3.3.1/§3.3.2 deviation removed.
   - [x] Add spec/ with vectors for upload, retention, Publish approval and aliases ^spec-vectors who:claude done:2026-12-14
-    spec/protocol.md and 33 hashbin-http-v1 vectors in spec/vectors (upload, retention, Publish, aliases); runner spec/run-vectors.mjs; npm run test:conformance passes 33/33 locally and runs in CI's local API tests.
+    spec/protocol.md and 33 hashbin-http-v1 vectors in spec/vectors; runner spec/run-vectors.mjs; npm run test:conformance passes 33/33 locally and in CI.
   - [x] Put Clerk and R2 behind interfaces, as DBA's src/providers/ does ^provider-interfaces who:claude done:2026-12-14
-    src/providers/sign-in (Clerk: sessions, webhook) and src/providers/storage (contentStore/backupStore, plus an in-memory ObjectStore); providers.test.js forbids Clerk or bucket access elsewhere. Unit, lint, 16 local API suites, 33 vectors and funded acceptance pass.
-  Both parts done: spec/ with vectors (^spec-vectors) and src/providers/ (^provider-interfaces); AGENTS.md §3.3.1/§3.3.2 deviation removed.
+    src/providers/sign-in (Clerk) and src/providers/storage (R2 + in-memory ObjectStore); providers.test.js enforces the boundary.
 - [x] Bound unmetered and unbounded work found by the price model ^bound-unmetered who:claude done:2026-12-13
-  §4.1.2, §4.1.3. Counted 2026-12-13 for src/pricing/skus.js: every profile alarm lists all balance-receipt:, alias-receipt and alias rows with no limit (personal-aliases.js); remindExpiring reads up to 1,000 rows per alarm; profile.uploads grows without limit in one row; ExpirationIndex keeps a growing array per date in a global singleton.
-  Free work: re-attaching provenance reads and hashes up to 90 MB; public sync events do lookups and JWKS fetches even when skipped; the joined summary's ensureTransactionIndex migration is unbounded.
-  Upload history in rows (profile row no longer grows; GET /api/user/uploads pages before its per-file lookups, other sorts over the newest 200); alias alarm sweeps receipts 256 per alarm; ExpirationIndex one row per file, paged, rows removed after deletion; repeated provenance statements answered before hashing. Already bounded: remindExpiring (1,000), personal aliases (1,000 cap), forced JWKS refetch (30 s cooldown), ensureTransactionIndex (one-time, paid history)
+  §4.1.2, §4.1.3. Upload history in rows (paged before per-file lookups, other sorts over newest 200); alias alarm sweeps receipts 256 per alarm; ExpirationIndex one row per file, paged, rows removed after deletion; repeated provenance statements answered before hashing.
 - [x] Generate storage, alias and download prices, and store balances and records in µ$ ^micro-storage after:micro-prices who:claude done:2026-12-14
-  §4.2.3a. Storage (pricing.js), alias and download prices are hand-set and only checked by src/pricing/generate.test.js; profile balances, transactions and payment records still store cents (now fractional for µ$ SKUs).
-  Quote for the owner in done/micro_storage.md (2026-12-14): storage −5%, personal alias −23%, whole-µ$ rounding instead of whole cents; awaiting a choice of option 1–3.
-  Owner chose prices as advertised in µ$: $0.03 per decimal GB (code had charged per GiB), whole-µ$ rounding, 1¢ minimum; debits/refunds/records in µ$; deviation §4.2.3a now owner-approved. done/micro_storage.md
+  §4.2.3a. Owner chose prices as advertised in µ$: $0.03 per decimal GB, whole-µ$ rounding, 1¢ minimum; debits/refunds/records in µ$; deviation §4.2.3a now owner-approved. `done/micro_storage.md`
 - [x] Update video X2 for the flat $3-per-million bandwidth price ^video-x2-price done:2026-12-13
-  docs/video-series/episodes/X2-paying-for-popularity.md and manim/x2.py still show size × requests × $0.02/GB; regenerate narration with tools/extract_narration.py
-  Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered
+  Beat 3 of X2 (episode, x2.py, narration) and the README facts table now show $3 per million possible requests; not re-rendered.
 - [ ] Register hashbin:account in DBA's hashbin.org catalog (gates required) and confirm DBA bills the login price to the operator ^dba-account-catalog who:curt
   Needed for step-up device grants (done/dba_only_accounts.md, Operator steps). HashBin already refuses hashbin:account offline and requires an answered gate.
 - [ ] Live acceptance of automatic dispute decisions ^B2-live after:B2 who:curt needs:ops #external
