@@ -279,6 +279,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DBA_EVENTS_KEY: ${{ secrets.DBA_EVENTS_KEY }}
 
+      - name: Configure optional DBA domain proof publishing key
+        run: |
+          if [ -n "$DBA_DOMAIN_PROOF_KEY" ]; then
+            printf '%s' "$DBA_DOMAIN_PROOF_KEY" | npx wrangler secret put DBA_DOMAIN_PROOF_KEY
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DBA_DOMAIN_PROOF_KEY: ${{ secrets.DBA_DOMAIN_PROOF_KEY }}
+
       - name: Configure optional publish-steps sealing secret
         run: |
           if [ -n "$STEPS_KEYS_SECRET" ]; then

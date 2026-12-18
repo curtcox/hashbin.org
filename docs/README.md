@@ -18,6 +18,7 @@ finished ones in [`../done/`](../done/).
 | [account-export.md](account-export.md) | `GET /api/account/export`: the self-serve `hashbin-account-export/1` export of everything held for an account |
 | [api-keys-setup.md](api-keys-setup.md) | Scoped `hbk_` API keys and their caveats |
 | [devicebasedauth.md](devicebasedauth.md) | devicebasedauth.org device-bound credentials: linking, scopes, device sessions, gated grants, downloads, revocation, routes and setup |
+| [dba-domain-proof.md](dba-domain-proof.md) | Publishing and removing devicebasedauth.org domain ownership proofs at `/.well-known/devicebasedauth.json` with the operator key |
 | [imports.md](imports.md) | Imports: a file from GitHub, OneDrive/SharePoint or Google Drive at a fixed version, with devicebasedauth.org's statement of where it came from |
 | [publish-steps.md](publish-steps.md) | Publish steps: summaries, alt text, translations and keywords written by a model on the publisher's own devicebasedauth.org account |
 | [provenance.md](provenance.md) | Provenance: devicebasedauth.org statements of where content came from (GitHub Actions, commits, Claude, Drive, …), shown on the content page |

@@ -30,6 +30,7 @@ export { AdminActionLog } from './durable-objects/admin-action-log.js';
 export { ApplicationRegistry } from './durable-objects/application-registry.js';
 export { BackupIndex } from './durable-objects/backup-index.js';
 export { AliasRecord } from './durable-objects/alias-record.js';
+export { DomainProofDO } from './api/domain-proof.js';
 export { DbaLink } from './durable-objects/dba-link.js';
 export { DbaRevocations } from './durable-objects/dba-revocations.js';
 export { ReplayCacheDO as DbaReplayCache } from './vendor/devicebasedauth/replay-do.js';
@@ -63,7 +64,7 @@ export default {
     // API and OAuth routes
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
         url.pathname === '/v1/prices' || url.pathname === '/v1/books' ||
-        url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json') {
+        url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json' || url.pathname === '/.well-known/devicebasedauth.json') {
       const response = await handleApiRoutes(url, request, env, ctx);
       return withOAuthCors(request, env, response);
     }

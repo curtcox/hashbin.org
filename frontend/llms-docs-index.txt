@@ -43,6 +43,7 @@
 - hashbin:op/delete_api_auth_dba_link: DELETE /api/auth/dba/link https://hashbin.org/docs/api/operations.html#delete_api_auth_dba_link
 - hashbin:op/delete_api_content_cid: DELETE /api/content/{cid} https://hashbin.org/docs/api/operations.html#delete_api_content_cid
 - hashbin:op/delete_api_content_cid_provenance_statement_id: DELETE /api/content/{cid}/provenance/{statement_id} https://hashbin.org/docs/api/operations.html#delete_api_content_cid_provenance_statement_id
+- hashbin:op/delete_api_dba_domain_proof: DELETE /api/dba/domain-proof https://hashbin.org/docs/api/operations.html#delete_api_dba_domain_proof
 - hashbin:op/delete_api_developers_apps_app_id: DELETE /api/developers/apps/{app_id} https://hashbin.org/docs/api/operations.html#delete_api_developers_apps_app_id
 - hashbin:op/delete_api_downloads_sessions: DELETE /api/downloads/sessions https://hashbin.org/docs/api/operations.html#delete_api_downloads_sessions
 - hashbin:op/delete_api_imports_syncs_sync_id: DELETE /api/imports/syncs/{sync_id} https://hashbin.org/docs/api/operations.html#delete_api_imports_syncs_sync_id
@@ -101,6 +102,7 @@
 - hashbin:op/get_api_content_cid_provenance: GET /api/content/{cid}/provenance https://hashbin.org/docs/api/operations.html#get_api_content_cid_provenance
 - hashbin:op/get_api_content_cid_rate_limit: GET /api/content/{cid}/rate-limit https://hashbin.org/docs/api/operations.html#get_api_content_cid_rate_limit
 - hashbin:op/get_api_content_cid_suppliers: GET /api/content/{cid}/suppliers https://hashbin.org/docs/api/operations.html#get_api_content_cid_suppliers
+- hashbin:op/get_api_dba_domain_proof: GET /api/dba/domain-proof https://hashbin.org/docs/api/operations.html#get_api_dba_domain_proof
 - hashbin:op/get_api_dba_summary: GET /api/dba/summary https://hashbin.org/docs/api/operations.html#get_api_dba_summary
 - hashbin:op/get_api_developers_apps: GET /api/developers/apps https://hashbin.org/docs/api/operations.html#get_api_developers_apps
 - hashbin:op/get_api_developers_apps_app_id_run: GET /api/developers/apps/{app_id}/run https://hashbin.org/docs/api/operations.html#get_api_developers_apps_app_id_run
@@ -125,8 +127,9 @@
 - hashbin:op/get_health: GET /health https://hashbin.org/docs/api/operations.html#get_health
 - hashbin:op/get_oauth_authorize: GET /oauth/authorize https://hashbin.org/docs/api/operations.html#get_oauth_authorize
 - hashbin:op/get_oauth_dpop_nonce: GET /oauth/dpop-nonce https://hashbin.org/docs/api/operations.html#get_oauth_dpop_nonce
-- hashbin:op/get_v1_books: GET /v1/books https://hashbin.org/docs/api/operations.html#get_v1_books
-- hashbin:op/get_v1_prices: GET /v1/prices https://hashbin.org/docs/api/operations.html#get_v1_prices
+- hashbin:op/get_v1_books: GET /v1/books https://hashbin.org/docs/api/operations-2.html#get_v1_books
+- hashbin:op/get_v1_prices: GET /v1/prices https://hashbin.org/docs/api/operations-2.html#get_v1_prices
+- hashbin:op/get_well_known_devicebasedauth_json: GET /.well-known/devicebasedauth.json https://hashbin.org/docs/api/operations-2.html#get_well_known_devicebasedauth_json
 - hashbin:op/get_well_known_jwks_json: GET /.well-known/jwks.json https://hashbin.org/docs/api/operations-2.html#get_well_known_jwks_json
 - hashbin:op/get_well_known_oauth_protected_resource: GET /.well-known/oauth-protected-resource https://hashbin.org/docs/api/operations-2.html#get_well_known_oauth_protected_resource
 - hashbin:op/get_well_known_oauth_protected_resource_mcp: GET /.well-known/oauth-protected-resource/mcp https://hashbin.org/docs/api/operations-2.html#get_well_known_oauth_protected_resource_mcp
@@ -211,8 +214,8 @@
 - hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-2.html#post_api_suppliers_supplier_id_scan
 - hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-2.html#post_api_uploads
 - hashbin:op/post_api_uploads_upload_id_abort: POST /api/uploads/{upload_id}/abort https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_abort
-- hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_complete
-- hashbin:op/post_api_uploads_upload_id_parts_part: POST /api/uploads/{upload_id}/parts/{part} https://hashbin.org/docs/api/operations-2.html#post_api_uploads_upload_id_parts_part
+- hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_complete
+- hashbin:op/post_api_uploads_upload_id_parts_part: POST /api/uploads/{upload_id}/parts/{part} https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_parts_part
 - hashbin:op/post_api_user_aliases_personal: POST /api/user/aliases/personal https://hashbin.org/docs/api/operations-3.html#post_api_user_aliases_personal
 - hashbin:op/post_api_user_aliases_personal_name_renew: POST /api/user/aliases/personal/{name}/renew https://hashbin.org/docs/api/operations-3.html#post_api_user_aliases_personal_name_renew
 - hashbin:op/post_mcp: POST /mcp https://hashbin.org/docs/api/operations-3.html#post_mcp
@@ -224,6 +227,7 @@
 - hashbin:op/put_api_aliases_name_value: PUT /api/aliases/{name}/value https://hashbin.org/docs/api/operations-3.html#put_api_aliases_name_value
 - hashbin:op/put_api_auth_apikeys_key_id_download_budget: PUT /api/auth/apikeys/{key_id}/download-budget https://hashbin.org/docs/api/operations-3.html#put_api_auth_apikeys_key_id_download_budget
 - hashbin:op/put_api_auth_dba_credentials_credential_id_download_budget: PUT /api/auth/dba/credentials/{credential_id}/download-budget https://hashbin.org/docs/api/operations-3.html#put_api_auth_dba_credentials_credential_id_download_budget
+- hashbin:op/put_api_dba_domain_proof: PUT /api/dba/domain-proof https://hashbin.org/docs/api/operations-3.html#put_api_dba_domain_proof
 - hashbin:op/put_api_developers_apps_app_id_run: PUT /api/developers/apps/{app_id}/run https://hashbin.org/docs/api/operations-3.html#put_api_developers_apps_app_id_run
 - hashbin:op/put_api_downloads_budget: PUT /api/downloads/budget https://hashbin.org/docs/api/operations-3.html#put_api_downloads_budget
 - hashbin:op/put_api_imports_vendor: PUT /api/imports/{vendor} https://hashbin.org/docs/api/operations-3.html#put_api_imports_vendor

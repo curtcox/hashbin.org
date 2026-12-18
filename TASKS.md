@@ -336,9 +336,10 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Synced and hash-pinned the five client-v0.1.1 files. 1321 unit tests, 24 portable vectors, lint (0 errors), size limits, 16 hosted and 20 DOM browser checks pass. Local funded acceptance passed 2500 requests. Deployment tracked by tally client-0-1-1-rollout.
 - [x] Publish a dba-docs/1 docs manifest and search index for DBA's federated docs (DBA B18 DX6, todo in ../device-based-auth/todo/interactive_docs.md) ^docs-manifest who:claude done:2026-12-14
   frontend/docs/manifest.json (dba-docs/1, kit v1.0.7 vendored by sync-docs-kit) + sharded search-index.json: 108 operations (operationIds added to openapi.json), 19 prices, 7 MCP tools, 13 error codes collected from source, 10 concepts (docs/concepts), 9 guide pages; generated /docs/api/ and /docs/concepts/ pages with federated search; CORS in _headers; scripts/docs/build-docs.test.js (drift, validity, coverage). Left: regex routes (x-route-patterns) have no operation entries; wave-1 examples need DBA's example harness
-- [/] Publish DBA domain proofs for HashBin-managed hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude
+- [x] Publish DBA domain proofs for HashBin-managed hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude done:2026-12-18
   For supported HashBin-managed origins, provide authenticated REST operations to publish, inspect and remove the DBA proof at the exact hostname’s /.well-known/devicebasedauth.json. Use the existing host-ownership and deployment boundaries, and keep the proof separate from ordinary content or aliases. Consider an MCP wrapper with the same permissions. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, the DBA integration and applicable hosting/operator guides, and MCP tool docs if exposed. Include an executable publish, verify and remove example. Test unauthorized and cross-host writes, public delivery on the exact HTTPS host, retry and cleanup.
+  Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
 
 ## Ecosystem principles
 
@@ -403,3 +404,4 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Set fixedMonthlyCents to HashBin's own bills ^fixed-cents-own who:claude needs:js done:2026-12-16
   701 includes tally's Workers Paid; ours are 405. Affects /v1/books, loss alert.
   fixedMonthlyCents=405 (five domains; Workers Paid belongs to tally); updated /v1/books note, /admin/costs.html, docs/cost-safety.md, and tests (books.test.js, cost-safety.test.js).
+- [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof

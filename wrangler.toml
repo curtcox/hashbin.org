@@ -10,6 +10,7 @@ binding = "ASSETS"
 
 # Production environment variables
 [vars]
+DBA_DOMAIN_PROOF_ORIGIN = "https://hashbin.org"
 # Dedicated H5 domain, separate from sessions and content downloads.
 RUN_DOMAIN = "hashbin.app"
 ENVIRONMENT = "production"
@@ -41,6 +42,7 @@ workers_dev = true
 # CLERK_WEBHOOK_SECRET (required for production profile sync/deletion)
 # CLOUDFLARE_ANALYTICS_TOKEN (read-only Account Analytics token, required for cost monitoring)
 # SITE_EVENT_KEYS (optional: independent HashBin P-256 keyring for shared site events; see docs/site-events.md)
+# DBA_DOMAIN_PROOF_KEY (optional: enables domain proof publication on DBA_DOMAIN_PROOF_ORIGIN; see docs/API.md)
 # DBA_EVENTS_KEY (optional: devicebasedauth.org key of the hashbin.org audience owner with scope events:issue; with SITE_EVENT_KEYS, produces consented content.published events at 1 cent each)
 # STEPS_KEYS_SECRET (optional: random string sealing publish steps' devicebasedauth.org keys and credentials in user profiles; without it PUT /api/steps answers 503; changing it makes existing steps need approving again)
 # DBA_MODERATION_KEY (optional: devicebasedauth.org API key of HashBin's own account with scope models:invoke; screens disputed text content with OpenAI moderation through DBA at 10 µ$ each, and asks a Claude model to decide disputes (tier 2, docs/dispute-decisions.md), paid from that account's balance or link; needs DBA's operator payer or a Claude link)
@@ -234,3 +236,11 @@ script_name = "hashbin-worker-prod"
 [[migrations]]
 tag = "v14"
 new_sqlite_classes = ["DbaRevocations", "DbaReplayCache"]
+
+[[durable_objects.bindings]]
+name = "DOMAIN_PROOFS"
+class_name = "DomainProofDO"
+
+[[migrations]]
+tag = "v15"
+new_sqlite_classes = ["DomainProofDO"]

@@ -252,6 +252,8 @@ sections after this one describe the main routes in detail.
 | POST | `/api/account/circle/prepare` | `account-session` |
 | POST | `/api/account/circle/activate` | `circle:manage` |
 | POST | `/api/account/circle/check` | account session |
+| GET, PUT, DELETE | `/api/dba/domain-proof` | public |
+| GET | `/.well-known/devicebasedauth.json` | public |
 | GET | `/.well-known/jwks.json` | public |
 | POST | `/api/bulk` | `uploads:read` or `content:extend` or `content:delete` |
 | POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` |
@@ -969,3 +971,5 @@ Endpoints, credentials and headers: [funded-downloads-api.md](funded-downloads-a
 
 - **Documentation**: [GitHub Repository](https://github.com/curtcox/hashbin.org)
 - **Issues**: [GitHub Issues](https://github.com/curtcox/hashbin.org/issues)
+
+For proof publishing, see [Automated DBA domain ownership proof](dba-domain-proof.md).

@@ -10,6 +10,7 @@ binding = "ASSETS"
 
 # Local development environment variables
 [vars]
+DBA_DOMAIN_PROOF_ORIGIN = "http://localhost:8787"
 RUN_DOMAIN = "localhost:8790"
 ENVIRONMENT = "local"
 LOG_LEVEL = "debug"
@@ -200,3 +201,11 @@ tag = "v14"
 new_sqlite_classes = ["DbaRevocations", "DbaReplayCache"]
 
 # Optional SITE_EVENT_KEYS is a disposable local P-256 keyring; no event producer is enabled by default.
+
+[[durable_objects.bindings]]
+name = "DOMAIN_PROOFS"
+class_name = "DomainProofDO"
+
+[[migrations]]
+tag = "v15"
+new_sqlite_classes = ["DomainProofDO"]

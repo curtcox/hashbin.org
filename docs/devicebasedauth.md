@@ -205,6 +205,9 @@ account's own sign-in only.
   `POST /api/v1/audiences/hashbin.org/webhook-test`).
 - Durable Objects: `DBA_LINKS` (DbaLink, backed up), `DBA_REVOCATIONS` (DbaRevocations) and
   `DBA_REPLAY` (DbaReplayCache).
+- `DBA_DOMAIN_PROOF_KEY` (secret, optional) with `DBA_DOMAIN_PROOF_ORIGIN` (variable): lets an
+  operator publish DBA's `dba-domain-proof/1` challenge at `/.well-known/devicebasedauth.json`
+  (`DOMAIN_PROOFS`, DomainProofDO); see [Automated DBA domain ownership proof](dba-domain-proof.md).
 
 CID-limited raw publishing and gate resource binding: [CID-bound uploads](cid-bound-upload.md).
 

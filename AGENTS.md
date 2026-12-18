@@ -199,7 +199,7 @@ anything else would change.
 - Rate-limit counters in `src/auth/middleware.js` are per-isolate memory (best-effort).
   Download cost is bounded by the prepaid allowances in `docs/cost-safety.md`.
 - `/` and other pages are the static frontend; only `/api/*`, `/oauth/*`, `/health`, `/mcp`, `/v1/prices`, `/v1/books` and
-  `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/jwks.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
+  `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/jwks.json` and `/.well-known/devicebasedauth.json` reach `API_ROUTES`. Unknown page paths redirect home, unknown API paths are JSON 404s.
 - Production sign-in offers Google and GitHub through Clerk (`todo/clerk_remaining.md` CL3), or
   devicebasedauth.org alone (`src/api/dba-signin.js`); `hbs_` bearer tokens are HashBin's own
   sign-in sessions (`src/auth/sign-in-sessions.js`). Each account can turn any of them off.

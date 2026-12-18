@@ -5,6 +5,7 @@
  */
 import { handleCircleAttachment } from './api/circle-review.js';
 import { handleCircle } from './api/circle-binding.js';
+import { domainProof } from './api/domain-proof.js';
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
 import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
@@ -71,6 +72,9 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/account/circle/prepare', access: ACCOUNT_SESSION, sensitive: true, handler: handleCircle },
   { method: 'POST', path: '/api/account/circle/activate', access: 'circle:manage', sensitive: true, handler: handleCircle },
   { method: 'POST', path: '/api/account/circle/check', access: SESSION, handler: handleCircle },
+  // Management requests authenticate with the dedicated publishing key inside the handler.
+  { method: ['GET', 'PUT', 'DELETE'], path: '/api/dba/domain-proof', access: PUBLIC, sensitive: true, handler: (request, env) => domainProof(request, env, env.DBA_DOMAIN_PROOF_ORIGIN) },
+  { method: 'GET', path: '/.well-known/devicebasedauth.json', access: PUBLIC, handler: (request, env) => domainProof(request, env, env.DBA_DOMAIN_PROOF_ORIGIN) },
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: handleSiteEventJwks },
   // Any tool's scope reaches /mcp; each tool call then needs its own route's access (src/api/mcp.js).
   // Several content operations in one request, each through its own route (src/api/bulk.js).
