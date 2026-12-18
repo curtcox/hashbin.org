@@ -1,6 +1,6 @@
 import { verifyDPoP, dpopNonce } from '../auth/dpop.js';
 import { authenticate, requireAuth } from '../auth/middleware.js';
-import { SPENDING_SCOPES, parseCaveats, parseScopes } from '../auth/scopes.js';
+import { SPENDING_SCOPES, isExactHttpsOrigin, parseCaveats, parseScopes } from '../auth/scopes.js';
 import { createPkceChallenge, generateOAuthSecret, sha256Hex, signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -102,7 +102,18 @@ export function validateAuthorizeRequest(data, app) {
     return { valid: false, error: 'invalid_request', message: 'max_retention_months must be a whole number of months from 1 to 120.' };
   }
 
-  return { valid: true, scopes, spendingLimit, maxRetention, maxUpload };
+  // B25: the origins an app asks to register apps on; the owner names the final list on the consent page
+  const appOrigins = parseOriginList(data.app_origins);
+  if (appOrigins === undefined) return { valid: false, error: 'invalid_request', message: 'app_origins must be 1 to 20 exact https origins, separated by spaces.' };
+
+  return { valid: true, scopes, spendingLimit, maxRetention, maxUpload, appOrigins };
+}
+
+// A space-separated (or array) list of exact HTTPS origins; null when absent, undefined when invalid.
+function parseOriginList(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const list = [...new Set(Array.isArray(value) ? value : String(value).split(/\s+/).filter(Boolean))];
+  return list.length >= 1 && list.length <= 20 && list.every(isExactHttpsOrigin) ? list : undefined;
 }
 
 // A whole number within bounds; null when absent, undefined when invalid.
@@ -147,7 +158,22 @@ function grantedAccess(data, validation) {
     return { error: 'invalid_request', message: `Choose an expiry of ${GRANT_EXPIRY_CHOICES_DAYS.join(', ')} days, or none.` };
   }
 
+  // apps:register needs the origins its apps may redirect to: the owner names them here (they
+  // may differ from what the app asked for), and accepts any that are shared.
+  let appOrigins = null;
+  let acknowledged = [];
+  if (scopes.includes('apps:register')) {
+    appOrigins = data.granted_app_origins === undefined ? validation.appOrigins : parseOriginList(data.granted_app_origins);
+    acknowledged = data.granted_app_origins_acknowledged === undefined ? [] : parseOriginList(data.granted_app_origins_acknowledged);
+    if (acknowledged === null) acknowledged = [];
+    if (!appOrigins || acknowledged === undefined || acknowledged.some(origin => !appOrigins.includes(origin))) {
+      return { error: 'invalid_request', message: 'Name the https origins this app may register apps on (1 to 20), and acknowledge only those.' };
+    }
+  }
+
   const caveats = {};
+  if (appOrigins) caveats.app_origins = appOrigins;
+  if (appOrigins && acknowledged.length) caveats.app_origins_acknowledged = acknowledged;
   if (limit !== null) caveats.monthly_spend_limit_cents = Math.round(limit * 100);
   if (retention !== null) caveats.max_retention_months = retention;
   if (maxUpload !== null) caveats.max_upload_bytes = maxUpload;
@@ -239,59 +265,8 @@ async function rotateRefreshToken(env, userId, tokenData) {
   return response.json();
 }
 
-export async function handleCreateDeveloperApp(request, env) {
-  const authResult = await authenticate(request, env);
-  const authError = requireAuth(authResult);
-  if (authError) return authError;
-
-  const data = await request.json();
-  const registryId = env.APPLICATION_REGISTRY.idFromName('global');
-  const registryStub = env.APPLICATION_REGISTRY.get(registryId);
-  return registryStub.fetch(new Request('http://internal/apps', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      ...data,
-      owner_user_id: authResult.user.userId
-    })
-  }));
-}
-
-export async function handleListDeveloperApps(request, env) {
-  const authResult = await authenticate(request, env);
-  const authError = requireAuth(authResult);
-  if (authError) return authError;
-
-  const registryId = env.APPLICATION_REGISTRY.idFromName('global');
-  const registryStub = env.APPLICATION_REGISTRY.get(registryId);
-  return registryStub.fetch(new Request(`http://internal/apps?owner_user_id=${encodeURIComponent(authResult.user.userId)}`));
-}
-
-export async function handleUpdateDeveloperApp(request, env, appId) {
-  const authResult = await authenticate(request, env);
-  const authError = requireAuth(authResult);
-  if (authError) return authError;
-
-  const data = await request.json();
-  const registryStub = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
-  return registryStub.fetch(new Request(`http://internal/apps/${encodeURIComponent(appId)}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...data, owner_user_id: authResult.user.userId })
-  }));
-}
-
-export async function handleDeleteDeveloperApp(request, env, appId) {
-  const authResult = await authenticate(request, env);
-  const authError = requireAuth(authResult);
-  if (authError) return authError;
-
-  const registryStub = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
-  return registryStub.fetch(new Request(
-    `http://internal/apps/${encodeURIComponent(appId)}?owner_user_id=${encodeURIComponent(authResult.user.userId)}`,
-    { method: 'DELETE' }
-  ));
-}
+// Registering, listing, changing and deleting apps (task B25: agents register by REST and MCP)
+export { handleCreateDeveloperApp, handleListDeveloperApps, handleUpdateDeveloperApp, handleDeleteDeveloperApp } from './developer-apps.js';
 
 export async function handleOAuthAuthorize(request, env) {
   const requestId = crypto.randomUUID();

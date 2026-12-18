@@ -21,7 +21,7 @@
  * session; the linked account and the grant's spend cap apply as for any DBA credential.
  */
 
-import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, PUBLIC, SESSION } from './scopes.js';
+import { ACCESS_LEVELS, ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { authorizeAccountCircle } from './circle-binding.js';
@@ -215,9 +215,12 @@ function connectorShapeOk(payload) {
   return audiences.length === 1 && payload.cnf === undefined && payload.exp - payload.iat <= CONNECTOR_MAX_SECONDS;
 }
 
-/** A device session holds every user scope, like the account's own sign-in. */
+/**
+ * A device session holds every user scope, like the account's own sign-in, except those only
+ * an explicit grant gives (apps:register).
+ */
 function deviceSessionScopes() {
-  return [...ALL_USER_SCOPES];
+  return ALL_USER_SCOPES.filter(scope => !EXPLICIT_GRANT_SCOPES.has(scope));
 }
 
 /** Make an authenticated DBA user a device session (after an online allow of hashbin:session). */
@@ -233,7 +236,7 @@ function becomeAccountSession(user) {
   user.session = true;
   user.deviceSession = false;
   user.accountSession = true;
-  user.scopes = deviceSessionScopes();
+  user.scopes = [...ALL_USER_SCOPES];
   user.dba.onlineScopes = [];
 }
 
@@ -246,13 +249,16 @@ const json = (body, status) => Response.json(body, { status, headers: { 'Cache-C
 function onlineScopeFor(user, access) {
   const online = user.dba?.onlineScopes || [];
   if (!online.length || access === PUBLIC) return null;
-  if ((access === ACCOUNT_SESSION || access === ADMIN_SESSION) && online.includes('account')) return 'account';
-  if (access === SESSION || access === ACCOUNT_SESSION || access === ADMIN_SESSION) {
-    return !user.session && online.includes('session') ? 'session' : null;
-  }
+  // A route may take any one of several scopes and session levels (src/auth/scopes.js checkAccess)
   const anyOf = Array.isArray(access) ? access : [access];
-  if (anyOf.some(scope => user.scopes.includes(scope))) return null;
-  return anyOf.find(scope => online.includes(scope)) || (online.includes('session') ? 'session' : null);
+  const levels = anyOf.filter(entry => ACCESS_LEVELS.has(entry));
+  const scopes = anyOf.filter(entry => !ACCESS_LEVELS.has(entry));
+  if (scopes.some(scope => user.scopes.includes(scope))) return null;
+  if (levels.some(level => level === ACCOUNT_SESSION || level === ADMIN_SESSION) && online.includes('account')) return 'account';
+  if (levels.includes(SESSION) && user.session) return null;
+  const scope = scopes.find(candidate => online.includes(candidate));
+  if (scope) return scope;
+  return !user.session && online.includes('session') ? 'session' : null;
 }
 
 /**

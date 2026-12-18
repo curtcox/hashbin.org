@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authenticate } from './middleware.js';
 import { resetDbaAuth } from './dba.js';
-import { ALL_USER_SCOPES, spenderOf } from './scopes.js';
+import { ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, spenderOf } from './scopes.js';
 import { issuerSigner } from '../vendor/devicebasedauth/issuer.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { ORIGIN, STATUS_URI, newIssuerKey, now, setupDba } from '../../test-utils/dba-fixture.js';
@@ -26,7 +26,8 @@ describe('device sessions (hashbin:session)', () => {
     const credential = await t.issue([{ actions: ['hashbin:session'], limits: { spend_usd_per_month: 2 } }]);
     const auth = await authenticate(await t.dbaRequest(credential), t.env);
     expect(auth.user).toMatchObject({ authMethod: 'dba', session: true, deviceSession: true, caveats: { monthly_spend_limit_cents: 200 } });
-    expect(auth.user.scopes).toEqual(ALL_USER_SCOPES);
+    expect(auth.user.scopes).toEqual(ALL_USER_SCOPES.filter(scope => !EXPLICIT_GRANT_SCOPES.has(scope)));
+    expect(auth.user.scopes).not.toContain('apps:register');
     expect(spenderOf(auth)).toMatchObject({ kind: 'dba', id: 'crd_CRED000001', caveats: { monthly_spend_limit_cents: 200 } });
   });
 

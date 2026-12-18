@@ -32,13 +32,14 @@ import { handleAdminDisputeMessages, handleDisputeNotices, handleReporterMessage
 import { handleAdminDeleteContent } from './api/content-deletion.js';
 import { handleAdminListDisputes, handleAdminUpdateDispute, handleGetRepeatInfringers, handleGetAdminActions } from './api/admin-disputes.js';
 import { handleGetBackupFile, handleGetBackupStatus, handleListBackupFiles, handleRestoreObject, handleRunBackup } from './api/admin-backups.js';
+import { handleOriginWarnings } from './api/developer-apps.js';
 import { handleCreateDeveloperApp, handleListDeveloperApps, handleUpdateDeveloperApp, handleDeleteDeveloperApp, handleOAuthAuthorize, handleOAuthToken, handleDPoPNonce, handleOAuthRevoke, handleGetAccountSettings, handleUpdateAccountSettings, handleListAuthorizations, handleRevokeAllAuthorizations, handleRevokeAuthorization, handleUpdateAuthorization } from './api/oauth.js';
 import { handleGetOAuthAuthorizePage } from './api/oauth-consent-page.js';
 import { handleDeveloperAppSafety } from './api/app-safety.js';
 import { handleDeveloperRun, handleAdminRun, handleRefreshRunCost } from './api/run-origin.js';
 import { authenticate, requireAuth, shareAuthentication } from './auth/middleware.js';
 import { handlePublish, handlePublishApp } from './api/publish.js';
-import { ACCOUNT_SESSION, ADMIN_SESSION, PUBLIC, SESSION, checkAccess, isSessionAuth } from './auth/scopes.js';
+import { ACCOUNT_SESSION, ADMIN_SESSION, PUBLIC, SESSION, checkAccess, hasScope, isSessionAuth } from './auth/scopes.js';
 import { authorizeDbaOnline } from './auth/dba-auth.js';
 import { handleDbaEvent } from './api/dba-events.js';
 import { handleCreateAdminKey, handleListAdminKeys, handleRevokeAdminKey } from './api/admin-keys.js';
@@ -62,7 +63,8 @@ import { handleFinishDbaSignIn, handleGetSignInMethods, handlePutSignInMethods, 
  * sign-in only: minting credentials that outlive a device, or ending the account), or the
  * scope(s) a delegated credential needs, any one of which suffices. The dispatcher enforces it before the handler runs; a test fails for any
  * route without a valid declaration. `sensitive: true` marks routes an agent browser may not use
- * (src/auth/agent-traffic.js; every admin change is sensitive too).
+ * (src/auth/agent-traffic.js; every admin change is sensitive too). `agentScope` on a sensitive
+ * route lets an agent browser through when it presents a delegated credential holding that scope.
  */
 const API_ROUTES = [
   { method: 'GET', path: /^\/api\/account\/circle\/([0-9a-f-]{36})$/, access: 'circle:read', handler: (request, env, m) => handleCircleAttachment(request, env, m[1]) },
@@ -135,8 +137,11 @@ const API_ROUTES = [
   { method: 'PUT', path: '/api/account/sign-in-methods', access: ACCOUNT_SESSION, sensitive: true, handler: handlePutSignInMethods },
   // devicebasedauth.org revocation webhook (signed by DBA's issuer key)
   { method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: handleDbaEvent },
-  { method: 'POST', path: '/api/developers/apps', access: ACCOUNT_SESSION, sensitive: true, handler: handleCreateDeveloperApp },
-  { method: 'GET', path: '/api/developers/apps', access: SESSION, handler: handleListDeveloperApps },
+  // B25: an API key or OAuth grant with apps:register may register (only on its app_origins),
+  // and an agent browser may too when it presents one (agentScope); apps:read lists.
+  { method: 'POST', path: '/api/developers/apps', access: [ACCOUNT_SESSION, 'apps:register'], sensitive: true, agentScope: 'apps:register', handler: handleCreateDeveloperApp },
+  { method: 'GET', path: '/api/developers/apps', access: [SESSION, 'apps:read'], handler: handleListDeveloperApps },
+  { method: 'GET', path: '/api/developers/origins/warnings', access: SESSION, handler: handleOriginWarnings },
   { method: ['GET', 'PUT'], path: /^\/api\/developers\/apps\/([^/]+)\/run$/, access: ACCOUNT_SESSION, handler: (request, env, m) => handleDeveloperRun(request, env, m[1]) },
   { method: 'POST', path: /^\/api\/admin\/apps\/([^/]+)\/run\/(suspend|restore)$/, access: 'admin:takedown', handler: (request, env, m) => handleAdminRun(request, env, m[1], m[2]) },
   { method: 'GET', path: /^\/api\/developers\/apps\/([^/]+)\/safety$/, access: SESSION, handler: (request, env, m) => handleDeveloperAppSafety(request, env, m[1]) },
@@ -304,11 +309,13 @@ export async function handleApiRoutes(url, request, env, ctx) {
     const match = matchRoute(route, request.method, url.pathname);
     if (!match) continue;
 
-    // Sensitive routes stay with the person, never an agent browser (src/auth/agent-traffic.js).
+    // Sensitive routes stay with the person, never an agent browser (src/auth/agent-traffic.js),
+    // unless the route names a scope an agent's own delegated credential may use (B25 D5).
     const agentRefusal = refuseAgent(route, request, url.pathname);
-    if (agentRefusal) return agentRefusal;
+    if (agentRefusal && !route.agentScope) return agentRefusal;
 
     const authResult = await authenticate(request, env);
+    if (agentRefusal && (isSessionAuth(authResult) || !hasScope(authResult, route.agentScope))) return agentRefusal;
     // A devicebasedauth.org grant may allow this route's scope only online (src/auth/dba-auth.js)
     const online = await authorizeDbaOnline(request, env, authResult, route.access);
     if (online) return online;

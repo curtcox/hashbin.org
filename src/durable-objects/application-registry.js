@@ -4,6 +4,8 @@ import { DEFAULT_RUN, runEmbedders, runOrigin } from '../utils/run-origin.js';
 
 const MAX_APP_NAME = 100;
 const MAX_REDIRECT_URIS = 10;
+// Active apps one account may have, however they were registered (B25 decision D4)
+export const MAX_ACTIVE_APPS = 100;
 
 /**
  * Validate the optional fields of a create/update request
@@ -84,8 +86,19 @@ function publicApp(app) {
     status: app.status,
     created_at: app.created_at,
     updated_at: app.updated_at || null,
-    run: { ...DEFAULT_RUN, ...app.run }
+    run: { ...DEFAULT_RUN, ...app.run },
+    // Set when an API key or app registered it (B25); the owner sees a notice until they dismiss it
+    registered_by: app.registered_by || null,
+    registration_acknowledged: app.registered_by ? app.registration_acknowledged === true : null
   };
+}
+
+const sameSet = (a, b) => a.length === b.length && [...a].sort().every((value, index) => value === [...b].sort()[index]);
+
+/** Whether a registration request has the same details as an existing app (safe retries, B25). */
+function sameRegistration(app, data) {
+  return app.app_name === data.app_name && sameSet(app.redirect_uris, data.redirect_uris) &&
+    (app.logo_url || null) === (data.logo_url || null) && (app.website_url || null) === (data.website_url || null);
 }
 
 /** Counts from a stored safety result, or null when the app was never checked. */
@@ -162,6 +175,11 @@ export class ApplicationRegistry {
       return this.serializeRun(() => this.deleteApplication(url.pathname.split('/')[2], url.searchParams.get('owner_user_id')));
     }
 
+    if (url.pathname === '/origins/warnings' && request.method === 'GET') {
+      const origins = url.searchParams.getAll('origin').filter(origin => /^https:\/\/[^/?#]+$/.test(origin)).slice(0, 20);
+      return Response.json({ warnings: originWarnings(origins, await this.loadApplications()) });
+    }
+
     if (url.pathname === '/origins/check' && request.method === 'GET') {
       return this.checkOrigin(url.searchParams.get('origin'));
     }
@@ -196,12 +214,33 @@ export class ApplicationRegistry {
     if (invalid) return invalid;
 
     const apps = await this.loadApplications();
-    const warnings = originWarnings(data.redirect_uris, apps);
-    if (warnings.length && data.shared_origin_acknowledged !== true) {
-      return Response.json({ error: 'shared_origin_acknowledgement_required', message: 'Other apps on these origins can read your app storage. Review the browser client safety guide and acknowledge this risk.', warnings, guide: '/docs/browser-client-safety' }, { status: 400 });
+    // A delegated credential (B25): its owner named the origins and accepted any shared ones
+    // when making it. The order matters: a retry of an existing app answers with that app even
+    // after its origin becomes shared, since it creates nothing.
+    const delegated = data.delegated && typeof data.delegated === 'object' ? data.delegated : null;
+    if (delegated) {
+      const existing = apps.find(app => app.status === 'active' && app.owner_user_id === data.owner_user_id && sameRegistration(app, data));
+      if (existing) {
+        return Response.json({ app_id: existing.app_id, client_id: existing.app_id, app_name: existing.app_name, redirect_uris: existing.redirect_uris, created_at: existing.created_at, existing: true });
+      }
+    }
+    const acknowledged = delegated ? (Array.isArray(delegated.origins_acknowledged) ? delegated.origins_acknowledged : []) : null;
+    const warnings = originWarnings(data.redirect_uris, apps).filter(warning => !acknowledged || !acknowledged.includes(warning.origin));
+    if (warnings.length && (delegated || data.shared_origin_acknowledged !== true)) {
+      return Response.json({
+        error: 'shared_origin_acknowledgement_required',
+        message: delegated
+          ? 'Other apps on these origins can read your app storage. The account owner must accept this on the credential (app_origins_acknowledged), or register the app themselves.'
+          : 'Other apps on these origins can read your app storage. Review the browser client safety guide and acknowledge this risk.',
+        warnings, guide: '/docs/browser-client-safety'
+      }, { status: 400 });
+    }
+    const active = apps.filter(app => app.status === 'active' && app.owner_user_id === data.owner_user_id).length;
+    if (active >= MAX_ACTIVE_APPS) {
+      return Response.json({ error: 'app_limit_reached', message: `An account may have at most ${MAX_ACTIVE_APPS} active apps; delete one first`, limit: MAX_ACTIVE_APPS }, { status: 409 });
     }
     const app = {
-      shared_origin_acknowledged: data.shared_origin_acknowledged === true,
+      shared_origin_acknowledged: delegated ? originWarnings(data.redirect_uris, apps).length > 0 : data.shared_origin_acknowledged === true,
       app_id: `app_${crypto.randomUUID()}`,
       app_name: data.app_name,
       owner_user_id: data.owner_user_id,
@@ -212,6 +251,10 @@ export class ApplicationRegistry {
       run: { ...DEFAULT_RUN },
       created_at: new Date().toISOString()
     };
+    if (delegated) {
+      app.registered_by = delegated.by && typeof delegated.by === 'object' ? { kind: String(delegated.by.kind), id: delegated.by.id ?? null, ...(delegated.by.app_id ? { app_id: delegated.by.app_id } : {}) } : { kind: 'unknown', id: null };
+      app.registration_acknowledged = false;
+    }
 
     apps.push(app);
     await this.saveApplications(apps);
@@ -262,6 +305,7 @@ export class ApplicationRegistry {
     for (const field of ['app_name', 'redirect_uris', 'logo_url', 'website_url']) {
       if (data[field] !== undefined) app[field] = data[field];
     }
+    if (data.registration_acknowledged === true && app.registered_by) app.registration_acknowledged = true;
     app.updated_at = new Date().toISOString();
     await this.saveApplications(apps);
     return Response.json(publicApp(app));

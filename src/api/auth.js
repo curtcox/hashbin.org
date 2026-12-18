@@ -6,7 +6,7 @@
 import { generateApiKey } from '../auth/download-tokens.js';
 import { validDownloadCaps } from '../utils/download-budget.js';
 import { authenticate, requireAuth } from '../auth/middleware.js';
-import { ALL_USER_SCOPES, parseCaveats, parseScopes } from '../auth/scopes.js';
+import { ALL_USER_SCOPES, parseCaveats, parseScopes, scopeCaveatProblem } from '../auth/scopes.js';
 import { hashApiKey, generateKeyId, validateKeyName, validateExpiration, isSessionFresh } from '../auth/utils.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
@@ -301,8 +301,9 @@ export async function handleCreateApiKey(request, env) {
   }
 
   const { caveats, error: caveatError } = parseCaveats(body.caveats, 'key');
-  if (caveatError) {
-    return jsonResponse({ error: 'Invalid caveats', message: caveatError }, 400);
+  const scopeProblem = caveatError ? null : scopeCaveatProblem(scopes, caveats);
+  if (caveatError || scopeProblem) {
+    return jsonResponse({ error: 'Invalid caveats', message: caveatError || scopeProblem }, 400);
   }
 
   const expirationValidation = validateExpiration(body.expires_at);

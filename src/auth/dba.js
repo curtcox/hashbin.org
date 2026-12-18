@@ -13,7 +13,7 @@
 import { createOidcClient } from '../vendor/devicebasedauth/site.js';
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { durableReplayCache } from '../vendor/devicebasedauth/replay-do.js';
-import { USER_SCOPES } from './scopes.js';
+import { EXPLICIT_GRANT_SCOPES, USER_SCOPES } from './scopes.js';
 
 export const DBA_DEFAULT_ISSUER = 'https://devicebasedauth.org';
 export const DBA_AUDIENCE = 'hashbin.org';
@@ -46,9 +46,10 @@ const oidcClients = new Map();
 /**
  * The DBA actions HashBin understands: hashbin:<scope> for every user scope, hashbin:session, and
  * hashbin:account, which reaches account routes only after an online step-up approval
- * (src/auth/dba-auth.js, done/dba_only_accounts.md D2).
+ * (src/auth/dba-auth.js, done/dba_only_accounts.md D2). Scopes only an explicit grant gives
+ * (apps:register) are left out: a DBA grant cannot carry their app_origins caveat yet.
  */
-export const DBA_ACTIONS = [...Object.keys(USER_SCOPES), 'session', 'account'].map(scope => `${DBA_NAMESPACE}:${scope}`);
+export const DBA_ACTIONS = [...Object.keys(USER_SCOPES).filter(scope => !EXPLICIT_GRANT_SCOPES.has(scope)), 'session', 'account'].map(scope => `${DBA_NAMESPACE}:${scope}`);
 
 /**
  * The shared DBA verifier for this deployment's issuer, or null when the issuer is

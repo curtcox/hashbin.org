@@ -30,8 +30,17 @@ export const USER_SCOPES = {
   'ratelimit:purchase': 'Buy download allowances for content, paid from your balance.',
   'downloads:spend': 'Pay for downloads from your balance, within your download caps.',
   'suppliers:read': 'List the alternate suppliers you registered.',
-  'suppliers:write': 'Register, change and remove alternate suppliers.'
+  'suppliers:write': 'Register, change and remove alternate suppliers.',
+  'apps:read': 'List the apps (OAuth clients) you registered.',
+  'apps:register': 'Register new apps (OAuth clients) whose redirect URIs are on the origins you name; cannot change or delete apps.'
 };
+
+/**
+ * Scopes only an explicit grant gives (todo/agent_app_registration.md, task B25): a device
+ * session does not gain them from hashbin:session, devicebasedauth.org grants cannot hold them
+ * (they cannot carry the app_origins caveat yet), and no preset includes them.
+ */
+export const EXPLICIT_GRANT_SCOPES = new Set(['apps:register']);
 
 export const ADMIN_SCOPES = {
   'admin:disputes': 'Review and resolve disputes; read repeat infringers and the admin action log.',
@@ -58,6 +67,9 @@ export const SESSION = 'session';
 export const ACCOUNT_SESSION = 'account-session';
 // The ADMIN_USER_ID account's own session (not an admin key), for issuing admin keys
 export const ADMIN_SESSION = 'admin-session';
+// The access levels above that are not scopes. A route's access may also be a list mixing
+// scopes with SESSION or ACCOUNT_SESSION: any one entry suffices.
+export const ACCESS_LEVELS = new Set([PUBLIC, SESSION, ACCOUNT_SESSION, ADMIN_SESSION]);
 
 /**
  * Parse a list of scopes for a credential kind ('key' | 'oauth' | 'admin').
@@ -114,14 +126,25 @@ function accountSessionRequiredResponse() {
 export function checkAccess(authResult, access, unauthenticated) {
   if (access === PUBLIC) return null;
   if (!authResult?.authenticated) return unauthenticated();
-  if (access === SESSION) return isSessionAuth(authResult) ? null : sessionRequiredResponse();
-  if (access === ACCOUNT_SESSION) return isAccountSessionAuth(authResult) ? null : accountSessionRequiredResponse();
-  if (access === ADMIN_SESSION) {
+  const anyOf = Array.isArray(access) ? access : [access];
+  const levels = anyOf.filter(entry => ACCESS_LEVELS.has(entry));
+  const scopes = anyOf.filter(entry => !ACCESS_LEVELS.has(entry));
+  if (scopes.some(scope => hasScope(authResult, scope))) return null;
+  const denials = levels.map(level => checkLevel(authResult, level));
+  if (denials.some(denied => !denied)) return null;
+  // A session is told which sign-in it needs; a key or app token, which scope it lacks.
+  if (denials.length && (!scopes.length || isSessionAuth(authResult))) return denials[0];
+  return insufficientScopeResponse(scopes.join(' or '));
+}
+
+function checkLevel(authResult, level) {
+  if (level === SESSION) return isSessionAuth(authResult) ? null : sessionRequiredResponse();
+  if (level === ACCOUNT_SESSION) return isAccountSessionAuth(authResult) ? null : accountSessionRequiredResponse();
+  if (level === ADMIN_SESSION) {
     if (!isAccountSessionAuth(authResult)) return accountSessionRequiredResponse();
     return authResult.user.scopes?.some(scope => scope.startsWith('admin:')) ? null : jsonError(403, 'not_admin', 'Only the admin may manage admin keys');
   }
-  const anyOf = Array.isArray(access) ? access : [access];
-  return anyOf.some(scope => hasScope(authResult, scope)) ? null : insufficientScopeResponse(anyOf.join(' or '));
+  return accountSessionRequiredResponse();
 }
 
 /**
@@ -133,6 +156,10 @@ export function checkAccess(authResult, access, unauthenticated) {
  * - content_types: media types an upload may declare
  * - cids: the only content the credential may extend, delete, buy rate limits for or download
  * - expires_at: (grants only; keys have their own expiry) when the grant stops working
+ * - app_origins: the only HTTPS origins apps registered through the credential may redirect to
+ *   (required with apps:register)
+ * - app_origins_acknowledged: the app_origins the owner accepted as shared (other apps or a
+ *   shared host such as github.io can read their storage), when creating the credential
  */
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;
 
@@ -148,8 +175,21 @@ const CAVEAT_RULES = {
     value.every(type => typeof type === 'string' && MEDIA_TYPE.test(type)),
   cids: value => Array.isArray(value) && value.length >= 1 && value.length <= 100 &&
     value.every(cid => typeof cid === 'string' && validate256tCID(cid)),
-  expires_at: value => typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) > Date.now()
+  expires_at: value => typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) > Date.now(),
+  app_origins: value => Array.isArray(value) && value.length >= 1 && value.length <= 20 && value.every(isExactHttpsOrigin),
+  app_origins_acknowledged: value => Array.isArray(value) && value.length <= 20 && value.every(isExactHttpsOrigin)
 };
+
+/** An origin such as https://example.github.io, written exactly as its URL's origin. */
+export function isExactHttpsOrigin(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Parse caveats for a credential kind ('key' | 'oauth').
@@ -164,9 +204,23 @@ export function parseCaveats(input, kind) {
     const rule = Object.hasOwn(CAVEAT_RULES, name) && !(name === 'expires_at' && kind === 'key') ? CAVEAT_RULES[name] : null;
     if (!rule) return { error: `Unknown caveat: ${name}` };
     if (!rule(value)) return { error: `Invalid caveat: ${name}` };
-    caveats[name] = name === 'content_types' || name === 'cids' ? [...new Set(value)] : value;
+    caveats[name] = Array.isArray(value) ? [...new Set(value)] : value;
+  }
+  if (caveats.app_origins_acknowledged && !caveats.app_origins_acknowledged.every(origin => caveats.app_origins?.includes(origin))) {
+    return { error: 'Invalid caveat: app_origins_acknowledged must list only app_origins' };
   }
   return { caveats };
+}
+
+/**
+ * Check a credential's scopes against its caveats: apps:register needs app_origins.
+ * Returns an error message, or null.
+ */
+export function scopeCaveatProblem(scopes, caveats = {}) {
+  if (scopes.includes('apps:register') && !caveats.app_origins) {
+    return 'apps:register needs the app_origins caveat: the HTTPS origins its apps may redirect to';
+  }
+  return null;
 }
 
 /**
@@ -175,7 +229,8 @@ export function parseCaveats(input, kind) {
  */
 export function caveatsNarrower(current = {}, proposed = {}) {
   return Object.entries(current).every(([name, value]) => {
-    const next = proposed[name];
+    // Dropping shared-origin acknowledgements only narrows
+    const next = name === 'app_origins_acknowledged' ? proposed[name] ?? [] : proposed[name];
     if (next === undefined) return false;
     if (Array.isArray(value)) return next.every(entry => value.includes(entry));
     if (name === 'expires_at') return Date.parse(next) <= Date.parse(value);

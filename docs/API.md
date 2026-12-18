@@ -302,8 +302,9 @@ sections after this one describe the main routes in detail.
 | GET | `/api/account/sign-in-methods` | account session |
 | PUT | `/api/account/sign-in-methods` | `account-session` |
 | POST | `/api/dba/events` | public |
-| POST | `/api/developers/apps` | `account-session` |
-| GET | `/api/developers/apps` | account session |
+| POST | `/api/developers/apps` | `account-session` or `apps:register` |
+| GET | `/api/developers/apps` | account session or `apps:read` |
+| GET | `/api/developers/origins/warnings` | account session |
 | GET, PUT | `/api/developers/apps/{id}/run` | `account-session` |
 | POST | `/api/admin/apps/{id}/run/{suspend\|restore}` | `admin:takedown` |
 | GET | `/api/developers/apps/{id}/safety` | account session |
