@@ -19,6 +19,7 @@ function describeDomainProof(operation, path, method) {
   operation.summary = publicRead ? 'Read public DBA domain proof' : { GET: 'Inspect DBA domain proof', PUT: 'Publish DBA domain proof', DELETE: 'Remove DBA domain proof' }[method];
   operation.description = 'Uses the exact configured origin. Proofs expire automatically. A publisher credential is required on the management path. Remove a proof using its current ETag.';
   operation.security = publicRead ? [] : [{ DomainProofPublisher: [] }];
+  if (!publicRead) operation['x-access'] = 'operator publishing key';
   operation.responses = {
     404: { description: 'Proof missing, expired, or origin unavailable.' },
     ...(!publicRead ? { 401: { description: 'Publishing key missing or invalid.' } } : {})

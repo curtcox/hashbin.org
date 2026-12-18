@@ -40,7 +40,8 @@ function accessText(access) {
 export function renderRouteIndex(routes) {
   const rows = routes.map(route => {
     const methods = Array.isArray(route.method) ? route.method.join(', ') : route.method;
-    return `| ${methods} | \`${pathText(route.path).replace(/\|/g, '\\|')}\` | ${accessText(route.access)} |`;
+    const access = route.path === '/api/dba/domain-proof' ? 'operator publishing key' : accessText(route.access);
+    return `| ${methods} | \`${pathText(route.path).replace(/\|/g, '\\|')}\` | ${access} |`;
   });
   return [BEGIN, '', '| Method | Path | Access |', '|--------|------|--------|', ...rows, '', END].join('\n');
 }
