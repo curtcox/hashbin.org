@@ -80,6 +80,8 @@
           <div class="alert alert-warning" id="availability-banner" role="status" hidden></div>
           <!-- Unread reporter messages on disputes of your files (B1, js/dispute-thread.js) -->
           <div class="alert alert-info" id="dispute-messages-banner" role="status" hidden></div>
+          <!-- Apps an API key or connected app registered for you (B25) -->
+          <div class="alert alert-warning" id="registered-apps-banner" role="status" hidden></div>
           
           <!-- Balance Card -->
           <div class="card">
@@ -169,6 +171,34 @@
         link.textContent = `${thread.cid.slice(0, 12)}… (${thread.unread})`;
         banner.append(i ? ', ' : '', link);
       });
+      banner.hidden = false;
+    }).catch(() => {});
+
+    // Security notice: apps registered by a key or connected app, until dismissed (B25)
+    authenticatedFetch('/api/developers/apps').then(r => r.ok ? r.json() : null).then(data => {
+      const unseen = (data?.apps || []).filter(app => app.registered_by && !app.registration_acknowledged);
+      if (!unseen.length) return;
+      const banner = document.getElementById('registered-apps-banner');
+      banner.append(`${unseen.length === 1 ? 'An app was' : `${unseen.length} apps were`} registered for you by an API key or connected app: `);
+      unseen.slice(0, 5).forEach((app, i) => {
+        const link = document.createElement('a');
+        link.href = `/developers/apps.html#${encodeURIComponent(app.app_id)}`;
+        const origins = [...new Set(app.redirect_uris.map(uri => { try { return new URL(uri).origin; } catch { return uri; } }))];
+        link.textContent = `${app.app_name} (${origins.join(', ')}; ${app.registered_by.kind === 'api_key' ? 'API key' : 'connected app'} ${app.registered_by.id || ''})`;
+        banner.append(i ? ', ' : '', link);
+      });
+      banner.append('. Open one to delete it if you did not expect it. ');
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.className = 'btn btn-secondary btn-sm';
+      dismiss.textContent = 'Dismiss';
+      dismiss.addEventListener('click', async () => {
+        await Promise.all(unseen.map(app => authenticatedFetch(`/api/developers/apps/${encodeURIComponent(app.app_id)}`, {
+          method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ registration_acknowledged: true })
+        })));
+        banner.hidden = true;
+      });
+      banner.append(dismiss);
       banner.hidden = false;
     }).catch(() => {});
 

@@ -577,7 +577,9 @@
         max_upload_bytes: value => `Uploads at most ${value} bytes`,
         max_retention_months: value => `Buys at most ${value} months of retention at a time`,
         content_types: value => `Uploads only ${value.join(', ')}`,
-        cids: value => `Acts only on ${value.length} listed CID${value.length === 1 ? '' : 's'}`
+        cids: value => `Acts only on ${value.length} listed CID${value.length === 1 ? '' : 's'}`,
+        app_origins: value => `Registers apps only on ${value.join(', ')}`,
+        app_origins_acknowledged: value => `You accepted that ${value.join(', ')} ${value.length === 1 ? 'is' : 'are'} shared with other apps`
       };
       const list = document.getElementById('key-caveats');
       list.replaceChildren();

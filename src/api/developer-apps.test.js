@@ -204,3 +204,16 @@ describe('registering apps with an OAuth grant', () => {
     expect(app.registered_by).toMatchObject({ kind: 'oauth_grant' });
   });
 });
+
+describe('the consent page', () => {
+  it('asks the owner for origins when an app requests apps:register', async () => {
+    const client = await json(await t.call(t.session('/api/developers/apps', { method: 'POST', body: JSON.stringify({ app_name: 'Agent', redirect_uris: ['https://agent.example/cb'] }) })));
+    const page = async scope => (await t.call(new Request(`http://localhost:8787/oauth/authorize?${new URLSearchParams({
+      client_id: client.client_id, redirect_uri: 'https://agent.example/cb', response_type: 'code', scope, code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', app_origins: SITE
+    })}`))).text();
+    const html = await page('apps:register');
+    expect(html).toContain('id="grant-app-origins"');
+    expect(html).toContain('"app_origins":["https://todo.example"]');
+    expect(await page('balance:read')).not.toContain('id="grant-app-origins"');
+  });
+});

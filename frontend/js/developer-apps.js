@@ -40,10 +40,18 @@ export async function fetchApps() {
  * @param {object} app From GET /api/developers/apps
  * @param {{onChange: () => void}} options Called after an edit or delete succeeds
  */
+/** Which credential registered an app (B25), in words. */
+export function registeredByLabel(by) {
+  if (by.kind === 'api_key') return `API key ${by.id}`;
+  if (by.kind === 'oauth_grant') return `an app you connected (grant ${by.id})`;
+  return `a ${by.kind} credential`;
+}
+
 export function renderAppDetails(container, app, { onChange }) {
   // eslint-disable-next-line no-unsanitized/property -- every API value below is escaped
   container.innerHTML = `
     <div class="developers-app-card" data-app-id="${escapeHtml(app.app_id)}">
+      ${app.registered_by ? `<p class="developers-registered-by" role="note">Registered by ${escapeHtml(registeredByLabel(app.registered_by))}, not by you signed in. Delete it if you did not expect it.</p>` : ''}
       <h4>Redirect URIs</h4>
       <ul>
         ${app.redirect_uris.map((redirectUri) => `<li><code>${escapeHtml(redirectUri)}</code></li>`).join('')}

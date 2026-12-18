@@ -233,6 +233,8 @@
                   <button type="button" class="btn btn-secondary" data-preset="downloads:spend">Downloads only</button>
                 </div>
                 <div id="scope-options"></div>
+                <!-- apps:register needs the origins its apps may use (B25, js/app-origins-field.js) -->
+                <div id="app-origins" hidden></div>
                 <span id="scopes-error" class="form-error hidden"></span>
               </fieldset>
 
@@ -339,7 +341,8 @@
     import { capsFields, readDownloadCaps } from '/js/download-budget-ui.js';
     document.getElementById('create-download-caps').innerHTML = capsFields('create-download');
     import { requireAuth } from './js/auth-gate.js';
-    import { showToast, setLoading, showElement, hideElement } from './js/utils.js';
+    import { showToast, setLoading, showElement, hideElement, authenticatedFetch } from './js/utils.js';
+    import { appOriginsField } from './js/app-origins-field.js';
     import { createApiKey, copyToClipboard } from './js/api-keys.js';
     
     // Protect this page - require authentication
@@ -368,6 +371,20 @@
       document.querySelectorAll('input[name="scope"]').forEach(box => { box.checked = chosen.includes(box.value); });
     }));
     const selectedScopes = () => [...document.querySelectorAll('input[name="scope"]:checked')].map(box => box.value);
+
+    // Registering apps: the owner names the origins and accepts shared ones here, never the agent
+    const originsBox = document.getElementById('app-origins');
+    const appOrigins = appOriginsField(originsBox, {
+      fetchWarnings: async origins => {
+        const query = new URLSearchParams(origins.map(origin => ['origin', origin]));
+        const response = await authenticatedFetch(`/api/developers/origins/warnings?${query}`);
+        if (!response.ok) throw new Error('warnings unavailable');
+        return (await response.json()).warnings;
+      }
+    });
+    const showOrigins = () => { originsBox.hidden = !selectedScopes().includes('apps:register'); };
+    scopeOptions.addEventListener('change', showOrigins);
+    document.querySelectorAll('[data-preset]').forEach(button => button.addEventListener('click', showOrigins));
 
     // Caveats from the optional limit fields; empty fields add no limit
     function readCaveats() {
@@ -449,6 +466,14 @@
         hasError = true;
       }
       
+      const caveats = readCaveats();
+      if (scopes.includes('apps:register')) {
+        const { origins, acknowledged, error } = appOrigins.read();
+        if (error) hasError = true;
+        caveats.app_origins = origins;
+        if (acknowledged.length) caveats.app_origins_acknowledged = acknowledged;
+      }
+
       if (hasError) {
         return;
       }
@@ -460,7 +485,7 @@
       try {
         const payload = {
           scopes,
-          caveats: readCaveats(),
+          caveats,
           expires_at: expirationInput.value + 'T00:00:00Z',
           download_budget: readDownloadCaps('create-download')
         };

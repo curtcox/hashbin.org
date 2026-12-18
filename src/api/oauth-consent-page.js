@@ -57,7 +57,8 @@ export async function handleGetOAuthAuthorizePage(request, env) {
     spending_limit: url.searchParams.get('spending_limit'),
     max_retention_months: url.searchParams.get('max_retention_months'),
     dpop_jkt: url.searchParams.get('dpop_jkt'),
-    max_upload_bytes: url.searchParams.get('max_upload_bytes')
+    max_upload_bytes: url.searchParams.get('max_upload_bytes'),
+    app_origins: url.searchParams.get('app_origins')
   };
   const validation = validateAuthorizeRequest(requestData, app);
 
@@ -91,6 +92,8 @@ export async function handleGetOAuthAuthorizePage(request, env) {
   requestData.spending_limit = validation.spendingLimit;
   requestData.max_retention_months = validation.maxRetention;
   requestData.max_upload_bytes = validation.maxUpload;
+  requestData.app_origins = validation.appOrigins;
+  const registersApps = validation.scopes.includes('apps:register');
   const spends = validation.scopes.some((scope) => SPENDING_SCOPES.has(scope));
 
   // Each requested permission can be unchecked; limits can be lowered, never raised
@@ -121,7 +124,10 @@ export async function handleGetOAuthAuthorizePage(request, env) {
               ${GRANT_EXPIRY_CHOICES_DAYS.map((days) => `<option value="${days}"${days === 30 ? ' selected' : ''}>In ${days} days</option>`).join('')}
             </select>
           </label>
-        </div>`;
+        </div>${registersApps ? `
+        <h2>Registering apps</h2>
+        <p class="hint">This app asks to register new apps for you. Name the origins they may use${validation.appOrigins ? ' (it suggested some; change them as you like)' : ''}.</p>
+        <div id="grant-app-origins"></div>` : ''}`;
 
   return htmlResponse(`<!DOCTYPE html>
 <html lang="en">
@@ -310,6 +316,7 @@ export async function handleGetOAuthAuthorizePage(request, env) {
   </div>
   <script type="module">
     import { initializeAuth, getAuthHeaders, signIn } from '/js/auth-loader.js';
+    import { appOriginsField } from '/js/app-origins-field.js';
 
     const authorizePayload = ${scriptJson(requestData)};
     const statusMessage = document.getElementById('status-message');
@@ -335,6 +342,20 @@ export async function handleGetOAuthAuthorizePage(request, env) {
       } catch { /* The static explanation remains visible when signed out. */ }
     }
     showDownloadCaps();
+
+    // apps:register: the owner names the origins and accepts shared ones (B25)
+    const originsBox = document.getElementById('grant-app-origins');
+    const appOrigins = originsBox && appOriginsField(originsBox, {
+      initial: authorizePayload.app_origins || [],
+      fetchWarnings: async origins => {
+        await initializeAuth();
+        const headers = await getAuthHeaders();
+        const query = new URLSearchParams(origins.map(origin => ['origin', origin]));
+        const response = await fetch('/api/developers/origins/warnings?' + query, { headers: headers || {} });
+        if (!response.ok) throw new Error('warnings unavailable');
+        return (await response.json()).warnings;
+      }
+    });
 
     function redirectDenied() {
       const deniedUrl = new URL(authorizePayload.redirect_uri);
@@ -376,6 +397,17 @@ export async function handleGetOAuthAuthorizePage(request, env) {
           return;
         }
 
+        let originsGrant = {};
+        if (appOrigins && grantedScopes.includes('apps:register')) {
+          const { origins, acknowledged, error } = appOrigins.read();
+          if (error) {
+            statusMessage.textContent = error;
+            approveButton.disabled = false;
+            return;
+          }
+          originsGrant = { granted_app_origins: origins, granted_app_origins_acknowledged: acknowledged };
+        }
+
         statusMessage.textContent = 'Authorizing application...';
         const response = await fetch('/oauth/authorize', {
           method: 'POST',
@@ -390,7 +422,8 @@ export async function handleGetOAuthAuthorizePage(request, env) {
             granted_spending_limit: optional('grant-spend'),
             granted_max_retention_months: optional('grant-retention'),
             expires_in_days: optional('grant-expiry'),
-            granted_max_upload_bytes: optional('grant-upload')
+            granted_max_upload_bytes: optional('grant-upload'),
+            ...originsGrant
           })
         });
 
