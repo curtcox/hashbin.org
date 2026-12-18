@@ -167,3 +167,40 @@ describe('simultaneous retries', () => {
     expect(await state.storage.get('apps')).toHaveLength(1);
   });
 });
+
+describe('registering apps with an OAuth grant', () => {
+  const REDIRECT = 'https://agent.example/callback';
+  const VERIFIER = 'verifier-value-for-app-registration-123456';
+
+  async function connect(consent) {
+    t.env.OAUTH_SIGNING_KEY = 'test-oauth-signing-key';
+    const client = await json(await t.call(t.session('/api/developers/apps', { method: 'POST', body: JSON.stringify({ app_name: 'Agent', redirect_uris: [REDIRECT] }) })));
+    const { createPkceChallenge } = await import('../auth/oauth.js');
+    const approved = await t.call(t.session('/oauth/authorize', { method: 'POST', body: JSON.stringify({
+      client_id: client.client_id, redirect_uri: REDIRECT, response_type: 'code', scope: 'apps:register apps:read',
+      code_challenge: await createPkceChallenge(VERIFIER), code_challenge_method: 'S256', ...consent
+    }) }));
+    if (approved.status !== 302) return { approved: await json(approved) };
+    const code = new URL(approved.headers.get('location')).searchParams.get('code');
+    const tokens = await json(await t.call(new Request('http://localhost:8787/oauth/token', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: REDIRECT, code_verifier: VERIFIER }) })));
+    return { tokens };
+  }
+
+  it('needs the owner to name the origins on the consent page', async () => {
+    expect((await connect({})).approved).toMatchObject({ status: 400, error: 'invalid_request' });
+    expect((await connect({ app_origins: 'http://todo.example' })).approved).toMatchObject({ status: 400 });
+    expect((await connect({ granted_app_origins: [SITE], granted_app_origins_acknowledged: [SHARED] })).approved).toMatchObject({ status: 400 });
+  });
+
+  it('registers only on the origins the owner named, which may differ from the app\'s request', async () => {
+    const { tokens } = await connect({ app_origins: 'https://asked.example', granted_app_origins: [SITE] });
+    expect(tokens.access_token).toBeDefined();
+    const call = body => t.call(new Request('http://localhost:8787/api/developers/apps', { method: 'POST', headers: { Authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+    expect((await call(todo({ redirect_uris: ['https://asked.example/'] }))).status).toBe(403);
+    const created = await json(await call(todo()));
+    expect(created.status).toBe(201);
+    const app = (await storedApps()).find(entry => entry.app_id === created.app_id);
+    expect(app.registered_by).toMatchObject({ kind: 'oauth_grant' });
+  });
+});
