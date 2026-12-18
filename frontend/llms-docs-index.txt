@@ -281,6 +281,8 @@
 - hashbin:tool/docs_search: Search the docs https://hashbin.org/docs/api/tools.html#docs_search
 - hashbin:tool/get_content: Get content details https://hashbin.org/docs/api/tools.html#get_content
 - hashbin:tool/list_aliases: List aliases https://hashbin.org/docs/api/tools.html#list_aliases
+- hashbin:tool/list_apps: List apps https://hashbin.org/docs/api/tools.html#list_apps
 - hashbin:tool/list_uploads: List uploads https://hashbin.org/docs/api/tools.html#list_uploads
 - hashbin:tool/publish: Publish text https://hashbin.org/docs/api/tools.html#publish
+- hashbin:tool/register_app: Register an app https://hashbin.org/docs/api/tools.html#register_app
 - hashbin:tool/set_alias: Point an alias https://hashbin.org/docs/api/tools.html#set_alias

@@ -261,7 +261,7 @@ sections after this one describe the main routes in detail.
 | GET | `/.well-known/devicebasedauth.json` | public |
 | GET | `/.well-known/jwks.json` | public |
 | POST | `/api/bulk` | `uploads:read` or `content:extend` or `content:delete` |
-| POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` |
+| POST | `/mcp` | `balance:read` or `account:read` or `content:write` or `uploads:read` or `aliases:read` or `aliases:write` or `content:delete` or `apps:read` or `apps:register` |
 | GET | `/\.well-known/oauth-protected-resource{/mcp}?` | public |
 | GET | `/api/aliases/{id}/disputes` | public |
 | GET | `/api/aliases/{id}` | public |

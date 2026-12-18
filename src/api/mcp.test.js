@@ -15,10 +15,11 @@ it('lists tools with all four hints and matches frontend/mcp/tools.json (npm run
 
 it('marks only reads as read-only and the replacing or deleting tools as destructive', () => {
   const hints = Object.fromEntries(toolCatalog().tools.map(t => [t.name, t.annotations]));
-  expect(Object.keys(hints)).toEqual(['balance', 'publish', 'list_uploads', 'get_content', 'list_aliases', 'set_alias', 'delete_content', 'docs_search']);
-  for (const name of ['balance', 'list_uploads', 'get_content', 'list_aliases', 'docs_search']) expect(hints[name]).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  expect(Object.keys(hints)).toEqual(['balance', 'publish', 'list_uploads', 'get_content', 'list_aliases', 'set_alias', 'delete_content', 'list_apps', 'register_app', 'docs_search']);
+  for (const name of ['balance', 'list_uploads', 'get_content', 'list_aliases', 'list_apps', 'docs_search']) expect(hints[name]).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   expect(hints.publish).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
   for (const name of ['set_alias', 'delete_content']) expect(hints[name]).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  expect(hints.register_app).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
 });
 
 // devicebasedauth.org's J8 dry run over MCP, for its gateway's quote_plan.

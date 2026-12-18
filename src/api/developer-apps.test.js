@@ -217,3 +217,40 @@ describe('the consent page', () => {
     expect(await page('balance:read')).not.toContain('id="grant-app-origins"');
   });
 });
+
+describe('MCP tools list_apps and register_app', () => {
+  const tool = async (key, name, args) => {
+    const response = await t.call(withKey(key, '/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }));
+    const body = await response.json();
+    return { status: response.status, isError: body.result?.isError, value: body.result ? JSON.parse(body.result.content[0].text) : body };
+  };
+
+  it('register on the named origins, safely again, and list', async () => {
+    const key = await makeKey(['apps:register', 'apps:read'], { app_origins: [SITE] });
+    const first = await tool(key.api_key, 'register_app', { app_name: 'Todo', redirect_uris: [`${SITE}/`] });
+    expect(first.isError).toBe(false);
+    expect(first.value.app_id).toMatch(/^app_/);
+    const again = await tool(key.api_key, 'register_app', { app_name: 'Todo', redirect_uris: [`${SITE}/`] });
+    expect(again.value).toMatchObject({ app_id: first.value.app_id, existing: true });
+    const refused = await tool(key.api_key, 'register_app', { app_name: 'Evil', redirect_uris: ['https://evil.example/'] });
+    expect(refused).toMatchObject({ isError: true, value: { error: 'app_origin_not_allowed' } });
+    const listed = await tool(key.api_key, 'list_apps', {});
+    expect(listed.value.apps.map(app => app.app_id)).toEqual([first.value.app_id]);
+  });
+
+  it('check list arguments before running anything', async () => {
+    const key = await makeKey(['apps:register'], { app_origins: [SITE] });
+    for (const redirect_uris of [`${SITE}/`, [], [42], ['org.example.app:/oauth'], Array.from({ length: 11 }, (_, i) => `${SITE}/${i}`)]) {
+      const answer = await tool(key.api_key, 'register_app', { app_name: 'Todo', redirect_uris });
+      expect(answer.value.error, JSON.stringify(redirect_uris)).toBe('invalid_arguments');
+    }
+    expect((await tool(key.api_key, 'register_app', { app_name: '', redirect_uris: [`${SITE}/`] })).value.error).toBe('invalid_arguments');
+    expect(await storedApps()).toHaveLength(0);
+  });
+
+  it('need their scopes', async () => {
+    const key = await makeKey(['apps:read']);
+    const answer = await tool(key.api_key, 'register_app', { app_name: 'Todo', redirect_uris: [`${SITE}/`] });
+    expect(answer).toMatchObject({ isError: true, value: { error: 'insufficient_scope' } });
+  });
+});

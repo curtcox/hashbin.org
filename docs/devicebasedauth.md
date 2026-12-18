@@ -53,17 +53,21 @@ as that caller, so it needs the route's own scope and keeps its caveats, spend c
 | `list_aliases` | `aliases:read` | `GET /api/user/aliases` | read-only |
 | `set_alias` | `aliases:write` | `PUT /api/user/aliases/personal/:name` | destructive (replaces the target) |
 | `delete_content` | `content:delete` | `DELETE /api/content/:cid` | destructive |
+| `list_apps` | `apps:read` | `GET /api/developers/apps` | read-only |
+| `register_app` | `apps:register` (HashBin OAuth or an API key only) | `POST /api/developers/apps`, redirect URIs on the grant's `app_origins` | idempotent (same details answer the same app) |
 | `docs_search` | any tool scope | none: reads the published `/docs/search-index*.json` (`src/services/docs-mcp.js`) | read-only, free |
 
-Buying or renewing an alias stays outside MCP.
+Buying or renewing an alias stays outside MCP. `register_app` needs the `app_origins` caveat, which
+DBA grants cannot carry yet, so DBA does not offer `hashbin:apps:register` (B25); connect the AI
+client with an API key, or through HashBin's own OAuth as a registered app (`/.well-known/oauth-protected-resource/mcp` lists both servers), to use it.
 
 ## What a credential may do
 
 - **Scopes.** Each `hashbin:<scope>` action its grants allow right now (time windows, places,
   expiry, confirmation) is a scope it holds. Every user scope can be granted, including
-  `downloads:spend`.
+  `downloads:spend`, except `apps:register` (it needs the `app_origins` caveat).
 - **Device session.** `hashbin:session` makes the credential a session: it holds every user
-  scope and reaches session routes, but not routes that mint credentials outliving the device
+  scope but `apps:register` and reaches session routes, but not routes that mint credentials outliving the device
   or end the account (create or change API keys, register or change developer apps, approve
   apps at `/oauth/authorize`, widen app grants, raise key or grant download budgets, open
   browser download sessions, link sign-in providers, link or unlink DBA, delete the account,

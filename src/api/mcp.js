@@ -77,6 +77,23 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     call: (a, invoke) => invoke('DELETE', `/api/content/${a.cid}`)
   },
+  // B25 (todo/agent_app_registration.md): register apps on the origins the owner named
+  {
+    name: 'list_apps', title: 'List apps', scope: 'apps:read', thirdParty: [], annotations: read,
+    description: 'List the apps (OAuth clients) you registered, with each client_id and its redirect URIs. Requires apps:read.',
+    inputSchema: object(),
+    call: (a, invoke) => invoke('GET', '/api/developers/apps')
+  },
+  {
+    name: 'register_app', title: 'Register an app', scope: 'apps:register', thirdParty: [],
+    description: 'Register a new app (OAuth client) and get its app_id, the public client ID that goes in the app\'s config so it can save to Hashbin. Every redirect URI must be on an origin the account owner allowed for this access. Asking again with the same name and redirect URIs returns the same app (existing: true). Cannot change or delete apps. Requires apps:register.',
+    inputSchema: object({
+      app_name: { type: 'string', minLength: 1, maxLength: 100, description: 'The name users see when the app asks for access' },
+      redirect_uris: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', pattern: '^https://[^#]+$', maxLength: 2048 }, description: 'Where HashBin sends users back after they approve, such as https://you.github.io/todo/' }
+    }, ['app_name', 'redirect_uris']),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    call: (a, invoke) => invoke('POST', '/api/developers/apps', { body: JSON.stringify({ app_name: a.app_name, redirect_uris: a.redirect_uris }), headers: { 'content-type': 'application/json' } })
+  },
   // The docs kit's tool (DBA DX10), answered from the published search index; no route, no price.
   { ...docsSearchTool('hashbin.org'), annotations: read, scope: null, thirdParty: [], call: (a, invoke, env) => docsSearch(env, a) }
 ];
@@ -100,10 +117,24 @@ function argumentProblem(schema, args) {
   for (const key of schema.required) if (args[key] === undefined) return `missing ${key}`;
   for (const [key, value] of Object.entries(args)) {
     const rule = schema.properties[key];
-    if (rule.type === 'integer' && !(Number.isSafeInteger(value) && value >= rule.minimum && value <= (rule.maximum ?? Infinity))) return `${key} must be an integer from ${rule.minimum}${rule.maximum ? ` to ${rule.maximum}` : ''}`;
-    if (rule.type === 'string' && (typeof value !== 'string' || (rule.maxLength && value.length > rule.maxLength) || (rule.pattern && !new RegExp(rule.pattern).test(value)) || (rule.enum && !rule.enum.includes(value)))) return `${key} is not valid`;
+    if (rule.type === 'array') {
+      if (!Array.isArray(value) || value.length < (rule.minItems ?? 0) || value.length > (rule.maxItems ?? Infinity)) return `${key} must be a list of ${rule.minItems ?? 0} to ${rule.maxItems ?? 'any number of'} items`;
+      if (value.some(item => !valueOk(rule.items, item))) return `${key} has an item that is not valid`;
+    } else if (!valueOk(rule, value)) {
+      return rule.type === 'integer' ? `${key} must be an integer from ${rule.minimum}${rule.maximum ? ` to ${rule.maximum}` : ''}` : `${key} is not valid`;
+    }
   }
   return null;
+}
+
+/** One value against a string or integer rule. */
+function valueOk(rule, value) {
+  if (rule.type === 'integer') return Number.isSafeInteger(value) && value >= rule.minimum && value <= (rule.maximum ?? Infinity);
+  if (rule.type === 'string') {
+    return typeof value === 'string' && value.length >= (rule.minLength ?? 0) && !(rule.maxLength && value.length > rule.maxLength) &&
+      !(rule.pattern && !new RegExp(rule.pattern).test(value)) && !(rule.enum && !rule.enum.includes(value));
+  }
+  return false;
 }
 
 /**

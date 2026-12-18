@@ -100,8 +100,8 @@ origins and the credential, with a link to delete it.
 
 ### Phase 2: MCP
 
-- [ ] Array arguments, `list_apps`, `register_app`, and tests
-- [ ] `npm run docs:generate` for `frontend/mcp/tools.json`; the tool table in `docs/devicebasedauth.md`
+- [x] Array arguments, `list_apps`, `register_app`, and tests
+- [x] `npm run docs:generate` for `frontend/mcp/tools.json`; the tool table in `docs/devicebasedauth.md`
 - [ ] Have devicebasedauth.org copy the new catalog and offer the new scopes when connecting a client
 
 ### Phase 3: Command line
