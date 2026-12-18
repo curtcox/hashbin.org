@@ -323,7 +323,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Fragment Kit v0.8.1 vendors it and reads the same manifest format; All twelve Fragment Kit editors are live on it, including Python Online, which self-hosts its gallery's 13 CIDs (2026-12-08).
   **Left:** canonical `*.hashbin.page` origins not restaged.
   `frontend/docs/sdk.html#self-hosted`
-- [ ] Agents can register apps by REST and MCP, without a browser ^B25 needs:js
+- [/] Agents can register apps by REST and MCP, without a browser ^B25 needs:js who:claude
   `POST /api/developers/apps` refuses every delegated credential and `/mcp` has no app tools, so registering Todo (2026-12-11) needed the owner's browser.
   Plan: an `apps:register` scope limited to origins the owner names, an `apps:read` scope, `register_app` and `list_apps` tools, a command-line script, and a check for other browser-only gaps.
   **Needs:** owner decisions D1–D5, chiefly changing the "never delegable" rule.
