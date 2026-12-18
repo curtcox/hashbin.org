@@ -35,5 +35,8 @@ them with an `app_origins` authorize parameter) and accepts any shared ones ther
    `400 shared_origin_acknowledgement_required`; the caller's own `shared_origin_acknowledged` is ignored.
 4. Then the 100-app limit.
 
+From a script: `HASHBIN_API_KEY=hbk_… node scripts/register-app.mjs --name Todo --redirect https://you.github.io/todo/`
+prints only the client ID. An AI client uses the MCP tool `register_app` (with `list_apps`).
+
 The app records the credential (`registered_by`) and your dashboard lists it until you dismiss it.
 An agent browser (Web Bot Auth) may call this route with such a credential, and no other sensitive route.

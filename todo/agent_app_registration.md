@@ -106,7 +106,7 @@ origins and the credential, with a link to delete it.
 
 ### Phase 3: Command line
 
-- [ ] `scripts/register-app.mjs --name Todo --redirect https://…/`, using an API key from the environment;
+- [x] `scripts/register-app.mjs --name Todo --redirect https://…/`, using an API key from the environment;
       prints only the client ID, so a script can use it
 - [ ] Mention it where Fragment Kit's docs say to register an app
 

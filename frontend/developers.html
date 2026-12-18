@@ -247,6 +247,7 @@
         <h2>Register an application</h2>
         <form id="app-registration-form" class="developers-form">
           <p>Apps on one origin share storage. <a href="/docs/browser-client-safety">Read the browser client safety guide</a> and the <a href="/docs/security/">security notes</a>.</p>
+          <p class="hint">An agent or script can register apps for you without a browser: make an <a href="/api-keys-create.html">API key</a> with <code>apps:register</code> and name the origins it may use, then call <code>POST /api/developers/apps</code>, the MCP tool <code>register_app</code>, or <code>scripts/register-app.mjs</code>.</p>
           <label><input type="checkbox" id="shared-origin-ack"> I understand that other apps on a shared origin can read this app's tokens and stored data.</label>
           <label>
             <span>Application name</span>
