@@ -1,6 +1,6 @@
 # Let agents register apps (REST and MCP)
 
-STATUS row: **B25**. Nothing is built yet.
+Task: `^B25` in TASKS.md. The owner accepted D1–D5 as recommended on 2026-12-16.
 
 ## The problem
 
@@ -21,9 +21,9 @@ and an app can spend nothing until a user approves it. Changing an existing app'
 different: it can send that app's users and tokens somewhere else. So this plan delegates registering and
 listing, and leaves changing and deleting with the owner.
 
-## Decisions for the owner
+## Decisions (accepted by the owner 2026-12-16)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | D1 | May a scoped credential register apps, changing the "never delegable" rule in scoped_keys.md? | Yes, with a new `apps:register` scope, never included in a preset |
 | D2 | May it change or delete an app, or turn on the hosted sandbox? | No. Those stay account-session |
@@ -84,17 +84,19 @@ origins and the credential, with a link to delete it.
 
 ### Phase 1: REST
 
-- [ ] Record D1–D5 here, and amend the session-only list in `scoped_keys.md`
-- [ ] Scopes, the `app_origins` caveat, and route access, including the agent-browser exception (D5)
-- [ ] The app limit and safe retries in `src/durable-objects/application-registry.js`
-- [ ] Credential form, consent page and account page show the scopes and origins
-- [ ] Notification
-- [ ] Tests: allowed and refused for each credential kind; an origin not listed; a shared origin not
+- [x] Record D1–D5 here, and amend the session-only list in `scoped_keys.md`
+- [x] Scopes, the `app_origins` caveat, and route access, including the agent-browser exception (D5).
+      Route access may mix a session level with scopes (`[ACCOUNT_SESSION, 'apps:register']`). `EXPLICIT_GRANT_SCOPES`
+      keeps `apps:register` from device sessions and out of `DBA_ACTIONS`: DBA cannot carry `app_origins` yet
+- [x] The app limit and safe retries in `src/durable-objects/application-registry.js`
+- [x] Credential form, consent page and account page show the scopes and origins (`frontend/js/app-origins-field.js`)
+- [x] Notification: `registered_by` on the app, a dashboard notice until dismissed, and a line in the app's details
+- [x] Tests (`src/api/developer-apps.test.js`): allowed and refused for each credential kind; an origin not listed; a shared origin not
       acknowledged; a caller acknowledging for itself; a retry; a retry after its origin becomes shared, and a new app on it;
       a retry differing only in metadata; simultaneous retries; the app limit; changing and deleting still refused;
       an agent browser allowed with an `apps:register` credential, and refused with a session, without the scope,
       and on every other sensitive route
-- [ ] `docs/API.md` and its route index, OpenAPI, `docs/api-keys-setup.md`, `docs/browser-client-safety.md`
+- [x] `docs/API.md` and its route index, OpenAPI, `docs/api-keys-setup.md`, `docs/browser-client-safety.md`
 
 ### Phase 2: MCP
 

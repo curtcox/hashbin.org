@@ -156,6 +156,9 @@ Paths are not browser storage boundaries: `https://owner.github.io/a/` and `/b/`
 origin. Registration and redirect-URI updates require `shared_origin_acknowledged: true`
 for known GitHub/GitLab shared hosts or origins already used by another active app. The
 400 response identifies the affected origins and other registered apps. Consent lists them.
+An API key or app grant that registers apps (`apps:register`) cannot acknowledge this itself:
+the owner accepts each shared origin when making the credential (`app_origins_acknowledged`), and
+an origin that becomes shared later needs the owner again before a new app is registered there.
 A zero count is not proof that no other app uses that origin. CORS permits active registered
 origins only; there is no special GitHub Pages exception or environment allow-list bypass.
 

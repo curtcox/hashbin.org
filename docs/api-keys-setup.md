@@ -43,8 +43,27 @@ curl -X POST "https://hashbin.org/api/content?retention_months=12" \
   -H "Authorization: ApiKey hbk_..." -H "Content-Type: text/plain" --data-binary @notes.txt
 ```
 
-`X-API-Key: hbk_...` works too. A key never reaches account management (keys, apps,
-settings, deposits); those always need your sign-in.
+`X-API-Key: hbk_...` works too. A key never reaches account management (keys, changing or
+deleting apps, settings, deposits); those always need your sign-in.
+
+## A key that registers apps
+
+For an agent or script that registers apps (OAuth clients) for you, give a key `apps:register`
+(and `apps:read` to list them), and name the HTTPS origins its apps may use. On the form, tick
+`apps:register` and fill in the origins; for a shared origin such as `https://you.github.io`, tick
+to accept that other pages there can read the apps' storage. With the API:
+
+```bash
+curl -X POST https://hashbin.org/api/auth/apikeys \
+  -H "Authorization: Bearer <clerk-jwt>" -H "Content-Type: application/json" \
+  -d '{ "name": "app registrar", "scopes": ["apps:register", "apps:read"],
+        "caveats": { "app_origins": ["https://you.github.io"], "app_origins_acknowledged": ["https://you.github.io"] } }'
+```
+
+Then `node scripts/register-app.mjs --name Todo --redirect https://you.github.io/todo/` with
+`HASHBIN_API_KEY` set prints the client ID; asking again with the same details returns the same app.
+The key cannot change or delete apps, or register on any other origin.
+See [developer-apps-api.md](developer-apps-api.md).
 
 ## Narrowing or revoking
 
@@ -60,6 +79,7 @@ key immediately.
 | `401` | Missing, malformed, revoked or expired key |
 | `403 insufficient_scope` | The key lacks the scope for this route |
 | `403 session_required` | The route is for your own sign-in only |
+| `403 app_origin_not_allowed` | A redirect URI is not on the key's `app_origins` |
 | `403 caveat_violation` | The request is outside one of the key's limits (the `caveat` field says which) |
 | `400 spending_limit_exceeded` | The key's monthly spending limit would be passed |
 

@@ -150,10 +150,11 @@ and the consent/key-creation UIs. Each scope names the endpoints it unlocks.
 
 `content:read` is removed. **Session-only** (never delegable, enforced by one guard
 instead of per-handler `isOAuthAuth` checks): API key and admin key management,
-developer apps, account settings, OAuth authorization list/revoke, download
+changing and deleting developer apps, account settings, OAuth authorization list/revoke, download
 budgets/caps and sessions, deposits, provider linking, account deletion.
-[agent_app_registration.md](agent_app_registration.md) (B25) proposes letting a scoped credential register
-and list developer apps; changing and deleting them would stay session-only.
+Amended 2026-12-18 by the owner's B25 decisions ([agent_app_registration.md](agent_app_registration.md)):
+registering apps (`apps:register`, limited to the `app_origins` caveat) and listing them (`apps:read`)
+are delegable; changing and deleting stay session-only.
 
 ### Caveats
 

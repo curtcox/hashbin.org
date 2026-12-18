@@ -37,9 +37,10 @@ much). Each API route declares the scope it needs; anything undeclared is refuse
 | devicebasedauth.org device credential | `Authorization: DBA <credential>` and `DPoP: <proof-jwt>` signed by the device key | The scopes its grants name as `hashbin:<scope>`, within its spend cap; its DBA account must be linked |
 | devicebasedauth.org access token | `Authorization: Bearer <token>` (JWS `typ` `dba-access+jwt`, ≤10 minutes) | Same as the credential it came from, without device binding |
 
-Account management is **session-only**: API keys, admin keys, developer apps, account
-settings, app authorizations, download budgets and sessions, deposits, provider linking
-and account deletion can never be reached with a key or app token.
+Account management is **session-only**: API keys, admin keys, changing or deleting developer
+apps, account settings, app authorizations, download budgets and sessions, deposits, provider
+linking and account deletion can never be reached with a key or app token. Registering and
+listing apps are the exception: `apps:register` and `apps:read` below.
 
 ### Scopes
 
@@ -57,6 +58,8 @@ and account deletion can never be reached with a key or app token.
 | `downloads:spend` | `POST /api/downloads/sign` and funded downloads on 256t.us (spends) |
 | `suppliers:read` | `GET /api/suppliers` |
 | `suppliers:write` | Create, change, remove and rescan suppliers |
+| `apps:read` | `GET /api/developers/apps`: list your apps |
+| `apps:register` | `POST /api/developers/apps`, only for redirect URIs on the credential's `app_origins`. Never in a preset; device sessions and devicebasedauth.org grants do not get it |
 | `admin:disputes` | Dispute review and resolution, repeat infringers, admin action log |
 | `admin:takedown` | `POST /api/admin/content/{cid}/delete`, and deleting any content |
 | `admin:stats` | Statistics, admin health, alerts (read, acknowledge, test), audit log |
@@ -81,6 +84,8 @@ Optional limits on a key or app grant. They can be tightened later, never loosen
 | `content_types` | Media types an upload may declare |
 | `cids` | The only content the credential may extend, delete, buy rate limits for, sign or download |
 | `expires_at` | (App grants) when the grant stops working; keys use their own `expires_at` |
+| `app_origins` | 1 to 20 exact HTTPS origins (`https://you.github.io`) that apps registered through the credential may redirect to. Required with `apps:register` |
+| `app_origins_acknowledged` | The `app_origins` the owner accepted as shared (a host such as github.io, or other apps there) when making the credential |
 
 A request outside a caveat answers `403 caveat_violation` naming the caveat; spending past
 the monthly limit answers `400 spending_limit_exceeded`.
@@ -885,17 +890,8 @@ and a body line with the same address; a 429 also says why in `X-HashBin-Limit-R
 
 ## Developer App Endpoints
 
-Manage OAuth apps for third-party publishing (see `/developers` and `/developers/apps`). Session-only.
-
-- `POST /api/developers/apps`: register `{app_name, redirect_uris[]}` and get `client_id` (apps are public PKCE clients, with no secret)
-- `GET /api/developers/apps`: your apps. Each has `run` (hosted sandbox settings) and `safety`, the latest
-  safety check as `{checked_at, fix, consider, unreadable}` counts, or `null` if it never ran
-- `PATCH /api/developers/apps/{app_id}`: change `app_name`, `redirect_uris`, `logo_url`, or `website_url`
-- `DELETE /api/developers/apps/{app_id}`: delete the app. Users can't authorize it anymore, refresh
-  tokens stop working, and issued access tokens expire within an hour.
-
-Redirect URIs must be `https://` (or `http://localhost` / `http://127.0.0.1` for development), or a native app scheme named after a reversed domain such as `org.example.app://oauth` (RFC 8252), and have no fragment; at most 10.
-App names are 1–100 characters. Apps you don't own answer 404.
+Registering, listing, changing and deleting OAuth apps, and registering with an API key or app grant
+(`apps:register`): [developer-apps-api.md](developer-apps-api.md).
 
 App authorizations (session-only):
 
