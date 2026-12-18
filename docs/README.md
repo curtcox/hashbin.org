@@ -17,6 +17,7 @@ finished ones in [`../done/`](../done/).
 | [browser-client-safety.md](browser-client-safety.md) | Browser save flows (hosted approval, DPoP allowances), token lifetimes, shared origins, SRI, migration |
 | [account-export.md](account-export.md) | `GET /api/account/export`: the self-serve `hashbin-account-export/1` export of everything held for an account |
 | [api-keys-setup.md](api-keys-setup.md) | Scoped `hbk_` API keys and their caveats |
+| [mcp-coverage.md](mcp-coverage.md) | Which account routes have an MCP tool, and why the others don't |
 | [developer-apps-api.md](developer-apps-api.md) | Registering and managing OAuth apps, including by an API key or app grant (`apps:register`) |
 | [devicebasedauth.md](devicebasedauth.md) | devicebasedauth.org device-bound credentials: linking, scopes, device sessions, gated grants, downloads, revocation, routes and setup |
 | [dba-domain-proof.md](dba-domain-proof.md) | Publishing and removing devicebasedauth.org domain ownership proofs at `/.well-known/devicebasedauth.json` with the operator key |

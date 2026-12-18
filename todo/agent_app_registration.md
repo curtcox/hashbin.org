@@ -102,21 +102,26 @@ origins and the credential, with a link to delete it.
 
 - [x] Array arguments, `list_apps`, `register_app`, and tests
 - [x] `npm run docs:generate` for `frontend/mcp/tools.json`; the tool table in `docs/devicebasedauth.md`
-- [ ] Have devicebasedauth.org copy the new catalog and offer the new scopes when connecting a client
+- [ ] Have devicebasedauth.org copy the new catalog and offer `apps:read` when connecting a client (task `^dba-apps-catalog`, DBA's repository).
+      Not `apps:register`: HashBin keeps it out of `DBA_ACTIONS` until a DBA grant can carry `app_origins`
 
 ### Phase 3: Command line
 
 - [x] `scripts/register-app.mjs --name Todo --redirect https://…/`, using an API key from the environment;
       prints only the client ID, so a script can use it
-- [ ] Mention it where Fragment Kit's docs say to register an app
+- [x] Mention it on `/developers`, in `scripts/README.md` and `docs/developer-apps-api.md`
+- [ ] Mention it where Fragment Kit's docs say to register an app (Fragment Kit's repository, not this one)
 
 ### Phase 4: Find the other gaps
 
-- [ ] A test listing every route an account holder can use, requiring each to have an MCP tool or a written reason
+- [x] A test listing every route an account holder can use, requiring each to have an MCP tool or a written reason
       not to (for example, "creates credentials" or "ends the account"). Put the list in `docs/`, and add
       a STATUS row for any gap worth closing
+      Done: `docs/mcp-coverage.md` and `src/api/mcp-coverage.test.js`; the gaps are task `^mcp-gaps`
 
 ## Done when
+
+Left (task `^B25-prod`): the owner makes the credential once and the production check below is run.
 
 With a credential the owner set up once, and no browser, an agent registers an app on an allowed origin in
 production both by `POST /api/developers/apps` and by the MCP tool, and a page on that origin saves with the

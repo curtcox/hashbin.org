@@ -323,12 +323,19 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Fragment Kit v0.8.1 vendors it and reads the same manifest format; All twelve Fragment Kit editors are live on it, including Python Online, which self-hosts its gallery's 13 CIDs (2026-12-08).
   **Left:** canonical `*.hashbin.page` origins not restaged.
   `frontend/docs/sdk.html#self-hosted`
-- [/] Agents can register apps by REST and MCP, without a browser ^B25 needs:js who:claude
+- [ ] Agents can register apps by REST and MCP, without a browser ^B25 needs:js
   `POST /api/developers/apps` refuses every delegated credential and `/mcp` has no app tools, so registering Todo (2026-12-11) needed the owner's browser.
   Plan: an `apps:register` scope limited to origins the owner names, an `apps:read` scope, `register_app` and `list_apps` tools, a command-line script, and a check for other browser-only gaps.
   **Needs:** owner decisions D1–D5, chiefly changing the "never delegable" rule.
   `todo/agent_app_registration.md`
   Owner 2026-12-16 (asked in session): D1-D5 accepted as recommended in todo/agent_app_registration.md
+  - [ ] MCP tools for the gaps in docs/mcp-coverage.md (balance history, availability, extend, rate-limit purchase, global alias value, suppliers) ^mcp-gaps needs:js
+    Rows marked gap in docs/mcp-coverage.md; each tool runs its route via invokeRoute like the others, paid ones with a dryRun quote
+  - [ ] Check agent app registration in production ^B25-prod who:curt needs:secrets
+    Make a key on /api-keys-create.html with apps:register (and apps:read) and the app's origin; then HASHBIN_API_KEY=… node scripts/register-app.mjs --name Test --redirect https://<origin>/ prints a client ID, the same again with existing, and a page on that origin saves with it. MCP register_app with the same key does the same; another origin answers 403 app_origin_not_allowed. Delete the test app on /developers/apps.
+  - [ ] devicebasedauth.org copies HashBin's new MCP catalog (list_apps, register_app) and offers hashbin:apps:read when connecting a client ^dba-apps-catalog who:curt #external
+    Copy frontend/mcp/tools.json into DBA's spec/tools/. DBA must not offer apps:register until a DBA grant can carry app_origins (HashBin leaves it out of DBA_ACTIONS).
+  Built 2026-12-18: apps:read/apps:register + app_origins caveat, safe retries, 100-app limit, agent-browser exception, key form/consent/dashboard UI, MCP list_apps/register_app, scripts/register-app.mjs, docs/mcp-coverage.md; tests in src/api/developer-apps.test.js. Left: ^B25-prod (owner), ^dba-apps-catalog, ^mcp-gaps
 - [x] Work down the file size ratchet ^B21
   Per-type size limits run in the pre-push hook, unit tests and deploy CI (`scripts/check-file-sizes.mjs`); the baseline is empty.
   The split Diagram Editor is deployed (owned-app run 45635242813).
