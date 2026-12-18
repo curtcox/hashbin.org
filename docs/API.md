@@ -257,7 +257,7 @@ sections after this one describe the main routes in detail.
 | POST | `/api/account/circle/prepare` | `account-session` |
 | POST | `/api/account/circle/activate` | `circle:manage` |
 | POST | `/api/account/circle/check` | account session |
-| GET, PUT, DELETE | `/api/dba/domain-proof` | public |
+| GET, PUT, DELETE | `/api/dba/domain-proof` | operator publishing key |
 | GET | `/.well-known/devicebasedauth.json` | public |
 | GET | `/.well-known/jwks.json` | public |
 | POST | `/api/bulk` | `uploads:read` or `content:extend` or `content:delete` |
