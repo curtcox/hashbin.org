@@ -412,3 +412,4 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   701 includes tally's Workers Paid; ours are 405. Affects /v1/books, loss alert.
   fixedMonthlyCents=405 (five domains; Workers Paid belongs to tally); updated /v1/books note, /admin/costs.html, docs/cost-safety.md, and tests (books.test.js, cost-safety.test.js).
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
+- [/] Publish the DBA audience setup file for one-click registration ^audience-setup needs:js,docs,tests who:claude
