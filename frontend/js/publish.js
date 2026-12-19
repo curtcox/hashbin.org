@@ -65,6 +65,20 @@ function show(data, type) {
   status('Review the document, retention and price before approving.');
 }
 
+// A fault, not a choice or a limit the message explains: the app gets its text, because the app
+// has the bug report form and this page cannot be seen from there.
+let fault = '';
+function offerReport(error) {
+  fault = error.expected ? '' : String(error.message || 'Unknown error').slice(0, 300);
+  $('report').hidden = !fault;
+}
+function refused(response, data) {
+  const error = new Error(data.message || data.error || `HashBin answered ${response.status}`);
+  error.expected = response.status < 500;
+  return error;
+}
+$('report-error').addEventListener('click', () => finish({ error: `HashBin save failed: ${fault}` }));
+
 function finish(result) {
   try { sessionStorage.removeItem(handoffKey); } catch { /* Storage can be disabled. */ }
   if (mode === 'popup') {
@@ -83,22 +97,23 @@ $('retention').addEventListener('input', () => { quote = null; $('approve').disa
 $('review').addEventListener('click', async () => {
   $('review').disabled = true;
   $('retention').disabled = true;
+  $('report').hidden = true;
   try {
     await initializeAuth();
     if (!(await getAuthState()).authenticated) await signIn();
-    if (!(await getAuthState()).authenticated) throw new Error('Sign in to review this save.');
+    if (!(await getAuthState()).authenticated) throw Object.assign(new Error('Sign in to review this save.'), { expected: true });
     const url = new URL('/api/publish', location.origin);
     url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, retention_months: $('retention').value });
     const response = await authFetch(url, { method: 'POST', headers: { 'content-type': contentType }, body: bytes });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || data.error);
+    if (!response.ok) throw refused(response, data);
     if (!await verifyCID(data.cid, bytes)) throw new Error('Content ID mismatch');
     quote = data;
     $('quote').textContent = `CID: ${data.cid}. Retention: ${data.retention_months} months. Exact price: $${(data.cost_cents / 100).toFixed(2)}. Balance: $${(data.balance_cents / 100).toFixed(2)}. Approval expires in five minutes.`;
     $('approve').textContent = `Approve this save ($${(data.cost_cents / 100).toFixed(2)})`;
     $('approve').disabled = data.balance_cents < data.cost_cents;
     status(data.balance_cents < data.cost_cents ? 'Add funds to your HashBin balance before saving.' : 'Approve to pay this exact price and publish these bytes.');
-  } catch (error) { status(error.message); }
+  } catch (error) { status(error.message); offerReport(error); }
   finally { $('review').disabled = false; $('retention').disabled = false; }
 });
 $('approve').addEventListener('click', async () => {
@@ -111,10 +126,10 @@ $('approve').addEventListener('click', async () => {
   try {
     const response = await authFetch('/api/publish', { method: 'POST', headers: { 'content-type': contentType, 'x-hashbin-approval': quote.approval }, body: bytes });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || result.error);
+    if (!response.ok) throw refused(response, result);
     if (!await verifyCID(result.cid, bytes)) throw new Error('Returned content ID mismatch');
     finish(result);
-  } catch (error) { status(error.message + '. Review the price again before retrying.'); }
+  } catch (error) { status(error.message + '. Review the price again before retrying.'); offerReport(error); }
   finally { quote = null; busy = false; $('review').disabled = false; $('retention').disabled = false; $('cancel').disabled = false; }
 });
 

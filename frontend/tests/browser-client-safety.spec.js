@@ -67,6 +67,34 @@ test('approves a cross-origin popup save without giving the client tokens or exe
   expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('hashbin:tokens:')))).toBe(false);
 });
 
+test('a save that fails here can go back to the app as an error it can report', async ({ page, context }) => {
+  const fault = 'internal error; reference = abc123';
+  await context.route('**/api/publish', route => route.request().headers()['x-hashbin-approval']
+    ? route.fulfill({ status: 500, json: { error: 'Upload failed', message: fault } }) : route.fallback());
+  const popupPromise = page.waitForEvent('popup');
+  await page.locator('#save').click();
+  const popup = await popupPromise;
+  await popup.locator('#review').click();
+  await expect(popup.locator('#approve')).toBeEnabled();
+  await expect(popup.locator('#report')).toBeHidden();
+  await popup.locator('#approve').click();
+  await expect(popup.locator('#status')).toContainText(fault);
+  await popup.locator('#report-error').click();
+  await expect(page.locator('#result')).toHaveText(`HashBin save failed: ${fault}`);
+});
+
+test('a refusal its message explains is not offered as a fault', async ({ page, context }) => {
+  await context.route('**/api/publish', route => route.request().headers()['x-hashbin-approval']
+    ? route.fulfill({ status: 409, json: { error: 'price_changed' } }) : route.fallback());
+  const popupPromise = page.waitForEvent('popup');
+  await page.locator('#save').click();
+  const popup = await popupPromise;
+  await popup.locator('#review').click();
+  await popup.locator('#approve').click();
+  await expect(popup.locator('#status')).toContainText('price_changed');
+  await expect(popup.locator('#report')).toBeHidden();
+});
+
 test('verifies a fragment redirect result and returns saved client state', async ({ page }) => {
   await page.locator('#redirect').click();
   await expect(page.locator('#preview')).toHaveText('redirect document');
