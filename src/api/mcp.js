@@ -9,12 +9,10 @@
 import { calculateRetentionMicrodollars } from '../utils/pricing.js';
 import { docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
 import { docsSearch } from '../services/docs-mcp.js';
+import { ACCOUNT_TOOLS } from './mcp-account-tools.js';
+import { ALIAS, CID, INLINE_BYTES, object, read } from './mcp-schema.js';
 
-const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
-const CID = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$', description: 'Content identifier' };
-const ALIAS = { type: 'string', pattern: '^[A-Za-z0-9._-]{1,63}$', description: 'Personal alias name' };
 const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/html', 'text/csv', 'application/json'];
-const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 /** Largest text `publish` takes, in UTF-8 bytes; bigger files go through POST /api/content. */
 export const MCP_PUBLISH_MAX_BYTES = 256 * 1024;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
@@ -24,7 +22,6 @@ const MAX_MESSAGE_BYTES = 1024 * 1024;
  * the catalog); any other tool refuses it, so a quote can never become a real call.
  */
 export const DRY_RUN_META = 'org.devicebasedauth/dry_run';
-const INLINE_BYTES = 64;
 
 export const MCP_TOOLS = [
   { name: 'balance', title: 'Balance', description: 'Read your Hashbin balance in cents and integer micro-dollars. Requires balance:read.', inputSchema: object(), annotations: read, scope: 'balance:read', thirdParty: [], call: (a, invoke) => invoke('GET', '/api/balance') },
@@ -94,6 +91,7 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     call: (a, invoke) => invoke('POST', '/api/developers/apps', { body: JSON.stringify({ app_name: a.app_name, redirect_uris: a.redirect_uris }), headers: { 'content-type': 'application/json' } })
   },
+  ...ACCOUNT_TOOLS,
   // The docs kit's tool (DBA DX10), answered from the published search index; no route, no price.
   { ...docsSearchTool('hashbin.org'), annotations: read, scope: null, thirdParty: [], call: (a, invoke, env) => docsSearch(env, a) }
 ];
@@ -127,8 +125,9 @@ function argumentProblem(schema, args) {
   return null;
 }
 
-/** One value against a string or integer rule. */
+/** One value against a string, integer or boolean rule. */
 function valueOk(rule, value) {
+  if (rule.type === 'boolean') return typeof value === 'boolean';
   if (rule.type === 'integer') return Number.isSafeInteger(value) && value >= rule.minimum && value <= (rule.maximum ?? Infinity);
   if (rule.type === 'string') {
     return typeof value === 'string' && value.length >= (rule.minLength ?? 0) && !(rule.maxLength && value.length > rule.maxLength) &&
@@ -173,7 +172,7 @@ async function dryRun(tool, args, invoke, may) {
   const refuse = (error, message) => ({ content: [{ type: 'text', text: JSON.stringify({ error, message }) }], isError: true });
   if (!tool.dryRun) return refuse('dry_run_unsupported', `${tool.name} cannot be quoted without running it`);
   if (tool.scope && !may(tool.scope)) return refuse('insufficient_scope', `${tool.name} requires ${tool.scope}`);
-  const quote = tool.dryRun(args);
+  const quote = await tool.dryRun(args, invoke);
   if (quote.error) return refuse(quote.error, quote.message);
   const answer = { dry_run: true, ...quote };
   if (may('balance:read')) {

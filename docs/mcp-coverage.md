@@ -17,7 +17,7 @@ Reasons, by code:
   in parts, bulk operations, provenance, publish steps, imports).
 - **market**: buying, renewing and trading aliases stays outside MCP (decided with the B23 tools).
 - **dispute**: dispute threads are between people.
-- **gap**: worth a tool; tracked by task `^mcp-gaps` in TASKS.md.
+- **gap**: worth a tool, not yet built. Add a task for it in TASKS.md (the first set was `^mcp-gaps`).
 
 | Method | Route | Covered by |
 |---|---|---|
@@ -30,7 +30,7 @@ Reasons, by code:
 | POST | /api/account/circle/check | browser |
 | POST | /api/bulk | rest |
 | POST | /api/aliases/([^/]+)/(claim\|renew\|buy) | market |
-| PUT | /api/aliases/([^/]+)/value | gap |
+| PUT | /api/aliases/([^/]+)/value | tool: set_global_alias |
 | PATCH | /api/aliases/([^/]+) | market |
 | PUT,DELETE | /api/aliases/([^/]+)/listing | market |
 | GET | /api/aliases/([^/]+)/offers | market |
@@ -41,7 +41,7 @@ Reasons, by code:
 | POST | /api/user/aliases/personal | market |
 | POST | /api/user/aliases/personal/([^/]+)/renew | market |
 | PUT,PATCH,DELETE | /api/user/aliases/personal/([^/]+) | tool: set_alias |
-| GET | /api/user/aliases/personal/([^/]+) | gap |
+| GET | /api/user/aliases/personal/([^/]+) | tool: get_alias |
 | POST | /api/user/aliases/personal/([^/]+)/invites | account |
 | DELETE | /api/user/aliases/personal/([^/]+)/members/([^/]+) | account |
 | POST | /api/user/aliases/joined | account |
@@ -84,7 +84,7 @@ Reasons, by code:
 | PATCH | /api/account/authorizations/([^/]+) | credential |
 | GET | /api/dba/summary | tool: balance |
 | GET | /api/balance | tool: balance |
-| GET | /api/balance/history | gap |
+| GET | /api/balance/history | tool: balance_history |
 | POST | /api/balance/deposit | browser |
 | POST | /api/balance/dev-deposit | account |
 | POST | /api/content | tool: publish |
@@ -93,14 +93,14 @@ Reasons, by code:
 | POST | /api/content/([^/]+)/upload | rest |
 | POST | /api/uploads | rest |
 | POST | /api/uploads/([^/]+)/(parts/[0-9]+\|complete\|abort) | rest |
-| POST | /api/content/rate-limit/purchase | gap |
+| POST | /api/content/rate-limit/purchase | tool: buy_download_allowance |
 | POST | /api/content/([^/]+)/disputes/appeal | dispute |
 | GET | /api/content/([^/]+)/disputes/(disp_[A-Za-z0-9-]+)/messages | dispute |
 | POST | /api/content/([^/]+)/disputes/(disp_[A-Za-z0-9-]+)/messages | dispute |
-| POST | /api/content/([^/]+)/extend | gap |
+| POST | /api/content/([^/]+)/extend | tool: extend_content |
 | DELETE | /api/content/([^/]+) | tool: delete_content |
 | GET | /api/user/uploads | tool: list_uploads |
-| GET | /api/user/availability | gap |
+| GET | /api/user/availability | tool: list_availability |
 | GET | /api/steps | rest |
 | PUT | /api/steps | credential |
 | POST | /api/steps/finish | credential |
@@ -123,7 +123,7 @@ Reasons, by code:
 | DELETE | /api/content/([^/]+)/provenance/(prv_[0-9A-Z]{16}) | rest |
 | GET | /api/account/dispute-messages | dispute |
 | POST | /api/suppliers | rest |
-| GET | /api/suppliers | gap |
+| GET | /api/suppliers | tool: list_suppliers |
 | DELETE | /api/suppliers/([^/]+) | rest |
 | PATCH | /api/suppliers/([^/]+) | rest |
 | POST | /api/suppliers/([^/]+)/scan | rest |

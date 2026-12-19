@@ -283,12 +283,19 @@
 ### MCP tools
 
 - hashbin:tool/balance: Balance https://hashbin.org/docs/api/tools.html#balance
+- hashbin:tool/balance_history: Balance history https://hashbin.org/docs/api/tools.html#balance_history
+- hashbin:tool/buy_download_allowance: Buy a download allowance https://hashbin.org/docs/api/tools.html#buy_download_allowance
 - hashbin:tool/delete_content: Delete content https://hashbin.org/docs/api/tools.html#delete_content
 - hashbin:tool/docs_search: Search the docs https://hashbin.org/docs/api/tools.html#docs_search
+- hashbin:tool/extend_content: Extend retention https://hashbin.org/docs/api/tools.html#extend_content
+- hashbin:tool/get_alias: Get an alias https://hashbin.org/docs/api/tools.html#get_alias
 - hashbin:tool/get_content: Get content details https://hashbin.org/docs/api/tools.html#get_content
 - hashbin:tool/list_aliases: List aliases https://hashbin.org/docs/api/tools.html#list_aliases
 - hashbin:tool/list_apps: List apps https://hashbin.org/docs/api/tools.html#list_apps
+- hashbin:tool/list_availability: List availability https://hashbin.org/docs/api/tools.html#list_availability
+- hashbin:tool/list_suppliers: List suppliers https://hashbin.org/docs/api/tools.html#list_suppliers
 - hashbin:tool/list_uploads: List uploads https://hashbin.org/docs/api/tools.html#list_uploads
 - hashbin:tool/publish: Publish text https://hashbin.org/docs/api/tools.html#publish
 - hashbin:tool/register_app: Register an app https://hashbin.org/docs/api/tools.html#register_app
 - hashbin:tool/set_alias: Point an alias https://hashbin.org/docs/api/tools.html#set_alias
+- hashbin:tool/set_global_alias: Point a global alias https://hashbin.org/docs/api/tools.html#set_global_alias

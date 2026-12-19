@@ -108,7 +108,7 @@ describe('MCP tools', () => {
       expect(called.isError).toBe(true);
       expect(called.value.error).toBe('insufficient_scope');
     }
-    const other = await tool(await connectorToken(['hashbin:suppliers:read']), 'get_content', { cid: 'abc' });
+    const other = await tool(await connectorToken(['hashbin:aliases:sell']), 'get_content', { cid: 'abc' });
     expect(other.response.status).toBe(403);
   });
 

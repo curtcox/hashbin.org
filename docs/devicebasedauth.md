@@ -47,7 +47,7 @@ as that caller, so it needs the route's own scope and keeps its caveats, spend c
 | Tool | Scope | Route | Hints |
 |------|-------|-------|-------|
 | `balance` | `balance:read` (or `account:read`) | `GET /api/balance` | read-only |
-| `publish` | `content:write` | `POST /api/content` (text up to 256 KiB: plain, Markdown, HTML, CSV, JSON) | paid, not idempotent |
+| `publish` | `content:write` | `POST /api/content` (text up to 256 KiB: plain, Markdown, HTML, CSV, JSON) | paid, not idempotent, dry run |
 | `list_uploads` | `uploads:read` | `GET /api/user/uploads` | read-only |
 | `get_content` | any tool scope | `GET /api/content/:cid` | read-only |
 | `list_aliases` | `aliases:read` | `GET /api/user/aliases` | read-only |
@@ -55,8 +55,17 @@ as that caller, so it needs the route's own scope and keeps its caveats, spend c
 | `delete_content` | `content:delete` | `DELETE /api/content/:cid` | destructive |
 | `list_apps` | `apps:read` | `GET /api/developers/apps` | read-only |
 | `register_app` | `apps:register` (HashBin OAuth or an API key only) | `POST /api/developers/apps`, redirect URIs on the grant's `app_origins` | idempotent (same details answer the same app) |
+| `balance_history` | `transactions:read` | `GET /api/balance/history` | read-only |
+| `list_availability` | `availability:read` | `GET /api/user/availability` | read-only |
+| `extend_content` | `content:extend` | `POST /api/content/:cid/extend` (`max_cost_cents` caps the price) | paid, not idempotent, dry run |
+| `buy_download_allowance` | `ratelimit:purchase` | `POST /api/content/rate-limit/purchase` | paid, not idempotent, dry run |
+| `get_alias` | `aliases:read` | `GET /api/user/aliases/personal/:name` | read-only |
+| `set_global_alias` | `aliases:write` | `PUT /api/aliases/:name/value` | destructive (replaces the target) |
+| `list_suppliers` | `suppliers:read` | `GET /api/suppliers` | read-only |
 | `docs_search` | any tool scope | none: reads the published `/docs/search-index*.json` (`src/services/docs-mcp.js`) | read-only, free |
 
+A **dry run** (a `tools/call` with `_meta` `org.devicebasedauth/dry_run: true`) quotes a paid tool's price in
+`price_microdollars`, with the balance when the caller holds `balance:read`, and spends nothing.
 Buying or renewing an alias stays outside MCP. `register_app` needs the `app_origins` caveat, which
 DBA grants cannot carry yet, so DBA does not offer `hashbin:apps:register` (B25); connect the AI
 client with an API key, or through HashBin's own OAuth as a registered app (`/.well-known/oauth-protected-resource/mcp` lists both servers), to use it.

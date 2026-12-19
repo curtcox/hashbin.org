@@ -329,11 +329,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Needs:** owner decisions D1–D5, chiefly changing the "never delegable" rule.
   `todo/agent_app_registration.md`
   Owner 2026-12-16 (asked in session): D1-D5 accepted as recommended in todo/agent_app_registration.md
-  - [/] MCP tools for the gaps in docs/mcp-coverage.md (balance history, availability, extend, rate-limit purchase, global alias value, suppliers) ^mcp-gaps needs:js who:claude
+  - [x] MCP tools for the gaps in docs/mcp-coverage.md (balance history, availability, extend, rate-limit purchase, global alias value, suppliers) ^mcp-gaps needs:js who:claude done:2026-12-19
     Rows marked gap in docs/mcp-coverage.md; each tool runs its route via invokeRoute like the others, paid ones with a dryRun quote
+    Seven tools in src/api/mcp-account-tools.js (balance_history, list_availability, extend_content, buy_download_allowance, get_alias, set_global_alias, list_suppliers); paid ones quote by dry run; no gap rows left in docs/mcp-coverage.md; tests src/api/mcp-account-tools.test.js
   - [ ] Check agent app registration in production ^B25-prod who:curt needs:secrets
     Make a key on /api-keys-create.html with apps:register (and apps:read) and the app's origin; then HASHBIN_API_KEY=… node scripts/register-app.mjs --name Test --redirect https://<origin>/ prints a client ID, the same again with existing, and a page on that origin saves with it. MCP register_app with the same key does the same; another origin answers 403 app_origin_not_allowed. Delete the test app on /developers/apps.
-  - [ ] devicebasedauth.org copies HashBin's new MCP catalog (list_apps, register_app) and offers hashbin:apps:read when connecting a client ^dba-apps-catalog who:curt #external
+  - [ ] devicebasedauth.org copies HashBin's new MCP catalog (list_apps, register_app and the ^mcp-gaps tools) and offers hashbin:apps:read when connecting a client ^dba-apps-catalog who:curt #external
     Copy frontend/mcp/tools.json into DBA's spec/tools/. DBA must not offer apps:register until a DBA grant can carry app_origins (HashBin leaves it out of DBA_ACTIONS).
   Built 2026-12-18: apps:read/apps:register + app_origins caveat, safe retries, 100-app limit, agent-browser exception, key form/consent/dashboard UI, MCP list_apps/register_app, scripts/register-app.mjs, docs/mcp-coverage.md; tests in src/api/developer-apps.test.js. Left: ^B25-prod (owner), ^dba-apps-catalog, ^mcp-gaps
 - [x] Work down the file size ratchet ^B21

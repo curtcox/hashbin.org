@@ -15,10 +15,12 @@ it('lists tools with all four hints and matches frontend/mcp/tools.json (npm run
 
 it('marks only reads as read-only and the replacing or deleting tools as destructive', () => {
   const hints = Object.fromEntries(toolCatalog().tools.map(t => [t.name, t.annotations]));
-  expect(Object.keys(hints)).toEqual(['balance', 'publish', 'list_uploads', 'get_content', 'list_aliases', 'set_alias', 'delete_content', 'list_apps', 'register_app', 'docs_search']);
-  for (const name of ['balance', 'list_uploads', 'get_content', 'list_aliases', 'list_apps', 'docs_search']) expect(hints[name]).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  expect(Object.keys(hints)).toEqual(['balance', 'publish', 'list_uploads', 'get_content', 'list_aliases', 'set_alias', 'delete_content', 'list_apps', 'register_app',
+    'balance_history', 'list_availability', 'extend_content', 'buy_download_allowance', 'get_alias', 'set_global_alias', 'list_suppliers', 'docs_search']);
+  for (const name of ['balance', 'list_uploads', 'get_content', 'list_aliases', 'list_apps', 'balance_history', 'list_availability', 'get_alias', 'list_suppliers', 'docs_search']) expect(hints[name]).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   expect(hints.publish).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
-  for (const name of ['set_alias', 'delete_content']) expect(hints[name]).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  for (const name of ['extend_content', 'buy_download_allowance']) expect(hints[name]).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
+  for (const name of ['set_alias', 'delete_content', 'set_global_alias']) expect(hints[name]).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   expect(hints.register_app).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
 });
 
@@ -48,7 +50,7 @@ it('refuses a dry run of a tool that cannot be quoted, or without the tool\'s sc
   expect(JSON.parse(del.result.content[0].text).error).toBe('dry_run_unsupported');
   const noScope = await (await handleMcp(dryCall('publish', { content: 'hi' }), {}, invoke, () => false)).json();
   expect(JSON.parse(noScope.result.content[0].text).error).toBe('insufficient_scope');
-  expect(toolCatalog().tools.filter(t => t.dry_run).map(t => t.name)).toEqual(['publish']);
+  expect(toolCatalog().tools.filter(t => t.dry_run).map(t => t.name)).toEqual(['publish', 'extend_content', 'buy_download_allowance']);
 });
 
 // devicebasedauth.org DX10 (^docs-second): docs_search answers from the published search index.

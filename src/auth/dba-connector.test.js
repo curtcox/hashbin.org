@@ -60,7 +60,7 @@ describe('connector tokens on /mcp', () => {
 
   it('needs a tool scope for /mcp, and balance:read for the balance tool', async () => {
     await t.link('alice');
-    const refused = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:suppliers:read'] }])));
+    const refused = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:aliases:sell'] }])));
     expect(refused.status).toBe(403);
     expect((await refused.json()).error).toBe('insufficient_scope');
     const writer = await t.call(mcpCall(await connectorToken([{ actions: ['hashbin:content:write'] }])));
