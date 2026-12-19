@@ -130,6 +130,7 @@
 - hashbin:op/get_oauth_dpop_nonce: GET /oauth/dpop-nonce https://hashbin.org/docs/api/operations-2.html#get_oauth_dpop_nonce
 - hashbin:op/get_v1_books: GET /v1/books https://hashbin.org/docs/api/operations-2.html#get_v1_books
 - hashbin:op/get_v1_prices: GET /v1/prices https://hashbin.org/docs/api/operations-2.html#get_v1_prices
+- hashbin:op/get_well_known_dba_audience_json: GET /.well-known/dba-audience.json https://hashbin.org/docs/api/operations-2.html#get_well_known_dba_audience_json
 - hashbin:op/get_well_known_devicebasedauth_json: GET /.well-known/devicebasedauth.json https://hashbin.org/docs/api/operations-2.html#get_well_known_devicebasedauth_json
 - hashbin:op/get_well_known_jwks_json: GET /.well-known/jwks.json https://hashbin.org/docs/api/operations-2.html#get_well_known_jwks_json
 - hashbin:op/get_well_known_oauth_protected_resource: GET /.well-known/oauth-protected-resource https://hashbin.org/docs/api/operations-2.html#get_well_known_oauth_protected_resource
@@ -212,7 +213,7 @@
 - hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-2.html#post_api_publish
 - hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-2.html#post_api_steps_finish
 - hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-2.html#post_api_suppliers
-- hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-2.html#post_api_suppliers_supplier_id_scan
+- hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-3.html#post_api_suppliers_supplier_id_scan
 - hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-3.html#post_api_uploads
 - hashbin:op/post_api_uploads_upload_id_abort: POST /api/uploads/{upload_id}/abort https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_abort
 - hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_complete
@@ -244,6 +245,7 @@
 - hashbin:error/insufficient_balance: insufficient_balance https://hashbin.org/docs/api/errors.html#insufficient_balance
 - hashbin:error/invalid_credentials: invalid_credentials https://hashbin.org/docs/api/errors.html#invalid_credentials
 - hashbin:error/invalid_summary: invalid_summary https://hashbin.org/docs/api/errors.html#invalid_summary
+- hashbin:error/not_found: not_found https://hashbin.org/docs/api/errors.html#not_found
 - hashbin:error/online_required: online_required https://hashbin.org/docs/api/errors.html#online_required
 - hashbin:error/request_too_large: request_too_large https://hashbin.org/docs/api/errors.html#request_too_large
 - hashbin:error/sign_in_failed: sign_in_failed https://hashbin.org/docs/api/errors.html#sign_in_failed

@@ -11,6 +11,8 @@ binding = "ASSETS"
 # Production environment variables
 [vars]
 DBA_DOMAIN_PROOF_ORIGIN = "https://hashbin.org"
+# devicebasedauth.org accounts (public ids) that may register hashbin.org there; see docs/devicebasedauth.md.
+DBA_AUDIENCE_ACCOUNTS = "user_3MRjEZyVKhhlPmrK8NyIAgcc9ER"
 # Dedicated H5 domain, separate from sessions and content downloads.
 RUN_DOMAIN = "hashbin.app"
 ENVIRONMENT = "production"

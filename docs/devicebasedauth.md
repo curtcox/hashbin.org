@@ -203,9 +203,12 @@ account's own sign-in only.
   mode also accepts `http://localhost…`.
 - `DBA_API_KEY` (secret, optional): a DBA API key of the hashbin.org audience owner, for online
   decisions. Without it, online-only grants answer `online_required`.
-- At DBA, as the hashbin.org audience owner: register `https://hashbin.org/auth/dba/callback`
-  for client `hashbin.org`, and set the revocation webhook to `https://hashbin.org/api/dba/events`
-  (`PATCH /api/v1/audiences/hashbin.org` with `{"revocation_webhook": …}`; test it with
+- `DBA_AUDIENCE_ACCOUNTS` (variable): the DBA account ids that may register this site, comma-separated.
+  `GET /.well-known/dba-audience.json` publishes them with the action catalog, redirect URIs and
+  revocation webhook ([DBA's setup file](https://github.com/curtcox/device-based-auth/blob/main/spec/audience-setup.md)).
+- At DBA, as the hashbin.org audience owner: enter `hashbin.org` at
+  <https://devicebasedauth.org/app.html#audiences>, choose Register, and apply the differences shown.
+  Do it again when `src/api/audience-setup.js` changes. (Test the webhook with
   `POST /api/v1/audiences/hashbin.org/webhook-test`).
 - Durable Objects: `DBA_LINKS` (DbaLink, backed up), `DBA_REVOCATIONS` (DbaRevocations) and
   `DBA_REPLAY` (DbaReplayCache).
