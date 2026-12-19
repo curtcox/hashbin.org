@@ -13,6 +13,7 @@ import { generate256tHash, isInlineContent, validate256tCID } from '../utils/has
 import { buildContentUrl } from '../utils/content-domain.js';
 import { undoDebit, contentDeletedResponse } from './content.js';
 import { recordNewContent } from './new-content.js';
+import { debitUpload, orRefund, repeated } from './upload-charge.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
 
@@ -172,9 +173,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     const userProfileId = env.USER_PROFILES.idFromName(userId);
     const userProfileStub = env.USER_PROFILES.get(userProfileId);
     
-    const balanceResponse = await userProfileStub.fetch(
-      new Request('http://internal/balance')
-    );
+    const balanceResponse = await repeated(() => userProfileStub.fetch(new Request('http://internal/balance')));
     const balanceData = await balanceResponse.json();
     const balance_cents = balanceData.balance_cents;
 
@@ -204,9 +203,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     const contentMetadataId = env.CONTENT_METADATA.idFromName(hash_256t);
     const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
     
-    const existsResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/exists')
-    );
+    const existsResponse = await repeated(() => contentMetadataStub.fetch(new Request('http://internal/exists')));
     const existsData = await existsResponse.json();
 
     // Deleted content stays deleted (it may have been taken down); don't charge for it
@@ -247,13 +244,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
       let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
       
       if (!isInline && extensionCost > 0) {
-        const debitResponse = await userProfileStub.fetch(
-          new Request('http://internal/balance/debit', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ amount_microdollars: centsToMicrodollars(extensionCost), spender })
-          })
-        );
+        const debitResponse = await debitUpload(userProfileStub, extensionCost, spender);
 
         if (!debitResponse.ok) {
           const error = await debitResponse.json();
@@ -348,16 +339,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
     
     if (!isInline && cost_cents > 0) {
-      const debitResponse = await userProfileStub.fetch(
-        new Request('http://internal/balance/debit', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            amount_microdollars: centsToMicrodollars(cost_cents),
-            spender
-          })
-        })
-      );
+      const debitResponse = await debitUpload(userProfileStub, cost_cents, spender);
 
       if (!debitResponse.ok) {
         const error = await debitResponse.json();
@@ -372,11 +354,11 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
     // Store content in R2 (only if not inline content)
     if (!isInline) {
-      await contentStore(env).put(hash_256t, contentData, {
+      await orRefund(() => contentStore(env).put(hash_256t, contentData, {
         httpMetadata: {
           contentType: contentType || 'application/octet-stream'
         }
-      });
+      }), userProfileStub, cost_cents, spender);
     }
     // For inline content, no R2 storage needed - content is in the CID itself
 
