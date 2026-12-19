@@ -14,6 +14,7 @@ finished ones in [`../done/`](../done/).
 | [Protocol spec](../spec/protocol.md) | Upload, retention, Publish approval and aliases, with conformance vectors any server can run |
 | [funded-downloads-api.md](funded-downloads-api.md) | Funded downloads on 256t.us: budget, signed-link and session endpoints, headers |
 | [Alias guide](../frontend/docs/aliases.html) | Global/personal names, home-page publishing, a todo app with named backups, content-host limits and security |
+| [Shared aliases](shared-aliases.md) | Saving only over the version you started from, and inviting other accounts to a personal alias |
 | [browser-client-safety.md](browser-client-safety.md) | Browser save flows (hosted approval, DPoP allowances), token lifetimes, shared origins, SRI, migration |
 | [account-export.md](account-export.md) | `GET /api/account/export`: the self-serve `hashbin-account-export/1` export of everything held for an account |
 | [api-keys-setup.md](api-keys-setup.md) | Scoped `hbk_` API keys and their caveats |

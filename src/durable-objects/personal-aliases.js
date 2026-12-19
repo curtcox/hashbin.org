@@ -7,6 +7,7 @@ import { downloadIdentityValid } from '../utils/download-budget.js';
 import { spend } from './tally.js';
 import { stageDownloadOutbox } from './download-outbox.js';
 import { stageAliasExpiring, EXPIRING_BEFORE_MS } from '../services/site-event-producer.js';
+import { JOINED, joinedAliases, repoint } from './shared-aliases.js';
 
 const PREFIX = 'personal-alias:';
 const RECEIPTS = 'alias-receipt:';
@@ -80,6 +81,7 @@ export async function handlePersonalAliases(owner, request) {
     const count = windowCount(await storage.get('alias-changes'), now);
     return Response.json({ personal: [...rows.values()].filter(a => Date.parse(a.paid_through) + GRACE > now).map(publicAlias),
       global: [...(await storage.list({ prefix: 'global-alias:' })).values()],
+      joined: await joinedAliases(storage),
       offers: [...(await storage.list({ prefix: 'alias-offer:' })).values()], changes_left: Math.max(0, COST_POLICY.aliasChangesPerDay - count),
       monthly_price_cents: PERSONAL_ALIAS_MONTHLY_CENTS, max_months: COST_POLICY.maxRetentionMonths,
       max_aliases: COST_POLICY.personalAliasesPerAccount }, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -116,7 +118,7 @@ export async function handlePersonalAliases(owner, request) {
     const prior = await storage.get(receiptKey);
     if (prior && prior.until > now) return prior.fingerprint === fingerprint
       ? Response.json(prior.result, { headers: { 'Cache-Control': 'private, no-store' } }) : fail('request_id_conflict', 409);
-    if (create && alias) return fail('name_taken', 409);
+    if (create && (alias || await storage.get(JOINED + name))) return fail('name_taken', 409);
     if (renew && !alias) return fail('alias_not_found', 404);
     if (create && !validateAliasCid(data.cid)) return fail('invalid_cid');
     if (create) {
@@ -146,8 +148,10 @@ export async function handlePersonalAliases(owner, request) {
     if (!alias) return fail('alias_not_found', 404);
     if (method === 'PUT') {
       if (Date.parse(alias.paid_through) <= now) return fail('alias_expired', 410);
-      if (!validateAliasCid(data.cid)) return fail('invalid_cid');
-      alias.cid = data.cid;
+      if (!validateAliasCid(data.cid) || (data.expected_cid !== undefined && !validateAliasCid(data.expected_cid))) return fail('invalid_cid');
+      const { unchanged, conflict } = repoint(alias, { cid: data.cid, expected: data.expected_cid, now });
+      if (conflict) return conflict;
+      if (unchanged) return Response.json({ alias: publicAlias(alias) }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     if (method === 'PATCH') {
       if (typeof data.auto_renew !== 'boolean') return fail('invalid_auto_renew');
@@ -180,8 +184,10 @@ export async function handlePersonalAliases(owner, request) {
 }
 
 function publicAlias(alias) {
-  const { renewal_spender: _spender, renewal_retry_at: _retry, expiring_noted: _noted, ...value } = alias;
-  return value;
+  const { renewal_spender: _spender, renewal_retry_at: _retry, expiring_noted: _noted,
+    // Members' account IDs, invitations and versions: GET …/personal/{name} shows what may be seen.
+    members, invites: _invites, history: _history, changed_by: _by, ...value } = alias;
+  return { ...value, shared: Boolean(members?.length) };
 }
 
 /** Renew due aliases in one debit and transaction; delete after the 30-day grace. */

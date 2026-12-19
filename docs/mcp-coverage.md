@@ -41,6 +41,10 @@ Reasons, by code:
 | POST | /api/user/aliases/personal | market |
 | POST | /api/user/aliases/personal/([^/]+)/renew | market |
 | PUT,PATCH,DELETE | /api/user/aliases/personal/([^/]+) | tool: set_alias |
+| GET | /api/user/aliases/personal/([^/]+) | gap |
+| POST | /api/user/aliases/personal/([^/]+)/invites | account |
+| DELETE | /api/user/aliases/personal/([^/]+)/members/([^/]+) | account |
+| POST | /api/user/aliases/joined | account |
 | GET,PUT | /api/downloads/budget | credential |
 | PUT | /api/(auth/apikeys\|oauth/grants\|auth/dba/credentials)/[^/]+/download-budget | credential |
 | GET,DELETE | /api/downloads/sessions | account |

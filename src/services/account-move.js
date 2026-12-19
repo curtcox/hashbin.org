@@ -185,6 +185,20 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
     if (!response.ok) throw new Error(`Could not move alias ${name}`);
   }
 
+  // Shared personal aliases name accounts on both sides: the owner in each member's pointer, and
+  // each member in the owner's record (src/durable-objects/shared-aliases.js).
+  const shared = async (user, operation, body) => {
+    const response = await stub(env, 'USER_PROFILES', user).fetch(new Request(`https://move/aliases/shared/${operation}`, { method: 'POST', body: JSON.stringify(body) }));
+    if (!response.ok && response.status !== 404) throw new Error(`Could not move shared aliases of ${user}`);
+  };
+  const members = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('personal-alias:')).flatMap(([, alias]) => (alias.members || []).map(member => member.user_id)));
+  const joined = Object.entries(oldEntries).filter(([key]) => key.startsWith('joined-alias:')).map(([, pointer]) => pointer);
+  report.shared_aliases = members.size + joined.length;
+  if (!dryRun) {
+    for (const member of members) await shared(member, 'owner-moved', { from, to });
+    for (const { owner, owner_name: name } of joined) await shared(owner, 'member-moved', { name, from, to });
+  }
+
   // Ownership; each step is idempotent, so a resumed move simply repeats it
   for (const upload of uploadsFromEntries(oldEntries)) {
     if (upload.content_hash && await reassign(env, 'CONTENT_METADATA', upload.content_hash, 'content', 'uploader_id', from, to, dryRun)) report.uploads++;
@@ -197,7 +211,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   // Retire the old profile last, so an interrupted move can be resumed
   if (!dryRun && !resuming) {
     await writeEntries(env, 'USER_PROFILES', from, {
-      ...Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('personal-alias:') && !key.startsWith('global-alias:') && !key.startsWith('alias-offer:'))),
+      ...Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('personal-alias:') && !key.startsWith('joined-alias:') && !key.startsWith('global-alias:') && !key.startsWith('alias-offer:'))),
       profile: { ...movedProfile(old, from, to, null, now), user_id: from, balance_cents: 0,
         moved_balance_cents: old.balance_cents || 0, migrated_from: undefined, migrated_to: to, deleted_at: now }
     });

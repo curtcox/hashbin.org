@@ -10,6 +10,7 @@ import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest, registerForBackup, RESTORE_PATH } from '../utils/backup.js';
 import { appendUpload, clearUploads, listUploads, migrateUploads, SORT_WINDOW } from './upload-history.js';
 import { handlePersonalAliases, maintainPersonalAliases, countAliasChange } from './personal-aliases.js';
+import { JOINED, handleSharedAliases } from './shared-aliases.js';
 import { keyMethods } from './user-profile-keys.js';
 import { oauthMethods } from './user-profile-oauth.js';
 import { balanceMethods } from './user-profile-balance.js';
@@ -115,6 +116,7 @@ export class UserProfile {
       if (url.pathname.startsWith('/upload-operations/') && method === 'POST') return await handleUploadOperations(this, request);
       if (url.pathname.startsWith('/upload-slots') && method === 'POST') return await handleUploadSlots(this, request);
       if (url.pathname === '/dispute-messages' || url.pathname.startsWith('/dispute-messages/')) return await handleDisputeNotices(this, request);
+      if (url.pathname.startsWith('/aliases/shared/') && method === 'POST') return await handleSharedAliases(this, request);
       if ((url.pathname === '/aliases' || url.pathname.startsWith('/aliases/')) &&
         !['/aliases/index', '/aliases/count-change', '/aliases/purchase-limit', '/aliases/close', '/aliases/can-act', '/aliases/move'].includes(url.pathname)) return await handlePersonalAliases(this, request);
       if (url.pathname === '/aliases/move' && method === 'POST') {
@@ -538,8 +540,7 @@ export class UserProfile {
     profile.upload_count = 0;
     await clearUploads(this.state.storage);
 
-    const personalAliases = await this.state.storage.list({ prefix: 'personal-alias:' });
-    const aliasKeys = [...personalAliases.keys()];
+    const aliasKeys = (await Promise.all(['personal-alias:', JOINED].map(prefix => this.state.storage.list({ prefix })))).flatMap(rows => [...rows.keys()]);
     for (let i = 0; i < aliasKeys.length; i += 128) await this.state.storage.delete(aliasKeys.slice(i, i + 128));
 
     await this.state.storage.put('profile', profile);

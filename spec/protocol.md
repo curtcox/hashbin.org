@@ -126,6 +126,10 @@ answers `{ cid, source: "personal" }`; everyone else still gets the global value
 `DELETE /api/user/aliases/personal/{name}` removes it, and `GET /api/user/aliases` lists the
 user's aliases under `personal` and `global`.
 
+`PUT /api/user/aliases/personal/{name}` with `{ cid, expected_cid }` repoints it only while it
+still points at `expected_cid`. Otherwise it MUST change nothing and answer `409 alias_changed`
+with `current.cid`. If it already points at `cid` the answer is `200`.
+
 ### Selling
 
 The owner lists a name with `PUT /api/aliases/{name}/listing` `{ price_cents }`.

@@ -280,6 +280,10 @@ sections after this one describe the main routes in detail.
 | POST | `/api/user/aliases/personal` | `aliases:purchase` |
 | POST | `/api/user/aliases/personal/{id}/renew` | `aliases:purchase` |
 | PUT, PATCH, DELETE | `/api/user/aliases/personal/{id}` | `aliases:write` |
+| GET | `/api/user/aliases/personal/{id}` | `aliases:read` |
+| POST | `/api/user/aliases/personal/{id}/invites` | `aliases:share` |
+| DELETE | `/api/user/aliases/personal/{id}/members/{id}` | `aliases:share` |
+| POST | `/api/user/aliases/joined` | `aliases:share` |
 | GET, PUT | `/api/downloads/budget` | account session |
 | PUT | `/api/{auth/apikeys\|oauth/grants\|auth/dba/credentials}/{id}/download-budget` | `account-session` |
 | GET, DELETE | `/api/downloads/sessions` | account session |
@@ -464,7 +468,7 @@ Prices and fee quotes are returned by the API. All amounts are integer cents.
   `changes_left` and personal price/term/cap quotes. CID caveats narrow the result.
 - `POST /api/user/aliases/personal`: `{ name, cid, months, request_id }`;
   `POST .../personal/{name}/renew`: `{ months, request_id }`. `aliases:purchase`.
-  `PUT .../personal/{name}` changes `{ cid }`, `PATCH` changes `{ auto_renew }`,
+  `PUT .../personal/{name}` changes `{ cid, expected_cid? }` ([sharing and safe saves](shared-aliases.md)), `PATCH` changes `{ auto_renew }`,
   and `DELETE` removes without refund (`aliases:write`).
 - `POST /api/admin/aliases/{name}/suspend|restore|reclaim|assign` requires
   `admin:takedown`. Assignment takes `{ owner_id, cid }` and can assign reserved names.

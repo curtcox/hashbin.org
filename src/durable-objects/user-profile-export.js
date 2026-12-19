@@ -19,6 +19,13 @@ const WITHHELD_KEYS = new Set(['dba-oidc-state', 'inline-upload-window']);
 // Profile fields that only hold spent one-time codes.
 const WITHHELD_PROFILE_FIELDS = new Set(['oauth_used_codes']);
 
+/** A shared alias names other people's accounts by ID, which is theirs to share, not this user's. */
+function withoutOtherAccounts({ owner: _owner, ...alias }) {
+  return { ...alias,
+    ...(alias.members ? { members: alias.members.map(({ user_id: _id, ...member }) => member) } : {}),
+    ...(alias.invites ? { invites: alias.invites.map(({ used_by: usedBy, ...invite }) => ({ ...invite, used: Boolean(usedBy) })) } : {}) };
+}
+
 /** A copy of value with every secret field replaced by REDACTED. */
 export function redactSecrets(value) {
   if (Array.isArray(value)) return value.map(redactSecrets);
@@ -39,7 +46,7 @@ export async function exportProfile(storage) {
   const records = {};
   for (const [key, value] of await storage.list()) {
     if (key === 'profile' || key.startsWith('__') || WITHHELD_KEYS.has(key)) continue;
-    records[key] = redactSecrets(value);
+    records[key] = redactSecrets(key.startsWith('personal-alias:') || key.startsWith('joined-alias:') ? withoutOtherAccounts(value) : value);
   }
   return {
     format: EXPORT_FORMAT,

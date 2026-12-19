@@ -1,13 +1,14 @@
 import { applyRateLimit } from '../auth/middleware.js';
 import { checkCaveats, spenderOf, hasScope, isSessionAuth, insufficientScopeResponse } from '../auth/scopes.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
+import { changeJoinedAlias } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
 
 function json(body, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
-async function ensureAliasProfile(env, auth) {
+export async function ensureAliasProfile(env, auth) {
   const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(auth.user.userId));
   if (auth.user.profileExists === false) {
     const response = await profile.fetch(new Request('https://internal/profile', { method: 'POST',
@@ -49,9 +50,14 @@ export async function handleUserAliases(request, env) {
   const response = await profile.fetch(new Request(`https://internal${url.pathname.replace('/api/user', '')}`, {
     method, ...(body ? { body: JSON.stringify(body) } : {})
   }));
+  // Not one of this account's own names: it may be one another account shared with it.
+  if (name && response.status === 404 && ['PUT', 'DELETE'].includes(method)) {
+    const joined = await changeJoinedAlias(request, env, name, method, body);
+    if (joined) return joined;
+  }
   if (method === 'GET' && response.ok && request.user.caveats?.cids) {
     const result = await response.json(), allowed = a => request.user.caveats.cids.includes(a.cid);
-    return json({ ...result, personal: result.personal.filter(allowed), global: result.global.filter(allowed), offers: [] });
+    return json({ ...result, personal: result.personal.filter(allowed), global: result.global.filter(allowed), joined: [], offers: [] });
   }
   return response;
 }

@@ -9,6 +9,14 @@ export async function closeAccountAliases(env, userId) {
   if (!response.ok) throw new Error('Could not list account aliases');
   const aliases = await response.json();
   const names = new Set([...(aliases.global || []), ...(aliases.offers || [])].map(a => a.name));
+  // Names shared by other accounts: take this account off their member lists.
+  const shared = (stub, operation, body) => stub.fetch(new Request(`https://internal/aliases/shared/${operation}`, { method: 'POST', body: JSON.stringify(body) }));
+  const { joined = [] } = await (await shared(profile, 'list', {})).json();
+  for (const { owner, owner_name: name } of joined) {
+    const left = await shared(env.USER_PROFILES.get(env.USER_PROFILES.idFromName(owner)), 'remove', { name, member: userId });
+    // Already removed, or the owner's name or account is gone.
+    if (!left.ok && ![403, 404].includes(left.status)) throw new Error('Could not leave shared aliases');
+  }
   for (const name of names) {
     const result = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`))
       .fetch(new Request('https://internal/delete-user', { method: 'POST', body: JSON.stringify({ name,

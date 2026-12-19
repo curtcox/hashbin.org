@@ -560,6 +560,134 @@
      }
     }
    ]
+  },
+  {
+   "id": "alias-personal-expected-cid",
+   "says": "With expected_cid, a personal alias moves only from the version the caller has seen; repeating a change that took effect succeeds.",
+   "steps": [
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "First version {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid1": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "Second version {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid2": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/content",
+     "text": "Third version {{run}}. ",
+     "repeat": 32,
+     "expect": {
+      "status": 201
+     },
+     "capture": {
+      "cid3": "body.cid"
+     }
+    },
+    {
+     "as": "alice",
+     "method": "POST",
+     "path": "/api/user/aliases/personal",
+     "json": {
+      "name": "s{{run}}",
+      "cid": "{{cid1}}",
+      "months": 1,
+      "request_id": "safe-1"
+     },
+     "expect": {
+      "status": 201
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/user/aliases/personal/s{{run}}",
+     "json": {
+      "cid": "{{cid2}}",
+      "expected_cid": "{{cid1}}"
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "alias": {
+        "cid": "{{cid2}}"
+       }
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/user/aliases/personal/s{{run}}",
+     "json": {
+      "cid": "{{cid2}}",
+      "expected_cid": "{{cid1}}"
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "alias": {
+        "cid": "{{cid2}}"
+       }
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/user/aliases/personal/s{{run}}",
+     "json": {
+      "cid": "{{cid3}}",
+      "expected_cid": "{{cid1}}"
+     },
+     "expect": {
+      "status": 409,
+      "body": {
+       "error": "alias_changed",
+       "current": {
+        "cid": "{{cid2}}"
+       }
+      }
+     }
+    },
+    {
+     "as": "alice",
+     "method": "PUT",
+     "path": "/api/user/aliases/personal/s{{run}}",
+     "json": {
+      "cid": "{{cid3}}",
+      "expected_cid": "{{cid2}}"
+     },
+     "expect": {
+      "status": 200,
+      "body": {
+       "alias": {
+        "cid": "{{cid3}}"
+       }
+      }
+     }
+    }
+   ]
   }
  ]
 }

@@ -15,11 +15,11 @@ import { BULK_ACCESS, handleBulk } from './api/bulk.js';
 import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
-import { handleUserAliases, handleResolveAlias, handleGlobalAlias } from './api/aliases.js';
 import { handleCalculateRetention, handleMoneyMoved } from './api/retention-quote.js';
 import { handleLocalDevDeposit } from './api/local-payments.js';
 import { handleGetUserAvailability } from './api/content-availability.js';
 import { CONTENT_ROUTES } from './api-routes-content.js';
+import { ALIAS_ROUTES } from './api-routes-aliases.js';
 import { handleGetUserUploads } from './api/user.js';
 import { handleAccountExport } from './api/account-export.js';
 import { handleBooks } from './api/books.js';
@@ -27,7 +27,7 @@ import { handlePrices } from './pricing/handler.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
-import { handleCreateDispute, handleGetAliasDisputes, handleListDisputes, handleGetDispute } from './api/disputes.js';
+import { handleCreateDispute, handleListDisputes, handleGetDispute } from './api/disputes.js';
 import { handleReporterAppeal } from './api/dispute-appeals.js';
 import { handleAdminDisputeMessages, handleDisputeNotices, handleReporterMessages } from './api/dispute-messages.js';
 import { handleAdminDeleteContent } from './api/content-deletion.js';
@@ -86,22 +86,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/mcp', access: MCP_ACCESS, handler: (request, env) => handleMcp(request, env, (method, path, init) => invokeRoute(request, env, method, path, init), scope => !checkAccess(request.auth, [scope], () => true)) },
   // RFC 9728 metadata for /mcp: devicebasedauth.org connector tokens, then HashBin's own OAuth
   { method: 'GET', path: /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/, access: PUBLIC, handler: handleProtectedResourceMetadata },
-  { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/disputes$/, access: PUBLIC, handler: handleGetAliasDisputes },
-  { method: 'GET', path: /^\/api\/aliases\/([^/]+)$/, access: PUBLIC, handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/(claim|renew|buy)$/, access: 'aliases:purchase', handler: handleGlobalAlias, billable: true },
-  { method: 'PUT', path: /^\/api\/aliases\/([^/]+)\/value$/, access: 'aliases:write', handler: handleGlobalAlias },
-  { method: 'PATCH', path: /^\/api\/aliases\/([^/]+)$/, access: 'aliases:write', handler: handleGlobalAlias },
-  { method: ['PUT', 'DELETE'], path: /^\/api\/aliases\/([^/]+)\/listing$/, access: 'aliases:sell', handler: handleGlobalAlias },
-  { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/offers$/, access: 'aliases:sell', handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/offers$/, access: 'aliases:purchase', handler: handleGlobalAlias, billable: true },
-  { method: 'DELETE', path: /^\/api\/aliases\/([^/]+)\/offers\/([^/]+)$/, access: 'aliases:purchase', handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/aliases\/([^/]+)\/offers\/([^/]+)\/(accept|decline)$/, access: 'aliases:sell', handler: handleGlobalAlias },
-  { method: 'POST', path: /^\/api\/admin\/aliases\/([^/]+)\/(suspend|restore|reclaim|assign)$/, access: 'admin:takedown', handler: handleGlobalAlias },
-  { method: 'GET', path: /^\/api\/aliases\/([^/]+)\/resolve$/, access: PUBLIC, handler: handleResolveAlias },
-  { method: 'GET', path: '/api/user/aliases', access: 'aliases:read', handler: handleUserAliases },
-  { method: 'POST', path: '/api/user/aliases/personal', access: 'aliases:purchase', handler: handleUserAliases, billable: true },
-  { method: 'POST', path: /^\/api\/user\/aliases\/personal\/([^/]+)\/renew$/, access: 'aliases:purchase', handler: handleUserAliases, billable: true },
-  { method: ['PUT', 'PATCH', 'DELETE'], path: /^\/api\/user\/aliases\/personal\/([^/]+)$/, access: 'aliases:write', handler: handleUserAliases },
+  ...ALIAS_ROUTES,
   // Downloads (budgets and sessions belong to the account; signing spends)
   { method: ['GET', 'PUT'], path: '/api/downloads/budget', access: SESSION, handler: handleDownloads },
   { method: 'PUT', path: /^\/api\/(auth\/apikeys|oauth\/grants|auth\/dba\/credentials)\/[^/]+\/download-budget$/, access: ACCOUNT_SESSION, sensitive: true, handler: handleDownloads },

@@ -17,6 +17,7 @@ export const USER_SCOPES = {
   'circle:manage': 'Consent to an exact account-owned circle binding. Requires a DBA device; does not grant publishing or release.',
   'aliases:read': 'Read your personal aliases and owned global aliases.',
   'aliases:write': 'Change your alias values and renewal settings; delete personal aliases.',
+  'aliases:share': 'Invite other accounts to read and change your personal aliases, remove them, and join aliases shared with you.',
   'aliases:purchase': 'Buy and renew aliases and make or withdraw offers, paid from your balance.',
   'aliases:sell': 'List global aliases for sale and accept or decline offers.',
   'content:write': 'Publish content, paid from your balance.',

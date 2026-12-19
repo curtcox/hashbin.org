@@ -347,8 +347,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   For supported HashBin-managed origins, provide authenticated REST operations to publish, inspect and remove the DBA proof at the exact hostname’s /.well-known/devicebasedauth.json. Use the existing host-ownership and deployment boundaries, and keep the proof separate from ordinary content or aliases. Consider an MCP wrapper with the same permissions. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, the DBA integration and applicable hosting/operator guides, and MCP tool docs if exposed. Include an executable publish, verify and remove example. Test unauthorized and cross-host writes, public delivery on the exact HTTPS host, retry and cleanup.
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
-- [/] Shared personal aliases: refuse a save over an unseen version, and let invited accounts read and repoint a name ^shared-aliases needs:js,docs,tests who:claude
+- [x] Shared personal aliases: refuse a save over an unseen version, and let invited accounts read and repoint a name ^shared-aliases needs:js,docs,tests who:claude done:2026-12-19
   For Todo named lists (curtcox/todo ^named-lists). Owner 2026-12-19: invites by link, not public names. expected_cid on PUT, invites with a one-time code, new scope aliases:share; docs/shared-aliases.md
+  1537 unit tests, 34/34 conformance vectors, DBA joined check; docs/shared-aliases.md
 
 ## Ecosystem principles
 
