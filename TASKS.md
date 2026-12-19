@@ -329,7 +329,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Needs:** owner decisions D1–D5, chiefly changing the "never delegable" rule.
   `todo/agent_app_registration.md`
   Owner 2026-12-16 (asked in session): D1-D5 accepted as recommended in todo/agent_app_registration.md
-  - [ ] MCP tools for the gaps in docs/mcp-coverage.md (balance history, availability, extend, rate-limit purchase, global alias value, suppliers) ^mcp-gaps needs:js
+  - [/] MCP tools for the gaps in docs/mcp-coverage.md (balance history, availability, extend, rate-limit purchase, global alias value, suppliers) ^mcp-gaps needs:js who:claude
     Rows marked gap in docs/mcp-coverage.md; each tool runs its route via invokeRoute like the others, paid ones with a dryRun quote
   - [ ] Check agent app registration in production ^B25-prod who:curt needs:secrets
     Make a key on /api-keys-create.html with apps:register (and apps:read) and the app's origin; then HASHBIN_API_KEY=… node scripts/register-app.mjs --name Test --redirect https://<origin>/ prints a client ID, the same again with existing, and a page on that origin saves with it. MCP register_app with the same key does the same; another origin answers 403 app_origin_not_allowed. Delete the test app on /developers/apps.
