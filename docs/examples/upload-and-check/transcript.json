@@ -21,6 +21,7 @@
    "cnf": {
     "jkt": "<secret>"
    },
+   "dk": "<secret>",
    "device": {
     "name": "hashbin.org docs runner",
     "kind": "server",
