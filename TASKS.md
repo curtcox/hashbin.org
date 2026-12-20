@@ -351,6 +351,17 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Shared personal aliases: refuse a save over an unseen version, and let invited accounts read and repoint a name ^shared-aliases needs:js,docs,tests who:claude done:2026-12-19
   For Todo named lists (curtcox/todo ^named-lists). Owner 2026-12-19: invites by link, not public names. expected_cid on PUT, invites with a one-time code, new scope aliases:share; docs/shared-aliases.md
   1537 unit tests, 34/34 conformance vectors, DBA joined check; docs/shared-aliases.md
+- [ ] One client module per Durable Object; callers stop building internal URLs ^B26
+  76 files call env.<DO>.idFromName/get directly (USER_PROFILES ~60 sites in 38 files) with hand-written 'http://internal/...' paths; start with USER_PROFILES, one DO at a time
+- [ ] One chargeUser() for profile creation, debit and transaction record ^B27 after:B26
+  balance/debit is called from 11 files and first-login profile creation (profileExists === false) is repeated in 3
+- [ ] One shared JSON response helper; no local json() copies ^B28
+  155 raw new Response(JSON.stringify(...)) and ~27 local json/jsonResponse helpers (14 identical); put it in src/api/conventions.js
+- [ ] One MICRO_PER_CENT constant imported everywhere ^B29
+  10,000 µ$/cent defined 5 times (tally.js, pricing.js twice, skus.js, conventions.js) plus 12 bare 10_000 conversions
+- [ ] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29
+  Replaces grep-style tests with no-restricted-syntax/no-restricted-imports so bypasses fail in the editor and CI
+- [ ] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28
 
 ## Ecosystem principles
 
