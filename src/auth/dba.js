@@ -14,6 +14,7 @@ import { createOidcClient } from '../vendor/devicebasedauth/site.js';
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { durableReplayCache } from '../vendor/devicebasedauth/replay-do.js';
 import { EXPLICIT_GRANT_SCOPES, USER_SCOPES } from './scopes.js';
+import { dbaLinks } from '../durable-objects/clients/dba-links.js';
 
 export const DBA_DEFAULT_ISSUER = 'https://devicebasedauth.org';
 export const DBA_AUDIENCE = 'hashbin.org';
@@ -111,32 +112,20 @@ export function dbaSpendLimitCents(caveats) {
   return typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 ? Math.floor(usd * 100 + 1e-9) : undefined;
 }
 
-function dbaLinkStub(env, account) {
-  return env.DBA_LINKS.get(env.DBA_LINKS.idFromName(account));
-}
-
 /** The HashBin user a DBA account is linked to, per the global index, or null. */
 export async function linkedUserId(env, account) {
   if (!env?.DBA_LINKS || !account) return null;
-  const response = await dbaLinkStub(env, account).fetch(new Request('https://dba-link/link'));
+  const response = await dbaLinks(env, account).getLink();
   if (!response.ok) return null;
   return (await response.json()).user_id || null;
 }
 
 /** Index a DBA account to a user; replaceUserId takes over a link found stale. */
 export async function claimDbaLink(env, account, userId, replaceUserId) {
-  return dbaLinkStub(env, account).fetch(new Request('https://dba-link/link/claim', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ account, user_id: userId, ...(replaceUserId ? { replace_user_id: replaceUserId } : {}) })
-  }));
+  return dbaLinks(env, account).claimLink({ account, user_id: userId, ...(replaceUserId ? { replace_user_id: replaceUserId } : {}) });
 }
 
 /** Remove a DBA account's index entry if it still points at this user. */
 export async function releaseDbaLink(env, account, userId) {
-  return dbaLinkStub(env, account).fetch(new Request('https://dba-link/link/release', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ user_id: userId })
-  }));
+  return dbaLinks(env, account).releaseLink({ user_id: userId });
 }

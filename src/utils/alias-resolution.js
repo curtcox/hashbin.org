@@ -1,6 +1,7 @@
 import { readCostSafety } from './cost-safety-state.js';
 import { normalizeAliasName } from './alias-names.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
 const environments = new WeakMap();
 const TTL = 60000;
@@ -80,8 +81,7 @@ export async function resolveGlobalAlias(env, name) {
     const value = await cached.json();
     if (value.until > Date.now()) return { ...value.result, cacheHit: true, cacheUntil: value.until };
   }
-  const response = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`))
-    .fetch(new Request('https://internal/resolve', { method: 'POST', body: JSON.stringify({ name }), signal: AbortSignal.timeout(5000) }));
+  const response = await aliasRecord(env, name).resolve({ name }, { signal: AbortSignal.timeout(5000) });
   if (![200, 404, 410, 451].includes(response.status)) throw new Error('Global resolution unavailable');
   const result = { ...await response.json(), status: response.status };
   const until = Math.min(Date.now() + TTL, result.cid ? Date.parse(result.paid_through) : Infinity);

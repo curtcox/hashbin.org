@@ -1,4 +1,5 @@
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
 /** Release names and return holds before retiring an account. Safe to repeat. */
 export async function closeAccountAliases(env, userId) {
@@ -19,9 +20,10 @@ export async function closeAccountAliases(env, userId) {
     if (!left.ok && ![403, 404].includes(left.status)) throw new Error('Could not leave shared aliases');
   }
   for (const name of names) {
-    const result = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`))
-      .fetch(new Request('https://internal/delete-user', { method: 'POST', body: JSON.stringify({ name,
-        admin: true, target_user_id: userId, request_id: `delete-${userId}`.slice(0, 100).replace(/[^A-Za-z0-9_-]/g, '_') }) }));
+    const result = await aliasRecord(env, name).deleteUser({
+      name,
+      admin: true, target_user_id: userId, request_id: `delete-${userId}`.slice(0, 100).replace(/[^A-Za-z0-9_-]/g, '_')
+    });
     if (!result.ok) throw new Error('Could not release account aliases');
   }
 }

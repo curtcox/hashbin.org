@@ -5,6 +5,7 @@
  */
 import { contentStore } from '../providers/storage/index.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
 
 /**
  * Delete content completely from the system
@@ -59,22 +60,13 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
     }
 
     // Create deletion record for transparency
-    const deletionRecordId = env.DELETION_RECORD.idFromName('global');
-    const deletionRecordStub = env.DELETION_RECORD.get(deletionRecordId);
-    
-    await deletionRecordStub.fetch(
-      new Request('https://dummy/record', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          hash_256t,
-          reason,
-          uploader_id: metadata.uploader_id,
-          size_bytes: metadata.size_bytes,
-          content_type: metadata.content_type
-        })
-      })
-    );
+    await deletionRecord(env).record({
+      hash_256t,
+      reason,
+      uploader_id: metadata.uploader_id,
+      size_bytes: metadata.size_bytes,
+      content_type: metadata.content_type
+    });
 
     console.log(`Content deleted: ${hash_256t}, reason: ${reason}`);
 

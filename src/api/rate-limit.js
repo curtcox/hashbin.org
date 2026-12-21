@@ -13,6 +13,7 @@ import {
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 /**
  * POST /api/content/rate-limit/purchase
@@ -170,28 +171,19 @@ export async function handlePurchaseRateLimit(request, env) {
     const purchaseData = await purchaseResponse.json();
 
     // Record transaction
-    const paymentRecordId = env.PAYMENT_RECORDS.idFromName(userId);
-    const paymentRecordStub = env.PAYMENT_RECORDS.get(paymentRecordId);
-
-    await paymentRecordStub.fetch(
-      new Request('http://internal/transaction', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          transaction_id: recordId,
-          type: 'rate_limit_purchase',
-          user_id: userId,
-          amount_cents: -pricing.priceCents,
-          balance_before_cents: debitData.balance_before_cents,
-          balance_after_cents: debitData.balance_after_cents,
-          cid: cid,
-          min_time_between_requests_ms: minTimeBetweenRequestsMs,
-          duration_seconds: durationSeconds,
-          max_requests: pricing.maxRequests,
-          max_bytes: pricing.maxBytes
-        })
-      })
-    );
+    await paymentRecord(env, userId).recordTransaction({
+      transaction_id: recordId,
+      type: 'rate_limit_purchase',
+      user_id: userId,
+      amount_cents: -pricing.priceCents,
+      balance_before_cents: debitData.balance_before_cents,
+      balance_after_cents: debitData.balance_after_cents,
+      cid: cid,
+      min_time_between_requests_ms: minTimeBetweenRequestsMs,
+      duration_seconds: durationSeconds,
+      max_requests: pricing.maxRequests,
+      max_bytes: pricing.maxBytes
+    });
 
     return jsonResponse({
         purchase_id: recordId,

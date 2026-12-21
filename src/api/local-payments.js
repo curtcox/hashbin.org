@@ -6,6 +6,7 @@
 import { authenticate } from '../auth/middleware.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 export async function handleLocalDevDeposit(request, env) {
   if (env.ENVIRONMENT !== 'local') {
@@ -84,23 +85,14 @@ export async function handleLocalDevDeposit(request, env) {
   const depositData = await depositResponse.json();
 
   const transactionId = crypto.randomUUID();
-  const paymentRecordId = env.PAYMENT_RECORDS.idFromName(userId);
-  const paymentRecordStub = env.PAYMENT_RECORDS.get(paymentRecordId);
-
-  await paymentRecordStub.fetch(
-    new Request('http://internal/transaction', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        transaction_id: transactionId,
-        type: 'deposit',
-        user_id: userId,
-        amount_cents: amount_cents,
-        balance_before_cents: balance_before,
-        balance_after_cents: depositData.balance_after_cents
-      })
-    })
-  );
+  await paymentRecord(env, userId).recordTransaction({
+    transaction_id: transactionId,
+    type: 'deposit',
+    user_id: userId,
+    amount_cents: amount_cents,
+    balance_before_cents: balance_before,
+    balance_after_cents: depositData.balance_after_cents
+  });
 
   return jsonResponse({
     transaction_id: transactionId,

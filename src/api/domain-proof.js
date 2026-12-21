@@ -1,3 +1,5 @@
+import { domainProofs } from '../durable-objects/clients/domain-proofs.js';
+
 const FORMAT = 'dba-domain-proof/1';
 const KEY_HEADER = 'X-DBA-Domain-Proof-Key';
 const DOCUMENT_PATH = '/.well-known/devicebasedauth.json';
@@ -56,22 +58,20 @@ export async function domainProof(request, env, origin) {
   if (!publicRead && !await matchesKey(request, key)) {
     return error('unauthorized', 'Domain proof publishing key required', 401);
   }
-  const id = env.DOMAIN_PROOFS.idFromName(origin);
-  const store = env.DOMAIN_PROOFS.get(id);
-  const operation = new URL('https://proof.internal/');
+  const store = domainProofs(env, origin);
   if (request.method === 'PUT') {
     const body = await readDocument(request, url.host);
     if (!body) return error('invalid_domain_proof', 'Expected an unexpired DBA proof for this hostname', 400);
-    return store.fetch(operation, { method: 'PUT', body: JSON.stringify(body) });
+    return store.putProof(body);
   }
   if (request.method === 'DELETE') {
     const match = request.headers.get('If-Match');
     if (!match || !/^"dbadp_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}"$/.test(match) || match.length > 2048) {
       return error('proof_precondition_required', 'Send the proof ETag in If-Match', 428);
     }
-    return store.fetch(operation, { method: 'DELETE', headers: { 'If-Match': match } });
+    return store.deleteProof(match);
   }
-  return store.fetch(operation);
+  return store.getProof();
 }
 
 /** Store one short-lived proof for an origin. Cleanup cannot delete a newer publication. */

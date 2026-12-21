@@ -19,6 +19,7 @@ import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 /**
  * POST /api/content
@@ -234,26 +235,17 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
       // Record transaction (only if cost > 0)
       if (!isInline && extensionCost > 0) {
-        const paymentRecordId = env.PAYMENT_RECORDS.idFromName(userId);
-        const paymentRecordStub = env.PAYMENT_RECORDS.get(paymentRecordId);
-
-        await paymentRecordStub.fetch(
-          new Request('http://internal/transaction', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              transaction_id: transactionId,
-              type: 'cid_extension',
-              user_id: userId,
-              amount_cents: -extensionCost,
-              amount_microdollars: -centsToMicrodollars(extensionCost),
-              balance_before_cents: debitData.balance_before_cents,
-              balance_after_cents: debitData.balance_after_cents,
-              cid: hash_256t,
-              retention_months: minRetention
-            })
-          })
-        );
+        await paymentRecord(env, userId).recordTransaction({
+          transaction_id: transactionId,
+          type: 'cid_extension',
+          user_id: userId,
+          amount_cents: -extensionCost,
+          amount_microdollars: -centsToMicrodollars(extensionCost),
+          balance_before_cents: debitData.balance_before_cents,
+          balance_after_cents: debitData.balance_after_cents,
+          cid: hash_256t,
+          retention_months: minRetention
+        });
       }
 
       // Add to user's upload history

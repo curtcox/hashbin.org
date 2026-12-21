@@ -6,6 +6,7 @@ import { signHashbinEvent, siteEventSigningReady } from './site-events.js';
 import { getContentMetadata } from './content-deletion.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { MICRO_PER_CENT, microdollarsToCents } from '../utils/money.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 const CONSENT = 'site-events';
 export const SITE_EVENT_OUTBOX = 'evout:';
@@ -177,11 +178,10 @@ async function attempt(object, message) {
   const env = object.env;
   if (!message.payment.recorded && env.PAYMENT_RECORDS && message.user_id) {
     // The fee appears in balance history once, whatever happens to delivery.
-    await env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(message.user_id)).fetch(new Request('http://internal/transaction', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -microdollarsToCents(SITE_EVENT_PRICE_MICRODOLLARS), amount_microdollars: -SITE_EVENT_PRICE_MICRODOLLARS,
-        balance_before_cents: message.payment.balance_before_cents, balance_after_cents: message.payment.balance_after_cents, cid: message.data.cid })
-    }));
+    await paymentRecord(env, message.user_id).recordTransaction({
+      transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -microdollarsToCents(SITE_EVENT_PRICE_MICRODOLLARS), amount_microdollars: -SITE_EVENT_PRICE_MICRODOLLARS,
+      balance_before_cents: message.payment.balance_before_cents, balance_after_cents: message.payment.balance_after_cents, cid: message.data.cid
+    });
     message.payment.recorded = true;
   }
   const grant = await eventToken(env, message.dba_account);

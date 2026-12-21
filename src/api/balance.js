@@ -6,6 +6,7 @@
 import { authenticate } from '../auth/middleware.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 /**
  * GET /api/balance
@@ -61,15 +62,10 @@ export async function handleGetBalanceHistory(request, env) {
     const type = url.searchParams.get('type');
 
     const userId = authResult.user.userId;
-    const id = env.PAYMENT_RECORDS.idFromName(userId);
-    const stub = env.PAYMENT_RECORDS.get(id);
-    
     const queryParams = new URLSearchParams({ limit, offset });
     if (type) queryParams.set('type', type);
-    
-    const response = await stub.fetch(
-      new Request(`http://internal/transactions?${queryParams.toString()}`)
-    );
+
+    const response = await paymentRecord(env, userId).listTransactions(queryParams);
     if (!response.ok) return response;
     const page = await response.json();
     const next = (page.offset || 0) + (page.transactions?.length || 0);

@@ -5,6 +5,7 @@ import { isInlineContent } from '../utils/hash256t.js';
 import { bandwidthPriceCents } from '../utils/rate-limit-pricing.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 const CID = /^[A-Za-z0-9_-]{8,94}$/;
 const ROLES = ['upload', 'extension', 'bandwidth', 'funded'];
@@ -31,7 +32,7 @@ const costToCover = stats => ({ '7d_limited_requests': stats.fixable_limited_7d,
 export async function paidContent(env, userId, cid = null) {
   const query = cid ? `?cid=${encodeURIComponent(cid)}` : '';
   const [paid, funded] = await Promise.all([
-    env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(userId)).fetch(new Request(`https://internal/paid-content${query}`)),
+    paymentRecord(env, userId).getPaidContent(query),
     userProfile(env, userId).getFundedContent(query)
   ]);
   if (!paid.ok) throw new Error('Paid content unavailable');

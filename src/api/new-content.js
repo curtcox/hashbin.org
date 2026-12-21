@@ -7,6 +7,8 @@ import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { undoDebit } from './content.js';
 import { centsToMicrodollars } from '../utils/pricing.js';
 import { repeated } from './upload-charge.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { expirationIndex } from '../durable-objects/clients/expiration-index.js';
 
 /**
  * @param {object} env Worker environment
@@ -37,13 +39,11 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
   // which would invite paying for it again.
   const step = (name, work) => work().catch(error => console.error(`Upload bookkeeping failed: ${name}`, error.message));
   if (!inline && cost_cents > 0) {
-    await step('payment', () => repeated(() => env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(user_id)).fetch(new Request('http://internal/transaction', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transaction_id: transactionId, type: 'upload_payment', user_id, amount_cents: -cost_cents, amount_microdollars: -centsToMicrodollars(cost_cents),
-        balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents,
-        cid, retention_months })
-    }))));
+    await step('payment', () => repeated(() => paymentRecord(env, user_id).recordTransaction({
+      transaction_id: transactionId, type: 'upload_payment', user_id, amount_cents: -cost_cents, amount_microdollars: -centsToMicrodollars(cost_cents),
+      balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents,
+      cid, retention_months
+    })));
   }
 
   await step('history', () => userProfileStub.addUpload({
@@ -58,11 +58,7 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
 
   if (!inline && metadata.expires_at) {
     try {
-      await env.EXPIRATION_INDEX.get(env.EXPIRATION_INDEX.idFromName('global')).fetch(new Request('http://internal/register', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ hash_256t: cid, expires_at: metadata.expires_at })
-      }));
+      await expirationIndex(env).register({ hash_256t: cid, expires_at: metadata.expires_at });
     } catch (error) {
       // Log error but don't fail the upload
       console.error('Failed to register with ExpirationIndex:', error);

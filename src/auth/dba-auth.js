@@ -31,6 +31,7 @@ import { operationFromRequest, uploadOperationResource } from '../utils/upload-o
 import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 import { jsonNoStore as json } from '../api/conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { dbaRevocations } from '../durable-objects/clients/dba-revocations.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
@@ -73,8 +74,7 @@ export async function pushedDbaRevocations(env) {
   if (!env?.DBA_REVOCATIONS) return new Set();
   if (pushed && pushed.binding === env.DBA_REVOCATIONS && pushed.until > Date.now()) return pushed.keys;
   try {
-    const stub = env.DBA_REVOCATIONS.get(env.DBA_REVOCATIONS.idFromName('global'));
-    const response = await stub.fetch(new Request('https://dba-revocations/revoked'));
+    const response = await dbaRevocations(env).getRevoked();
     if (!response.ok) return new Set();
     const keys = new Set((await response.json()).revoked || []);
     pushed = { binding: env.DBA_REVOCATIONS, keys, until: Date.now() + PUSHED_TTL_MS };

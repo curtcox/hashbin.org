@@ -8,6 +8,7 @@
  * GET /api/public/deletions?limit=50&offset=0&reason=expired
  */
 import { jsonResponse } from './conventions.js';
+import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
 
 export async function handleListDeletions(request, env) {
   try {
@@ -16,23 +17,7 @@ export async function handleListDeletions(request, env) {
     const offset = parseInt(url.searchParams.get('offset') || '0');
     const reason = url.searchParams.get('reason') || null;
 
-    // Get the global DeletionRecord instance
-    const deletionRecordId = env.DELETION_RECORD.idFromName('global');
-    const deletionRecordStub = env.DELETION_RECORD.get(deletionRecordId);
-
-    // Build query string
-    let queryString = `limit=${limit}&offset=${offset}`;
-    if (reason) {
-      queryString += `&reason=${reason}`;
-    }
-
-    const response = await deletionRecordStub.fetch(
-      new Request(`https://dummy/records?${queryString}`, {
-        method: 'GET'
-      })
-    );
-
-    return response;
+    return await deletionRecord(env).listRecords({ limit, offset, reason });
   } catch (error) {
     console.error('Error listing deletions:', error);
     return jsonResponse({
@@ -48,17 +33,7 @@ export async function handleListDeletions(request, env) {
  */
 export async function handleGetDeletion(request, env, hash) {
   try {
-    // Get the global DeletionRecord instance
-    const deletionRecordId = env.DELETION_RECORD.idFromName('global');
-    const deletionRecordStub = env.DELETION_RECORD.get(deletionRecordId);
-
-    const response = await deletionRecordStub.fetch(
-      new Request(`https://dummy/record/${hash}`, {
-        method: 'GET'
-      })
-    );
-
-    return response;
+    return await deletionRecord(env).getRecord(hash);
   } catch (error) {
     console.error('Error getting deletion record:', error);
     return jsonResponse({
@@ -74,17 +49,7 @@ export async function handleGetDeletion(request, env, hash) {
  */
 export async function handleGetDeletionStats(request, env) {
   try {
-    // Get the global DeletionRecord instance
-    const deletionRecordId = env.DELETION_RECORD.idFromName('global');
-    const deletionRecordStub = env.DELETION_RECORD.get(deletionRecordId);
-
-    const response = await deletionRecordStub.fetch(
-      new Request('https://dummy/stats', {
-        method: 'GET'
-      })
-    );
-
-    return response;
+    return await deletionRecord(env).getStats();
   } catch (error) {
     console.error('Error getting deletion stats:', error);
     return jsonResponse({

@@ -5,6 +5,7 @@ import { changeJoinedAlias } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
 import { jsonPrivate as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
 export async function ensureAliasProfile(env, auth) {
   const profile = userProfile(env, auth.user.userId);
@@ -127,8 +128,7 @@ export async function handleGlobalAlias(request, env, match) {
     offer_id: parts.includes('offers') ? parts[5] : undefined };
   try {
     if (!publicInfo && auth?.authenticated) await ensureAliasProfile(env, auth);
-    const response = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`))
-      .fetch(new Request(`https://internal/${action}`, { method: 'POST', body: JSON.stringify(body) }));
+    const response = await aliasRecord(env, name).action(action, body);
     const headers = new Headers(response.headers); headers.set('Cache-Control', 'private, no-store');
     return new Response(response.body, { status: response.status, headers });
   } catch { return json({ error: 'alias_unavailable' }, 503); }

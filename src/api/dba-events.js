@@ -12,6 +12,8 @@ import { dbaVerifier } from '../auth/dba.js';
 import { forgetPushedDbaRevocations } from '../auth/dba-auth.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { dbaLinks } from '../durable-objects/clients/dba-links.js';
+import { dbaRevocations } from '../durable-objects/clients/dba-revocations.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
 
@@ -31,12 +33,9 @@ export async function handleDbaEvent(request, env) {
 
   if (result.type === 'credentials.revoked' && !result.duplicate) {
     if (!env.DBA_REVOCATIONS) return json({ error: 'not_configured', message: 'DBA_REVOCATIONS is not bound' }, 503);
-    const stub = env.DBA_REVOCATIONS.get(env.DBA_REVOCATIONS.idFromName('global'));
-    const recorded = await stub.fetch(new Request('https://dba-revocations/revoke', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ credentials: result.payload.credentials.map(({ cid, exp, status }) => ({ cid, exp, status })) })
-    })).catch(() => null);
+    const recorded = await dbaRevocations(env).revoke({
+      credentials: result.payload.credentials.map(({ cid, exp, status }) => ({ cid, exp, status }))
+    }).catch(() => null);
     if (!recorded?.ok) return json({ error: 'unavailable', message: 'Could not record the revocation; retry' }, 503);
     forgetPushedDbaRevocations();
   }
@@ -45,7 +44,7 @@ export async function handleDbaEvent(request, env) {
     const { account, types, version } = result.payload;
     try {
       if (env.DBA_LINKS && env.USER_PROFILES) {
-        const link = await env.DBA_LINKS.get(env.DBA_LINKS.idFromName(account)).fetch(new Request('https://dba-link/link'));
+        const link = await dbaLinks(env, account).getLink();
         if (link.ok) {
           const { user_id: userId } = await link.json();
           const applied = await userProfile(env, userId).siteEvents('consent', { method: 'POST', body: { dba_account: account, types, version } });

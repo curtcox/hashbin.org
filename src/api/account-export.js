@@ -2,11 +2,13 @@
 // for the signed-in account, in the `hashbin-account-export/1` format (docs/account-export.md).
 
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 const TRANSACTION_PAGE = 100;
 
-async function readJson(stub, url) {
-  const response = await stub.fetch(new Request(url));
+async function readJson(responsePromise) {
+  const response = await responsePromise;
   return response.ok ? response.json() : null;
 }
 
@@ -18,14 +20,12 @@ async function readJson(stub, url) {
  */
 export async function handleAccountExport(request, env) {
   const userId = request.user.userId;
-  const exported = await (async () => { const r = await userProfile(env, userId).exportProfile(); return r.ok ? r.json() : null; })();
+  const exported = await readJson(userProfile(env, userId).exportProfile());
   if (!exported) return Response.json({ error: 'Profile not found' }, { status: 404 });
 
-  const registry = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
-  const records = env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(userId));
   const [apps, transactions] = await Promise.all([
-    readJson(registry, `https://internal/apps?owner_user_id=${encodeURIComponent(userId)}`),
-    readJson(records, `https://internal/transactions?limit=${TRANSACTION_PAGE}&offset=0`),
+    readJson(applicationRegistry(env).listApps({ owner_user_id: userId })),
+    readJson(paymentRecord(env, userId).listTransactions({ limit: TRANSACTION_PAGE, offset: 0 })),
   ]);
   const total = transactions?.total ?? 0;
   return Response.json({

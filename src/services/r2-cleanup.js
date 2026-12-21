@@ -9,6 +9,7 @@
  */
 import { contentStore } from '../providers/storage/index.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
 
 export const R2_CLEANUP_DELAY_MS = 24 * 60 * 60 * 1000;
 // Each item costs ~2 subrequests (R2 batch delete + metadata update); stay well
@@ -21,12 +22,10 @@ export const R2_CLEANUP_BATCH = 200;
  * @returns {Promise<{cleaned: number, failed: number}>} Counts
  */
 export async function cleanupPendingR2Deletions(env, now = new Date()) {
-  const deletionRecord = env.DELETION_RECORD.get(env.DELETION_RECORD.idFromName('global'));
+  const deletions = deletionRecord(env);
   const before = new Date(now.getTime() - R2_CLEANUP_DELAY_MS).toISOString();
 
-  const response = await deletionRecord.fetch(
-    new Request(`http://internal/pending?before=${encodeURIComponent(before)}&limit=${R2_CLEANUP_BATCH}`)
-  );
+  const response = await deletions.listPending({ before, limit: R2_CLEANUP_BATCH });
   const { pending = [] } = await response.json();
 
   const done = [];
@@ -44,11 +43,7 @@ export async function cleanupPendingR2Deletions(env, now = new Date()) {
   }
 
   if (done.length > 0) {
-    await deletionRecord.fetch(new Request('http://internal/pending/remove', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ keys: done })
-    }));
+    await deletions.removePending({ keys: done });
   }
 
   return { cleaned: done.length, failed };

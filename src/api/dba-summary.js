@@ -4,6 +4,7 @@ import { spenderOf } from '../auth/scopes.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { centsToMicrodollars, microdollarsToCents } from '../utils/money.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 // The generated price in µ$ (src/pricing/skus.js): what one refresh costs, at the margin floor.
 export const DBA_SUMMARY_MICRODOLLARS = PRICE_MICRODOLLARS.dba_summary;
@@ -14,15 +15,15 @@ export async function handleDbaSummary(request, env) {
   const credentials = summaryCredentialIds(new URL(request.url).searchParams.get('credentials'));
   if (!credentials) return Response.json({ error: 'credentials must list 1–32 distinct credential IDs', code: 'invalid_credentials' }, { status: 400 });
   const profile = userProfile(env, user.userId);
-  const records = env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(user.userId));
+  const records = paymentRecord(env, user.userId);
   const id = `joined-${crypto.randomUUID()}`;
   const paid = await profile.debitBalance({ amount_microdollars: DBA_SUMMARY_MICRODOLLARS, request_id: id,
     ...(user.dba?.service ? {} : { spender: spenderOf({ user }) }) });
   if (!paid.ok) return Response.json({ error: 'Balance cannot pay for summary', code: 'insufficient_balance', required_microdollars: DBA_SUMMARY_MICRODOLLARS, links: { deposit: 'https://hashbin.org/deposit.html' } }, { status: 402 });
   const debit = await paid.json();
-  await records.fetch(new Request('https://internal/transaction', { method: 'POST', body: JSON.stringify({ transaction_id: id, type: 'dba_summary', user_id: user.userId, amount_cents: microdollarsToCents(DBA_SUMMARY_MICRODOLLARS), amount_microdollars: DBA_SUMMARY_MICRODOLLARS,
-    balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents, actor: user.dba?.service ? 'devicebasedauth.org joined view' : user.userId }) }));
-  const totals = await records.fetch(new Request('https://internal/dba/summary'));
+  await records.recordTransaction({ transaction_id: id, type: 'dba_summary', user_id: user.userId, amount_cents: microdollarsToCents(DBA_SUMMARY_MICRODOLLARS), amount_microdollars: DBA_SUMMARY_MICRODOLLARS,
+    balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents, actor: user.dba?.service ? 'devicebasedauth.org joined view' : user.userId });
+  const totals = await records.getDbaSummary();
   if (!totals.ok) return totals;
   const spend = await totals.json();
   const current = await (await profile.getProfile()).json();
