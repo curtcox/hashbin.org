@@ -1,5 +1,5 @@
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
-import { EXPOSED_HEADERS } from '../api/conventions.js';
+import { EXPOSED_HEADERS , jsonResponse } from '../api/conventions.js';
 
 const ALLOWED_CORS_HEADERS = 'authorization, content-type, x-api-key, dpop, dba-confirmation';
 const ALLOWED_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
@@ -74,16 +74,10 @@ export async function handleOAuthCorsPreflight(request, env) {
   }
 
   if (!allowed) {
-    return new Response(JSON.stringify({
+    return jsonResponse({
       error: 'cors_forbidden',
       message: 'Origin is not registered for third-party publishing'
-    }), {
-      status: 403,
-      headers: {
-        'content-type': 'application/json',
-        Vary: 'Origin'
-      }
-    });
+    }, 403, { Vary: 'Origin' });
   }
 
   return new Response(null, {

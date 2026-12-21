@@ -6,6 +6,7 @@
 import { adminActorId } from '../auth/admin.js';
 import { checkCaveats, hasScope } from '../auth/scopes.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * DELETE /api/content/{cid}
@@ -27,28 +28,19 @@ export async function handleDeleteContent(request, env, cid) {
     const contentResponse = await contentStub.fetch(new Request('http://internal/content'));
 
     if (!contentResponse.ok) {
-      return new Response(JSON.stringify({ error: 'NOT_FOUND' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'NOT_FOUND' }, 404);
     }
 
     const metadata = await contentResponse.json();
 
     // Check if already deleted
     if (metadata.deleted_at) {
-      return new Response(JSON.stringify({ error: 'ALREADY_DELETED' }), {
-        status: 410,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'ALREADY_DELETED' }, 410);
     }
 
     // Authorization: Must be uploader or admin
     if (!isAdmin && metadata.uploader_id !== userId) {
-      return new Response(JSON.stringify({ error: 'FORBIDDEN' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'FORBIDDEN' }, 403);
     }
 
     // Parse optional request body
@@ -77,10 +69,7 @@ export async function handleDeleteContent(request, env, cid) {
 
     if (!deleteResponse.ok) {
       const error = await deleteResponse.json();
-      return new Response(JSON.stringify(error), {
-        status: deleteResponse.status,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse(error, deleteResponse.status);
     }
 
     // Queue the R2 bytes for removal by the daily cleanup job (after a 24-hour window)
@@ -232,7 +221,7 @@ export async function handleDeleteContent(request, env, cid) {
 
     const deletedAt = new Date().toISOString();
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       success: true,
       deleted: {
         cid: cid,
@@ -240,20 +229,14 @@ export async function handleDeleteContent(request, env, cid) {
         deleted_by: deletedBy,
         dispute_closed: !!disputeToClose
       }
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
 
   } catch (error) {
     console.error('Error deleting content:', error);
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'INTERNAL_ERROR', 
       message: error.message 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 500);
   }
 }
 
@@ -283,12 +266,9 @@ export async function handleAdminDeleteContent(request, env, cid) {
 
   } catch (error) {
     console.error('Error in admin delete:', error);
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'INTERNAL_ERROR', 
       message: error.message 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 500);
   }
 }

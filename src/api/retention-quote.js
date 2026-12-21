@@ -7,6 +7,7 @@
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { calculateRetentionCost, formatCents } from '../utils/pricing.js';
 import { topupUrl } from '../durable-objects/tally.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * POST /api/balance/deposit and POST /api/donate/cid/{cid}: gone (410), saying where money goes in now.
@@ -31,55 +32,31 @@ export async function handleCalculateRetention(request, env) {
     const retention_months = data.retention_months;
 
     if (!size_bytes || size_bytes < 0) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid size',
           message: 'Size must be a positive number'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     if (!Number.isInteger(retention_months) || retention_months < 1 || retention_months > COST_POLICY.maxRetentionMonths) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid retention',
           message: 'Retention must be 1–120 whole months'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const cost_cents = calculateRetentionCost(size_bytes, retention_months);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         size_bytes: size_bytes,
         retention_months: retention_months,
         cost_cents: cost_cents,
         cost_formatted: formatCents(cost_cents)
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Calculation failed',
         message: error.message
-      }),
-      {
-        status: 400,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 400);
   }
 }

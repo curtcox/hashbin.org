@@ -7,6 +7,8 @@
  * Get list of deletions with pagination and filtering
  * GET /api/public/deletions?limit=50&offset=0&reason=expired
  */
+import { jsonResponse } from './conventions.js';
+
 export async function handleListDeletions(request, env) {
   try {
     const url = new URL(request.url);
@@ -33,16 +35,10 @@ export async function handleListDeletions(request, env) {
     return response;
   } catch (error) {
     console.error('Error listing deletions:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Internal error',
         message: 'Failed to retrieve deletion records'
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -65,16 +61,10 @@ export async function handleGetDeletion(request, env, hash) {
     return response;
   } catch (error) {
     console.error('Error getting deletion record:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Internal error',
         message: 'Failed to retrieve deletion record'
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -97,15 +87,9 @@ export async function handleGetDeletionStats(request, env) {
     return response;
   } catch (error) {
     console.error('Error getting deletion stats:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Internal error',
         message: 'Failed to retrieve deletion statistics'
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }

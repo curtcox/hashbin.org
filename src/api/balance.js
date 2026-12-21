@@ -4,6 +4,7 @@
  */
 
 import { authenticate } from '../auth/middleware.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * GET /api/balance
@@ -13,16 +14,10 @@ export async function handleGetBalance(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -47,16 +42,10 @@ export async function handleGetBalance(request, env) {
     const response = await stub.fetch(new Request('http://internal/balance'));
     return response;
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Internal error',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -68,16 +57,10 @@ export async function handleGetBalanceHistory(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -102,15 +85,9 @@ export async function handleGetBalanceHistory(request, env) {
     const next = (page.offset || 0) + (page.transactions?.length || 0);
     return Response.json({ ...page, next_cursor: page.transactions?.length && next < page.total ? String(next) : null });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Internal error',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }

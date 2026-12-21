@@ -13,6 +13,8 @@
  */
 
 /** Agents that sign with Web Bot Auth, by their Signature-Agent origin. */
+import { jsonNoStore } from '../api/conventions.js';
+
 export const KNOWN_AGENTS = Object.freeze({
   'https://chatgpt.com': 'ChatGPT agent',
   'https://agent.bot.goog': 'Google agent'
@@ -41,8 +43,8 @@ export function refuseAgent(route, request, pathname) {
   if (!isSensitiveRoute(route, pathname)) return null;
   const agent = agentOf(request);
   if (!agent) return null;
-  return new Response(JSON.stringify({
+  return jsonNoStore({
     error: 'Forbidden', code: 'agent_not_allowed',
     message: `${agent.name === 'an agent browser' ? 'An agent browser' : agent.name} cannot do this for you; open hashbin.org yourself to finish it`
-  }), { status: 403, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }, 403);
 }

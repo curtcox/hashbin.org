@@ -48,7 +48,7 @@ import { handleMoveAccount } from './api/admin-accounts.js';
 import { handleConfig, handleHealth } from './health.js';
 import { refuseAgent } from './auth/agent-traffic.js';
 import { handleFinishDbaLink, handleGetDbaLink, handleListDbaCredentials, handleStartDbaLink, handleUnlinkDba } from './api/dba.js';
-import { withConventions } from './api/conventions.js';
+import { withConventions , jsonResponse } from './api/conventions.js';
 import { handleAttachProvenance, handleDeleteProvenance, handleGetProvenance } from './api/content-provenance.js';
 import { handleDeleteSteps, handleFinishSteps, handleGetNotes, handleGetSteps, handlePutSteps, handleRunSteps } from './api/publish-steps.js';
 import { handleDeleteImport, handleFinishImport, handleGetImports, handlePutImport, handleRunImport } from './api/imports.js';
@@ -320,14 +320,8 @@ export async function handleApiRoutes(url, request, env, ctx) {
     return withConventions(await route.handler(request, env, match), route.billable);
   }
 
-  return new Response(
-    JSON.stringify({
+  return jsonResponse({
       error: 'Not Found',
       message: 'API endpoint not found'
-    }),
-    {
-      status: 404,
-      headers: { 'content-type': 'application/json' }
-    }
-  );
+    }, 404);
 }

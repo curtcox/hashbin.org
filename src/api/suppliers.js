@@ -12,6 +12,7 @@ import {
 } from '../utils/supplier-validation.js';
 import { validate256tCID } from '../utils/hash256t.js';
 import { scanSupplier } from '../utils/supplier-scanning.js';
+import { jsonResponse } from './conventions.js';
 
 const MAX_SUPPLIERS_PER_USER = 20;
 const SCAN_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
@@ -24,16 +25,10 @@ export async function handleCreateSupplier(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -43,72 +38,42 @@ export async function handleCreateSupplier(request, env) {
     // Validate required fields
     const nameValidation = validateSupplierName(data.name);
     if (!nameValidation.valid) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Validation error',
           message: nameValidation.error
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const typeValidation = validateSupplierType(data.supplier_type);
     if (!typeValidation.valid) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Validation error',
           message: typeValidation.error
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const urlValidation = validateSupplierURL(data.base_url);
     if (!urlValidation.valid) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Validation error',
           message: urlValidation.error
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Validate single_cid if SINGLE_CID type
     if (data.supplier_type === 'SINGLE_CID') {
       if (!data.single_cid) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Validation error',
             message: 'single_cid is required for SINGLE_CID supplier type'
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
 
       if (!validate256tCID(data.single_cid)) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Validation error',
             message: 'Invalid CID format'
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
     }
 
@@ -123,16 +88,10 @@ export async function handleCreateSupplier(request, env) {
     
     const supplierCount = profileData.supplier_count || 0;
     if (supplierCount >= MAX_SUPPLIERS_PER_USER) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Limit exceeded',
           message: `Maximum ${MAX_SUPPLIERS_PER_USER} suppliers allowed per user`
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Create supplier
@@ -174,8 +133,7 @@ export async function handleCreateSupplier(request, env) {
       console.error(`Scan failed for supplier ${supplierId}:`, err);
     });
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         supplier_id: supplierId,
         name: supplier.name,
         supplier_type: supplier.supplier_type,
@@ -183,23 +141,12 @@ export async function handleCreateSupplier(request, env) {
         scan_status: 'pending',
         cid_count: 0,
         created_at: new Date().toISOString()
-      }),
-      {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 201);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to create supplier',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -211,16 +158,10 @@ export async function handleListSuppliers(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -265,30 +206,18 @@ export async function handleListSuppliers(request, env) {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         suppliers,
         page,
         limit,
         total: supplierIds.length,
         has_more: end < supplierIds.length
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to list suppliers',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -311,21 +240,12 @@ export async function handleGetSupplier(request, env, supplierId) {
 
     const supplier = await response.json();
 
-    return new Response(JSON.stringify(supplier), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(supplier);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to get supplier',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -337,16 +257,10 @@ export async function handleDeleteSupplier(request, env, supplierId) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -368,16 +282,10 @@ export async function handleDeleteSupplier(request, env, supplierId) {
 
     // Verify ownership
     if (supplier.owner_user_id !== userId) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Forbidden',
           message: 'You do not own this supplier'
-        }),
-        {
-          status: 403,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 403);
     }
 
     // Delete supplier
@@ -399,24 +307,12 @@ export async function handleDeleteSupplier(request, env, supplierId) {
       })
     );
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to delete supplier',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -428,16 +324,10 @@ export async function handleUpdateSupplier(request, env, supplierId) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -460,32 +350,20 @@ export async function handleUpdateSupplier(request, env, supplierId) {
 
     // Verify ownership
     if (supplier.owner_user_id !== userId) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Forbidden',
           message: 'You do not own this supplier'
-        }),
-        {
-          status: 403,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 403);
     }
 
     // Validate updates
     if (data.name !== undefined) {
       const nameValidation = validateSupplierName(data.name);
       if (!nameValidation.valid) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Validation error',
             message: nameValidation.error
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
       supplier.name = sanitizeSupplierName(data.name);
     }
@@ -503,21 +381,12 @@ export async function handleUpdateSupplier(request, env, supplierId) {
       })
     );
 
-    return new Response(JSON.stringify(supplier), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(supplier);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to update supplier',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -529,16 +398,10 @@ export async function handleRescanSupplier(request, env, supplierId) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -560,16 +423,10 @@ export async function handleRescanSupplier(request, env, supplierId) {
 
     // Verify ownership
     if (supplier.owner_user_id !== userId) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Forbidden',
           message: 'You do not own this supplier'
-        }),
-        {
-          status: 403,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 403);
     }
 
     // Check cooldown
@@ -582,16 +439,10 @@ export async function handleRescanSupplier(request, env, supplierId) {
         const remainingMs = SCAN_COOLDOWN_MS - timeSinceLastScan;
         const remainingMinutes = Math.ceil(remainingMs / 60000);
         
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Too soon',
             message: `Please wait ${remainingMinutes} minutes before rescanning`
-          }),
-          {
-            status: 429,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 429);
       }
     }
 
@@ -610,27 +461,15 @@ export async function handleRescanSupplier(request, env, supplierId) {
       console.error(`Rescan failed for supplier ${supplierId}:`, err);
     });
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         message: 'Scan initiated'
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to rescan supplier',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -651,43 +490,25 @@ export async function handleGetCIDSuppliers(request, env, cid) {
     if (!response.ok) {
       // If content not found, return empty suppliers list
       if (response.status === 404) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             cid,
             suppliers: []
-          }),
-          {
-            status: 200,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          });
       }
       return response;
     }
 
     const data = await response.json();
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         cid,
         suppliers: data.alternate_suppliers || []
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to get suppliers',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 

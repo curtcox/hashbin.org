@@ -10,6 +10,7 @@ import {
   validateRateLimitPurchase,
   formatCents 
 } from '../utils/rate-limit-pricing.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * POST /api/content/rate-limit/purchase
@@ -19,16 +20,10 @@ export async function handlePurchaseRateLimit(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -38,16 +33,10 @@ export async function handlePurchaseRateLimit(request, env) {
     const durationSeconds = data.duration_seconds ?? (data.duration_months ? data.duration_months * 30 * 24 * 60 * 60 : undefined);
 
     if (!cid) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Missing parameter',
           message: 'cid is required'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const caveatDenied = checkCaveats(authResult, { cid });
@@ -55,29 +44,17 @@ export async function handlePurchaseRateLimit(request, env) {
     const spender = spenderOf(authResult);
 
     if (!minTimeBetweenRequestsMs) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Missing parameter',
           message: 'min_time_between_requests_ms is required'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     if (!durationSeconds) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Missing parameter',
           message: 'duration_seconds is required'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const userId = authResult.user.userId;
@@ -92,16 +69,10 @@ export async function handlePurchaseRateLimit(request, env) {
 
     if (!contentResponse.ok) {
       if (contentResponse.status === 404) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Content not found',
             message: 'The specified CID does not exist'
-          }),
-          {
-            status: 404,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 404);
       }
       return contentResponse;
     }
@@ -110,16 +81,10 @@ export async function handlePurchaseRateLimit(request, env) {
 
     // Check if content is inline
     if (content.size_bytes <= 64) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid content',
           message: 'Cannot purchase rate limits for inline content (≤64 bytes). Inline content has no rate limits.'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Validate purchase parameters
@@ -136,31 +101,19 @@ export async function handlePurchaseRateLimit(request, env) {
         );
         const remainingDays = Math.floor(remainingSeconds / 86400);
         
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'duration_exceeds_retention',
             message: `Cannot purchase rate limit beyond content retention. Content expires in ${remainingDays} days.`,
             cid: cid,
             content_expires_at: validation.content_expires_at,
             max_duration_seconds: validation.max_duration_seconds
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
 
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid parameters',
           message: validation.error
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Calculate price
@@ -181,18 +134,12 @@ export async function handlePurchaseRateLimit(request, env) {
     const balance_cents = balanceData.balance_cents;
 
     if (balance_cents < pricing.priceCents) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'insufficient_balance',
           message: `Insufficient balance. Required: ${formatCents(pricing.priceCents)}, Available: ${formatCents(balance_cents)}`,
           required_cents: pricing.priceCents,
           available_cents: balance_cents
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Debit balance
@@ -206,10 +153,7 @@ export async function handlePurchaseRateLimit(request, env) {
 
     if (!debitResponse.ok) {
       const error = await debitResponse.json();
-      return new Response(JSON.stringify(error), {
-        status: debitResponse.status,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse(error, debitResponse.status);
     }
 
     const debitData = await debitResponse.json();
@@ -271,8 +215,7 @@ export async function handlePurchaseRateLimit(request, env) {
       })
     );
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         purchase_id: recordId,
         cid: cid,
         size_bytes: content.size_bytes,
@@ -285,23 +228,12 @@ export async function handlePurchaseRateLimit(request, env) {
         price_cents: pricing.priceCents,
         starts_at: purchaseData.starts_at,
         expires_at: purchaseData.expires_at
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Purchase failed',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -320,15 +252,9 @@ export async function handleGetRateLimit(request, env, cid) {
     
     return response;
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to get rate limit',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }

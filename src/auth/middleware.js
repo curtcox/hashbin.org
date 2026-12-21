@@ -14,6 +14,7 @@ import { verifyOAuthJwt } from './oauth.js';
 import { ALL_ADMIN_SCOPES, ALL_USER_SCOPES } from './scopes.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { validateDbaCredential } from './dba-auth.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Error codes for authentication failures
 export const AUTH_ERROR_CODES = {
@@ -727,17 +728,11 @@ async function authenticateUncached(request, env) {
 export function requireAuth(authResult) {
   if (!authResult.authenticated) {
     const errorCode = authResult.error || AUTH_ERROR_CODES.AUTH_MISSING;
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: errorCode,
         message: getErrorMessage(errorCode),
         ...(authResult.details || {})
-      }),
-      {
-        status: AUTH_ERROR_STATUS[errorCode] || 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, AUTH_ERROR_STATUS[errorCode] || 401);
   }
   return null;
 }
@@ -765,23 +760,11 @@ export function applyRateLimit(request, authResult) {
 
   if (!result.allowed) {
     const retryAfter = Math.ceil((result.resetAt - Date.now()) / 1000);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: AUTH_ERROR_CODES.AUTH_RATE_LIMITED,
         message: 'Rate limit exceeded',
         retry_after: retryAfter
-      }),
-      {
-        status: 429,
-        headers: {
-          'content-type': 'application/json',
-          'retry-after': retryAfter.toString(),
-          'x-ratelimit-limit': limit.toString(),
-          'x-ratelimit-remaining': '0',
-          'x-ratelimit-reset': Math.floor(result.resetAt / 1000).toString()
-        }
-      }
-    );
+      }, 429, { 'retry-after': retryAfter.toString(), 'x-ratelimit-limit': limit.toString(), 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': Math.floor(result.resetAt / 1000).toString() });
   }
 
   return null;

@@ -29,27 +29,15 @@ export async function handleAuthCallback(_request, _env) {
     // The callback would typically contain authorization codes or tokens
     // that need to be exchanged with Clerk's backend
     
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Not implemented',
         message: 'OAuth callbacks are typically handled by Clerk frontend SDK. For backend-only flows, use Clerk Backend API directly.'
-      }),
-      {
-        status: 501,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 501);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Callback processing failed',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -83,18 +71,12 @@ export async function handleSessionInfo(request, env) {
     );
   }
 
-  return new Response(
-    JSON.stringify({
+  return jsonResponse({
       user_id: user.userId,
       auth_method: user.authMethod,
       session_id: user.sessionId || null,
       profile: user.profile || null
-    }),
-    {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    }
-  );
+    });
 }
 
 /**
@@ -120,28 +102,16 @@ export async function handleLogout(request, env) {
   // Only Clerk sessions can be logged out
   if (authResult.user.authMethod !== 'clerk') {
     if (isLocalMode && authResult.user.authMethod === 'local') {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           success: true,
           message: 'Local session cleared'
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Invalid authentication method',
         message: 'Only Clerk sessions can be logged out. API keys must be revoked instead.'
-      }),
-      {
-        status: 400,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 400);
   }
 
   try {
@@ -172,16 +142,10 @@ export async function handleLogout(request, env) {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         message: 'Session logged out successfully'
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
     // Log error with minimal context for debugging (avoid sensitive data in production)
     if (env.ENVIRONMENT !== 'production') {
@@ -197,16 +161,10 @@ export async function handleLogout(request, env) {
     
     // Return success to avoid information leakage about session validity
     // Even if revocation fails, the frontend can clear the token locally
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         message: 'Logout processed'
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 }
 
@@ -228,16 +186,10 @@ export async function handleLinkProvider(request, env) {
   // automatically. The webhook (user.updated) will then notify this backend.
   
   // This endpoint serves as a placeholder/documentation endpoint
-  return new Response(
-    JSON.stringify({
+  return jsonResponse({
       error: 'Not implemented',
       message: 'OAuth provider linking is handled by Clerk frontend SDK. Use Clerk Components or SignIn/SignUp components with the "Link Account" option. After successful linking, the user.updated webhook will update the backend profile automatically.'
-    }),
-    {
-      status: 501,
-      headers: { 'content-type': 'application/json' }
-    }
-  );
+    }, 501);
 }
 
 function userProfileStub(env, userId) {
@@ -459,16 +411,10 @@ export async function handleDeleteAccount(request, env) {
     return jsonResponse({ error: 'FRESH_AUTH_REQUIRED', message: 'Sign in with devicebasedauth.org again (within the last 10 minutes) to delete the account' }, 403);
   }
   if (authResult.user.authMethod !== 'clerk' && authResult.user.authMethod !== 'dba_signin') {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Invalid authentication method',
         message: 'Sign in to the account (Clerk or devicebasedauth.org) to delete it'
-      }),
-      {
-        status: 403,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 403);
   }
 
   // Parse request body for confirmation
@@ -487,16 +433,10 @@ export async function handleDeleteAccount(request, env) {
   // The frontend should handle prompting for re-authentication if the session is stale.
   
   if (!body.confirmed || body.confirmed !== true) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Confirmation required',
         message: 'Account deletion requires explicit confirmation'
-      }),
-      {
-        status: 403,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 403);
   }
 
   // Verify 2FA via step-up authentication approach
@@ -515,17 +455,11 @@ export async function handleDeleteAccount(request, env) {
       
       // Check session status
       if (session.status !== 'active') {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Invalid session',
             message: 'Session is not active. Please re-authenticate.',
             totp_enabled: true
-          }),
-          {
-            status: 403,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 403);
       }
       
       // Verify session freshness (within 5 minutes)
@@ -535,18 +469,12 @@ export async function handleDeleteAccount(request, env) {
       const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
       
       if (lastActiveAt < fiveMinutesAgo) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Re-authentication required',
             message: 'For security with 2FA enabled, please re-authenticate within the last 5 minutes before deleting your account. The frontend should prompt for re-authentication.',
             totp_enabled: true,
             requires_fresh_session: true
-          }),
-          {
-            status: 403,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 403);
       }
       
       // Verify that the session was created with 2FA authentication
@@ -569,16 +497,10 @@ export async function handleDeleteAccount(request, env) {
       console.warn('Sign-in provider not configured, skipping 2FA verification');
     } else {
       console.error('Error verifying 2FA status:', error.message);
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Verification failed',
           message: 'Unable to verify 2FA status. Please try again.'
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -595,19 +517,10 @@ export async function handleDeleteAccount(request, env) {
 
   if (!response.ok) {
     const error = await response.json();
-    return new Response(
-      JSON.stringify(error),
-      {
-        status: response.status,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse(error, response.status);
   }
 
   const result = await response.json();
 
-  return new Response(JSON.stringify(result), {
-    status: 200,
-    headers: { 'content-type': 'application/json' }
-  });
+  return jsonResponse(result);
 }

@@ -16,6 +16,7 @@ import { recordNewContent } from './new-content.js';
 import { debitUpload, orRefund, repeated } from './upload-charge.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * POST /api/content
@@ -27,16 +28,10 @@ export async function handleUploadContent(request, env, publishContext = null, e
   const authResult = publishContext?.verifiedAuth ?? await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -74,16 +69,10 @@ export async function handleUploadContent(request, env, publishContext = null, e
       }
 
       if (!file) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'Missing content',
             message: 'Content file is required'
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
 
       size_bytes = file.size;
@@ -101,29 +90,17 @@ export async function handleUploadContent(request, env, publishContext = null, e
     }
 
     if (!contentData || size_bytes === 0) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Missing content',
           message: 'Content file is required'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     if (!Number.isInteger(retention_months) || retention_months < 1 || retention_months > COST_POLICY.maxRetentionMonths) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid retention',
           message: 'Retention must be 1–120 whole months'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // Apps publish with the account's default retention, held to their retention cap
@@ -182,20 +159,14 @@ export async function handleUploadContent(request, env, publishContext = null, e
       const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, retention_months);
       
       if (!balanceCheck.sufficient) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'insufficient_balance',
             message: generateInsufficientBalanceMessage(balance_cents, balanceCheck.required),
             required_cents: balanceCheck.required,
             balance_cents: balance_cents,
             shortfall_cents: balanceCheck.shortfall,
             deposit_url: '/balance/deposit'
-          }),
-          {
-            status: 400,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 400);
       }
     }
 
@@ -223,20 +194,14 @@ export async function handleUploadContent(request, env, publishContext = null, e
       if (!isInline) {
         const extensionCheck = checkBalanceSufficient(balance_cents, size_bytes, minRetention);
         if (!extensionCheck.sufficient) {
-          return new Response(
-            JSON.stringify({
+          return jsonResponse({
               error: 'insufficient_balance',
               message: generateInsufficientBalanceMessage(balance_cents, extensionCheck.required),
               required_cents: extensionCheck.required,
               balance_cents: balance_cents,
               shortfall_cents: extensionCheck.shortfall,
               deposit_url: '/balance/deposit'
-            }),
-            {
-              status: 400,
-              headers: { 'content-type': 'application/json' }
-            }
-          );
+            }, 400);
         }
       }
 
@@ -248,10 +213,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
         if (!debitResponse.ok) {
           const error = await debitResponse.json();
-          return new Response(JSON.stringify(error), {
-            status: debitResponse.status,
-            headers: { 'content-type': 'application/json' }
-          });
+          return jsonResponse(error, debitResponse.status);
         }
 
         debitData = await debitResponse.json();
@@ -318,8 +280,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
         })
       );
 
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           cid: hash_256t,
           size_bytes: size_bytes,
           expires_at: extendData.expires_at || existsData.expires_at,
@@ -327,12 +288,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
           new_balance_cents: debitData.balance_after_cents,
           url: buildContentUrl(env, hash_256t, null, request),
           message: `Retention extended for ${minRetention} month(s). You can add more at /content/${hash_256t}`
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
     // Debit balance (only if not inline content)
@@ -343,10 +299,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
       if (!debitResponse.ok) {
         const error = await debitResponse.json();
-        return new Response(JSON.stringify(error), {
-          status: debitResponse.status,
-          headers: { 'content-type': 'application/json' }
-        });
+        return jsonResponse(error, debitResponse.status);
       }
 
       debitData = await debitResponse.json();
@@ -374,30 +327,18 @@ export async function handleUploadContent(request, env, publishContext = null, e
     const later = publishContext?.waitUntil || request.waitUntil;
     if (later && !publishContext?.boundOperation) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         cid: hash_256t,
         size_bytes: size_bytes,
         expires_at: metadata.expires_at,
         cost_cents: cost_cents,
         new_balance_cents: debitData.balance_after_cents,
         url: buildContentUrl(env, hash_256t, null, request)
-      }),
-      {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 201);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Upload failed',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }

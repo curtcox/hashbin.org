@@ -6,6 +6,8 @@
  * below the 256t format maximum. Keep in sync with frontend/js/upload.js.
  */
 
+import { jsonResponse } from '../api/conventions.js';
+
 export const MAX_UPLOAD_BYTES = 90 * 1024 * 1024; // 90 MB
 
 /** Larger files go up in parts (B6): the largest CID generate256tHash accepts. */
@@ -19,16 +21,10 @@ export const UPLOAD_PART_BYTES = 50 * 1024 * 1024; // 50 MiB
  * @returns {Response} 413 Payload Too Large
  */
 export function uploadTooLargeResponse(sizeBytes) {
-  return new Response(
-    JSON.stringify({
+  return jsonResponse({
       error: 'Payload Too Large',
       message: `Uploads are limited to ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB`,
       max_upload_bytes: MAX_UPLOAD_BYTES,
       size_bytes: Number.isFinite(sizeBytes) ? sizeBytes : null
-    }),
-    {
-      status: 413,
-      headers: { 'content-type': 'application/json' }
-    }
-  );
+    }, 413);
 }

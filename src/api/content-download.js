@@ -7,6 +7,7 @@ import { getMimeType } from '../utils/mime-types.js';
 import { recordContentDownload } from '../utils/platform-stats.js';
 import { tryAlternateSuppliers } from '../utils/supplier-fallback.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * GET /{cid} or /{cid}.{ext}
@@ -19,16 +20,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
     
     // Validate CID format
     if (!validate256tCID(cid)) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'invalid_cid',
           message: 'The provided CID is not a valid 256t identifier'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const isInline = isInlineContent(cid);
@@ -42,16 +37,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
 
     if (!metadataResponse.ok) {
       if (metadataResponse.status === 404) {
-        return new Response(
-          JSON.stringify({
+        return jsonResponse({
             error: 'not_found',
             message: 'Content not found'
-          }),
-          {
-            status: 404,
-            headers: { 'content-type': 'application/json' }
-          }
-        );
+          }, 404);
       }
       return metadataResponse;
     }
@@ -60,19 +49,13 @@ export async function handleDownloadContent(request, env, cid, extension = null)
 
     // Mirror the 256t.us content worker: deleted content is gone, disputed content is blocked
     if (metadata.deleted_at) {
-      return new Response(
-        JSON.stringify({ error: 'not_found', message: 'Content not found' }),
-        { status: 404, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'not_found', message: 'Content not found' }, 404);
     }
     if (contentStore(env) && await contentStore(env).head(`${cid}.disputed`)) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'unavailable_for_legal_reasons',
           message: 'This content is blocked while a dispute is reviewed'
-        }),
-        { status: 451, headers: { 'content-type': 'application/json' } }
-      );
+        }, 451);
     }
 
     // Check if content is expired
@@ -86,16 +69,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
       }
 
       // No alternates available
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'not_found',
           message: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Determine MIME type from extension or stored metadata
@@ -181,20 +158,11 @@ export async function handleDownloadContent(request, env, cid, extension = null)
 
     // Check if content is contested (HTTP 451 - Unavailable For Legal Reasons)
     if (metadata.contested) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'unavailable_for_legal_reasons',
           message: metadata.contested_reason || 'This content is unavailable due to legal reasons',
           details: 'This content has been removed or restricted due to legal process.'
-        }),
-        {
-          status: 451,
-          headers: { 
-            'content-type': 'application/json',
-            'Link': '<https://hashbin.org/legal/contested>; rel="blocked-by"'
-          }
-        }
-      );
+        }, 451, { 'Link': '<https://hashbin.org/legal/contested>; rel="blocked-by"' });
     }
 
     // Fetch content from R2
@@ -214,16 +182,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
         
         // Validate range
         if (end !== undefined && start > end) {
-          return new Response(
-            JSON.stringify({
+          return jsonResponse({
               error: 'invalid_range',
               message: 'Invalid range: start must be less than or equal to end'
-            }),
-            {
-              status: 416, // Range Not Satisfiable
-              headers: { 'content-type': 'application/json' }
-            }
-          );
+            }, 416);
         }
         
         // R2 expects a range object with offset and optional length
@@ -250,16 +212,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
       }
 
       // No alternates available or all failed
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'not_found',
           message: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Set Content-Length header
@@ -322,16 +278,10 @@ export async function handleDownloadContent(request, env, cid, extension = null)
     });
   } catch (error) {
     console.error('Download error:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Download failed',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 

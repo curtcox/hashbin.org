@@ -7,6 +7,7 @@ import { deliverAlert } from '../durable-objects/alert-store.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 export async function handleCostSafety(request, env) {
   const stub = env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global'));
@@ -49,16 +50,10 @@ export async function handleGetStats(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(stats);
   } catch (error) {
     console.error('Error getting stats:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve statistics' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve statistics' }, 500);
   }
 }
 
@@ -83,16 +78,10 @@ export async function handleGetFinancialStats(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(stats);
   } catch (error) {
     console.error('Error getting financial stats:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve financial statistics' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve financial statistics' }, 500);
   }
 }
 
@@ -117,16 +106,10 @@ export async function handleGetContentStats(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(stats);
   } catch (error) {
     console.error('Error getting content stats:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve content statistics' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve content statistics' }, 500);
   }
 }
 
@@ -151,16 +134,10 @@ export async function handleGetUserStats(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(stats);
   } catch (error) {
     console.error('Error getting user stats:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve user statistics' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve user statistics' }, 500);
   }
 }
 
@@ -229,19 +206,13 @@ export async function handleGetAdminHealth(request, env) {
       resource_id: 'health'
     });
 
-    return new Response(JSON.stringify(health), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(health);
   } catch (error) {
     console.error('Error in admin health check:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         status: 'unhealthy',
         error: error.message
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+      }, 500);
   }
 }
 
@@ -272,16 +243,10 @@ export async function handleGetAlerts(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(data);
   } catch (error) {
     console.error('Error getting alerts:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve alerts' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve alerts' }, 500);
   }
 }
 
@@ -313,16 +278,10 @@ export async function handleAcknowledgeAlert(request, env, alertId) {
       resource_id: alertId
     });
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(data);
   } catch (error) {
     console.error('Error acknowledging alert:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to acknowledge alert' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to acknowledge alert' }, 500);
   }
 }
 
@@ -351,16 +310,10 @@ export async function handleGetAuditLog(request, env) {
     // Don't log this audit entry to avoid recursion
     // (viewing audit log creates an audit entry creates an audit entry...)
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(data);
   } catch (error) {
     console.error('Error getting audit log:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve audit log' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve audit log' }, 500);
   }
 }
 
@@ -377,28 +330,16 @@ export async function handleExportData(request, env) {
     const offset = parseInt(url.searchParams.get('offset') || '0');
 
     if (!exportType || !['transactions', 'users', 'content', 'audit'].includes(exportType)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid export type. Must be: transactions, users, content, or audit' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Invalid export type. Must be: transactions, users, content, or audit' }, 400);
     }
 
     // Rate limiting: Check last export time (1 export per minute)
     const rateLimitCheck = await checkExportRateLimit(env);
     if (rateLimitCheck.limited) {
-      return new Response(
-        JSON.stringify({ 
+      return jsonResponse({ 
           error: 'Rate limit exceeded. Maximum 1 export per minute.',
           retry_after_seconds: rateLimitCheck.retryAfter
-        }),
-        { 
-          status: 429, 
-          headers: { 
-            'Content-Type': 'application/json',
-            'Retry-After': String(rateLimitCheck.retryAfter)
-          } 
-        }
-      );
+        }, 429, { 'Retry-After': String(rateLimitCheck.retryAfter) });
     }
 
     let csvData;
@@ -430,10 +371,7 @@ export async function handleExportData(request, env) {
     });
   } catch (error) {
     console.error('Error exporting data:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to export data' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to export data' }, 500);
   }
 }
 
@@ -591,16 +529,10 @@ export async function handleGetCosts(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(costs), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(costs);
   } catch (error) {
     console.error('Error getting costs:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve costs' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve costs' }, 500);
   }
 }
 
@@ -630,16 +562,10 @@ export async function handleGetCostsByService(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(breakdown), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(breakdown);
   } catch (error) {
     console.error('Error getting costs by service:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to retrieve cost breakdown' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to retrieve cost breakdown' }, 500);
   }
 }
 
@@ -699,16 +625,10 @@ export async function handleGetProfitability(request, env) {
       resource_id: 'global'
     });
 
-    return new Response(JSON.stringify(profitability), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(profitability);
   } catch (error) {
     console.error('Error getting profitability:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to calculate profitability' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to calculate profitability' }, 500);
   }
 }
 
@@ -744,10 +664,7 @@ export async function handleRecordCost(request, env) {
     return response;
   } catch (error) {
     console.error('Error recording cost:', error);
-    return new Response(
-      JSON.stringify({ error: 'Failed to record cost' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: 'Failed to record cost' }, 500);
   }
 }
 

@@ -8,6 +8,7 @@ import { handleDeleteContent } from './content-deletion.js';
 import { hasScope } from '../auth/scopes.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * GET /api/admin/disputes
@@ -68,25 +69,19 @@ export async function handleAdminListDisputes(request, env) {
       })
     );
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       disputes: disputesWithDetails,
       total: listData.total,
       limit,
       offset
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
 
   } catch (error) {
     console.error('Error listing admin disputes:', error);
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'INTERNAL_ERROR', 
       message: error.message 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 500);
   }
 }
 
@@ -109,13 +104,10 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     // Validation
     const validStatuses = ['open', 'under_review', 'closed_deleted', 'closed_denied', 'closed_expired'];
     if (!data.status || !validStatuses.includes(data.status)) {
-      return new Response(JSON.stringify({ 
+      return jsonResponse({ 
         error: 'INVALID_STATUS',
         valid_statuses: validStatuses
-      }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      }, 400);
     }
 
     // Upholding a dispute means taking the content down: run the full deletion flow,
@@ -141,10 +133,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     );
 
     if (!currentDisputeResponse.ok) {
-      return new Response(JSON.stringify({ error: 'DISPUTE_NOT_FOUND' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'DISPUTE_NOT_FOUND' }, 404);
     }
 
     // DisputeRecord returns the active dispute object itself (not wrapped)
@@ -164,10 +153,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
 
     if (!updateResponse.ok) {
       const error = await updateResponse.json();
-      return new Response(JSON.stringify(error), {
-        status: updateResponse.status,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse(error, updateResponse.status);
     }
 
     const updatedDispute = await updateResponse.json();
@@ -238,23 +224,17 @@ export async function handleAdminUpdateDispute(request, env, cid) {
       })
     }));
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       success: true,
       dispute: updatedDispute.dispute
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
 
   } catch (error) {
     console.error('Error updating dispute:', error);
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'INTERNAL_ERROR', 
       message: error.message 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 500);
   }
 }
 
@@ -352,20 +332,14 @@ export async function handleGetAdminActions(request, env) {
 
     const actionsData = await actionsResponse.json();
 
-    return new Response(JSON.stringify(actionsData), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(actionsData);
 
   } catch (error) {
     console.error('Error getting admin actions:', error);
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'INTERNAL_ERROR', 
       message: error.message 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 500);
   }
 }
 

@@ -8,6 +8,7 @@ import { USER_SCOPES } from './auth/scopes.js';
 import { gitShaInfo } from './build-info.js';
 import { sessionProvider } from './providers/sign-in/index.js';
 import { storageBindings } from './providers/storage/index.js';
+import { jsonResponse } from './api/conventions.js';
 
 // Configuration constants
 const VALID_ENVIRONMENTS = ['development', 'production', 'local'];
@@ -37,13 +38,7 @@ export function handleConfig(env) {
     books_url: '/v1/books'
   };
 
-  return new Response(JSON.stringify(config), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=300' // Cache for 5 minutes
-    }
-  });
+  return jsonResponse(config, 200, { 'Cache-Control': 'public, max-age=300' });
 }
 
 /**
@@ -155,15 +150,7 @@ export async function handleHealth(env) {
 
   const statusCode = overallStatus === 'unhealthy' ? 503 : 200;
 
-  return new Response(JSON.stringify(health, null, 2), {
-    status: statusCode,
-    headers: {
-      'content-type': 'application/json',
-      'access-control-allow-origin': '*',
-      'x-git-sha': effectiveGitSha,
-      'x-git-sha-present': String(gitShaPresent)
-    }
-  });
+  return jsonResponse(health, statusCode, { 'access-control-allow-origin': '*', 'x-git-sha': effectiveGitSha, 'x-git-sha-present': String(gitShaPresent) });
 }
 
 /**

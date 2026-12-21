@@ -1,7 +1,7 @@
 import { validate256tCID } from '../utils/hash256t.js';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-limits.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { jsonError } from '../api/conventions.js';
+import { jsonError , jsonResponse } from '../api/conventions.js';
 
 /**
  * Scopes: the single list of what a delegated credential may do.
@@ -234,10 +234,7 @@ export function caveatsNarrower(current = {}, proposed = {}) {
 }
 
 function caveatError(caveat, message) {
-  return new Response(JSON.stringify({ error: 'caveat_violation', caveat, message }), {
-    status: 403,
-    headers: { 'content-type': 'application/json' }
-  });
+  return jsonResponse({ error: 'caveat_violation', caveat, message }, 403);
 }
 
 /**

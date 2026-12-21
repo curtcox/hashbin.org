@@ -5,6 +5,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { isInlineContent } from '../utils/hash256t.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * GET /api/user/uploads
@@ -14,16 +15,10 @@ export async function handleGetUserUploads(request, env) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -69,16 +64,10 @@ export async function handleGetUserUploads(request, env) {
   } catch (error) {
     if (error.response) return error.response;
     console.error('Failed to get user uploads:', error);
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to get uploads',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 

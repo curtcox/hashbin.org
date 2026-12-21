@@ -9,6 +9,7 @@ import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
+import { jsonResponse } from './conventions.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
@@ -46,13 +47,10 @@ export function publicContentView(content) {
  * 410 for uploads, extensions, or donations targeting deleted content
  */
 export function contentDeletedResponse() {
-  return new Response(
-    JSON.stringify({
+  return jsonResponse({
       error: 'content_deleted',
       message: 'This content was deleted and can no longer be uploaded, extended, or funded'
-    }),
-    { status: 410, headers: { 'content-type': 'application/json' } }
-  );
+    }, 410);
 }
 
 /**
@@ -74,29 +72,17 @@ export async function handleGetContent(request, env, cid) {
 
     const data = await response.json();
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         ...publicContentView(data),
         is_owner: Boolean(request.user?.userId && request.user.userId === data.uploader_id),
         url: buildContentUrl(env, cid, null, request),
         download_domain: getContentDomain(env, request)
-      }),
-      {
-        status: response.status,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, response.status);
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to get content',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -115,16 +101,10 @@ export async function handleCheckContentExists(request, env, cid) {
     
     return response;
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Failed to check content',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }
 
@@ -136,16 +116,10 @@ export async function handleExtendContent(request, env, cid) {
   const authResult = await authenticate(request, env);
   
   if (!authResult.authenticated) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Unauthorized',
         message: 'Authentication required'
-      }),
-      {
-        status: 401,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 401);
   }
 
   try {
@@ -153,31 +127,19 @@ export async function handleExtendContent(request, env, cid) {
     const rawMonths = data.months_to_add ?? data.additional_months;
 
     if (rawMonths === undefined || rawMonths === null) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid retention',
           message: 'Extension requires additional_months'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const months_to_add = Number(rawMonths);
 
     if (!Number.isInteger(months_to_add) || months_to_add < 1 || months_to_add > COST_POLICY.maxRetentionMonths) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid retention',
           message: 'Minimum extension is 1 month'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const caveatDenied = checkCaveats(authResult, { cid, retention_months: months_to_add });
@@ -224,20 +186,14 @@ export async function handleExtendContent(request, env, cid) {
     const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, months_to_add);
     
     if (!balanceCheck.sufficient) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'insufficient_balance',
           message: generateInsufficientBalanceMessage(balance_cents, balanceCheck.required),
           required_cents: balanceCheck.required,
           balance_cents: balance_cents,
           shortfall_cents: balanceCheck.shortfall,
           deposit_url: '/balance/deposit'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     if (data.max_cost_cents !== undefined && (!Number.isSafeInteger(data.max_cost_cents) || data.max_cost_cents < 0)) return Response.json({ error: 'invalid_max_cost' }, { status: 400 });
@@ -258,10 +214,7 @@ export async function handleExtendContent(request, env, cid) {
 
       if (!debitResponse.ok) {
         const error = await debitResponse.json();
-        return new Response(JSON.stringify(error), {
-          status: debitResponse.status,
-          headers: { 'content-type': 'application/json' }
-        });
+        return jsonResponse(error, debitResponse.status);
       }
 
       debitData = await debitResponse.json();
@@ -334,30 +287,18 @@ export async function handleExtendContent(request, env, cid) {
       })
     );
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         cid: cid,
         expires_at: extendData.expires_at,
         months_added: months_to_add,
         cost_cents: cost_cents,
         new_balance_cents: debitData.balance_after_cents,
         url: buildContentUrl(env, cid, null, request)
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   } catch (error) {
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'Extension failed',
         message: error.message
-      }),
-      {
-        status: 500,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 500);
   }
 }

@@ -10,6 +10,7 @@ import { handleClerkWebhook } from './providers/sign-in/clerk-webhook.js';
 import { gitShaInfo, setBundledGitSha } from './build-info.js';
 import { handleApiRoutes } from './api-routes.js';
 import { scheduledJobs } from './scheduled-jobs.js';
+import { jsonResponse } from './api/conventions.js';
 
 // Export Durable Object classes
 export { ContentMetadata } from './durable-objects/content-metadata.js';
@@ -90,16 +91,10 @@ export default {
 
     // If path contains invalid characters and isn't a static asset or CID, return 404
     if (pathWithoutLeadingSlash && /[^A-Za-z0-9._/-]/.test(pathWithoutLeadingSlash)) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid path',
           message: 'The requested path is invalid'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Try to serve static assets for non-API paths

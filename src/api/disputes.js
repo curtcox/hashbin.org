@@ -9,6 +9,7 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { triageDispute } from '../services/dispute-triage.js';
 import { runDisputeTiers } from '../services/dispute-tiers.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonResponse } from './conventions.js';
 
 // Intimate-image reports are seen only by administrators: the explanation, links and
 // statement can identify the person shown, and the uploader must not learn who reported
@@ -35,20 +36,14 @@ export async function handleCreateDispute(request, env) {
     }));
     const rate = await rateResponse.json();
     if (!rate.allowed) {
-      return new Response(JSON.stringify({ error: 'RATE_LIMITED', retry_after_seconds: rate.retry_after_seconds }), {
-        status: 429,
-        headers: { 'Content-Type': 'application/json', 'Retry-After': String(rate.retry_after_seconds) }
-      });
+      return jsonResponse({ error: 'RATE_LIMITED', retry_after_seconds: rate.retry_after_seconds }, 429, { 'Retry-After': String(rate.retry_after_seconds) });
     }
 
     if (data.target_type === 'alias') return createAliasDispute(data, env, ipHash);
 
     // Validate CID
     if (!data.cid) {
-      return new Response(JSON.stringify({ error: 'CID_REQUIRED' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'CID_REQUIRED' }, 400);
     }
 
     // Check if content exists
@@ -57,20 +52,14 @@ export async function handleCreateDispute(request, env) {
     const contentResponse = await contentStub.fetch(new Request('http://internal/content'));
     
     if (!contentResponse.ok) {
-      return new Response(JSON.stringify({ error: 'CID_NOT_FOUND' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'CID_NOT_FOUND' }, 404);
     }
 
     const contentMetadata = await contentResponse.json();
 
     // Check if content is already deleted
     if (contentMetadata.deleted_at) {
-      return new Response(JSON.stringify({ error: 'CID_DELETED' }), {
-        status: 410,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'CID_DELETED' }, 410);
     }
 
     // Get DisputeRecord for this CID
@@ -87,18 +76,12 @@ export async function handleCreateDispute(request, env) {
 
     if (!canDisputeData.can_dispute) {
       if (canDisputeData.reason === 'DISPUTE_EXISTS') {
-        return new Response(JSON.stringify({ error: 'DISPUTE_EXISTS' }), {
-          status: 409,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'DISPUTE_EXISTS' }, 409);
       } else if (canDisputeData.reason === 'REDISPUTE_TOO_SOON') {
-        return new Response(JSON.stringify({ 
+        return jsonResponse({ 
           error: 'REDISPUTE_TOO_SOON',
           days_remaining: canDisputeData.days_remaining
-        }), {
-          status: 429,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        }, 429);
       }
     }
 
@@ -121,10 +104,7 @@ export async function handleCreateDispute(request, env) {
 
     if (!disputeResponse.ok) {
       const error = await disputeResponse.json();
-      return new Response(JSON.stringify(error), {
-        status: disputeResponse.status,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse(error, disputeResponse.status);
     }
 
     const disputeData = await disputeResponse.json();
@@ -180,17 +160,11 @@ export async function handleCreateDispute(request, env) {
       .then(verdict => runDisputeTiers(env, data.cid, contentMetadata, { triage: verdict }));
     if (request.waitUntil) request.waitUntil(triage); else await triage;
 
-    return new Response(JSON.stringify(disputeData), {
-      status: 201,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(disputeData, 201);
 
   } catch (error) {
     console.error('Error creating dispute:', error);
-    return new Response(JSON.stringify({ error: 'INTERNAL_ERROR', message: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ error: 'INTERNAL_ERROR', message: error.message }, 500);
   }
 }
 
@@ -273,21 +247,11 @@ export async function handleListDisputes(request, env) {
     const listData = await listResponse.json();
 
     // Return with caching headers
-    return new Response(JSON.stringify(listData), {
-      status: 200,
-      headers: { 
-        'Content-Type': 'application/json',
-        'Last-Modified': listData.cache_info.last_modified,
-        'Cache-Control': 'public, max-age=300' // 5 minutes
-      }
-    });
+    return jsonResponse(listData, 200, { 'Last-Modified': listData.cache_info.last_modified, 'Cache-Control': 'public, max-age=300' });
 
   } catch (error) {
     console.error('Error listing disputes:', error);
-    return new Response(JSON.stringify({ error: 'INTERNAL_ERROR', message: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ error: 'INTERNAL_ERROR', message: error.message }, 500);
   }
 }
 
@@ -303,20 +267,14 @@ export async function handleGetDispute(request, env, disputeId, userId = null) {
     
     // This is a limitation - we need the CID to look up the dispute
     // We'll return an error for now and recommend using GET /api/content/{cid}/disputes
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       error: 'NOT_IMPLEMENTED',
       message: 'Use GET /api/content/{cid}/disputes instead'
-    }), {
-      status: 501,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 501);
 
   } catch (error) {
     console.error('Error getting dispute:', error);
-    return new Response(JSON.stringify({ error: 'INTERNAL_ERROR', message: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ error: 'INTERNAL_ERROR', message: error.message }, 500);
   }
 }
 
@@ -356,21 +314,15 @@ export async function handleGetContentDisputes(request, env, cid, userId = null)
       return filtered;
     });
 
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       cid,
       disputes,
       total: disputes.length
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
 
   } catch (error) {
     console.error('Error getting content disputes:', error);
-    return new Response(JSON.stringify({ error: 'INTERNAL_ERROR', message: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ error: 'INTERNAL_ERROR', message: error.message }, 500);
   }
 }
 
