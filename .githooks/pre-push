@@ -1,9 +1,18 @@
 #!/bin/sh
-# Rejects pushes containing files over their size limit. Installed by `npm install`
+# Rejects pushes that exceed file size limits or loosen/grow duplication, boundary, or
+# repeated-literal ratchet baselines. Installed by `npm install`
 # (scripts/install-git-hooks.mjs sets core.hooksPath to .githooks).
 cd "$(git rev-parse --show-toplevel)" || exit 1
 if ! command -v node >/dev/null 2>&1; then
-  echo "pre-push: node not found; skipping the file size check (CI still runs it)." >&2
+  echo "pre-push: node not found; skipping quality checks (CI still runs them)." >&2
   exit 0
 fi
-exec node scripts/check-file-sizes.mjs --pre-push "$@"
+refs=$(cat)
+printf '%s\n' "$refs" | node scripts/check-file-sizes.mjs --pre-push "$@" || exit $?
+if [ ! -d node_modules ]; then
+  echo "pre-push: node_modules not installed; skipping duplication/boundary/literal checks (CI still runs them)." >&2
+  exit 0
+fi
+printf '%s\n' "$refs" | node scripts/check-duplication.mjs --pre-push "$@" || exit $?
+printf '%s\n' "$refs" | node scripts/check-boundaries.mjs --pre-push "$@" || exit $?
+printf '%s\n' "$refs" | node scripts/check-literals.mjs --pre-push "$@" || exit $?
