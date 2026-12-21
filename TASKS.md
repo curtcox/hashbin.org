@@ -300,7 +300,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] One MICRO_PER_CENT constant imported everywhere ^B29 who:claude done:2026-12-21
   10,000 µ$/cent defined 5 times (tally.js, pricing.js twice, skus.js, conventions.js) plus 12 bare 10_000 conversions
   Single MICRO_PER_CENT (and centsToMicrodollars/microdollarsToCents) in src/utils/money.js; replaced all 5 local definitions and 12 bare 10_000 conversions; 173 test files (1565 tests) and lint pass
-- [ ] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29
+- [/] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29 who:claude
   Replaces grep-style tests with no-restricted-syntax/no-restricted-imports so bypasses fail in the editor and CI
 - [ ] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28
 - [ ] Find and add tools that flag duplication and boundary bypasses in CI and release ^B32
