@@ -7,6 +7,7 @@ import { exclusive } from '../../256t-content/src/mutex.js';
 import { HOSTED_BOOTSTRAP, BOOTSTRAP_VERSION, FRAME_VERSIONS } from './bootstrap.js';
 import { contentStore } from '../../../src/providers/storage/index.js';
 import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
+import { applicationRegistry } from '../../../src/durable-objects/clients/application-registry.js';
 
 const states = new WeakMap();
 const MAX_ENTRIES = 10000;
@@ -21,11 +22,13 @@ export function runHeaders(extra = {}) {
   };
 }
 const reply = (status, body, headers = {}) => new Response(body, { status, headers: runHeaders({ 'Content-Type': 'text/plain; charset=utf-8', ...headers }) });
-const registry = env => env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
 async function internal(env, path, data) {
-  return registry(env).fetch(new Request(`https://internal${path}`, {
-    ...(data ? { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } } : {}), signal: AbortSignal.timeout(5000)
-  }));
+  const options = { signal: AbortSignal.timeout(5000) };
+  const client = applicationRegistry(env);
+  if (path.startsWith('/run/by-app/')) return client.getRunByApp(path.slice('/run/by-app/'.length), options);
+  if (path === '/run/usage') return client.recordRunUsage(data, options);
+  if (path === '/run/reserve') return client.reserveRun(data, options);
+  throw new Error(`Unsupported ApplicationRegistry path: ${path}`);
 }
 function state(env) {
   if (!states.has(env)) states.set(env, { apps: new Map(), ips: new Map(), leases: new Map() });

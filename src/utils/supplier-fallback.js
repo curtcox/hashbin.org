@@ -6,6 +6,7 @@
 import { generate256tHash, getContentSize } from './hash256t.js';
 import { getMimeType } from './mime-types.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { supplierRegistry } from '../durable-objects/clients/supplier-registry.js';
 
 // Configuration constants
 const ROLLING_WINDOW_SIZE = 100; // Rolling window size for statistics
@@ -183,12 +184,9 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
     for (const supplier of shuffled) {
       try {
         // Get supplier details and statistics
-        const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplier.supplier_id);
-        const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-        
-        const supplierResponse = await supplierRegistryStub.fetch(
-          new Request('http://internal/supplier')
-        );
+        const supplierClient = supplierRegistry(env, supplier.supplier_id);
+
+        const supplierResponse = await supplierClient.getSupplier();
 
         if (!supplierResponse.ok) {
           continue;
@@ -202,9 +200,7 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
         }
 
         // Get statistics
-        const statsResponse = await supplierRegistryStub.fetch(
-          new Request('http://internal/stats')
-        );
+        const statsResponse = await supplierClient.getStats();
 
         let stats = null;
         if (statsResponse.ok) {
@@ -216,16 +212,10 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
 
         if (mode === 'redirect') {
           // Record redirect (no verification possible)
-          await supplierRegistryStub.fetch(
-            new Request('http://internal/stats/record', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                success: true, // Assume success for redirects
-                was_proxy: false
-              })
-            })
-          );
+          await supplierClient.recordStats({
+            success: true, // Assume success for redirects
+            was_proxy: false
+          });
 
           // Increment download count
           await contentClient.incrementDownload();
@@ -245,18 +235,12 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
           const result = await fetchFromAlternate(supplier.supplier_url, cid, request);
 
           // Record statistics
-          await supplierRegistryStub.fetch(
-            new Request('http://internal/stats/record', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                success: result.success,
-                response_time_ms: result.response_time_ms,
-                was_proxy: true,
-                verification_failed: result.verification_failed || false
-              })
-            })
-          );
+          await supplierClient.recordStats({
+            success: result.success,
+            response_time_ms: result.response_time_ms,
+            was_proxy: true,
+            verification_failed: result.verification_failed || false
+          });
 
           if (result.success) {
             // Increment download count

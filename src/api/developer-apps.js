@@ -14,8 +14,7 @@ import { authenticate, requireAuth } from '../auth/middleware.js';
 import { isAccountSessionAuth } from '../auth/scopes.js';
 import { webOrigin } from '../auth/shared-origins.js';
 import { jsonNoStore as json } from './conventions.js';
-
-const registry = env => env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 
 /** The credential a delegated request came through, recorded on the app it registers. */
@@ -78,11 +77,7 @@ export async function handleCreateDeveloperApp(request, env) {
     };
   }
 
-  return registry(env).fetch(new Request('http://internal/apps', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body)
-  }));
+  return applicationRegistry(env).createApp(body);
 }
 
 /** GET /api/developers/apps */
@@ -90,7 +85,7 @@ export async function handleListDeveloperApps(request, env) {
   const authResult = await authenticate(request, env);
   const authError = requireAuth(authResult);
   if (authError) return authError;
-  return registry(env).fetch(new Request(`http://internal/apps?owner_user_id=${encodeURIComponent(authResult.user.userId)}`));
+  return applicationRegistry(env).listApps({ owner_user_id: authResult.user.userId });
 }
 
 /** PATCH /api/developers/apps/:id (the account's own sign-in) */
@@ -100,11 +95,7 @@ export async function handleUpdateDeveloperApp(request, env, appId) {
   if (authError) return authError;
 
   const data = await request.json();
-  return registry(env).fetch(new Request(`http://internal/apps/${encodeURIComponent(appId)}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...data, owner_user_id: authResult.user.userId })
-  }));
+  return applicationRegistry(env).updateApp(appId, { ...data, owner_user_id: authResult.user.userId });
 }
 
 /** DELETE /api/developers/apps/:id */
@@ -113,10 +104,7 @@ export async function handleDeleteDeveloperApp(request, env, appId) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  return registry(env).fetch(new Request(
-    `http://internal/apps/${encodeURIComponent(appId)}?owner_user_id=${encodeURIComponent(authResult.user.userId)}`,
-    { method: 'DELETE' }
-  ));
+  return applicationRegistry(env).deleteApp(appId, authResult.user.userId);
 }
 
 /**
@@ -127,5 +115,5 @@ export async function handleDeleteDeveloperApp(request, env, appId) {
 export async function handleOriginWarnings(request, env) {
   const origins = new URL(request.url).searchParams.getAll('origin').slice(0, 20);
   const query = new URLSearchParams(origins.map(origin => ['origin', origin]));
-  return registry(env).fetch(new Request(`http://internal/origins/warnings?${query}`));
+  return applicationRegistry(env).getOriginWarnings(query);
 }

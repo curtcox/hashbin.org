@@ -15,6 +15,7 @@ import { scanSupplier } from '../utils/supplier-scanning.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { supplierRegistry } from '../durable-objects/clients/supplier-registry.js';
 
 const MAX_SUPPLIERS_PER_USER = 20;
 const SCAN_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
@@ -95,9 +96,6 @@ export async function handleCreateSupplier(request, env) {
 
     // Create supplier
     const supplierId = crypto.randomUUID();
-    const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-    const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-
     const supplier = {
       supplier_id: supplierId,
       owner_user_id: userId,
@@ -109,13 +107,7 @@ export async function handleCreateSupplier(request, env) {
       is_active: true
     };
 
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+    await supplierRegistry(env, supplierId).saveSupplier(supplier);
 
     // Update user profile with new supplier
     await profile.addSupplier({ supplier_id: supplierId });
@@ -177,13 +169,8 @@ export async function handleListSuppliers(request, env) {
     // Fetch supplier details
     const suppliers = [];
     for (const supplierId of paginatedIds) {
-      const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-      const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-      
       try {
-        const supplierResponse = await supplierRegistryStub.fetch(
-          new Request('http://internal/supplier')
-        );
+        const supplierResponse = await supplierRegistry(env, supplierId).getSupplier();
         
         if (supplierResponse.ok) {
           const supplier = await supplierResponse.json();
@@ -215,12 +202,7 @@ export async function handleListSuppliers(request, env) {
  */
 export async function handleGetSupplier(request, env, supplierId) {
   try {
-    const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-    const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-    
-    const response = await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier')
-    );
+    const response = await supplierRegistry(env, supplierId).getSupplier();
 
     if (!response.ok) {
       return response;
@@ -255,12 +237,9 @@ export async function handleDeleteSupplier(request, env, supplierId) {
     const userId = authResult.user.userId;
 
     // Get supplier to verify ownership
-    const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-    const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-    
-    const supplierResponse = await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier')
-    );
+    const supplierClient = supplierRegistry(env, supplierId);
+
+    const supplierResponse = await supplierClient.getSupplier();
 
     if (!supplierResponse.ok) {
       return supplierResponse;
@@ -277,11 +256,7 @@ export async function handleDeleteSupplier(request, env, supplierId) {
     }
 
     // Delete supplier
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'DELETE'
-      })
-    );
+    await supplierClient.deleteSupplier();
 
     // Remove from user profile
     await userProfile(env, userId).removeSupplier({ supplier_id: supplierId });
@@ -314,12 +289,9 @@ export async function handleUpdateSupplier(request, env, supplierId) {
     const data = await request.json();
 
     // Get supplier to verify ownership
-    const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-    const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-    
-    const supplierResponse = await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier')
-    );
+    const supplierClient = supplierRegistry(env, supplierId);
+
+    const supplierResponse = await supplierClient.getSupplier();
 
     if (!supplierResponse.ok) {
       return supplierResponse;
@@ -352,13 +324,7 @@ export async function handleUpdateSupplier(request, env, supplierId) {
     }
 
     // Update supplier
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+    await supplierClient.saveSupplier(supplier);
 
     return jsonResponse(supplier);
   } catch (error) {
@@ -387,12 +353,9 @@ export async function handleRescanSupplier(request, env, supplierId) {
     const userId = authResult.user.userId;
 
     // Get supplier to verify ownership and check cooldown
-    const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-    const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
-    
-    const supplierResponse = await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier')
-    );
+    const supplierClient = supplierRegistry(env, supplierId);
+
+    const supplierResponse = await supplierClient.getSupplier();
 
     if (!supplierResponse.ok) {
       return supplierResponse;
@@ -427,13 +390,7 @@ export async function handleRescanSupplier(request, env, supplierId) {
 
     // Update scan status
     supplier.scan_status = 'pending';
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+    await supplierClient.saveSupplier(supplier);
 
     // Trigger scan asynchronously
     performSupplierScan(env, supplierId, supplier).catch(err => {
@@ -493,19 +450,12 @@ export async function handleGetCIDSuppliers(request, env, cid) {
  * @param {Object} supplier - Supplier object
  */
 async function performSupplierScan(env, supplierId, supplier) {
-  const supplierRegistryId = env.SUPPLIER_REGISTRY.idFromName(supplierId);
-  const supplierRegistryStub = env.SUPPLIER_REGISTRY.get(supplierRegistryId);
+  const supplierClient = supplierRegistry(env, supplierId);
 
   try {
     // Update status to scanning
     supplier.scan_status = 'scanning';
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+    await supplierClient.saveSupplier(supplier);
 
     // Perform scan
     const githubToken = env.GITHUB_TOKEN || null;
@@ -516,32 +466,15 @@ async function performSupplierScan(env, supplierId, supplier) {
       supplier.scan_status = 'failed';
       supplier.scan_error = scanResult.error;
       supplier.last_scanned_at = new Date().toISOString();
-      
-      await supplierRegistryStub.fetch(
-        new Request('http://internal/supplier', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(supplier)
-        })
-      );
-      
+
+      await supplierClient.saveSupplier(supplier);
+
       return;
     }
 
     // Clear existing CIDs and add new ones
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/cids', {
-        method: 'DELETE'
-      })
-    );
-
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/cids', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ cids: scanResult.cids })
-      })
-    );
+    await supplierClient.deleteCids();
+    await supplierClient.addCids({ cids: scanResult.cids });
 
     // Update ContentMetadata for each CID
     for (const cid of scanResult.cids) {
@@ -565,29 +498,17 @@ async function performSupplierScan(env, supplierId, supplier) {
     supplier.scan_error = null;
     supplier.last_scanned_at = new Date().toISOString();
     supplier.cid_count = scanResult.cids.length;
-    
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+
+    await supplierClient.saveSupplier(supplier);
   } catch (error) {
     console.error(`Scan error for supplier ${supplierId}:`, error);
-    
+
     // Mark as failed
     supplier.scan_status = 'failed';
     supplier.scan_error = error.message;
     supplier.last_scanned_at = new Date().toISOString();
-    
-    await supplierRegistryStub.fetch(
-      new Request('http://internal/supplier', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(supplier)
-      })
-    );
+
+    await supplierClient.saveSupplier(supplier);
   }
 }
 

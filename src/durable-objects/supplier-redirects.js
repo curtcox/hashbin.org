@@ -3,6 +3,8 @@
 // caches for a minute per isolate, so a popular expired file costs at most one lookup a minute
 // per isolate. Deleted and disputed files never redirect: a takedown must not point elsewhere.
 
+import { supplierRegistry } from './clients/supplier-registry.js';
+
 /** Most suppliers checked per lookup; each check is one SupplierRegistry request. */
 export const SUPPLIER_CHECKS = 3;
 
@@ -38,8 +40,7 @@ export async function activeSupplierUrls(env, content) {
     .slice(0, SUPPLIER_CHECKS);
   const checks = await Promise.all(candidates.map(async supplier => {
     try {
-      const response = await env.SUPPLIER_REGISTRY.get(env.SUPPLIER_REGISTRY.idFromName(supplier.supplier_id))
-        .fetch(new Request('http://internal/supplier'));
+      const response = await supplierRegistry(env, supplier.supplier_id).getSupplier();
       if (!response.ok) return null;
       return (await response.json()).is_active === false ? null : supplier.supplier_url;
     } catch { return null; }

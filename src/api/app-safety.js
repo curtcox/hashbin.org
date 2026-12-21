@@ -1,8 +1,8 @@
 import { authenticate, requireAuth } from '../auth/middleware.js';
 import { checkApp } from '../app-safety.js';
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
-const registry = env => env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
-const store = (env, result) => registry(env).fetch(new Request(`http://internal/apps/${encodeURIComponent(result.app_id)}/safety`, { method: 'PUT', body: JSON.stringify(result) }));
+const store = (env, result) => applicationRegistry(env).putAppSafety(result.app_id, result);
 
 /** The hosts of this Worker's routes in wrangler.toml. */
 export const SITE_HOSTS = ['hashbin.org', 'www.hashbin.org'];
@@ -31,7 +31,7 @@ export async function handleDeveloperAppSafety(request, env, appId) {
   const authResult = await authenticate(request, env);
   const authError = requireAuth(authResult);
   if (authError) return authError;
-  const response = await registry(env).fetch(new Request(`http://internal/apps/${encodeURIComponent(appId)}/safety?owner_user_id=${encodeURIComponent(authResult.user.userId)}`));
+  const response = await applicationRegistry(env).getAppSafety(appId, authResult.user.userId);
   if (!response.ok) return response;
   const { app, apps, last } = await response.json();
   if (request.method === 'GET') return Response.json(last || { app_id: appId, pages: [], checked_at: null });
@@ -43,7 +43,7 @@ export async function handleDeveloperAppSafety(request, env, appId) {
 
 /** Nightly: re-check the least recently checked apps so regressions are noticed without a visit. */
 export async function runAppSafetyChecks(env, { limit = 20 } = {}) {
-  const { apps, due } = await (await registry(env).fetch(new Request(`http://internal/safety/due?limit=${limit}`))).json();
+  const { apps, due } = await (await applicationRegistry(env).getSafetyDue(limit)).json();
   for (const app of due) {
     try { await store(env, await checkApp(app, apps, { runDomain: env.RUN_DOMAIN, fetch: safetyFetch(env) })); } catch (error) { console.error('App safety check failed:', app.app_id, error); }
   }

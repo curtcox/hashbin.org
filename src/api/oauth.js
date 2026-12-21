@@ -4,6 +4,7 @@ import { SPENDING_SCOPES, isExactHttpsOrigin, parseCaveats, parseScopes } from '
 import { createPkceChallenge, generateOAuthSecret, sha256Hex, signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 import { jsonNoStore as jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const AUTHORIZATION_CODE_TTL_SECONDS = 10 * 60;
@@ -31,9 +32,7 @@ function extractRefreshTokenUserId(refreshToken) {
 
 
 export async function getApplication(env, clientId) {
-  const id = env.APPLICATION_REGISTRY.idFromName('global');
-  const stub = env.APPLICATION_REGISTRY.get(id);
-  const response = await stub.fetch(new Request(`http://internal/apps/${clientId}`));
+  const response = await applicationRegistry(env).getApp(clientId);
   if (!response.ok) {
     return null;
   }

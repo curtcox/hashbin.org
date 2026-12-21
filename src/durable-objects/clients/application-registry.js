@@ -20,7 +20,7 @@ export function applicationRegistry(env) {
     getSafetyDue: limit => doGet(target, withQuery('/safety/due', limit ? { limit } : null)),
     getAppSafety: (appId, ownerUserId) => doGet(target, withQuery(`/apps/${encodeURIComponent(appId)}/safety`, ownerUserId ? { owner_user_id: ownerUserId } : null)),
     putAppSafety: (appId, data) => doPut(target, `/apps/${encodeURIComponent(appId)}/safety`, data),
-    getOriginWarnings: origin => doGet(target, withQuery('/origins/warnings', { origin })),
+    getOriginWarnings: query => doGet(target, withQuery('/origins/warnings', query)),
     checkOrigin: origin => doGet(target, withQuery('/origins/check', { origin })),
 
     // Hosted run-origin

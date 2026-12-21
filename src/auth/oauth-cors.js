@@ -1,5 +1,6 @@
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
-import { EXPOSED_HEADERS , jsonResponse } from '../api/conventions.js';
+import { EXPOSED_HEADERS, jsonResponse } from '../api/conventions.js';
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 const ALLOWED_CORS_HEADERS = 'authorization, content-type, x-api-key, dpop, dba-confirmation';
 const ALLOWED_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
@@ -45,9 +46,7 @@ async function isRegisteredOrigin(origin, env) {
     return false;
   }
 
-  const registryId = env.APPLICATION_REGISTRY.idFromName('global');
-  const registryStub = env.APPLICATION_REGISTRY.get(registryId);
-  const response = await registryStub.fetch(new Request(`http://internal/origins/check?origin=${encodeURIComponent(origin)}`));
+  const response = await applicationRegistry(env).checkOrigin(origin);
   if (!response.ok) {
     return false;
   }

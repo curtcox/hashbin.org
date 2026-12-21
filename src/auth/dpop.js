@@ -1,4 +1,5 @@
 import { signOAuthJwt, verifyOAuthJwt } from './oauth.js';
+import { dpopReplay } from '../durable-objects/clients/application-registry.js';
 
 function decode(value) {
   return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -36,8 +37,7 @@ export async function verifyDPoP(request, env, { expectedJkt, accessToken } = {}
     const ath = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(accessToken))));
     if (proof.ath !== ath) throw new Error('Invalid DPoP token hash');
   }
-  const stub = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName(`dpop:${jkt}`));
-  const response = await stub.fetch(new Request('http://internal/dpop/consume', { method: 'POST', body: JSON.stringify({ jti: proof.jti, expires_at: (proof.iat + 61) * 1000 }) }));
+  const response = await dpopReplay(env, jkt).consume({ jti: proof.jti, expires_at: (proof.iat + 61) * 1000 });
   if (!response.ok) throw new Error('DPoP proof replay');
   return jkt;
 }

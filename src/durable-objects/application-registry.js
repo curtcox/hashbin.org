@@ -2,6 +2,7 @@ import { originWarnings } from '../auth/shared-origins.js';
 import { handleBackupRequest } from '../utils/backup.js';
 import { DEFAULT_RUN, runEmbedders, runOrigin } from '../utils/run-origin.js';
 import { jsonResponse } from '../api/conventions.js';
+import { adminActionLog } from './clients/admin-action-log.js';
 
 const MAX_APP_NAME = 100;
 const MAX_REDIRECT_URIS = 10;
@@ -441,11 +442,10 @@ export class ApplicationRegistry {
     app.run = run;
     app.updated_at = new Date().toISOString();
     if (action) {
-      const log = this.env.ADMIN_ACTION_LOG.get(this.env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global'));
-      const logged = await log.fetch(new Request('https://internal/log', { method: 'POST', body: JSON.stringify({
+      const logged = await adminActionLog(this.env).log({
         admin_user_id: data.actor, action_type: `run_${action === 'suspend' ? 'suspended' : 'restored'}`,
         details: { app_id: appId, status: run.status, reason: data.reason || null }
-      }) }));
+      });
       if (!logged.ok) return Response.json({ error: 'Audit log unavailable' }, { status: 503 });
     }
     await this.saveApplications(apps);

@@ -5,12 +5,12 @@ import { calculateRetentionCost } from '../utils/pricing.js';
 import { handleUploadContent } from './content-upload.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function getPublishApp(env, clientId, redirectUri) {
-  const registry = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
-  const response = await registry.fetch(new Request(`http://internal/apps/${encodeURIComponent(clientId)}`));
+  const response = await applicationRegistry(env).getApp(clientId);
   if (!response.ok) return null;
   const app = await response.json();
   return app.status === 'active' && app.redirect_uris.includes(redirectUri) ? app : null;
