@@ -15,12 +15,11 @@ import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
 
 export const DISPUTE_MESSAGE_MICRODOLLARS = PRICE_MICRODOLLARS.dispute_message;
 
-const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const record = (env, cid) => env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
-const thread = (env, cid, body) => record(env, cid).fetch(new Request('http://internal/messages', post(body)));
+const thread = (env, cid, body) => disputeRecord(env, cid).messages(body);
 const validId = value => typeof value === 'string' && /^disp_[A-Za-z0-9-]{1,64}$/.test(value);
 const validCid = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(value);
 

@@ -23,6 +23,10 @@ import { getRepeatInfringers } from '../api/admin-disputes.js';
 import { handleDeleteContent } from '../api/content-deletion.js';
 import { contentStore } from '../providers/storage/index.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
+import { alertStore } from '../durable-objects/clients/alert-store.js';
+import { adminActionLog } from '../durable-objects/clients/admin-action-log.js';
 
 export const RULE_CONFIDENCE = 0.8;
 export const OWNER_VALUE_CENTS = 5000;
@@ -32,8 +36,6 @@ export const NO_AUTOMATED_DENIAL = ['copyright', NCII_CLAIM_TYPE];
 export const AUTOMATION_ACTOR = 'dispute-automation';
 
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const record = (env, cid) => env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
-const index = env => env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global'));
 
 export const automationOn = env => env.DISPUTE_AUTOMATION !== 'off';
 
@@ -86,11 +88,11 @@ export async function setBlocked(env, cid, blocked, disputeId) {
 async function alertOwner(env, cid, dispute) {
   try {
     const last = (dispute.decisions || []).at(-1);
-    await env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global')).fetch(new Request('https://dummy/create', json({
+    await alertStore(env).create({
       type: 'dispute_escalated', severity: 'warning', title: 'A dispute needs your decision',
       message: `Dispute ${dispute.dispute_id} on ${cid} reached tier 3${last ? ` (${last.reason})` : ''}. Decide at /admin/disputes.html.`,
       metadata: { cid, dispute_id: dispute.dispute_id }
-    })));
+    });
   } catch (error) {
     console.error('Error alerting owner about a dispute:', error);
   }
@@ -98,10 +100,10 @@ async function alertOwner(env, cid, dispute) {
 
 async function logDecision(env, cid, dispute, entry) {
   try {
-    await env.ADMIN_ACTION_LOG.get(env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global')).fetch(new Request('http://internal/log', json({
+    await adminActionLog(env).log({
       admin_user_id: AUTOMATION_ACTOR, action_type: 'dispute_tier_decision', target_cid: cid, target_dispute_id: dispute.dispute_id,
       details: { tier: entry.tier, by: entry.by, decision: entry.decision, confidence: entry.confidence, rule: entry.rule, model: entry.model, reason: entry.reason }
-    })));
+    });
   } catch (error) {
     console.error('Error logging dispute decision:', error);
   }
@@ -109,7 +111,7 @@ async function logDecision(env, cid, dispute, entry) {
 
 async function reviewAllowed(env) {
   const limit = Number.parseInt(env.DISPUTE_REVIEW_DAILY_LIMIT || DEFAULT_DAILY_REVIEWS, 10);
-  const response = await index(env).fetch(new Request('http://internal/review-budget', json({ limit })));
+  const response = await disputeIndex(env).takeReviewBudget({ limit });
   return response.ok && (await response.json()).allowed === true;
 }
 
@@ -137,7 +139,8 @@ async function tierTwoAnswer(env, cid, dispute, metadata) {
 export async function runDisputeTiers(env, cid, metadata, { triage = null } = {}) {
   try {
     if (!automationOn(env) || String(cid).startsWith('@')) return null;
-    const active = await record(env, cid).fetch(new Request('http://internal/dispute'));
+    const disputeClient = disputeRecord(env, cid);
+    const active = await disputeClient.getDispute();
     if (!active.ok) return null;
     let current = await active.json();
     if (current.target_type === 'alias') return null;
@@ -145,7 +148,7 @@ export async function runDisputeTiers(env, cid, metadata, { triage = null } = {}
       const tier = current.tier || 1;
       let answer;
       if (tier === 1) {
-        const history = (await (await record(env, cid).fetch(new Request('http://internal/history'))).json()).disputes || [];
+        const history = (await (await disputeClient.getHistory()).json()).disputes || [];
         const repeatInfringer = current.claim_type === 'copyright' && metadata?.uploader_id
           ? ((await getRepeatInfringers(env)).infringers || []).some(i => i.uploader_id === metadata.uploader_id) : false;
         answer = limitDecision(current, tierOneDecision({ dispute: current, triage, history, repeatInfringer }), RULE_CONFIDENCE);
@@ -153,7 +156,7 @@ export async function runDisputeTiers(env, cid, metadata, { triage = null } = {}
         answer = await tierTwoAnswer(env, cid, current, metadata);
       }
       const entry = { dispute_id: current.dispute_id, tier, by: tier === 1 ? 'rules' : 'model', ...answer };
-      const response = await record(env, cid).fetch(new Request('http://internal/decision', json(entry)));
+      const response = await disputeClient.recordDecision(entry);
       if (!response.ok) return current;
       current = (await response.json()).dispute;
       await logDecision(env, cid, current, entry);
@@ -180,11 +183,12 @@ export const PENDING_RETRY_MS = 4 * 60 * 60 * 1000;
 export async function finalizeDisputeDecisions(env, now = Date.now()) {
   const counts = { removed: 0, closed: 0, retried: 0 };
   if (!automationOn(env)) return counts;
-  const list = await (await index(env).fetch(new Request('http://internal/list?limit=1000'))).json();
+  const list = await (await disputeIndex(env).list({ limit: 1000 })).json();
   for (const entry of list.disputes || []) {
     if (entry.target_type === 'alias') continue;
     try {
-      const response = await record(env, entry.cid).fetch(new Request('http://internal/dispute'));
+      const disputeClient = disputeRecord(env, entry.cid);
+      const response = await disputeClient.getDispute();
       if (!response.ok) continue;
       const dispute = await response.json();
       if ((dispute.tier || 1) < OWNER_TIER && ['open', 'under_review'].includes(dispute.status)
@@ -205,12 +209,11 @@ export async function finalizeDisputeDecisions(env, now = Date.now()) {
         if (result.ok) counts.removed++;
         continue;
       }
-      const closed = await record(env, entry.cid).fetch(new Request('http://internal/dispute', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'closed_denied', resolution: 'denied', resolution_reason: reason, resolved_by: AUTOMATION_ACTOR })
-      }));
+      const closed = await disputeClient.updateDispute({
+        status: 'closed_denied', resolution: 'denied', resolution_reason: reason, resolved_by: AUTOMATION_ACTOR
+      });
       if (!closed.ok) continue;
-      await index(env).fetch(new Request('http://internal/remove', json({ dispute_id: dispute.dispute_id })));
+      await disputeIndex(env).remove({ dispute_id: dispute.dispute_id });
       counts.closed++;
     } catch (error) {
       console.error(`Error finalizing dispute ${entry.dispute_id}:`, error);

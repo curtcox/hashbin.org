@@ -11,6 +11,10 @@ import { runDisputeTiers } from '../services/dispute-tiers.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { contentMetadata as contentMetadataClient } from '../durable-objects/clients/content-metadata.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
+import { alertStore as alertStoreClient } from '../durable-objects/clients/alert-store.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
 // Intimate-image reports are seen only by administrators: the explanation, links and
 // statement can identify the person shown, and the uploader must not learn who reported
@@ -29,12 +33,7 @@ export async function handleCreateDispute(request, env) {
     const ipHash = await hashIP(clientIP);
 
     // Per-IP limit: 10 submissions per hour
-    const indexStubForRate = env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global'));
-    const rateResponse = await indexStubForRate.fetch(new Request('http://internal/rate-limit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip_hash: ipHash })
-    }));
+    const rateResponse = await disputeIndex(env).checkRateLimit({ ip_hash: ipHash });
     const rate = await rateResponse.json();
     if (!rate.allowed) {
       return jsonResponse({ error: 'RATE_LIMITED', retry_after_seconds: rate.retry_after_seconds }, 429, { 'Retry-After': String(rate.retry_after_seconds) });
@@ -62,8 +61,7 @@ export async function handleCreateDispute(request, env) {
     }
 
     // Get DisputeRecord for this CID
-    const disputeId = env.DISPUTE_RECORD.idFromName(`dispute:${data.cid}`);
-    const disputeStub = env.DISPUTE_RECORD.get(disputeId);
+    const disputeClient = disputeRecord(env, data.cid);
 
     const isNcii = data.claim_type === NCII_CLAIM_TYPE;
 
@@ -71,7 +69,7 @@ export async function handleCreateDispute(request, env) {
     // this: it is never delayed and replaces another open dispute (see DisputeRecord).
     const canDisputeData = isNcii
       ? { can_dispute: true }
-      : await (await disputeStub.fetch(new Request('http://internal/can-dispute'))).json();
+      : await (await disputeClient.canDispute()).json();
 
     if (!canDisputeData.can_dispute) {
       if (canDisputeData.reason === 'DISPUTE_EXISTS') {
@@ -85,21 +83,15 @@ export async function handleCreateDispute(request, env) {
     }
 
     // Create dispute
-    const disputeRequest = new Request('http://internal/dispute', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cid: data.cid,
-        claim_type: data.claim_type,
-        evidence: data.evidence,
-        evidence_urls: data.evidence_urls || [],
-        contact: data.contact,
-        ncii: data.ncii,
-        submitter_ip_hash: ipHash
-      })
+    const disputeResponse = await disputeClient.createDispute({
+      cid: data.cid,
+      claim_type: data.claim_type,
+      evidence: data.evidence,
+      evidence_urls: data.evidence_urls || [],
+      contact: data.contact,
+      ncii: data.ncii,
+      submitter_ip_hash: ipHash
     });
-
-    const disputeResponse = await disputeStub.fetch(disputeRequest);
 
     if (!disputeResponse.ok) {
       const error = await disputeResponse.json();
@@ -109,29 +101,20 @@ export async function handleCreateDispute(request, env) {
     const disputeData = await disputeResponse.json();
 
     // Add to DisputeIndex
-    const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-    const indexStub = env.DISPUTE_INDEX.get(indexId);
+    const index = disputeIndex(env);
 
     if (disputeData.superseded_dispute_id) {
-      await indexStub.fetch(new Request('http://internal/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dispute_id: disputeData.superseded_dispute_id })
-      }));
+      await index.remove({ dispute_id: disputeData.superseded_dispute_id });
     }
 
-    await indexStub.fetch(new Request('http://internal/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cid: data.cid,
-        dispute_id: disputeData.dispute.dispute_id,
-        claim_type: data.claim_type,
-        created_at: disputeData.dispute.created_at,
-        expires_at: disputeData.dispute.expires_at,
-        removal_due_at: disputeData.dispute.removal_due_at
-      })
-    }));
+    await index.add({
+      cid: data.cid,
+      dispute_id: disputeData.dispute.dispute_id,
+      claim_type: data.claim_type,
+      created_at: disputeData.dispute.created_at,
+      expires_at: disputeData.dispute.expires_at,
+      removal_due_at: disputeData.dispute.removal_due_at
+    });
 
     const availabilityResponse = await contentMetadataClient(env, data.cid).setAvailability({ disputed: true });
     if (!availabilityResponse.ok) throw new Error('Failed to publish content availability');
@@ -167,20 +150,17 @@ async function createAliasDispute(data, env, ipHash) {
   const name = normalizeAliasName(data.name || data.alias_name);
   if (!name) return Response.json({ error: 'invalid_name' }, { status: 400 });
   if (!['trademark', 'impersonation', 'abuse', 'other'].includes(data.claim_type)) return Response.json({ error: 'INVALID_CLAIM_TYPE' }, { status: 400 });
-  const info = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`)).fetch(new Request('https://internal/info', {
-    method: 'POST', body: JSON.stringify({ name })
-  }));
+  const info = await aliasRecord(env, name).action('info', { name });
   if (!info.ok || ['free', 'reserved'].includes((await info.json()).status)) return Response.json({ error: 'alias_not_found' }, { status: 404 });
-  const stub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:@${name}`));
-  const response = await stub.fetch(new Request('https://internal/dispute', { method: 'POST', body: JSON.stringify({
+  const response = await disputeRecord(env, `@${name}`).createDispute({
     ...data, cid: `@${name}`, target_type: 'alias', alias_name: name, submitter_ip_hash: ipHash
-  }) }));
+  });
   if (!response.ok) return response;
   const result = await response.json();
-  const indexed = await env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global')).fetch(new Request('https://internal/add', {
-    method: 'POST', body: JSON.stringify({ cid: `@${name}`, target_type: 'alias', alias_name: name,
-      dispute_id: result.dispute.dispute_id, claim_type: data.claim_type, created_at: result.dispute.created_at, expires_at: result.dispute.expires_at })
-  }));
+  const indexed = await disputeIndex(env).add({
+    cid: `@${name}`, target_type: 'alias', alias_name: name,
+    dispute_id: result.dispute.dispute_id, claim_type: data.claim_type, created_at: result.dispute.created_at, expires_at: result.dispute.expires_at
+  });
   if (!indexed.ok && indexed.status !== 409) throw new Error('Could not index alias report');
   return Response.json(result, { status: 201 });
 }
@@ -195,18 +175,13 @@ async function createAliasDispute(data, env, ipHash) {
  */
 async function alertNciiReport(env, cid, dispute) {
   try {
-    const alertStore = env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global'));
-    await alertStore.fetch(new Request('https://dummy/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'ncii_report',
-        severity: 'critical',
-        title: 'Intimate image report: decide within 48 hours',
-        message: `Content ${cid} is blocked. Uphold or deny it at /admin/disputes.html before ${dispute.removal_due_at}.`,
-        metadata: { cid, dispute_id: dispute.dispute_id, removal_due_at: dispute.removal_due_at }
-      })
-    }));
+    await alertStoreClient(env).create({
+      type: 'ncii_report',
+      severity: 'critical',
+      title: 'Intimate image report: decide within 48 hours',
+      message: `Content ${cid} is blocked. Uphold or deny it at /admin/disputes.html before ${dispute.removal_due_at}.`,
+      metadata: { cid, dispute_id: dispute.dispute_id, removal_due_at: dispute.removal_due_at }
+    });
   } catch (error) {
     console.error('Error raising intimate image report alert:', error);
   }
@@ -220,10 +195,6 @@ export async function handleListDisputes(request, env) {
   try {
     const url = new URL(request.url);
     
-    // Get DisputeIndex
-    const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-    const indexStub = env.DISPUTE_INDEX.get(indexId);
-
     // Build query string
     const queryParams = new URLSearchParams();
     const claimType = url.searchParams.get('claim_type');
@@ -235,9 +206,7 @@ export async function handleListDisputes(request, env) {
     queryParams.set('offset', offset);
 
     // Fetch from index
-    const listResponse = await indexStub.fetch(
-      new Request(`http://internal/list?${queryParams.toString()}`)
-    );
+    const listResponse = await disputeIndex(env).list(queryParams);
 
     const listData = await listResponse.json();
 
@@ -279,12 +248,8 @@ export async function handleGetDispute(request, env, disputeId, userId = null) {
  */
 export async function handleGetContentDisputes(request, env, cid, userId = null) {
   try {
-    // Get DisputeRecord for this CID
-    const disputeId = env.DISPUTE_RECORD.idFromName(`dispute:${cid}`);
-    const disputeStub = env.DISPUTE_RECORD.get(disputeId);
-
     // Get dispute history
-    const historyResponse = await disputeStub.fetch(new Request('http://internal/history'));
+    const historyResponse = await disputeRecord(env, cid).getHistory();
     const historyData = await historyResponse.json();
 
     // Filter contact info based on authentication

@@ -9,6 +9,7 @@ import { gitShaInfo } from './build-info.js';
 import { sessionProvider } from './providers/sign-in/index.js';
 import { storageBindings } from './providers/storage/index.js';
 import { jsonResponse } from './api/conventions.js';
+import { alertStore } from './durable-objects/clients/alert-store.js';
 
 // Configuration constants
 const VALID_ENVIRONMENTS = ['development', 'production', 'local'];
@@ -69,55 +70,44 @@ export async function handleHealth(env) {
   // Create alerts for degraded or unhealthy components
   try {
     if (anyDown || anyDegraded) {
-      const alertStoreId = env.ALERT_STORE.idFromName('global');
-      const alertStoreStub = env.ALERT_STORE.get(alertStoreId);
-      
+      const alerts = alertStore(env);
+
       for (const [componentName, check] of Object.entries(checks)) {
         if (check.status === 'down') {
-          await alertStoreStub.fetch(new Request('https://dummy/create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: 'health_unhealthy',
-              severity: 'critical',
-              title: `Component Down: ${componentName}`,
-              message: `${componentName} health check failed: ${check.error || 'Unknown error'}`,
-              metadata: {
-                component: componentName,
-                error: check.error || null,
-                timestamp: new Date().toISOString()
-              }
-            })
-          }));
+          await alerts.create({
+            type: 'health_unhealthy',
+            severity: 'critical',
+            title: `Component Down: ${componentName}`,
+            message: `${componentName} health check failed: ${check.error || 'Unknown error'}`,
+            metadata: {
+              component: componentName,
+              error: check.error || null,
+              timestamp: new Date().toISOString()
+            }
+          });
         } else if (check.status === 'degraded') {
-          await alertStoreStub.fetch(new Request('https://dummy/create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: 'health_degraded',
-              severity: 'warning',
-              title: `Component Degraded: ${componentName}`,
-              message: `${componentName} health check shows degraded performance`,
-              metadata: {
-                component: componentName,
-                timestamp: new Date().toISOString()
-              }
-            })
-          }));
+          await alerts.create({
+            type: 'health_degraded',
+            severity: 'warning',
+            title: `Component Degraded: ${componentName}`,
+            message: `${componentName} health check shows degraded performance`,
+            metadata: {
+              component: componentName,
+              timestamp: new Date().toISOString()
+            }
+          });
         }
       }
-      
+
       // Auto-resolve alerts if all components are now healthy
       if (allOperational && !anyDown && !anyDegraded) {
         // Resolve health_degraded and health_unhealthy alerts
-        const alertsResponse = await alertStoreStub.fetch(new Request('https://dummy/list'));
+        const alertsResponse = await alerts.list();
         const alertsData = await alertsResponse.json();
-        
+
         for (const alert of alertsData.alerts || []) {
           if ((alert.type === 'health_degraded' || alert.type === 'health_unhealthy') && !alert.resolved_at) {
-            await alertStoreStub.fetch(new Request(`https://dummy/resolve/${alert.id}`, {
-              method: 'POST'
-            }));
+            await alerts.resolve(alert.id);
           }
         }
       }

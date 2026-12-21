@@ -17,6 +17,6 @@ export function platformStats(env) {
     getRevenue: query => doGet(target, withQuery('/revenue', query)),
     getMonthlyRevenue: query => doGet(target, withQuery('/revenue/monthly', query)),
     recordDownloadRevenue: data => doPost(target, '/download-revenue', data),
-    recordAliasRevenue: data => doPost(target, '/alias-revenue', data),
+    recordAliasRevenue: (data, options) => doPost(target, '/alias-revenue', data, options),
   };
 }

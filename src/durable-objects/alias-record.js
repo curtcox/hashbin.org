@@ -4,13 +4,14 @@ import { retentionWithinCap } from '../utils/cost-policy.js';
 import { storedSpender } from '../utils/credential-spend.js';
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { userProfile } from './clients/user-profile.js';
+import { paymentRecord } from './clients/payment-record.js';
+import { platformStats } from './clients/platform-stats.js';
 
 const DAY = 86400000;
 const GRACE = 30 * DAY;
 const OUTBOX = 'outbox:';
 const PENDING_EVENTS = 'pending-event:';
 const error = (code, status = 400) => Object.assign(new Error(code), { status });
-const post = (path, body) => new Request(`https://internal${path}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
 
 function publicRecord(record, name) {
   const status = record?.suspended ? 'suspended' : record?.owner_id
@@ -384,9 +385,9 @@ export class AliasRecord {
           await this.profile(item.user_id, '/balance/ack', { request_id: `alias-event:${item.id}` });
         } else if (item.kind === 'transaction') await this.deliverTransaction(item, item.transaction);
         else if (item.kind === 'revenue') {
-          const response = await this.env.PLATFORM_STATS.get(this.env.PLATFORM_STATS.idFromName('global')).fetch(post('/alias-revenue', {
+          const response = await platformStats(this.env).recordAliasRevenue({
             id: item.id, user_id: `alias:${item.name}:${item.generation}`, sequence: item.sequence, period: item.period, revenue_cents: item.revenue_cents
-          }));
+          }, { signal: AbortSignal.timeout(5000) });
           if (!response.ok) throw new Error('Alias revenue unavailable');
         }
         await storage.delete(key);
@@ -397,9 +398,9 @@ export class AliasRecord {
   }
 
   async deliverTransaction(item, transaction) {
-    const response = await this.env.PAYMENT_RECORDS.get(this.env.PAYMENT_RECORDS.idFromName(item.user_id)).fetch(post('/transaction', {
+    const response = await paymentRecord(this.env, item.user_id).recordTransaction({
       ...transaction, user_id: item.user_id, transaction_id: item.id
-    }));
+    }, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error('Alias transaction unavailable');
   }
 

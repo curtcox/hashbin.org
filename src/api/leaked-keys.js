@@ -12,6 +12,7 @@ import { hashApiKey } from '../auth/utils.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { alertStore } from '../durable-objects/clients/alert-store.js';
 
 async function judge(env, entry) {
   const kind = entry.token.startsWith('hba_') ? 'admin' : entry.token.startsWith('hbk_') ? 'user' : null;
@@ -29,15 +30,12 @@ async function judge(env, entry) {
 
 async function raiseAlert(env, route, url) {
   try {
-    await env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global')).fetch(new Request('https://dummy/create', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'leaked_admin_key', severity: 'critical',
-        title: 'Leaked admin key revoked',
-        message: `GitHub secret scanning found admin key ${route.k} in public${typeof url === 'string' && url.startsWith('https://github.com/') ? ` at ${url.slice(0, 300)}` : ''}; it has been revoked.`,
-        metadata: { key_id: route.k, user_id: route.u }
-      })
-    }));
+    await alertStore(env).create({
+      type: 'leaked_admin_key', severity: 'critical',
+      title: 'Leaked admin key revoked',
+      message: `GitHub secret scanning found admin key ${route.k} in public${typeof url === 'string' && url.startsWith('https://github.com/') ? ` at ${url.slice(0, 300)}` : ''}; it has been revoked.`,
+      metadata: { key_id: route.k, user_id: route.u }
+    });
   } catch (error) {
     console.error('Error raising leaked key alert:', error);
   }

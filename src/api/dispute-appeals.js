@@ -11,6 +11,8 @@
 import { hashIP } from '../utils/ip-hash.js';
 import { runDisputeTiers, setBlocked } from '../services/dispute-tiers.js';
 import { contentMetadata as contentMetadataClient } from '../durable-objects/clients/content-metadata.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
 
 const REASON_MAX = 1000;
 
@@ -24,10 +26,7 @@ async function appeal(request, env, cid, metadata, input) {
   if (input.reason !== undefined && (typeof input.reason !== 'string' || input.reason.length > REASON_MAX)) {
     return Response.json({ error: 'INVALID_REASON', max_length: REASON_MAX }, { status: 400 });
   }
-  const stub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
-  const response = await stub.fetch(new Request('http://internal/appeal', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input)
-  }));
+  const response = await disputeRecord(env, cid).recordAppeal(input);
   const body = await response.json();
   if (!response.ok) return Response.json({ error: body.error }, { status: response.status });
   await setBlocked(env, cid, true, body.dispute.dispute_id);
@@ -60,10 +59,7 @@ export async function handleReporterAppeal(request, env) {
   }
   // Shares the filing limit, so tokens cannot be guessed quickly
   const ipHash = await hashIP(request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown');
-  const index = env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global'));
-  const rate = await (await index.fetch(new Request('http://internal/rate-limit', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip_hash: ipHash })
-  }))).json();
+  const rate = await (await disputeIndex(env).checkRateLimit({ ip_hash: ipHash })).json();
   if (!rate.allowed) {
     return Response.json({ error: 'RATE_LIMITED', retry_after_seconds: rate.retry_after_seconds }, { status: 429, headers: { 'Retry-After': String(rate.retry_after_seconds) } });
   }

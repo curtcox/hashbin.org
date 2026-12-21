@@ -13,6 +13,8 @@ import { dbaIssuer } from '../auth/dba.js';
 import { isText } from './publish-steps.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { contentStore } from '../providers/storage/index.js';
+import { alertStore } from '../durable-objects/clients/alert-store.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
 
 export const MODERATION_PATH = '/api/v1/openai/moderations';
 /** Raises a critical alert whenever DBA refuses it. */
@@ -77,15 +79,12 @@ export async function screenText(env, text, now = Date.now()) {
 
 async function raiseAlert(env, cid, dispute, triage) {
   try {
-    await env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global')).fetch(new Request('https://dummy/create', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'dispute_triage', severity: 'critical',
-        title: 'Disputed content flagged for child safety',
-        message: `Moderation flagged disputed content ${cid} (${triage.refused.join(', ')}). Review it first at /admin/disputes.html.`,
-        metadata: { cid, dispute_id: dispute.dispute_id, refused: triage.refused }
-      })
-    }));
+    await alertStore(env).create({
+      type: 'dispute_triage', severity: 'critical',
+      title: 'Disputed content flagged for child safety',
+      message: `Moderation flagged disputed content ${cid} (${triage.refused.join(', ')}). Review it first at /admin/disputes.html.`,
+      metadata: { cid, dispute_id: dispute.dispute_id, refused: triage.refused }
+    });
   } catch (error) {
     console.error('Error raising dispute triage alert:', error);
   }
@@ -102,11 +101,7 @@ export async function triageDispute(env, cid, contentType, dispute) {
     const text = await disputedText(env, cid, contentType);
     if (!text) return null;
     const triage = await screenText(env, text);
-    const stub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
-    await stub.fetch(new Request('http://internal/triage', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dispute_id: dispute.dispute_id, triage })
-    }));
+    await disputeRecord(env, cid).recordTriage({ dispute_id: dispute.dispute_id, triage });
     if (triage.screened && triage.refused.some(c => URGENT_CATEGORIES.includes(c))) await raiseAlert(env, cid, dispute, triage);
     return triage;
   } catch (error) {

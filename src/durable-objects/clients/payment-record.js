@@ -11,7 +11,7 @@ import { doGet, doPost, stub, withQuery } from './rpc.js';
 export function paymentRecord(env, userId) {
   const target = stub(env.PAYMENT_RECORDS, userId);
   return {
-    recordTransaction: data => doPost(target, '/transaction', data),
+    recordTransaction: (data, options) => doPost(target, '/transaction', data, options),
     getTransaction: transactionId => doGet(target, `/transaction/${encodeURIComponent(transactionId)}`),
     listTransactions: query => doGet(target, withQuery('/transactions', query)),
     getPaidContent: query => doGet(target, withQuery('/paid-content', query)),

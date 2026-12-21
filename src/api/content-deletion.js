@@ -8,6 +8,11 @@ import { checkCaveats, hasScope } from '../auth/scopes.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
+import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { adminActionLog } from '../durable-objects/clients/admin-action-log.js';
 
 /**
  * DELETE /api/content/{cid}
@@ -70,12 +75,7 @@ export async function handleDeleteContent(request, env, cid) {
 
     // Queue the R2 bytes for removal by the daily cleanup job (after a 24-hour window)
     try {
-      const deletionRecordStub = env.DELETION_RECORD.get(env.DELETION_RECORD.idFromName('global'));
-      await deletionRecordStub.fetch(new Request('http://internal/pending', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hash_256t: cid })
-      }));
+      await deletionRecord(env).enqueuePending({ hash_256t: cid });
     } catch (queueError) {
       console.error('Error queueing R2 cleanup:', queueError);
     }
@@ -96,11 +96,10 @@ export async function handleDeleteContent(request, env, cid) {
     }
 
     // 2. Close any open disputes for this CID
-    const disputeId = env.DISPUTE_RECORD.idFromName(`dispute:${cid}`);
-    const disputeStub = env.DISPUTE_RECORD.get(disputeId);
+    const disputeClient = disputeRecord(env, cid);
 
     // Get active dispute if any
-    const activeDisputeResponse = await disputeStub.fetch(new Request('http://internal/dispute'));
+    const activeDisputeResponse = await disputeClient.getDispute();
     let disputeToClose = null;
 
     if (activeDisputeResponse.ok) {
@@ -111,108 +110,74 @@ export async function handleDeleteContent(request, env, cid) {
         disputeToClose = activeDispute;
 
         // Update dispute status to closed_deleted
-        await disputeStub.fetch(new Request('http://internal/dispute', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: 'closed_deleted',
-            resolution: 'deleted',
-            resolution_reason: isAdmin ? reason : `Content deleted by ${deletedBy}`,
-            resolved_by: request.resolvedBy || deletedBy
-          })
-        }));
+        await disputeClient.updateDispute({
+          status: 'closed_deleted',
+          resolution: 'deleted',
+          resolution_reason: isAdmin ? reason : `Content deleted by ${deletedBy}`,
+          resolved_by: request.resolvedBy || deletedBy
+        });
 
         // Remove from DisputeIndex
-        const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-        const indexStub = env.DISPUTE_INDEX.get(indexId);
-
-        await indexStub.fetch(new Request('http://internal/remove', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dispute_id: disputeToClose.dispute_id
-          })
-        }));
+        await disputeIndex(env).remove({ dispute_id: disputeToClose.dispute_id });
       }
     }
 
     // 3. Record a content_deletion transaction (amount: 0) in the uploader's history
-    const paymentId = env.PAYMENT_RECORDS.idFromName(metadata.uploader_id);
-    const paymentStub = env.PAYMENT_RECORDS.get(paymentId);
+    const payments = paymentRecord(env, metadata.uploader_id);
 
     // Get current balance
-    const balanceResponse = await paymentStub.fetch(new Request('http://internal/transactions?limit=1'));
+    const balanceResponse = await payments.listTransactions({ limit: 1 });
     const balanceData = await balanceResponse.json();
     const currentBalance = balanceData.transactions?.[0]?.balance_after_cents || 0;
 
-    await paymentStub.fetch(new Request('http://internal/transaction', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        transaction_id: `txn_del_${crypto.randomUUID()}`,
-        type: 'content_deletion',
-        user_id: metadata.uploader_id,
-        amount_cents: 0,
-        balance_before_cents: currentBalance,
-        balance_after_cents: currentBalance,
-        cid: cid,
-        content_size: metadata.size_bytes,
-        deletion_reason: reason,
-        dispute_id: disputeToClose?.dispute_id || null,
-        timestamp: new Date().toISOString()
-      })
-    }));
+    await payments.recordTransaction({
+      transaction_id: `txn_del_${crypto.randomUUID()}`,
+      type: 'content_deletion',
+      user_id: metadata.uploader_id,
+      amount_cents: 0,
+      balance_before_cents: currentBalance,
+      balance_after_cents: currentBalance,
+      cid: cid,
+      content_size: metadata.size_bytes,
+      deletion_reason: reason,
+      dispute_id: disputeToClose?.dispute_id || null,
+      timestamp: new Date().toISOString()
+    });
 
     // 4. Create DeletionRecord entry
-    const deletionRecordId = env.DELETION_RECORD.idFromName('global');
-    const deletionRecordStub = env.DELETION_RECORD.get(deletionRecordId);
-
-    await deletionRecordStub.fetch(new Request('http://internal/record', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        hash_256t: cid,
-        reason: deletedBy === 'admin' ? 'admin_action' : 'user_request',
-        uploader_id: metadata.uploader_id,
-        size_bytes: metadata.size_bytes,
-        content_type: metadata.content_type
-      })
-    }));
+    await deletionRecord(env).record({
+      hash_256t: cid,
+      reason: deletedBy === 'admin' ? 'admin_action' : 'user_request',
+      uploader_id: metadata.uploader_id,
+      size_bytes: metadata.size_bytes,
+      content_type: metadata.content_type
+    });
 
     // 5. Log admin action if deleted by admin
     if (isAdmin) {
-      const adminLogId = env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global');
-      const adminLogStub = env.ADMIN_ACTION_LOG.get(adminLogId);
+      const adminLog = adminActionLog(env);
 
       // An admin removal that closes a copyright dispute counts against the uploader
       // under the repeat-infringer policy (frontend/dmca.html)
       if (disputeToClose?.claim_type === 'copyright' && metadata.uploader_id) {
-        await adminLogStub.fetch(new Request('http://internal/strike', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            uploader_id: metadata.uploader_id,
-            cid,
-            dispute_id: disputeToClose.dispute_id
-          })
-        }));
+        await adminLog.recordStrike({
+          uploader_id: metadata.uploader_id,
+          cid,
+          dispute_id: disputeToClose.dispute_id
+        });
       }
 
-      await adminLogStub.fetch(new Request('http://internal/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          admin_user_id: userId,
-          action_type: 'content_deleted',
-          target_cid: cid,
-          target_dispute_id: disputeToClose?.dispute_id || null,
-          details: {
-            reason: reason,
-            uploader_id: metadata.uploader_id || null,
-            claim_type: disputeToClose?.claim_type || null
-          }
-        })
-      }));
+      await adminLog.log({
+        admin_user_id: userId,
+        action_type: 'content_deleted',
+        target_cid: cid,
+        target_dispute_id: disputeToClose?.dispute_id || null,
+        details: {
+          reason: reason,
+          uploader_id: metadata.uploader_id || null,
+          claim_type: disputeToClose?.claim_type || null
+        }
+      });
     }
 
     const deletedAt = new Date().toISOString();

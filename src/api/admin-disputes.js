@@ -10,6 +10,10 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
+import { adminActionLog } from '../durable-objects/clients/admin-action-log.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
 /**
  * GET /api/admin/disputes
@@ -26,10 +30,6 @@ export async function handleAdminListDisputes(request, env) {
     const limit = Math.min(parseInt(url.searchParams.get('limit') || '50'), 100);
     const offset = parseInt(url.searchParams.get('offset') || '0');
 
-    // Get DisputeIndex
-    const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-    const indexStub = env.DISPUTE_INDEX.get(indexId);
-
     // For admin, we need to fetch disputes from index with status filter
     const queryParams = new URLSearchParams();
     if (status !== 'all') queryParams.set('status', status);
@@ -40,9 +40,7 @@ export async function handleAdminListDisputes(request, env) {
     // Note: DisputeIndex currently only tracks open disputes
     // For a full admin view, we would need to iterate through all CIDs
     // For now, return open disputes from index
-    const listResponse = await indexStub.fetch(
-      new Request(`http://internal/list?${queryParams.toString()}`)
-    );
+    const listResponse = await disputeIndex(env).list(queryParams);
 
     const listData = await listResponse.json();
 
@@ -50,12 +48,7 @@ export async function handleAdminListDisputes(request, env) {
     const disputesWithDetails = await Promise.all(
       listData.disputes.map(async (dispute) => {
         try {
-          const disputeRecordId = env.DISPUTE_RECORD.idFromName(`dispute:${dispute.cid}`);
-          const disputeRecordStub = env.DISPUTE_RECORD.get(disputeRecordId);
-
-          const detailResponse = await disputeRecordStub.fetch(
-            new Request('http://internal/dispute')
-          );
+          const detailResponse = await disputeRecord(env, dispute.cid).getDispute();
 
           if (detailResponse.ok) {
             // GET /dispute returns the dispute object itself (not wrapped)
@@ -125,13 +118,10 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     }
 
     // Get DisputeRecord for this CID
-    const disputeId = env.DISPUTE_RECORD.idFromName(`dispute:${cid}`);
-    const disputeStub = env.DISPUTE_RECORD.get(disputeId);
+    const disputeClient = disputeRecord(env, cid);
 
     // Get current dispute
-    const currentDisputeResponse = await disputeStub.fetch(
-      new Request('http://internal/dispute')
-    );
+    const currentDisputeResponse = await disputeClient.getDispute();
 
     if (!currentDisputeResponse.ok) {
       return jsonResponse({ error: 'DISPUTE_NOT_FOUND' }, 404);
@@ -141,16 +131,12 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     const currentDispute = await currentDisputeResponse.json();
 
     // Update dispute status
-    const updateResponse = await disputeStub.fetch(new Request('http://internal/dispute', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        status: data.status,
-        resolution: data.status.startsWith('closed_') ? data.status.replace('closed_', '') : null,
-        resolution_reason: data.resolution_reason || null,
-        resolved_by: 'admin'
-      })
-    }));
+    const updateResponse = await disputeClient.updateDispute({
+      status: data.status,
+      resolution: data.status.startsWith('closed_') ? data.status.replace('closed_', '') : null,
+      resolution_reason: data.resolution_reason || null,
+      resolved_by: 'admin'
+    });
 
     if (!updateResponse.ok) {
       const error = await updateResponse.json();
@@ -161,16 +147,7 @@ export async function handleAdminUpdateDispute(request, env, cid) {
 
     // If status changed to closed, update DisputeIndex
     if (data.status.startsWith('closed_') && ['open', 'under_review', 'upheld', 'denied'].includes(currentDispute.status)) {
-      const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-      const indexStub = env.DISPUTE_INDEX.get(indexId);
-
-      await indexStub.fetch(new Request('http://internal/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dispute_id: currentDispute.dispute_id
-        })
-      }));
+      await disputeIndex(env).remove({ dispute_id: currentDispute.dispute_id });
     }
 
     const availabilityResponse = await contentMetadata(env, cid).setAvailability({ disputed: data.status === 'open' || data.status === 'under_review' });
@@ -195,9 +172,6 @@ export async function handleAdminUpdateDispute(request, env, cid) {
     }
 
     // Log admin action
-    const adminLogId = env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global');
-    const adminLogStub = env.ADMIN_ACTION_LOG.get(adminLogId);
-
     let actionType = 'dispute_status_changed';
     if (data.status === 'closed_denied') {
       actionType = 'dispute_denied';
@@ -205,21 +179,17 @@ export async function handleAdminUpdateDispute(request, env, cid) {
       actionType = 'dispute_approved';
     }
 
-    await adminLogStub.fetch(new Request('http://internal/log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        admin_user_id: adminActorId(request),
-        action_type: actionType,
-        target_cid: cid,
-        target_dispute_id: currentDispute.dispute_id,
-        details: {
-          old_status: currentDispute.status,
-          new_status: data.status,
-          resolution_reason: data.resolution_reason
-        }
-      })
-    }));
+    await adminActionLog(env).log({
+      admin_user_id: adminActorId(request),
+      action_type: actionType,
+      target_cid: cid,
+      target_dispute_id: currentDispute.dispute_id,
+      details: {
+        old_status: currentDispute.status,
+        new_status: data.status,
+        resolution_reason: data.resolution_reason
+      }
+    });
 
     return jsonResponse({
       success: true,
@@ -238,8 +208,8 @@ export async function handleAdminUpdateDispute(request, env, cid) {
 async function updateAliasDispute(request, env, input, data) {
   const name = normalizeAliasName(input);
   if (!name || !['under_review', 'closed_denied', 'closed_deleted'].includes(data.status)) return Response.json({ error: 'INVALID_STATUS' }, { status: 400 });
-  const stub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:@${name}`));
-  const current = await stub.fetch(new Request('https://internal/dispute'));
+  const disputeClient = disputeRecord(env, `@${name}`);
+  const current = await disputeClient.getDispute();
   if (!current.ok) return current;
   const dispute = await current.json();
   if (dispute.target_type !== 'alias') return Response.json({ error: 'INVALID_TARGET' }, { status: 400 });
@@ -247,16 +217,13 @@ async function updateAliasDispute(request, env, input, data) {
     if (!hasScope(request.auth, 'admin:takedown')) return Response.json({ error: 'insufficient_scope' }, { status: 403 });
     const action = data.alias_action === 'reclaim' ? 'reclaim' : 'suspend';
     if (dispute.claim_type === 'trademark' && action !== 'suspend') return Response.json({ error: 'trademark_suspension_only' }, { status: 400 });
-    const moderated = await env.ALIAS_RECORDS.get(env.ALIAS_RECORDS.idFromName(`alias:${name}`)).fetch(new Request(`https://internal/${action}`, {
-      method: 'POST', body: JSON.stringify({ name, admin: true, request_id: `dispute-${dispute.dispute_id}-${action}` })
-    }));
+    const moderated = await aliasRecord(env, name).action(action, { name, admin: true, request_id: `dispute-${dispute.dispute_id}-${action}` });
     if (!moderated.ok) return moderated;
   }
-  const result = await stub.fetch(new Request('https://internal/dispute', { method: 'PATCH', body: JSON.stringify({
+  const result = await disputeClient.updateDispute({
     status: data.status, resolution: data.status.replace('closed_', ''), resolution_reason: data.resolution_reason || null, resolved_by: adminActorId(request)
-  }) }));
-  if (result.ok && data.status.startsWith('closed_')) await env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global'))
-    .fetch(new Request('https://internal/remove', { method: 'POST', body: JSON.stringify({ dispute_id: dispute.dispute_id }) }));
+  });
+  if (result.ok && data.status.startsWith('closed_')) await disputeIndex(env).remove({ dispute_id: dispute.dispute_id });
   return result;
 }
 
@@ -266,36 +233,26 @@ async function updateAliasDispute(request, env, input, data) {
  * Body: { action: 'counter_notice', received_at?: ISO date } or { action: 'court_action' }
  */
 async function recordCounterNoticeStep(request, env, cid, data) {
-  const disputeStub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
   const update = data.action === 'counter_notice'
     ? { counter_notice: { received_at: data.received_at || undefined } }
     : { court_action: true };
-  const response = await disputeStub.fetch(new Request('http://internal/dispute', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(update)
-  }));
+  const response = await disputeRecord(env, cid).updateDispute(update);
   const body = await response.json();
   if (!response.ok) {
     const status = body.error === 'NO_ACTIVE_DISPUTE' ? 404 : response.status;
     return Response.json(body.error === 'NO_ACTIVE_DISPUTE' ? { error: 'DISPUTE_NOT_FOUND' } : body, { status });
   }
 
-  const adminLog = env.ADMIN_ACTION_LOG.get(env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global'));
-  await adminLog.fetch(new Request('http://internal/log', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      admin_user_id: adminActorId(request),
-      action_type: data.action === 'counter_notice' ? 'dispute_counter_notice' : 'dispute_court_action',
-      target_cid: cid,
-      target_dispute_id: body.dispute.dispute_id,
-      details: {
-        counter_notice_received_at: body.dispute.counter_notice_received_at || null,
-        restore_after: body.dispute.restore_after || null
-      }
-    })
-  }));
+  await adminActionLog(env).log({
+    admin_user_id: adminActorId(request),
+    action_type: data.action === 'counter_notice' ? 'dispute_counter_notice' : 'dispute_court_action',
+    target_cid: cid,
+    target_dispute_id: body.dispute.dispute_id,
+    details: {
+      counter_notice_received_at: body.dispute.counter_notice_received_at || null,
+      restore_after: body.dispute.restore_after || null
+    }
+  });
 
   return Response.json({ success: true, dispute: body.dispute });
 }
@@ -319,13 +276,7 @@ export async function handleGetAdminActions(request, env) {
     queryParams.set('limit', limit);
     queryParams.set('offset', offset);
 
-    // Get AdminActionLog
-    const adminLogId = env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global');
-    const adminLogStub = env.ADMIN_ACTION_LOG.get(adminLogId);
-
-    const actionsResponse = await adminLogStub.fetch(
-      new Request(`http://internal/actions?${queryParams.toString()}`)
-    );
+    const actionsResponse = await adminActionLog(env).listActions(queryParams);
 
     const actionsData = await actionsResponse.json();
 
@@ -353,8 +304,7 @@ export const REPEAT_INFRINGER_WINDOW_DAYS = 365;
  */
 export async function getRepeatInfringers(env, min = REPEAT_INFRINGER_THRESHOLD, days = REPEAT_INFRINGER_WINDOW_DAYS) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  const log = env.ADMIN_ACTION_LOG.get(env.ADMIN_ACTION_LOG.idFromName('admin-action-log:global'));
-  const response = await log.fetch(new Request(`http://internal/repeat-infringers?min=${min}&since=${encodeURIComponent(since)}`));
+  const response = await adminActionLog(env).getRepeatInfringers({ min, since });
   return response.json();
 }
 
