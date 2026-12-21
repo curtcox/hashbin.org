@@ -4,14 +4,12 @@
  * Access is declared in the route table (admin:backups, admin:restore). See docs/backup-and-restore.md.
  */
 
-import { INDEXED_BINDINGS, RESTORABLE_BINDINGS, RESTORE_PATH } from '../utils/backup.js';
+import { INDEXED_BINDINGS, RESTORABLE_BINDINGS } from '../utils/backup.js';
 import { backupStore } from '../providers/storage/index.js';
+import { backupIndex } from '../durable-objects/clients/backup-index.js';
+import { restoreBackupEntries } from '../durable-objects/clients/rpc.js';
 
 const RUN_ID_PATTERN = /^[0-9T-]+Z$/;
-
-function backupIndex(env) {
-  return env.BACKUP_INDEX.get(env.BACKUP_INDEX.idFromName('global'));
-}
 
 /**
  * GET /api/admin/backups
@@ -21,8 +19,8 @@ export async function handleGetBackupStatus(request, env) {
 
   const index = backupIndex(env);
   const [status, counts] = await Promise.all([
-    index.fetch(new Request('https://backup-index/snapshot/status')).then(r => r.json()),
-    index.fetch(new Request('https://backup-index/count')).then(r => r.json())
+    index.getSnapshotStatus().then(r => r.json()),
+    index.count().then(r => r.json())
   ]);
   return Response.json({ ...status, indexed: counts.counts });
 }
@@ -33,7 +31,7 @@ export async function handleGetBackupStatus(request, env) {
  */
 export async function handleRunBackup(request, env) {
 
-  return backupIndex(env).fetch(new Request('https://backup-index/snapshot/start', { method: 'POST' }));
+  return backupIndex(env).startSnapshot();
 }
 
 /**
@@ -92,20 +90,11 @@ export async function handleRestoreObject(request, env) {
     return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 });
   }
 
-  const stub = env[binding].get(env[binding].idFromName(name));
-  const response = await stub.fetch(new Request(`https://restore${RESTORE_PATH}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entries, overwrite: overwrite === true })
-  }));
+  const response = await restoreBackupEntries(env[binding], name, { entries, overwrite: overwrite === true });
 
   // Re-index restored objects so the next snapshot includes them even if the index was lost
   if (response.ok && INDEXED_BINDINGS.includes(binding)) {
-    await backupIndex(env).fetch(new Request('https://backup-index/register', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ binding, name })
-    }));
+    await backupIndex(env).register({ binding, name });
   }
   return response;
 }

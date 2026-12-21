@@ -4,6 +4,9 @@ import { COST_USAGE_UNITS, priceCostUsage } from '../utils/cost-measurements.js'
 import { COST_POLICY as P } from '../utils/cost-policy.js';
 
 import { availabilityDivergence } from './availability-monitor.js';
+import { alertStore } from '../durable-objects/clients/alert-store.js';
+import { platformStats } from '../durable-objects/clients/platform-stats.js';
+import { infrastructureCost } from '../durable-objects/clients/infrastructure-cost.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
 
@@ -157,16 +160,12 @@ export function fundedMarginExceeded(row) {
 }
 
 export async function createCostAlert(env, type, message, metadata = {}, severity = 'warning') {
-  const response = await env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global')).fetch(new Request('https://internal/create', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ type, severity, title: 'Cost safety', message, metadata })
-  }));
+  const response = await alertStore(env).create({ type, severity, title: 'Cost safety', message, metadata });
   if (!response.ok) throw new Error('Cost alert could not be stored');
 }
 
 async function monthlyRevenue(env, period) {
-  const response = await env.PLATFORM_STATS.get(env.PLATFORM_STATS.idFromName('global'))
-    .fetch(new Request(`https://internal/revenue?period=${period}`));
+  const response = await platformStats(env).getRevenue({ period });
   if (!response.ok) throw new Error('Revenue unavailable');
   const { revenue_cents } = await response.json();
   if (!Number.isFinite(revenue_cents) || revenue_cents < 0) throw new Error('Revenue unavailable');
@@ -179,8 +178,7 @@ async function observeRevenue(env, period) {
 }
 
 async function saveSnapshot(env, data) {
-  const response = await env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global'))
-    .fetch(new Request('https://internal/snapshot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }));
+  const response = await infrastructureCost(env).recordSnapshot(data);
   if (!response.ok) throw new Error('Cost snapshot could not be saved');
   return response.json();
 }
@@ -198,8 +196,7 @@ async function refreshCompletedMonth(env, now) {
   const currentStart = costPeriodBounds(now.toISOString().slice(0, 7)).start;
   const period = new Date(currentStart.getTime() - 1).toISOString().slice(0, 7);
   if (now.getUTCDate() > 2) {
-    const response = await env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global'))
-      .fetch(new Request(`https://internal/snapshot?period=${period}`));
+    const response = await infrastructureCost(env).getSnapshot({ period });
     if (!response.ok) throw new Error('Completed-month snapshot unavailable');
     const body = await response.json();
     if (!body || !Object.hasOwn(body, 'snapshot') || (body.snapshot !== null &&
@@ -312,9 +309,7 @@ export async function runRunOriginCostMonitor(env, now = new Date()) {
   // Conservative per-request allowance: full CPU limit, one R2 miss and DO
   // coordination/storage. Actual run Worker costs also enter the platform budget.
   const cost_cents = requests * (P.workerPerMillion + 10 * P.workerCpuPerMillionMs + P.r2ClassBPerMillion + 3 * P.doPerMillion + 4 * P.doRowsWrittenPerMillion) / 1e6 * 100;
-  const saved = await env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global')).fetch(new Request('https://internal/run/snapshot', {
-    method: 'POST', body: JSON.stringify({ requests, cost_cents, recorded_at: now.toISOString() })
-  }));
+  const saved = await infrastructureCost(env).recordRunSnapshot({ requests, cost_cents, recorded_at: now.toISOString() });
   if (!saved.ok) throw new Error('Run cost snapshot unavailable');
   const report = await saved.json();
   if (report.cost_cents >= P.runOriginMonthlyCapCents * 0.8) await createCostAlert(env, 'run_origin_budget',

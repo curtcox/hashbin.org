@@ -44,3 +44,13 @@ export const doPost = (doStub, path, body, options) => doFetch(doStub, path, { .
 export const doPut = (doStub, path, body, options) => doFetch(doStub, path, { ...options, method: 'PUT', body });
 export const doPatch = (doStub, path, body, options) => doFetch(doStub, path, { ...options, method: 'PATCH', body });
 export const doDelete = (doStub, path, options) => doFetch(doStub, path, { ...options, method: 'DELETE' });
+
+/** Read all raw storage entries from any Durable Object via its internal backup endpoint. */
+export const readBackupEntries = (binding, name) => doGet(stub(binding, name), '/__backup');
+
+/** Write raw storage entries into any Durable Object via its internal restore endpoint. */
+export const restoreBackupEntries = (binding, name, { entries, overwrite = false }) =>
+  doPost(stub(binding, name), '/__restore', { entries, overwrite });
+
+/** Verify a Durable Object namespace binding can resolve a stub by name. */
+export const probeBinding = (binding, name) => Boolean(stub(binding, name));

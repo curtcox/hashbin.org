@@ -2,6 +2,7 @@
  * Platform Statistics Helper
  * Utility functions for incrementing platform statistics
  */
+import { platformStats } from '../durable-objects/clients/platform-stats.js';
 
 /**
  * Increment a platform statistics counter
@@ -11,16 +12,7 @@
  */
 export async function incrementPlatformStat(env, counter, value = 1) {
   try {
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    await statsStub.fetch(
-      new Request('https://dummy/increment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ counter, value })
-      })
-    );
+    await platformStats(env).increment({ counter, value });
   } catch (error) {
     // Don't fail the request if stat increment fails
     console.error(`Failed to increment stat ${counter}:`, error);

@@ -10,6 +10,7 @@ import { sessionProvider } from './providers/sign-in/index.js';
 import { storageBindings } from './providers/storage/index.js';
 import { jsonResponse } from './api/conventions.js';
 import { alertStore } from './durable-objects/clients/alert-store.js';
+import { probeBinding } from './durable-objects/clients/rpc.js';
 
 // Configuration constants
 const VALID_ENVIRONMENTS = ['development', 'production', 'local'];
@@ -226,11 +227,10 @@ async function checkDurableObjects(env) {
         allOperational = false;
       } else {
         // Try to get an ID and stub - this validates the binding works
-        const id = doType.binding.idFromName(HEALTH_CHECK_ID);
-        const stub = doType.binding.get(id);
+        const accessible = probeBinding(doType.binding, HEALTH_CHECK_ID);
         results[doType.name] = {
           available: true,
-          accessible: !!stub,
+          accessible,
           error: null
         };
         anyAccessible = true;

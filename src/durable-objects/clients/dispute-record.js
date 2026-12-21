@@ -1,7 +1,7 @@
 /**
  * Client for the DISPUTE_RECORD Durable Object (src/durable-objects/dispute-record.js).
  */
-import { doGet, doPatch, doPost, stub, withQuery } from './rpc.js';
+import { doGet, doPatch, doPost, stub } from './rpc.js';
 
 /**
  * Return a typed RPC client for a CID's DisputeRecord Durable Object.

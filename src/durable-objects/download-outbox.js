@@ -1,3 +1,7 @@
+import { paymentRecord } from './clients/payment-record.js';
+import { alertStore } from './clients/alert-store.js';
+import { platformStats } from './clients/platform-stats.js';
+
 const PREFIX = 'download-outbox:';
 const BATCH_SIZE = 16;
 
@@ -15,20 +19,23 @@ export function hasDownloadOutbox(profile) {
 }
 
 async function deliver(owner, event) {
-  let namespace, name, path, body;
+  const options = { signal: AbortSignal.timeout(5000) };
+  let response;
   if (event.transaction) {
-    namespace = owner.env.PAYMENT_RECORDS; name = event.user_id;
-    path = '/transaction'; body = event.transaction;
+    if (!owner.env.PAYMENT_RECORDS) throw new Error('Download accounting bindings unavailable');
+    response = await paymentRecord(owner.env, event.user_id).recordTransaction(event.transaction, options);
   } else if (event.alert) {
-    namespace = owner.env.ALERT_STORE; name = 'global'; path = '/create'; body = event.alert;
+    if (!owner.env.ALERT_STORE) throw new Error('Download accounting bindings unavailable');
+    response = await alertStore(owner.env).create(event.alert, options);
   } else if (event.revenue_cents !== undefined) {
-    namespace = owner.env.PLATFORM_STATS; name = 'global';
-    path = event.revenue_type === 'alias' ? '/alias-revenue' : '/download-revenue'; body = event;
+    if (!owner.env.PLATFORM_STATS) throw new Error('Download accounting bindings unavailable');
+    const stats = platformStats(owner.env);
+    response = event.revenue_type === 'alias'
+      ? await stats.recordAliasRevenue(event, options)
+      : await stats.recordDownloadRevenue(event, options);
+  } else {
+    throw new Error('Download accounting bindings unavailable');
   }
-  if (!namespace) throw new Error('Download accounting bindings unavailable');
-  const response = await namespace.get(namespace.idFromName(name)).fetch(new Request(`https://internal${path}`, {
-    method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(5000)
-  }));
   if (!response.ok) throw new Error('Download accounting unavailable');
 }
 

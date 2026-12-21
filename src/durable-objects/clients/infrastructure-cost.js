@@ -13,7 +13,7 @@ export function infrastructureCost(env) {
     getSnapshot: query => doGet(target, withQuery('/snapshot', query)),
     recordSnapshot: data => doPost(target, '/snapshot', data),
     recordRunSnapshot: data => doPost(target, '/run/snapshot', data),
-    getSafety: () => doGet(target, '/safety'),
+    getSafety: options => doGet(target, '/safety', options),
     updateSafety: data => doPost(target, '/safety', data),
     getHistory: query => doGet(target, withQuery('/history', query)),
     record: data => doPost(target, '/record', data),

@@ -7,16 +7,16 @@ import { doGet, doPost, stub, withQuery } from './rpc.js';
  * Return a typed RPC client for the global PlatformStats Durable Object.
  * @param {object} env - Worker environment bindings
  */
-export function platformStats(env) {
-  const target = stub(env.PLATFORM_STATS, 'global');
+export function platformStats(env, name = 'global') {
+  const target = stub(env.PLATFORM_STATS, name);
   return {
-    getStats: () => doGet(target, '/stats'),
+    getStats: query => doGet(target, withQuery('/stats', query)),
     increment: data => doPost(target, '/increment', data),
     set: data => doPost(target, '/set', data),
     snapshot: data => doPost(target, '/snapshot', data),
     getRevenue: query => doGet(target, withQuery('/revenue', query)),
     getMonthlyRevenue: query => doGet(target, withQuery('/revenue/monthly', query)),
-    recordDownloadRevenue: data => doPost(target, '/download-revenue', data),
+    recordDownloadRevenue: (data, options) => doPost(target, '/download-revenue', data, options),
     recordAliasRevenue: (data, options) => doPost(target, '/alias-revenue', data, options),
   };
 }

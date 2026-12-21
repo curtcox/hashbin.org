@@ -7,10 +7,17 @@ import { disputeExpires } from './durable-objects/dispute-record.js';
 import { DECIDED_STATUSES } from './durable-objects/dispute-decisions.js';
 import { finalizeDisputeDecisions } from './services/dispute-tiers.js';
 import { contentMetadata } from './durable-objects/clients/content-metadata.js';
+import { expirationIndex } from './durable-objects/clients/expiration-index.js';
+import { platformStats } from './durable-objects/clients/platform-stats.js';
+import { auditLog } from './durable-objects/clients/audit-log.js';
+import { alertStore } from './durable-objects/clients/alert-store.js';
+import { disputeIndex } from './durable-objects/clients/dispute-index.js';
+import { disputeRecord } from './durable-objects/clients/dispute-record.js';
+import { backupIndex } from './durable-objects/clients/backup-index.js';
 
 // A dispute decided by rules or the model closes when its appeal window does, not on expiry
-async function decidedBelowOwner(stub) {
-  const response = await stub.fetch(new Request('http://internal/dispute'));
+async function decidedBelowOwner(dispute) {
+  const response = await dispute.getDispute();
   return response.ok && DECIDED_STATUSES.includes((await response.json()).status);
 }
 import { getRepeatInfringers } from './api/admin-disputes.js';
@@ -61,9 +68,7 @@ export const scheduledJobs = {
       console.log('Processing expired content...');
       
       const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-      const index = env.EXPIRATION_INDEX.get(env.EXPIRATION_INDEX.idFromName('global'));
-      const post = (path, body) => index.fetch(new Request(`https://dummy/${path}`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+      const index = expirationIndex(env);
 
       let deleted = 0;
       let skipped = 0;
@@ -75,8 +80,7 @@ export const scheduledJobs = {
       // a failed deletion stays for the next run.
       let cursor = null, seen = 0;
       do {
-        const query = new URLSearchParams({ date: today, limit: '1000', ...(cursor ? { cursor } : {}) });
-        const page = await (await index.fetch(new Request(`https://dummy/expired?${query}`))).json();
+        const page = await (await index.getExpired({ date: today, limit: 1000, ...(cursor ? { cursor } : {}) })).json();
         cursor = page.cursor;
         for (const { hash, date } of page.entries || []) {
           if (seen++ >= BATCH_LIMIT) { cursor = null; break; }
@@ -85,19 +89,19 @@ export const scheduledJobs = {
             const metadata = await getContentMetadata(env, hash);
             if (!metadata) {
               skipped++;
-              await post('unregister', { hash_256t: hash, expires_at: date });
+              await index.unregister({ hash_256t: hash, expires_at: date });
               continue;
             }
             const expiresDate = metadata.expires_at.split('T')[0];
             if (expiresDate > today) {
               skipped++;
-              await post('update', { hash_256t: hash, old_expires_at: date, new_expires_at: metadata.expires_at });
+              await index.update({ hash_256t: hash, old_expires_at: date, new_expires_at: metadata.expires_at });
               continue;
             }
             const result = await deleteContent(env, hash, metadata, 'expired');
             if (result.success) {
               deleted++;
-              await post('unregister', { hash_256t: hash, expires_at: date });
+              await index.unregister({ hash_256t: hash, expires_at: date });
             } else {
               failed++;
             }
@@ -121,12 +125,7 @@ export const scheduledJobs = {
     try {
       console.log('Computing platform statistics snapshot...');
       
-      const statsId = env.PLATFORM_STATS.idFromName('global');
-      const statsStub = env.PLATFORM_STATS.get(statsId);
-      
-      await statsStub.fetch(new Request('https://dummy/snapshot', {
-        method: 'POST'
-      }));
+      await platformStats(env).snapshot();
       
       console.log('Platform statistics snapshot computed');
     } catch (error) {
@@ -141,12 +140,7 @@ export const scheduledJobs = {
     try {
       console.log('Cleaning up old audit log entries...');
       
-      const auditLogId = env.AUDIT_LOG.idFromName('global');
-      const auditLogStub = env.AUDIT_LOG.get(auditLogId);
-      
-      const response = await auditLogStub.fetch(new Request('https://dummy/cleanup', {
-        method: 'POST'
-      }));
+      const response = await auditLog(env).cleanup();
       
       const result = await response.json();
       console.log(`Audit log cleanup complete. Removed ${result.deleted_count || 0} entries`);
@@ -162,13 +156,10 @@ export const scheduledJobs = {
     try {
       console.log('Running anomaly detection...');
       
-      const statsId = env.PLATFORM_STATS.idFromName('global');
-      const statsStub = env.PLATFORM_STATS.get(statsId);
-      const alertStoreId = env.ALERT_STORE.idFromName('global');
-      const alertStoreStub = env.ALERT_STORE.get(alertStoreId);
+      const alerts = alertStore(env);
       
       // Get current statistics
-      const statsResponse = await statsStub.fetch(new Request('https://dummy/stats?type=all'));
+      const statsResponse = await platformStats(env).getStats({ type: 'all' });
       const stats = await statsResponse.json();
       
       // Check for anomalies and create alerts
@@ -182,21 +173,17 @@ export const scheduledJobs = {
       const normalDepositRate = stats.financial?.avg_deposits_per_hour || 10;
       if (depositRate > normalDepositRate * ANOMALY_DETECTION.DEPOSIT_VELOCITY_MULTIPLIER || 
           depositRate > ANOMALY_DETECTION.DEPOSIT_VELOCITY_ABSOLUTE) {
-        await alertStoreStub.fetch(new Request('https://dummy/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'unusual_deposit_velocity',
-            severity: 'warning',
-            title: 'Unusual Deposit Activity Detected',
-            message: `Deposit rate (${depositRate}/hour) exceeds normal rate (${normalDepositRate}/hour)`,
-            metadata: {
-              current_rate: depositRate,
-              normal_rate: normalDepositRate,
-              threshold: normalDepositRate * ANOMALY_DETECTION.DEPOSIT_VELOCITY_MULTIPLIER
-            }
-          })
-        }));
+        await alerts.create({
+          type: 'unusual_deposit_velocity',
+          severity: 'warning',
+          title: 'Unusual Deposit Activity Detected',
+          message: `Deposit rate (${depositRate}/hour) exceeds normal rate (${normalDepositRate}/hour)`,
+          metadata: {
+            current_rate: depositRate,
+            normal_rate: normalDepositRate,
+            threshold: normalDepositRate * ANOMALY_DETECTION.DEPOSIT_VELOCITY_MULTIPLIER
+          }
+        });
       }
       
       // 3. Check for unusual upload velocity
@@ -204,37 +191,29 @@ export const scheduledJobs = {
       const normalUploadRate = stats.content?.avg_uploads_per_hour || 50;
       if (uploadRate > normalUploadRate * ANOMALY_DETECTION.UPLOAD_VELOCITY_MULTIPLIER || 
           uploadRate > ANOMALY_DETECTION.UPLOAD_VELOCITY_ABSOLUTE) {
-        await alertStoreStub.fetch(new Request('https://dummy/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'unusual_upload_velocity',
-            severity: 'warning',
-            title: 'Unusual Upload Activity Detected',
-            message: `Upload rate (${uploadRate}/hour) exceeds normal rate (${normalUploadRate}/hour)`,
-            metadata: {
-              current_rate: uploadRate,
-              normal_rate: normalUploadRate,
-              threshold: normalUploadRate * ANOMALY_DETECTION.UPLOAD_VELOCITY_MULTIPLIER
-            }
-          })
-        }));
+        await alerts.create({
+          type: 'unusual_upload_velocity',
+          severity: 'warning',
+          title: 'Unusual Upload Activity Detected',
+          message: `Upload rate (${uploadRate}/hour) exceeds normal rate (${normalUploadRate}/hour)`,
+          metadata: {
+            current_rate: uploadRate,
+            normal_rate: normalUploadRate,
+            threshold: normalUploadRate * ANOMALY_DETECTION.UPLOAD_VELOCITY_MULTIPLIER
+          }
+        });
       }
       
       // 4. Accounts at the repeat-infringer threshold (DMCA policy) need an admin decision
       const { infringers = [] } = await getRepeatInfringers(env);
       if (infringers.length > 0) {
-        await alertStoreStub.fetch(new Request('https://dummy/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'repeat_infringer',
-            severity: 'warning',
-            title: 'Accounts reached the repeat-infringer threshold',
-            message: `${infringers.length} account(s) have repeated upheld copyright removals; review under the DMCA policy`,
-            metadata: { uploader_ids: infringers.map(i => i.uploader_id) }
-          })
-        }));
+        await alerts.create({
+          type: 'repeat_infringer',
+          severity: 'warning',
+          title: 'Accounts reached the repeat-infringer threshold',
+          message: `${infringers.length} account(s) have repeated upheld copyright removals; review under the DMCA policy`,
+          metadata: { uploader_ids: infringers.map(i => i.uploader_id) }
+        });
       }
 
       console.log('Anomaly detection complete');
@@ -248,26 +227,20 @@ export const scheduledJobs = {
    * Their content is blocked from the moment of the report; the decision removes it for good.
    */
   async checkNciiDeadlines(env, now = new Date()) {
-    const index = env.DISPUTE_INDEX.get(env.DISPUTE_INDEX.idFromName('dispute-index:global'));
-    const list = await (await index.fetch(new Request('http://internal/list?claim_type=ncii&limit=100'))).json();
+    const list = await (await disputeIndex(env).list({ claim_type: 'ncii', limit: 100 })).json();
     const waiting = (list.disputes || [])
       .filter(d => d.removal_due_at && new Date(d.removal_due_at) - now < 24 * 60 * 60 * 1000)
       .sort((a, b) => new Date(a.removal_due_at) - new Date(b.removal_due_at));
     if (waiting.length === 0) return;
 
     const overdue = new Date(waiting[0].removal_due_at) <= now;
-    const alertStore = env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global'));
-    await alertStore.fetch(new Request('https://dummy/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'ncii_deadline',
-        severity: 'critical',
-        title: overdue ? 'Intimate image report past its 48-hour deadline' : 'Intimate image report due within 24 hours',
-        message: `${waiting.length} report(s) need a decision at /admin/disputes.html; the earliest ${overdue ? 'was' : 'is'} due by ${waiting[0].removal_due_at} (content ${waiting[0].cid}).`,
-        metadata: { disputes: waiting.map(d => ({ cid: d.cid, dispute_id: d.dispute_id, removal_due_at: d.removal_due_at })) }
-      })
-    }));
+    await alertStore(env).create({
+      type: 'ncii_deadline',
+      severity: 'critical',
+      title: overdue ? 'Intimate image report past its 48-hour deadline' : 'Intimate image report due within 24 hours',
+      message: `${waiting.length} report(s) need a decision at /admin/disputes.html; the earliest ${overdue ? 'was' : 'is'} due by ${waiting[0].removal_due_at} (content ${waiting[0].cid}).`,
+      metadata: { disputes: waiting.map(d => ({ cid: d.cid, dispute_id: d.dispute_id, removal_due_at: d.removal_due_at })) }
+    });
   },
 
   /**
@@ -281,13 +254,10 @@ export const scheduledJobs = {
     try {
       console.log('Processing expired disputes...');
       
-      const indexId = env.DISPUTE_INDEX.idFromName('dispute-index:global');
-      const indexStub = env.DISPUTE_INDEX.get(indexId);
+      const index = disputeIndex(env);
       
       // Get all open disputes
-      const listResponse = await indexStub.fetch(
-        new Request('http://internal/list?limit=1000')
-      );
+      const listResponse = await index.list({ limit: 1000 });
       const listData = await listResponse.json();
       
       const now = new Date();
@@ -296,12 +266,12 @@ export const scheduledJobs = {
       
       for (const dispute of listData.disputes || []) {
         try {
-          const disputeRecordStub = env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${dispute.cid}`));
+          const recordClient = disputeRecord(env, dispute.cid);
           let close = null;
 
           if (dispute.claim_type === 'copyright') {
             // The counter-notice wait lives on the record, not the index
-            const recordResponse = await disputeRecordStub.fetch(new Request('http://internal/dispute'));
+            const recordResponse = await recordClient.getDispute();
             const record = recordResponse.ok ? await recordResponse.json() : null;
             if (record?.restore_after && !record.court_action_at && new Date(record.restore_after) <= now) {
               close = {
@@ -311,7 +281,7 @@ export const scheduledJobs = {
               };
             }
           } else if (dispute.expires_at && disputeExpires(dispute.claim_type) && new Date(dispute.expires_at) <= now
-            && !await decidedBelowOwner(disputeRecordStub)) {
+            && !await decidedBelowOwner(recordClient)) {
             close = {
               status: 'closed_expired',
               resolution: 'expired',
@@ -320,11 +290,7 @@ export const scheduledJobs = {
           }
           if (!close) continue;
 
-          const closeResponse = await disputeRecordStub.fetch(new Request('http://internal/dispute', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...close, resolved_by: 'system' })
-          }));
+          const closeResponse = await recordClient.updateDispute({ ...close, resolved_by: 'system' });
           if (!closeResponse.ok) {
             throw new Error(`DisputeRecord returned ${closeResponse.status}`);
           }
@@ -337,13 +303,7 @@ export const scheduledJobs = {
           }
 
           // Remove from DisputeIndex
-          await indexStub.fetch(new Request('http://internal/remove', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              dispute_id: dispute.dispute_id
-            })
-          }));
+          await index.remove({ dispute_id: dispute.dispute_id });
 
           if (close.status === 'closed_restored') restored++;
           else expired++;
@@ -363,29 +323,24 @@ export const scheduledJobs = {
    */
   async startBackupSnapshot(env) {
     try {
-      const index = env.BACKUP_INDEX.get(env.BACKUP_INDEX.idFromName('global'));
-      const status = await index.fetch(new Request('https://backup-index/snapshot/status')).then(r => r.json());
+      const index = backupIndex(env);
+      const status = await index.getSnapshotStatus().then(r => r.json());
       const last = status.last_run;
       const staleMs = 48 * 60 * 60 * 1000;
 
       if (!last || Date.now() - Date.parse(last.finished_at) > staleMs || last.failed > 0) {
-        const alertStore = env.ALERT_STORE.get(env.ALERT_STORE.idFromName('global'));
-        await alertStore.fetch(new Request('https://dummy/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'backup_unhealthy',
-            severity: 'critical',
-            title: 'Backup snapshot missing, stale, or incomplete',
-            message: last
-              ? `Last snapshot ${last.id} finished ${last.finished_at} with ${last.failed} failure(s)`
-              : 'No completed backup snapshot yet',
-            metadata: { last_run: last || null }
-          })
-        }));
+        await alertStore(env).create({
+          type: 'backup_unhealthy',
+          severity: 'critical',
+          title: 'Backup snapshot missing, stale, or incomplete',
+          message: last
+            ? `Last snapshot ${last.id} finished ${last.finished_at} with ${last.failed} failure(s)`
+            : 'No completed backup snapshot yet',
+          metadata: { last_run: last || null }
+        });
       }
 
-      await index.fetch(new Request('https://backup-index/snapshot/start', { method: 'POST' }));
+      await index.startSnapshot();
       console.log('Backup snapshot started');
     } catch (error) {
       console.error('Error starting backup snapshot:', error);

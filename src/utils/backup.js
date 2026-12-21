@@ -7,6 +7,8 @@
  * See docs/backup-and-restore.md.
  */
 
+import { backupIndex } from '../durable-objects/clients/backup-index.js';
+
 export const BACKUP_PATH = '/__backup';
 export const RESTORE_PATH = '/__restore';
 
@@ -99,12 +101,7 @@ export async function registerForBackup(state, env, binding, name) {
   if (await state.storage.get(REGISTERED_FLAG)) return true;
 
   try {
-    const stub = env.BACKUP_INDEX.get(env.BACKUP_INDEX.idFromName('global'));
-    const response = await stub.fetch(new Request('https://backup-index/register', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ binding, name })
-    }));
+    const response = await backupIndex(env).register({ binding, name });
     if (!response.ok) return false;
     await state.storage.put(REGISTERED_FLAG, true);
     return true;

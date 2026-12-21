@@ -8,23 +8,26 @@ import { COST_POLICY } from '../utils/cost-policy.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
+import { infrastructureCost } from '../durable-objects/clients/infrastructure-cost.js';
+import { platformStats } from '../durable-objects/clients/platform-stats.js';
+import { alertStore } from '../durable-objects/clients/alert-store.js';
+import { auditLog } from '../durable-objects/clients/audit-log.js';
 
 export async function handleCostSafety(request, env) {
-  const stub = env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global'));
+  const cost = infrastructureCost(env);
   const url = new URL(request.url);
   if (url.pathname.endsWith('/history') && request.method === 'GET') {
-    return stub.fetch(new Request(`https://internal/history${url.search}`));
+    return cost.getHistory(url.search);
   }
   if (request.method === 'POST') {
     const body = await request.json().catch(() => null);
     if (typeof body?.brake !== 'boolean') return Response.json({ error: 'brake must be boolean' }, { status: 400 });
-    const response = await stub.fetch(new Request('https://internal/safety', { method: 'POST',
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brake: body.brake }) }));
+    const response = await cost.updateSafety({ brake: body.brake });
     await logAuditEntry(env, { actor_type: 'admin', actor_id: 'admin', action: 'set_cost_brake',
       resource_type: 'infrastructure_cost', resource_id: 'global', metadata: { brake: body.brake } });
     return response;
   }
-  return stub.fetch(new Request('https://internal/safety'));
+  return cost.getSafety();
 }
 
 /**
@@ -34,11 +37,7 @@ export async function handleCostSafety(request, env) {
 export async function handleGetStats(request, env) {
 
   try {
-    // Get PlatformStats Durable Object
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const response = await statsStub.fetch(new Request('https://dummy/stats?type=all'));
+    const response = await platformStats(env).getStats({ type: 'all' });
     const stats = await response.json();
 
     // Log audit entry
@@ -64,10 +63,7 @@ export async function handleGetStats(request, env) {
 export async function handleGetFinancialStats(request, env) {
 
   try {
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const response = await statsStub.fetch(new Request('https://dummy/stats?type=financial'));
+    const response = await platformStats(env).getStats({ type: 'financial' });
     const stats = await response.json();
 
     await logAuditEntry(env, {
@@ -92,10 +88,7 @@ export async function handleGetFinancialStats(request, env) {
 export async function handleGetContentStats(request, env) {
 
   try {
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const response = await statsStub.fetch(new Request('https://dummy/stats?type=content'));
+    const response = await platformStats(env).getStats({ type: 'content' });
     const stats = await response.json();
 
     await logAuditEntry(env, {
@@ -120,10 +113,7 @@ export async function handleGetContentStats(request, env) {
 export async function handleGetUserStats(request, env) {
 
   try {
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const response = await statsStub.fetch(new Request('https://dummy/stats?type=users'));
+    const response = await platformStats(env).getStats({ type: 'users' });
     const stats = await response.json();
 
     await logAuditEntry(env, {
@@ -165,9 +155,7 @@ export async function handleGetAdminHealth(request, env) {
     // Test Durable Objects
     const doStart = Date.now();
     try {
-      const testId = env.PLATFORM_STATS.idFromName('health-check');
-      const testStub = env.PLATFORM_STATS.get(testId);
-      await testStub.fetch(new Request('https://dummy/stats?type=all'));
+      await platformStats(env, 'health-check').getStats({ type: 'all' });
       health.services.durable_objects = 'operational';
     } catch (error) {
       health.services.durable_objects = 'degraded';
@@ -228,11 +216,7 @@ export async function handleGetAlerts(request, env) {
     const status = url.searchParams.get('status');
     const limit = url.searchParams.get('limit') || '100';
 
-    const alertId = env.ALERT_STORE.idFromName('global');
-    const alertStub = env.ALERT_STORE.get(alertId);
-    
-    const alertUrl = `https://dummy/list?severity=${severity || ''}&status=${status || ''}&limit=${limit}`;
-    const response = await alertStub.fetch(new Request(alertUrl));
+    const response = await alertStore(env).list({ severity: severity || '', status: status || '', limit });
     const data = await response.json();
 
     await logAuditEntry(env, {
@@ -257,16 +241,7 @@ export async function handleGetAlerts(request, env) {
 export async function handleAcknowledgeAlert(request, env, alertId) {
 
   try {
-    const alertStoreId = env.ALERT_STORE.idFromName('global');
-    const alertStub = env.ALERT_STORE.get(alertStoreId);
-    
-    const response = await alertStub.fetch(
-      new Request(`https://dummy/acknowledge/${alertId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ acknowledged_by: 'admin' })
-      })
-    );
+    const response = await alertStore(env).acknowledge(alertId, { acknowledged_by: 'admin' });
 
     const data = await response.json();
 
@@ -301,10 +276,7 @@ export async function handleGetAuditLog(request, env) {
       if (value) params.append(param, value);
     });
 
-    const auditId = env.AUDIT_LOG.idFromName('global');
-    const auditStub = env.AUDIT_LOG.get(auditId);
-    
-    const response = await auditStub.fetch(new Request(`https://dummy/list?${params.toString()}`));
+    const response = await auditLog(env).list(params);
     const data = await response.json();
 
     // Don't log this audit entry to avoid recursion
@@ -380,10 +352,8 @@ export async function handleExportData(request, env) {
  */
 async function checkExportRateLimit(env) {
   try {
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const response = await statsStub.fetch(new Request('https://dummy/stats?type=all'));
+    const statsClient = platformStats(env);
+    const response = await statsClient.getStats({ type: 'all' });
     const stats = await response.json();
     
     const lastExportAt = stats.last_export_at;
@@ -402,14 +372,10 @@ async function checkExportRateLimit(env) {
     }
     
     // Update last export time
-    await statsStub.fetch(new Request('https://dummy/set', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        key: 'last_export_at',
-        value: new Date().toISOString()
-      })
-    }));
+    await statsClient.set({
+      key: 'last_export_at',
+      value: new Date().toISOString()
+    });
     
     return { limited: false, retryAfter: 0 };
   } catch (error) {
@@ -426,12 +392,7 @@ async function checkExportRateLimit(env) {
  * Helper: Export audit log to CSV
  */
 async function exportAuditLog(env, limit, offset) {
-  const auditId = env.AUDIT_LOG.idFromName('global');
-  const auditStub = env.AUDIT_LOG.get(auditId);
-  
-  const response = await auditStub.fetch(
-    new Request(`https://dummy/list?limit=${limit}&offset=${offset}`)
-  );
+  const response = await auditLog(env).list({ limit, offset });
   const data = await response.json();
 
   // Build CSV
@@ -485,16 +446,7 @@ async function exportContent(_env, _limit, _offset) {
  */
 export async function logAuditEntry(env, entry) {
   try {
-    const auditId = env.AUDIT_LOG.idFromName('global');
-    const auditStub = env.AUDIT_LOG.get(auditId);
-    
-    await auditStub.fetch(
-      new Request('https://dummy/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
-      })
-    );
+    await auditLog(env).log(entry);
   } catch (error) {
     console.error('Failed to log audit entry:', error);
     // Don't fail the request if audit logging fails
@@ -511,14 +463,7 @@ export async function handleGetCosts(request, env) {
     const url = new URL(request.url);
     const period = url.searchParams.get('period') || 'all_time';
 
-    // Get InfrastructureCost Durable Object
-    const costId = env.INFRASTRUCTURE_COST.idFromName('global');
-    const costStub = env.INFRASTRUCTURE_COST.get(costId);
-    
-    // Note: Durable Object stubs use dummy URLs - the DO only looks at pathname and query params
-    const response = await costStub.fetch(
-      new Request(`https://dummy/summary?period=${period}`)
-    );
+    const response = await infrastructureCost(env).getSummary({ period });
     const costs = await response.json();
 
     await logAuditEntry(env, {
@@ -546,12 +491,7 @@ export async function handleGetCostsByService(request, env) {
     const url = new URL(request.url);
     const period = url.searchParams.get('period') || 'all_time';
 
-    const costId = env.INFRASTRUCTURE_COST.idFromName('global');
-    const costStub = env.INFRASTRUCTURE_COST.get(costId);
-    
-    const response = await costStub.fetch(
-      new Request(`https://dummy/by-service?period=${period}`)
-    );
+    const response = await infrastructureCost(env).getByService({ period });
     const breakdown = await response.json();
 
     await logAuditEntry(env, {
@@ -579,27 +519,17 @@ export async function handleGetProfitability(request, env) {
     const url = new URL(request.url);
     const period = url.searchParams.get('period') || 'all_time';
 
-    // Get costs
-    const costId = env.INFRASTRUCTURE_COST.idFromName('global');
-    const costStub = env.INFRASTRUCTURE_COST.get(costId);
-    
-    const costResponse = await costStub.fetch(
-      new Request(`https://dummy/summary?period=${period}`)
-    );
+    const costResponse = await infrastructureCost(env).getSummary({ period });
     const costData = await costResponse.json();
 
     // Get revenue from PlatformStats
-    const statsId = env.PLATFORM_STATS.idFromName('global');
-    const statsStub = env.PLATFORM_STATS.get(statsId);
-    
-    const statsResponse = await statsStub.fetch(
-      new Request('https://dummy/stats?type=financial')
-    );
+    const statsClient = platformStats(env);
+    const statsResponse = await statsClient.getStats({ type: 'financial' });
     const statsData = await statsResponse.json();
 
     // Calculate profitability metrics
     const totalCosts = costData.costs.total;
-    const revenueResponse = period === 'all_time' ? null : await statsStub.fetch(new Request(`https://internal/revenue?period=${encodeURIComponent(period)}`));
+    const revenueResponse = period === 'all_time' ? null : await statsClient.getRevenue({ period });
     const totalRevenue = (period === 'all_time' ? statsData.summary.net_revenue_cents : (await revenueResponse.json()).revenue_cents) * COST_POLICY.revenueKept;
     const profit = totalRevenue - totalCosts;
     const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
@@ -641,16 +571,7 @@ export async function handleRecordCost(request, env) {
   try {
     const data = await request.json();
 
-    const costId = env.INFRASTRUCTURE_COST.idFromName('global');
-    const costStub = env.INFRASTRUCTURE_COST.get(costId);
-    
-    const response = await costStub.fetch(
-      new Request('https://dummy/record', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      })
-    );
+    const response = await infrastructureCost(env).record(data);
 
     await logAuditEntry(env, {
       actor_type: 'admin',

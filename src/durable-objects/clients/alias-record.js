@@ -15,5 +15,6 @@ export function aliasRecord(env, name) {
     resolve: (data, options) => doPost(target, '/resolve', data, options),
     deleteUser: data => doPost(target, '/delete-user', data),
     settle: data => doPost(target, '/settle', data),
+    moveOwner: data => doPost(target, '/move-owner', data),
   };
 }

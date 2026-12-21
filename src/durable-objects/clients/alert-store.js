@@ -10,7 +10,7 @@ import { doGet, doPost, stub, withQuery } from './rpc.js';
 export function alertStore(env) {
   const target = stub(env.ALERT_STORE, 'global');
   return {
-    create: data => doPost(target, '/create', data),
+    create: (data, options) => doPost(target, '/create', data, options),
     list: query => doGet(target, withQuery('/list', query)),
     acknowledge: (alertId, data) => doPost(target, `/acknowledge/${encodeURIComponent(alertId)}`, data),
     resolve: (alertId, data) => doPost(target, `/resolve/${encodeURIComponent(alertId)}`, data),

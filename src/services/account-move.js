@@ -16,27 +16,20 @@
 
 import { uploadsFromEntries } from '../durable-objects/upload-history.js';
 import { circleRequired } from '../utils/circle-binding.js';
-import { BACKUP_PATH, RESTORE_PATH } from '../utils/backup.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { aliasRecord } from '../durable-objects/clients/alias-record.js';
+import { readBackupEntries, restoreBackupEntries } from '../durable-objects/clients/rpc.js';
 
 const OUTBOX_PREFIX = 'download-outbox:';
 
-function stub(env, binding, name) {
-  return env[binding].get(env[binding].idFromName(name));
-}
-
 async function readEntries(env, binding, name) {
-  const response = await stub(env, binding, name).fetch(new Request(`https://move${BACKUP_PATH}`));
+  const response = await readBackupEntries(env[binding], name);
   if (!response.ok) throw new Error(`Could not read ${binding}/${name}: HTTP ${response.status}`);
   return (await response.json()).entries;
 }
 
 async function writeEntries(env, binding, name, entries) {
-  const response = await stub(env, binding, name).fetch(new Request(`https://move${RESTORE_PATH}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entries, overwrite: true })
-  }));
+  const response = await restoreBackupEntries(env[binding], name, { entries, overwrite: true });
   if (!response.ok) throw new Error(`Could not write ${binding}/${name}: HTTP ${response.status}`);
 }
 
@@ -144,9 +137,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
       oldEntries = await readEntries(env, 'USER_PROFILES', from);
       const aliasNamesToSettle = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
       for (const name of env.ALIAS_RECORDS ? aliasNamesToSettle : []) {
-        const settled = await stub(env, 'ALIAS_RECORDS', `alias:${name}`).fetch(new Request('https://move/settle', {
-          method: 'POST', body: JSON.stringify({ name, admin: true })
-        }));
+        const settled = await aliasRecord(env, name).settle({ name, admin: true });
         if (!settled.ok) throw new Error(`Alias ${name} has accounting pending; retry the move`);
       }
       const barrier = await userProfile(env, from).moveAliases({ to });
@@ -178,9 +169,9 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   const aliasNames = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
   report.aliases = aliasNames.size;
   if (!dryRun) for (const name of aliasNames) {
-    const response = await stub(env, 'ALIAS_RECORDS', `alias:${name}`).fetch(new Request('https://move/move-owner', {
-      method: 'POST', body: JSON.stringify({ name, admin: true, from, to, request_id: `move-${from}-${to}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100) })
-    }));
+    const response = await aliasRecord(env, name).moveOwner({
+      name, admin: true, from, to, request_id: `move-${from}-${to}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100)
+    });
     if (!response.ok) throw new Error(`Could not move alias ${name}`);
   }
 

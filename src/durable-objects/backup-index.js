@@ -11,8 +11,9 @@
  */
 
 import { ROW_PREFIX as EXPIRATION_ROW_PREFIX } from './expiration-index.js';
-import { DERIVED_BINDINGS, INDEXED_BINDINGS, SINGLETONS, BACKUP_PATH } from '../utils/backup.js';
+import { DERIVED_BINDINGS, INDEXED_BINDINGS, SINGLETONS } from '../utils/backup.js';
 import { backupStore } from '../providers/storage/index.js';
+import { readBackupEntries } from './clients/rpc.js';
 
 const BATCH_SIZE = 50;
 const KEEP_RUNS = 30;
@@ -163,7 +164,7 @@ export class BackupIndex {
       return null;
     }
     try {
-      const response = await namespace.get(namespace.idFromName(name)).fetch(new Request(`https://backup${BACKUP_PATH}`));
+      const response = await readBackupEntries(namespace, name);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { entries } = await response.json();
       if (Object.keys(entries).length === 0) return null;

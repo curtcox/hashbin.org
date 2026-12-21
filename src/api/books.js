@@ -4,6 +4,8 @@
 // the fixed monthly budget. No user appears in it. The reserve target is modelled in
 // docs/business/reserve.org; the reserve held is recorded in each quarterly price review.
 import { COST_POLICY } from '../utils/cost-policy.js';
+import { platformStats } from '../durable-objects/clients/platform-stats.js';
+import { infrastructureCost } from '../durable-objects/clients/infrastructure-cost.js';
 
 export const BOOKS_FORMAT = 'hashbin-books/1';
 const MONTHS = 12;
@@ -19,8 +21,8 @@ const round = value => Math.round(value * 100) / 100;
  */
 export async function buildBooks(env) {
   const [revenue, costs] = await Promise.all([
-    env.PLATFORM_STATS.get(env.PLATFORM_STATS.idFromName('global')).fetch(new Request(`https://internal/revenue/monthly?months=${MONTHS}`)).then(r => r.json()),
-    env.INFRASTRUCTURE_COST.get(env.INFRASTRUCTURE_COST.idFromName('global')).fetch(new Request(`https://internal/monthly?months=${MONTHS + 1}`)).then(r => r.json()),
+    platformStats(env).getMonthlyRevenue({ months: MONTHS }).then(r => r.json()),
+    infrastructureCost(env).getMonthly({ months: MONTHS + 1 }).then(r => r.json()),
   ]);
   const costByPeriod = new Map((costs.breakdown || []).map(entry => [entry.period, entry.costs || {}]));
   const months = (revenue.months || []).map(({ period, revenue_cents: gross }) => {
