@@ -291,7 +291,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] One client module per Durable Object; callers stop building internal URLs ^B26 who:claude done:2026-12-21
   76 files call env.<DO>.idFromName/get directly (USER_PROFILES ~60 sites in 38 files) with hand-written 'http://internal/...' paths; start with USER_PROFILES, one DO at a time
   Added 19 typed DO client modules + rpc.js under src/durable-objects/clients/ and migrated all callers across src/; 0 direct DO idFromName/fetch calls remain outside clients; 174/174 unit test files pass
-- [ ] One chargeUser() for profile creation, debit and transaction record ^B27 after:B26
+- [/] One chargeUser() for profile creation, debit and transaction record ^B27 after:B26 who:claude
   balance/debit is called from 11 files and first-login profile creation (profileExists === false) is repeated in 3
 - [x] One shared JSON response helper; no local json() copies ^B28 who:claude done:2026-12-21
   155 raw new Response(JSON.stringify(...)) and ~27 local json/jsonResponse helpers (14 identical); put it in src/api/conventions.js
