@@ -6,6 +6,7 @@
 
 import { handleBackupRequest } from '../utils/backup.js';
 import { disputeExpires } from './dispute-record.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Dispute submissions allowed per IP per hour
 const MAX_SUBMISSIONS_PER_WINDOW = 10;
@@ -66,10 +67,7 @@ export class DisputeIndex {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('DisputeIndex error:', error);
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -118,10 +116,7 @@ export class DisputeIndex {
     const hasEnd = data.claim_type === 'ncii' ? !!data.removal_due_at
       : (disputeExpires(data.claim_type) ? !!data.expires_at : true);
     if (!data.cid || !data.dispute_id || !data.claim_type || !data.created_at || !hasEnd) {
-      return new Response(JSON.stringify({ error: 'MISSING_REQUIRED_FIELDS' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'MISSING_REQUIRED_FIELDS' }, 400);
     }
 
     const disputes = await this.state.storage.get('open_disputes') || [];
@@ -129,10 +124,7 @@ export class DisputeIndex {
     // Check if already exists
     const exists = disputes.some(d => d.dispute_id === data.dispute_id);
     if (exists) {
-      return new Response(JSON.stringify({ error: 'DISPUTE_ALREADY_INDEXED' }), {
-        status: 409,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'DISPUTE_ALREADY_INDEXED' }, 409);
     }
 
     // Add to index
@@ -152,10 +144,7 @@ export class DisputeIndex {
     await this.state.storage.put('cache_dirty', true);
     await this.state.storage.put('last_modified', new Date().toISOString());
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -165,20 +154,14 @@ export class DisputeIndex {
     const data = await request.json();
     
     if (!data.dispute_id) {
-      return new Response(JSON.stringify({ error: 'DISPUTE_ID_REQUIRED' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'DISPUTE_ID_REQUIRED' }, 400);
     }
 
     const disputes = await this.state.storage.get('open_disputes') || [];
     const filtered = disputes.filter(d => d.dispute_id !== data.dispute_id);
 
     if (filtered.length === disputes.length) {
-      return new Response(JSON.stringify({ error: 'DISPUTE_NOT_FOUND' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'DISPUTE_NOT_FOUND' }, 404);
     }
 
     await this.state.storage.put('open_disputes', filtered);
@@ -187,10 +170,7 @@ export class DisputeIndex {
     await this.state.storage.put('cache_dirty', true);
     await this.state.storage.put('last_modified', new Date().toISOString());
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -221,7 +201,7 @@ export class DisputeIndex {
     const lastModified = await this.state.storage.get('last_modified') || new Date().toISOString();
     const cacheDirty = await this.state.storage.get('cache_dirty') || false;
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       disputes: paginated,
       total,
       limit,
@@ -230,14 +210,7 @@ export class DisputeIndex {
         last_modified: lastModified,
         cache_dirty: cacheDirty
       }
-    }), {
-      status: 200,
-      headers: { 
-        'Content-Type': 'application/json',
-        'Last-Modified': lastModified,
-        'Cache-Control': 'public, max-age=300' // 5 minutes
-      }
-    });
+    }, 200, { 'Last-Modified': lastModified, 'Cache-Control': 'public, max-age=300' });
   }
 
   /**
@@ -248,13 +221,10 @@ export class DisputeIndex {
     const cacheDirty = await this.state.storage.get('cache_dirty') || false;
     const disputes = await this.state.storage.get('open_disputes') || [];
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       last_modified: lastModified,
       cache_dirty: cacheDirty,
       open_disputes_count: disputes.length
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
   }
 }

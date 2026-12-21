@@ -26,6 +26,7 @@ import { handleUploadSlots } from './upload-slots.js';
 import { handleDisputeNotices } from './user-profile-disputes.js';
 import { exportProfile } from './user-profile-export.js';
 import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
+import { jsonResponse } from '../api/conventions.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -385,16 +386,10 @@ export class UserProfile {
 
       return new Response('Not Found', { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -405,21 +400,12 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
-    return new Response(JSON.stringify(profile), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(profile);
   }
 
   /**
@@ -429,15 +415,9 @@ export class UserProfile {
     const existingProfile = await this.state.storage.get('profile');
 
     if (existingProfile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile already exists'
-        }),
-        {
-          status: 409,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 409);
     }
 
     const initialBalance = Number.isInteger(data.initial_balance_cents) && data.initial_balance_cents > 0
@@ -469,10 +449,7 @@ export class UserProfile {
       if (!funded.ok) console.warn('Local starting balance not funded:', funded.error);
     }
 
-    return new Response(JSON.stringify({ ...profile, balance_cents: (await funds(this, profile)).balance_cents }), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ ...profile, balance_cents: (await funds(this, profile)).balance_cents }, 201);
   }
 
   /**
@@ -482,15 +459,9 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Update allowed fields
@@ -506,10 +477,7 @@ export class UserProfile {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify(profile), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(profile);
   }
 
   /**
@@ -519,15 +487,9 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Soft delete - mark as deleted but retain payment records
@@ -545,16 +507,10 @@ export class UserProfile {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         message: 'Profile deleted successfully'
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -564,15 +520,9 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const upload = {
@@ -591,10 +541,7 @@ export class UserProfile {
     // Site events (DBA B11 J7): a failure here never fails the upload it reports.
     try { await stageContentPublished(this, upload); } catch (error) { console.error('Site event staging skipped', error.message); }
 
-    return new Response(JSON.stringify(upload), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(upload, 201);
   }
 
   /**
@@ -615,16 +562,11 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       default_retention_months: profile.default_retention_months || null
-    }), {
-      headers: { 'content-type': 'application/json' }
     });
   }
 
@@ -632,31 +574,23 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     const value = data.default_retention_months;
     if (!Number.isInteger(value) || value < 1 || value > COST_POLICY.maxRetentionMonths) {
-      return new Response(JSON.stringify({
+      return jsonResponse({
         error: 'invalid_settings',
         message: 'default_retention_months must be an integer from 1 to 120'
-      }), {
-        status: 400,
-        headers: { 'content-type': 'application/json' }
-      });
+      }, 400);
     }
 
     profile.default_retention_months = value;
     profile.updated_at = new Date().toISOString();
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       default_retention_months: profile.default_retention_months
-    }), {
-      headers: { 'content-type': 'application/json' }
     });
   }
 
@@ -673,15 +607,9 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const supplierId = data.supplier_id;
@@ -696,15 +624,9 @@ export class UserProfile {
 
     // Check if already added
     if (profile.supplier_ids.includes(supplierId)) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Supplier already added'
-        }),
-        {
-          status: 409,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 409);
     }
 
     // Add supplier
@@ -714,16 +636,10 @@ export class UserProfile {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         supplier_count: profile.supplier_count
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -733,15 +649,9 @@ export class UserProfile {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const supplierId = data.supplier_id;
@@ -761,16 +671,10 @@ export class UserProfile {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         supplier_count: profile.supplier_count
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 }
 

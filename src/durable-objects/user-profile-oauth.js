@@ -5,6 +5,7 @@
 import { migrateGrantSpending } from '../utils/credential-spend.js';
 import { caveatsNarrower } from '../auth/scopes.js';
 import { listUploads, migrateUploads } from './upload-history.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Recent uploads shown per grant are found among this many of the account's newest uploads.
 const GRANT_UPLOAD_WINDOW = 500;
@@ -52,10 +53,7 @@ export const oauthMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
@@ -75,9 +73,7 @@ export const oauthMethods = {
     profile.updated_at = new Date().toISOString();
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify(grant), {
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(grant);
   },
   /**
    * Narrow a grant's scopes or caveats; neither may be loosened.
@@ -130,49 +126,36 @@ export const oauthMethods = {
     let profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
     profile = await migrateUploads(this.state.storage, profile);
     const { uploads: recent } = await listUploads(this.state.storage, { limit: GRANT_UPLOAD_WINDOW });
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       security_events: profile.security_events || [],
       authorizations: profile.oauth_grants.filter((grant) => !grant.revoked_at).map(grant => ({
         ...grant,
         spend_used_cents: new Date(grant.spend_reset) <= new Date() ? 0 : grant.spend_used_cents,
         uploads: recent.filter(upload => upload.grant_id === grant.grant_id).slice(0, 20).reverse()
       }))
-    }), {
-      headers: { 'content-type': 'application/json' }
     });
   },
   async getOAuthGrant(grantId) {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
     const grant = profile.oauth_grants.find((entry) => entry.grant_id === grantId);
     if (!grant) {
-      return new Response(JSON.stringify({ error: 'Grant not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Grant not found' }, 404);
     }
 
-    return new Response(JSON.stringify(grant), {
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(grant);
   },
   /**
    * Revoke grants, with their refresh tokens
@@ -194,19 +177,13 @@ export const oauthMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
     const grants = profile.oauth_grants.filter((entry) => entry.app_id === appId && !entry.revoked_at);
     if (grants.length === 0) {
-      return new Response(JSON.stringify({ error: 'Grant not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Grant not found' }, 404);
     }
 
     const revokedAt = this.revokeGrants(profile, grants);
@@ -218,19 +195,13 @@ export const oauthMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
     const grant = profile.oauth_grants.find((entry) => entry.grant_id === grantId && !entry.revoked_at);
     if (!grant) {
-      return new Response(JSON.stringify({ error: 'Grant not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Grant not found' }, 404);
     }
 
     const revokedAt = this.revokeGrants(profile, [grant]);
@@ -242,10 +213,7 @@ export const oauthMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
@@ -265,19 +233,13 @@ export const oauthMethods = {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify(refreshToken), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(refreshToken, 201);
   },
   async rotateOAuthRefreshToken(data) {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
@@ -296,10 +258,7 @@ export const oauthMethods = {
       return Response.json({ error: 'Refresh token reused' }, { status: 404 });
     }
     if (token.revoked_at || new Date(token.expires_at) <= new Date() || Date.now() - new Date(token.family_created_at || token.created_at).getTime() >= 90 * 86400000) {
-      return new Response(JSON.stringify({ error: 'Refresh token not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Refresh token not found' }, 404);
     }
 
     // A revoked or expired grant cannot mint more tokens, and a client may only narrow its scopes
@@ -329,24 +288,19 @@ export const oauthMethods = {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       grant_id: token.grant_id,
       app_id: token.app_id,
       user_id: profile.user_id,
       scopes: grant.scopes,
       dpop_jkt: token.dpop_jkt || null
-    }), {
-      headers: { 'content-type': 'application/json' }
     });
   },
   async revokeOAuthRefreshToken(data) {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(JSON.stringify({ error: 'Profile not found' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ error: 'Profile not found' }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
@@ -354,9 +308,7 @@ export const oauthMethods = {
     // Possession still identifies the family that must be revoked.
     const token = profile.oauth_refresh_tokens.find((entry) => entry.token_hash === data.token_hash);
     if (!token) {
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ success: true });
     }
 
     const grant = profile.oauth_grants.find(entry => entry.grant_id === token.grant_id && !entry.revoked_at);
@@ -365,8 +317,6 @@ export const oauthMethods = {
     profile.updated_at = new Date().toISOString();
     await this.state.storage.put('profile', profile);
 
-    return new Response(JSON.stringify({ success: true }), {
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ success: true });
   },
 };

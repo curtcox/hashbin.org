@@ -1,6 +1,7 @@
 import { originWarnings } from '../auth/shared-origins.js';
 import { handleBackupRequest } from '../utils/backup.js';
 import { DEFAULT_RUN, runEmbedders, runOrigin } from '../utils/run-origin.js';
+import { jsonResponse } from '../api/conventions.js';
 
 const MAX_APP_NAME = 100;
 const MAX_REDIRECT_URIS = 10;
@@ -202,13 +203,10 @@ export class ApplicationRegistry {
 
   async createApplication(data) {
     if (!data?.app_name || !Array.isArray(data.redirect_uris) || data.redirect_uris.length === 0 || !data.owner_user_id) {
-      return new Response(JSON.stringify({
+      return jsonResponse({
         error: 'invalid_request',
         message: 'app_name, owner_user_id, and at least one redirect_uri are required'
-      }), {
-        status: 400,
-        headers: { 'content-type': 'application/json' }
-      });
+      }, 400);
     }
     const invalid = validateAppFields(data);
     if (invalid) return invalid;
@@ -259,16 +257,13 @@ export class ApplicationRegistry {
     apps.push(app);
     await this.saveApplications(apps);
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       app_id: app.app_id,
       client_id: app.app_id,
       app_name: app.app_name,
       redirect_uris: app.redirect_uris,
       created_at: app.created_at
-    }), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    }, 201);
   }
 
   /**
@@ -332,10 +327,8 @@ export class ApplicationRegistry {
     // The latest safety result rides along as counts so the list can sort and filter by it.
     const safety = await Promise.all(filtered.map(app => this.state.storage.get(`safety:${app.app_id}`)));
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       apps: filtered.map((app, index) => ({ ...publicApp(app), safety: safetySummary(safety[index]) }))
-    }), {
-      headers: { 'content-type': 'application/json' }
     });
   }
 
@@ -344,18 +337,13 @@ export class ApplicationRegistry {
     const app = apps.find((entry) => entry.app_id === appId);
 
     if (!app) {
-      return new Response(JSON.stringify({
+      return jsonResponse({
         error: 'not_found',
         message: 'Application not found'
-      }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' }
-      });
+      }, 404);
     }
 
-    return new Response(JSON.stringify({ ...app, origin_warnings: originWarnings(app.redirect_uris, apps, appId) }), {
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ ...app, origin_warnings: originWarnings(app.redirect_uris, apps, appId) });
   }
 
   // Safety check results (H4). The check itself runs in the Worker; this stores the latest result.
@@ -380,10 +368,7 @@ export class ApplicationRegistry {
 
   async checkOrigin(origin) {
     if (!origin) {
-      return new Response(JSON.stringify({ allowed: false }), {
-        status: 400,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse({ allowed: false }, 400);
     }
 
     const apps = await this.loadApplications();
@@ -395,9 +380,7 @@ export class ApplicationRegistry {
       return app.redirect_uris.some((redirectUri) => webOrigin(redirectUri) === origin);
     });
 
-    return new Response(JSON.stringify({ allowed }), {
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ allowed });
   }
 
   serializeRun(operation) {

@@ -12,6 +12,7 @@ import { COST_POLICY } from '../utils/cost-policy.js';
 import { stageDownloadOutbox } from './download-outbox.js';
 import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount } from './tally.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
+import { jsonResponse } from '../api/conventions.js';
 
 
 // A retried request must name the same amount; a µ$ amount is told apart from cents, and cents
@@ -29,15 +30,9 @@ export const balanceMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const money = await funds(this, profile, { refresh: true });
@@ -83,15 +78,9 @@ export const balanceMethods = {
     }
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Refunds of µ$ charges send amount_microdollars; cents may then be a fraction.
@@ -99,16 +88,10 @@ export const balanceMethods = {
       ? (Number.isSafeInteger(data.amount_microdollars) && data.amount_microdollars > 0 ? data.amount_microdollars / MICRO_PER_CENT : NaN)
       : data.amount_cents;
     if (!(data.amount_microdollars !== undefined ? Number.isFinite(amount_cents) : Number.isSafeInteger(amount_cents)) || amount_cents <= 0) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid amount',
           message: 'Amount must be greater than 0'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // A sale's proceeds are someone else's money (the buyer's, already settled to hashbin), so
@@ -146,17 +129,11 @@ export const balanceMethods = {
     // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
     try { await stageBalanceEvents(this, data, 'credit', result); } catch (error) { console.error('Site event staging skipped', error.message); }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         balance_before_cents: balance_before,
         balance_after_cents: balance_after,
         amount_cents: amount_cents
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   },
   /**
    * Debit from balance (payment)
@@ -171,15 +148,9 @@ export const balanceMethods = {
     }
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     this.normalizeOAuthCollections(profile);
@@ -188,16 +159,10 @@ export const balanceMethods = {
       : Number.isSafeInteger(data.amount_cents) ? data.amount_cents * MICRO_PER_CENT : NaN;
     const amount_cents = microdollars / MICRO_PER_CENT;
     if (!Number.isSafeInteger(microdollars) || microdollars <= 0) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid amount',
           message: 'Amount must be greater than 0'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     // A key or app grant spends within its own monthly limit
@@ -248,19 +213,13 @@ export const balanceMethods = {
     // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
     try { await stageBalanceEvents(this, data, 'debit', result); } catch (error) { console.error('Site event staging skipped', error.message); }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         balance_before_cents: balance_before,
         balance_after_cents: balance_after,
         amount_cents: amount_cents,
         amount_microdollars: microdollars,
         ...(data.required_scope ? { spend_reset: result.spend_reset } : {})
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   },
   async balanceRetry(data, direction) {
     if (data.request_id === undefined) return null;

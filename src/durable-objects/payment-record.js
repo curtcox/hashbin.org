@@ -1,6 +1,7 @@
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest } from '../utils/backup.js';
 import { indexPaidContent, listPaidContent } from './paid-content.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * PaymentRecord Durable Object
@@ -51,16 +52,10 @@ export class PaymentRecord {
 
       return new Response('Not Found', { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -129,10 +124,7 @@ export class PaymentRecord {
       await storage.put('transactions', recent.slice(0, 100));
     });
 
-    return new Response(JSON.stringify(transaction), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(transaction, 201);
   }
 
   /**
@@ -189,18 +181,12 @@ export class PaymentRecord {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         transactions: transactions,
         total,
         limit: limit,
         offset: offset
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   async ensureTransactionIndex() {
@@ -235,25 +221,16 @@ export class PaymentRecord {
     const transaction = await this.state.storage.get(`tx:${transactionId}`);
 
     if (!transaction) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Transaction not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (!transaction.id) {
       transaction.id = transaction.transaction_id;
     }
 
-    return new Response(JSON.stringify(transaction), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(transaction);
   }
 
   /**
@@ -261,28 +238,16 @@ export class PaymentRecord {
    */
   async checkSessionExists(sessionId) {
     if (!sessionId) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Missing session_id parameter'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const transactionId = await this.state.storage.get(`session:${sessionId}`);
     
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         exists: !!transactionId,
         transaction_id: transactionId || null
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 }

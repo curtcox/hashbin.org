@@ -1,4 +1,5 @@
 import { handleBackupRequest } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * Push a new alert to the operator's webhook (ALERT_WEBHOOK_URL), if configured.
@@ -70,10 +71,7 @@ export class AlertStore {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('AlertStore error:', error);
-      return new Response(
-        JSON.stringify({ error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -84,10 +82,7 @@ export class AlertStore {
     const { type, severity, title, message, metadata = {} } = body;
 
     if (!type || !severity || !title || !message) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required fields' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Missing required fields' }, 400);
     }
 
     // Check for duplicate unresolved alerts of the same type
@@ -98,10 +93,7 @@ export class AlertStore {
         const hoursSinceCreation = (Date.now() - new Date(alert.created_at).getTime()) / (1000 * 60 * 60);
         if (hoursSinceCreation < 1) {
           // Duplicate alert within cooldown, don't create new one
-          return new Response(
-            JSON.stringify({ alert, duplicate: true }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
-          );
+          return jsonResponse({ alert, duplicate: true });
         }
       }
     }
@@ -124,10 +116,7 @@ export class AlertStore {
     await this.state.storage.put(alertId, alert);
     const delivered = await deliverAlert(this.env, alert);
 
-    return new Response(
-      JSON.stringify({ alert, duplicate: false, delivered }),
-      { status: 201, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ alert, duplicate: false, delivered }, 201);
   }
 
   /**
@@ -161,10 +150,7 @@ export class AlertStore {
     // Apply limit
     alertList = alertList.slice(0, limit);
 
-    return new Response(
-      JSON.stringify({ alerts: alertList, count: alertList.length }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ alerts: alertList, count: alertList.length });
   }
 
   /**
@@ -174,28 +160,19 @@ export class AlertStore {
     const { acknowledged_by } = body;
 
     if (!acknowledged_by) {
-      return new Response(
-        JSON.stringify({ error: 'acknowledged_by required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'acknowledged_by required' }, 400);
     }
 
     const alert = await this.state.storage.get(alertId);
     if (!alert) {
-      return new Response(
-        JSON.stringify({ error: 'Alert not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Alert not found' }, 404);
     }
 
     alert.acknowledged_at = new Date().toISOString();
     alert.acknowledged_by = acknowledged_by;
     await this.state.storage.put(alertId, alert);
 
-    return new Response(
-      JSON.stringify({ alert }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ alert });
   }
 
   /**
@@ -204,18 +181,12 @@ export class AlertStore {
   async resolveAlert(alertId) {
     const alert = await this.state.storage.get(alertId);
     if (!alert) {
-      return new Response(
-        JSON.stringify({ error: 'Alert not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Alert not found' }, 404);
     }
 
     alert.resolved_at = new Date().toISOString();
     await this.state.storage.put(alertId, alert);
 
-    return new Response(
-      JSON.stringify({ alert }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ alert });
   }
 }

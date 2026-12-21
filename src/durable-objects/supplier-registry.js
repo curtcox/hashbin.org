@@ -4,6 +4,7 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * Supplier Registry Durable Object
@@ -94,16 +95,10 @@ export class SupplierRegistry {
 
       return new Response('Not Found', { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal Server Error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -114,19 +109,10 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier) {
-      return new Response(
-        JSON.stringify({ error: 'Supplier not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Supplier not found' }, 404);
     }
 
-    return new Response(JSON.stringify(supplier), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(supplier);
   }
 
   /**
@@ -155,10 +141,7 @@ export class SupplierRegistry {
 
     await this.state.storage.put('supplier', supplier);
 
-    return new Response(JSON.stringify(supplier), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(supplier);
   }
 
   /**
@@ -167,10 +150,7 @@ export class SupplierRegistry {
   async deleteSupplier() {
     await this.state.storage.deleteAll();
     
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -180,13 +160,7 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier) {
-      return new Response(
-        JSON.stringify({ error: 'Supplier not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Supplier not found' }, 404);
     }
 
     const cids = supplier.discovered_cids || [];
@@ -194,19 +168,13 @@ export class SupplierRegistry {
     const end = start + limit;
     const paginatedCids = cids.slice(start, end);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         cids: paginatedCids,
         page,
         limit,
         total: cids.length,
         has_more: end < cids.length
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -216,13 +184,7 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier) {
-      return new Response(
-        JSON.stringify({ error: 'Supplier not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Supplier not found' }, 404);
     }
 
     // Merge with existing CIDs (avoid duplicates)
@@ -234,16 +196,10 @@ export class SupplierRegistry {
 
     await this.state.storage.put('supplier', supplier);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         cid_count: supplier.cid_count
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -253,13 +209,7 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier) {
-      return new Response(
-        JSON.stringify({ error: 'Supplier not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Supplier not found' }, 404);
     }
 
     supplier.discovered_cids = [];
@@ -267,10 +217,7 @@ export class SupplierRegistry {
 
     await this.state.storage.put('supplier', supplier);
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -280,19 +227,10 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier || !supplier.stats) {
-      return new Response(
-        JSON.stringify({ error: 'Statistics not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Statistics not found' }, 404);
     }
 
-    return new Response(JSON.stringify(supplier.stats), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(supplier.stats);
   }
 
   /**
@@ -302,13 +240,7 @@ export class SupplierRegistry {
     const supplier = await this.state.storage.get('supplier');
     
     if (!supplier) {
-      return new Response(
-        JSON.stringify({ error: 'Supplier not found' }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ error: 'Supplier not found' }, 404);
     }
 
     const stats = supplier.stats || this.initializeStats(supplier.supplier_id);
@@ -367,10 +299,7 @@ export class SupplierRegistry {
     supplier.stats = stats;
     await this.state.storage.put('supplier', supplier);
 
-    return new Response(JSON.stringify({ success: true, stats }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse({ success: true, stats });
   }
 
   /**

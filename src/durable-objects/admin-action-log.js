@@ -5,6 +5,7 @@
  */
 
 import { handleBackupRequest } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * AdminActionLog Durable Object
@@ -54,10 +55,7 @@ export class AdminActionLog {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('AdminActionLog error:', error);
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -69,10 +67,7 @@ export class AdminActionLog {
     
     // Validation
     if (!data.admin_user_id) {
-      return new Response(JSON.stringify({ error: 'ADMIN_USER_ID_REQUIRED' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'ADMIN_USER_ID_REQUIRED' }, 400);
     }
 
     const validActionTypes = [
@@ -87,10 +82,7 @@ export class AdminActionLog {
     ];
 
     if (!data.action_type || !validActionTypes.includes(data.action_type)) {
-      return new Response(JSON.stringify({ error: 'INVALID_ACTION_TYPE' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'INVALID_ACTION_TYPE' }, 400);
     }
 
     // Create action entry
@@ -113,13 +105,10 @@ export class AdminActionLog {
     // Store updated actions
     await this.state.storage.put('actions', actions);
 
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       success: true,
       action_id: action.action_id
-    }), {
-      status: 201,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 201);
   }
 
   /**
@@ -194,14 +183,11 @@ export class AdminActionLog {
     const total = filtered.length;
     const paginated = filtered.slice(offset, offset + limit);
 
-    return new Response(JSON.stringify({
+    return jsonResponse({
       actions: paginated,
       total,
       limit,
       offset
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
   }
 
@@ -225,9 +211,6 @@ export class AdminActionLog {
       stats.by_admin[action.admin_user_id] = (stats.by_admin[action.admin_user_id] || 0) + 1;
     }
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(stats);
   }
 }

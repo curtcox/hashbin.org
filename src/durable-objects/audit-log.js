@@ -1,4 +1,5 @@
 import { handleBackupRequest } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * AuditLog Durable Object
@@ -39,10 +40,7 @@ export class AuditLog {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('AuditLog error:', error);
-      return new Response(
-        JSON.stringify({ error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -61,10 +59,7 @@ export class AuditLog {
     } = body;
 
     if (!actor_type || !actor_id || !action) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required fields' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Missing required fields' }, 400);
     }
 
     const entryId = `audit_${Date.now()}_${Math.random().toString(36).substring(7)}`;
@@ -82,10 +77,7 @@ export class AuditLog {
 
     await this.state.storage.put(entryId, entry);
 
-    return new Response(
-      JSON.stringify({ entry }),
-      { status: 201, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ entry }, 201);
   }
 
   /**
@@ -133,16 +125,13 @@ export class AuditLog {
     const total = entryList.length;
     const paginatedEntries = entryList.slice(offset, offset + limit);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         entries: paginatedEntries,
         total,
         limit,
         offset,
         has_more: offset + limit < total
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+      });
   }
 
   /**
@@ -162,13 +151,10 @@ export class AuditLog {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         deleted_count: deletedCount,
         cutoff_date: oneYearAgo.toISOString()
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+      });
   }
 }

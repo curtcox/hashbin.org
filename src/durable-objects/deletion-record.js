@@ -9,6 +9,7 @@ const PENDING_PREFIX = 'pending:';
 
 import { createHash } from 'node:crypto';
 import { handleBackupRequest } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 export class DeletionRecord {
   constructor(state, env) {
@@ -71,16 +72,10 @@ export class DeletionRecord {
 
       return new Response('Not Found', { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -126,10 +121,7 @@ export class DeletionRecord {
     // Check if deletion record already exists (idempotency)
     const existingRecord = await this.state.storage.get(`deletion:${hash_256t}`);
     if (existingRecord) {
-      return new Response(JSON.stringify(existingRecord), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
+      return jsonResponse(existingRecord);
     }
 
     const deletionRecord = {
@@ -152,10 +144,7 @@ export class DeletionRecord {
     // Update statistics
     await this.updateStats(reason);
 
-    return new Response(JSON.stringify(deletionRecord), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(deletionRecord, 201);
   }
 
   /**
@@ -179,18 +168,12 @@ export class DeletionRecord {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         deletions,
         total: allDeletionHashes.length,
         limit,
         offset
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -200,21 +183,12 @@ export class DeletionRecord {
     const deletion = await this.state.storage.get(`deletion:${hash}`);
 
     if (!deletion) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Deletion record not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
-    return new Response(JSON.stringify(deletion), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(deletion);
   }
 
   /**
@@ -243,9 +217,6 @@ export class DeletionRecord {
       last_updated: null
     };
 
-    return new Response(JSON.stringify(stats), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(stats);
   }
 }

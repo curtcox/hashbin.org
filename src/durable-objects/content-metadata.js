@@ -8,6 +8,7 @@ import { retentionWithinCap } from '../utils/cost-policy.js';
 import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
 import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
@@ -172,16 +173,10 @@ export class ContentMetadata {
 
       return new Response('Not Found', { status: 404 });
     } catch (error) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -234,17 +229,11 @@ export class ContentMetadata {
 
     if (existingContent) {
       // Content already exists, extend retention instead
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content already exists',
           message: 'This content has already been uploaded',
           content: existingContent
-        }),
-        {
-          status: 409,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 409);
     }
 
     // Calculate expiration date
@@ -304,10 +293,7 @@ export class ContentMetadata {
     await this.state.storage.put('content', content);
     await this.publishMeta(content);
 
-    return new Response(JSON.stringify(content), {
-      status: 201,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(content, 201);
   }
 
   /**
@@ -317,21 +303,12 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
-    return new Response(JSON.stringify(content), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(content);
   }
 
   /**
@@ -341,29 +318,17 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           exists: false
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         exists: true,
         deleted: Boolean(content.deleted_at),
         size_bytes: content.size_bytes,
         expires_at: content.expires_at
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -373,15 +338,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Stripe can retry after applying retention but before its payment record
@@ -393,10 +352,7 @@ export class ContentMetadata {
     }
 
     if (content.deleted_at) {
-      return new Response(
-        JSON.stringify({ error: 'CONTENT_DELETED', message: 'Deleted content cannot be extended' }),
-        { status: 410, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'CONTENT_DELETED', message: 'Deleted content cannot be extended' }, 410);
     }
 
     if (!retentionWithinCap(content.expires_at, data.months_to_add)) {
@@ -431,17 +387,11 @@ export class ContentMetadata {
     await this.state.storage.put('content', content);
     await this.publishMeta(content);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         expires_at: content.expires_at,
         months_added: data.months_to_add,
         total_payments: content.retention_payments.length
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -451,15 +401,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Initialize download count if not present
@@ -472,15 +416,9 @@ export class ContentMetadata {
 
     await this.state.storage.put('content', content);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         download_count: content.download_count
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -491,15 +429,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const now = new Date();
@@ -507,19 +439,13 @@ export class ContentMetadata {
 
     // If MTBR is infinite, content is rate limited
     if (effectiveMTBR === Infinity) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'rate_limit_exceeded',
           message: 'Rate limit exceeded. Purchase bandwidth to serve this content.',
           cid: content.hash_256t,
           retry_after_seconds: null,
           next_available_at: null
-        }),
-        {
-          status: 429,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 429);
     }
 
     // Check if this is the first request (last_served_at is null)
@@ -529,17 +455,11 @@ export class ContentMetadata {
       await this.state.storage.put('content', content);
 
       const nextAvailableAt = new Date(now.getTime() + effectiveMTBR);
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           allowed: true,
           next_available_at: nextAvailableAt.toISOString(),
           effective_mtbr_ms: effectiveMTBR
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
     // Check if enough time has passed
@@ -552,36 +472,24 @@ export class ContentMetadata {
       await this.state.storage.put('content', content);
 
       const nextAvailableAt = new Date(now.getTime() + effectiveMTBR);
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           allowed: true,
           next_available_at: nextAvailableAt.toISOString(),
           effective_mtbr_ms: effectiveMTBR
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
     // Rate limited
     const nextAvailableAt = new Date(lastServedAt.getTime() + effectiveMTBR);
     const retryAfterSeconds = Math.ceil((nextAvailableAt.getTime() - now.getTime()) / 1000);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         error: 'rate_limit_exceeded',
         message: `Rate limit exceeded. Wait until ${nextAvailableAt.toISOString()}`,
         cid: content.hash_256t,
         retry_after_seconds: retryAfterSeconds,
         next_available_at: nextAvailableAt.toISOString()
-      }),
-      {
-        status: 429,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 429);
   }
 
   /**
@@ -591,15 +499,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const now = new Date();
@@ -629,8 +531,7 @@ export class ContentMetadata {
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         cid: content.hash_256t,
         size_bytes: content.size_bytes,
         is_inline: isInline,
@@ -641,12 +542,7 @@ export class ContentMetadata {
         active_rate_limits: activeRateLimits,
         default_rate_limit: content.default_rate_limit,
         content_expires_at: content.expires_at
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -656,15 +552,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (content.deleted_at) return Response.json({ error: 'content_deleted' }, { status: 410 });
@@ -691,17 +581,11 @@ export class ContentMetadata {
     content.rate_limit_records.push(record);
     await this.state.storage.put('content', content);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         record_id: record.record_id,
         starts_at: record.starts_at,
         expires_at: record.expires_at
-      }),
-      {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 201);
   }
 
   /**
@@ -746,26 +630,14 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         alternate_suppliers: content.alternate_suppliers || []
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -775,15 +647,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (!content.alternate_suppliers) {
@@ -793,15 +659,9 @@ export class ContentMetadata {
     // Check if supplier already exists
     const exists = content.alternate_suppliers.some(s => s.supplier_id === data.supplier_id);
     if (exists) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Supplier already added'
-        }),
-        {
-          status: 409,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 409);
     }
 
     // Add supplier
@@ -814,13 +674,7 @@ export class ContentMetadata {
 
     await this.state.storage.put('content', content);
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -830,15 +684,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (!content.alternate_suppliers) {
@@ -852,13 +700,7 @@ export class ContentMetadata {
 
     await this.state.storage.put('content', content);
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -870,25 +712,13 @@ export class ContentMetadata {
 
     if (!content) {
       // Already deleted or never existed
-      return new Response(
-        JSON.stringify({ success: true, alreadyDeleted: true }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+      return jsonResponse({ success: true, alreadyDeleted: true });
     }
 
     // Delete all stored data for this content
     await this.state.storage.deleteAll();
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true });
   }
 
   /**
@@ -899,29 +729,17 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Validate input
     if (!data || typeof data !== 'object') {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Invalid request',
           message: 'Request body must be a valid JSON object'
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     content.contested = true;
@@ -932,13 +750,7 @@ export class ContentMetadata {
     await this.state.storage.put('content', content);
     await this.publishMeta(content);
 
-    return new Response(
-      JSON.stringify({ success: true, contested: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true, contested: true });
   }
 
   /**
@@ -948,15 +760,9 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Content not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     content.contested = false;
@@ -966,13 +772,7 @@ export class ContentMetadata {
     await this.state.storage.put('content', content);
     await this.publishMeta(content);
 
-    return new Response(
-      JSON.stringify({ success: true, contested: false }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true, contested: false });
   }
 
   /**
@@ -983,17 +783,11 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({ error: 'Content not found' }),
-        { status: 404, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Content not found' }, 404);
     }
 
     if (content.deleted_at) {
-      return new Response(
-        JSON.stringify({ error: 'Content already deleted' }),
-        { status: 409, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Content already deleted' }, 409);
     }
 
     // Mark as deleted
@@ -1005,13 +799,7 @@ export class ContentMetadata {
     await this.state.storage.put('content', content);
     await this.publishMeta(content);
 
-    return new Response(
-      JSON.stringify({ success: true, deleted: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true, deleted: true });
   }
 
   /**
@@ -1021,22 +809,13 @@ export class ContentMetadata {
     const content = await this.state.storage.get('content');
 
     if (!content) {
-      return new Response(
-        JSON.stringify({ error: 'Content not found' }),
-        { status: 404, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Content not found' }, 404);
     }
 
     content.pending_r2_deletion = false;
 
     await this.state.storage.put('content', content);
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse({ success: true });
   }
 }

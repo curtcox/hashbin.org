@@ -6,6 +6,7 @@
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
 import { appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Reports of intimate images published without consent (TAKE IT DOWN Act, 47 U.S.C. § 223a).
 // They block the content at once, never expire, and must be decided within 48 hours.
@@ -133,10 +134,7 @@ export class DisputeRecord {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('DisputeRecord error:', error);
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -148,18 +146,12 @@ export class DisputeRecord {
     
     // Validation
     if (!data.cid) {
-      return new Response(JSON.stringify({ error: 'CID_REQUIRED' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'CID_REQUIRED' }, 400);
     }
 
     const validClaimTypes = data.target_type === 'alias' ? ['trademark', 'impersonation', 'abuse', 'other'] : ['copyright', 'illegal', 'privacy', 'harassment', 'malware', 'other', NCII_CLAIM_TYPE];
     if (!data.claim_type || !validClaimTypes.includes(data.claim_type)) {
-      return new Response(JSON.stringify({ error: 'INVALID_CLAIM_TYPE' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'INVALID_CLAIM_TYPE' }, 400);
     }
     const isNcii = data.claim_type === NCII_CLAIM_TYPE;
 
@@ -169,42 +161,27 @@ export class DisputeRecord {
     if (isNcii) {
       const signature = typeof data.ncii?.signature === 'string' ? data.ncii.signature.trim() : '';
       if (signature.length < 2 || signature.length > NCII_SIGNATURE_MAX) {
-        return new Response(JSON.stringify({ error: 'SIGNATURE_REQUIRED' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'SIGNATURE_REQUIRED' }, 400);
       }
       if (data.ncii.good_faith !== true) {
-        return new Response(JSON.stringify({ error: 'NCII_STATEMENT_REQUIRED' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'NCII_STATEMENT_REQUIRED' }, 400);
       }
       nciiStatement = { signature, on_behalf: data.ncii.on_behalf === true, good_faith: true };
     }
 
     if (isNcii && data.evidence == null) data.evidence = '';
     if (typeof data.evidence !== 'string' || (!isNcii && data.evidence.length < 50)) {
-      return new Response(JSON.stringify({ error: 'EVIDENCE_TOO_SHORT' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'EVIDENCE_TOO_SHORT' }, 400);
     }
 
     if (data.evidence.length > 10000) {
-      return new Response(JSON.stringify({ error: 'EVIDENCE_TOO_LONG' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'EVIDENCE_TOO_LONG' }, 400);
     }
 
     // Validate evidence URLs
     if (data.evidence_urls && data.evidence_urls.length > 0) {
       if (data.evidence_urls.length > 10) {
-        return new Response(JSON.stringify({ error: 'TOO_MANY_EVIDENCE_URLS' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'TOO_MANY_EVIDENCE_URLS' }, 400);
       }
 
       for (const url of data.evidence_urls) {
@@ -212,10 +189,7 @@ export class DisputeRecord {
           const parsed = new URL(url);
           // Only allow HTTPS URLs
           if (parsed.protocol !== 'https:') {
-            return new Response(JSON.stringify({ error: 'INVALID_EVIDENCE_URL', details: 'Only HTTPS URLs allowed' }), {
-              status: 400,
-              headers: { 'Content-Type': 'application/json' }
-            });
+            return jsonResponse({ error: 'INVALID_EVIDENCE_URL', details: 'Only HTTPS URLs allowed' }, 400);
           }
           // Prevent internal network addresses and localhost
           const hostname = parsed.hostname.toLowerCase();
@@ -227,33 +201,21 @@ export class DisputeRecord {
               hostname.startsWith('172.16.') ||
               hostname.startsWith('169.254.') ||
               hostname === '::1') {
-            return new Response(JSON.stringify({ error: 'INVALID_EVIDENCE_URL', details: 'Internal URLs not allowed' }), {
-              status: 400,
-              headers: { 'Content-Type': 'application/json' }
-            });
+            return jsonResponse({ error: 'INVALID_EVIDENCE_URL', details: 'Internal URLs not allowed' }, 400);
           }
         } catch {
-          return new Response(JSON.stringify({ error: 'INVALID_EVIDENCE_URL' }), {
-            status: 400,
-            headers: { 'Content-Type': 'application/json' }
-          });
+          return jsonResponse({ error: 'INVALID_EVIDENCE_URL' }, 400);
         }
       }
     }
 
     // Validate contact info
     if (!data.contact || !data.contact.type || !data.contact.value) {
-      return new Response(JSON.stringify({ error: 'CONTACT_REQUIRED' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'CONTACT_REQUIRED' }, 400);
     }
 
     if (!['email', 'url'].includes(data.contact.type)) {
-      return new Response(JSON.stringify({ error: 'INVALID_CONTACT_TYPE' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'INVALID_CONTACT_TYPE' }, 400);
     }
 
     // Check for existing open dispute. An intimate-image report can't wait behind another kind
@@ -263,10 +225,7 @@ export class DisputeRecord {
     let supersededDisputeId = null;
     if (activeDispute) {
       if (!isNcii || activeDispute.claim_type === NCII_CLAIM_TYPE) {
-        return new Response(JSON.stringify({ error: 'DISPUTE_EXISTS' }), {
-          status: 409,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'DISPUTE_EXISTS' }, 409);
       }
       const closedAt = new Date().toISOString();
       Object.assign(activeDispute, {
@@ -291,13 +250,10 @@ export class DisputeRecord {
     if (lastClosedDispute) {
       const daysSinceClosed = (Date.now() - new Date(lastClosedDispute.closed_at).getTime()) / (1000 * 60 * 60 * 24);
       if (daysSinceClosed < 30) {
-        return new Response(JSON.stringify({ 
+        return jsonResponse({ 
           error: 'REDISPUTE_TOO_SOON',
           days_remaining: Math.ceil(30 - daysSinceClosed)
-        }), {
-          status: 429,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        }, 429);
       }
     }
 
@@ -353,7 +309,7 @@ export class DisputeRecord {
     history.push(dispute);
     await this.state.storage.put('dispute_history', history);
 
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       success: true,
       dispute: {
         dispute_id: dispute.dispute_id,
@@ -365,10 +321,7 @@ export class DisputeRecord {
       },
       superseded_dispute_id: supersededDisputeId,
       appeal_token: appealToken
-    }), {
-      status: 201,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    }, 201);
   }
 
   /**
@@ -378,16 +331,10 @@ export class DisputeRecord {
     const activeDispute = await this.state.storage.get('active_dispute');
     
     if (!activeDispute) {
-      return new Response(JSON.stringify({ error: 'NO_ACTIVE_DISPUTE' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'NO_ACTIVE_DISPUTE' }, 404);
     }
 
-    return new Response(JSON.stringify(activeDispute), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse(activeDispute);
   }
 
   /**
@@ -396,12 +343,9 @@ export class DisputeRecord {
   async getHistory() {
     const history = await this.state.storage.get('dispute_history') || [];
     
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       disputes: history,
       total: history.length
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
   }
 
@@ -413,20 +357,14 @@ export class DisputeRecord {
     const activeDispute = await this.state.storage.get('active_dispute');
     
     if (!activeDispute) {
-      return new Response(JSON.stringify({ error: 'NO_ACTIVE_DISPUTE' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: 'NO_ACTIVE_DISPUTE' }, 404);
     }
 
     // Update fields
     if (data.status) {
       const validStatuses = ['open', 'under_review', 'upheld', 'denied', 'closed_deleted', 'closed_denied', 'closed_expired', 'closed_superseded', 'closed_restored'];
       if (!validStatuses.includes(data.status)) {
-        return new Response(JSON.stringify({ error: 'INVALID_STATUS' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'INVALID_STATUS' }, 400);
       }
       activeDispute.status = data.status;
     }
@@ -446,17 +384,11 @@ export class DisputeRecord {
     // A counter-notice schedules the content's return; a reported court action cancels it
     if (data.counter_notice) {
       if (activeDispute.claim_type !== 'copyright') {
-        return new Response(JSON.stringify({ error: 'COUNTER_NOTICE_COPYRIGHT_ONLY' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'COUNTER_NOTICE_COPYRIGHT_ONLY' }, 400);
       }
       const receivedAt = new Date(data.counter_notice.received_at || Date.now());
       if (Number.isNaN(receivedAt.getTime()) || receivedAt > new Date()) {
-        return new Response(JSON.stringify({ error: 'INVALID_RECEIVED_AT' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return jsonResponse({ error: 'INVALID_RECEIVED_AT' }, 400);
       }
       activeDispute.counter_notice_received_at = receivedAt.toISOString();
       activeDispute.restore_after = activeDispute.court_action_at
@@ -490,12 +422,9 @@ export class DisputeRecord {
       await this.state.storage.put('dispute_history', history);
     }
 
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       success: true,
       dispute: activeDispute
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
   }
 
@@ -565,7 +494,7 @@ export class DisputeRecord {
     const { dispute_id, triage } = await request.json();
     const active = await this.state.storage.get('active_dispute');
     if (!active || active.dispute_id !== dispute_id || !triage || typeof triage !== 'object') {
-      return new Response(JSON.stringify({ recorded: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse({ recorded: false });
     }
     active.triage = triage;
     await this.state.storage.put('active_dispute', active);
@@ -575,7 +504,7 @@ export class DisputeRecord {
       history[index] = { ...history[index], triage };
       await this.state.storage.put('dispute_history', history);
     }
-    return new Response(JSON.stringify({ recorded: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return jsonResponse({ recorded: true });
   }
 
   /**
@@ -585,12 +514,9 @@ export class DisputeRecord {
     // Check for active dispute
     const activeDispute = await this.state.storage.get('active_dispute');
     if (activeDispute) {
-      return new Response(JSON.stringify({ 
+      return jsonResponse({ 
         can_dispute: false,
         reason: 'DISPUTE_EXISTS'
-      }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
       });
     }
 
@@ -603,22 +529,16 @@ export class DisputeRecord {
     if (lastClosedDispute) {
       const daysSinceClosed = (Date.now() - new Date(lastClosedDispute.closed_at).getTime()) / (1000 * 60 * 60 * 24);
       if (daysSinceClosed < 30) {
-        return new Response(JSON.stringify({ 
+        return jsonResponse({ 
           can_dispute: false,
           reason: 'REDISPUTE_TOO_SOON',
           days_remaining: Math.ceil(30 - daysSinceClosed)
-        }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
         });
       }
     }
 
-    return new Response(JSON.stringify({ 
+    return jsonResponse({ 
       can_dispute: true
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
     });
   }
 }

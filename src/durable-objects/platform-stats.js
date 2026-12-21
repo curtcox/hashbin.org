@@ -1,4 +1,5 @@
 import { handleBackupRequest } from '../utils/backup.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * PlatformStats Durable Object
@@ -80,10 +81,7 @@ export class PlatformStats {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('PlatformStats error:', error);
-      return new Response(
-        JSON.stringify({ error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: error.message }, 500);
     }
   }
 
@@ -94,10 +92,7 @@ export class PlatformStats {
     const { counter, value = 1 } = body;
 
     if (!counter) {
-      return new Response(
-        JSON.stringify({ error: 'Counter name required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Counter name required' }, 400);
     }
 
     const current = (await this.state.storage.get(counter)) || 0;
@@ -115,10 +110,7 @@ export class PlatformStats {
       await this.state.storage.put(key, ((await this.state.storage.get(key)) || 0) + value);
     }
 
-    return new Response(
-      JSON.stringify({ counter, value: current + value }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ counter, value: current + value });
   }
 
   /**
@@ -128,18 +120,12 @@ export class PlatformStats {
     const { key, value } = body;
 
     if (!key) {
-      return new Response(
-        JSON.stringify({ error: 'Key name required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Key name required' }, 400);
     }
 
     await this.state.storage.put(key, value);
 
-    return new Response(
-      JSON.stringify({ key, value }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ key, value });
   }
 
   /**
@@ -216,16 +202,10 @@ export class PlatformStats {
     } else if (statsType === 'users') {
       response = await this.getUserStats(stats);
     } else {
-      return new Response(
-        JSON.stringify({ error: 'Invalid stats type' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Invalid stats type' }, 400);
     }
 
-    return new Response(
-      JSON.stringify(response),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse(response);
   }
 
   /**
@@ -313,9 +293,6 @@ export class PlatformStats {
     
     await this.state.storage.put('last_snapshot_at', new Date().toISOString());
 
-    return new Response(
-      JSON.stringify({ success: true, timestamp: new Date().toISOString() }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ success: true, timestamp: new Date().toISOString() });
   }
 }

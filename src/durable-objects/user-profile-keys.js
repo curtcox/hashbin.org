@@ -5,6 +5,7 @@
 import { downloadBudget, validDownloadCaps } from '../utils/download-budget.js';
 import { caveatsNarrower } from '../auth/scopes.js';
 import { stageSiteEvent } from '../services/site-event-producer.js';
+import { jsonResponse } from '../api/conventions.js';
 
 // Maximum API keys per user
 const MAX_API_KEYS = 25;
@@ -32,29 +33,17 @@ export const keyMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     // Check if user is deleted
     if (profile.deleted_at) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'AUTH_USER_DELETED',
           message: 'User account has been deleted'
-        }),
-        {
-          status: 403,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 403);
     }
 
     retireUnscopedKeys(profile);
@@ -62,16 +51,10 @@ export const keyMethods = {
     // Check API key limit
     const activeKeys = profile.api_keys.filter(key => !key.revoked_at);
     if (activeKeys.length >= MAX_API_KEYS) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'AUTH_KEY_LIMIT',
           message: `Maximum of ${MAX_API_KEYS} API keys allowed`
-        }),
-        {
-          status: 400,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 400);
     }
 
     const apiKey = {
@@ -94,20 +77,14 @@ export const keyMethods = {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         key_id: apiKey.key_id,
         name: apiKey.name,
         scopes: apiKey.scopes,
         caveats: apiKey.caveats,
         created_at: apiKey.created_at,
         expires_at: apiKey.expires_at
-      }),
-      {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      }, 201);
   },
   /**
    * List all API keys (without key values)
@@ -116,15 +93,9 @@ export const keyMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (retireUnscopedKeys(profile)) await this.state.storage.put('profile', profile);
@@ -142,10 +113,7 @@ export const keyMethods = {
       revoked: !!key.revoked_at
     }));
 
-    return new Response(JSON.stringify(keys), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(keys);
   },
   /**
    * Get specific API key by ID
@@ -154,15 +122,9 @@ export const keyMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (retireUnscopedKeys(profile)) await this.state.storage.put('profile', profile);
@@ -170,21 +132,12 @@ export const keyMethods = {
     const apiKey = profile.api_keys.find(key => key.key_id === keyId);
 
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'API key not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
-    return new Response(JSON.stringify(apiKey), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
+    return jsonResponse(apiKey);
   },
   /**
    * Revoke an API key
@@ -193,44 +146,26 @@ export const keyMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const apiKey = profile.api_keys.find(key => key.key_id === keyId);
 
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'API key not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     if (apiKey.revoked_at) {
       // Idempotent - already revoked, return success
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           success: true,
           message: 'API key already revoked',
           revoked_at: apiKey.revoked_at
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        });
     }
 
     apiKey.revoked_at = new Date().toISOString();
@@ -238,16 +173,10 @@ export const keyMethods = {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true,
         message: 'API key revoked successfully'
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   },
   /**
    * Update last_used_at timestamp for an API key
@@ -256,29 +185,17 @@ export const keyMethods = {
     const profile = await this.state.storage.get('profile');
 
     if (!profile) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Profile not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     const apiKey = profile.api_keys.find(key => key.key_id === keyId);
 
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'API key not found'
-        }),
-        {
-          status: 404,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 404);
     }
 
     apiKey.last_used_at = new Date().toISOString();
@@ -290,15 +207,9 @@ export const keyMethods = {
 
     await this.state.storage.put('profile', profile);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         success: true
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   },
   /**
    * Rename an API key or narrow its scopes and caveats; neither may ever be loosened.

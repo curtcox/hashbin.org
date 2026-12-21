@@ -8,6 +8,7 @@ import { handleBackupRequest } from '../utils/backup.js';
 import { COST_POLICY as P } from '../utils/cost-policy.js';
 import { costPeriodBounds } from '../utils/cost-period.js';
 import { COST_USAGE_UNITS, validCostUsage } from '../utils/cost-measurements.js';
+import { jsonResponse } from '../api/conventions.js';
 
 /**
  * Get current month period string in YYYY-MM format
@@ -124,16 +125,10 @@ export class InfrastructureCost {
       return new Response('Not Found', { status: 404 });
     } catch (error) {
       console.error('InfrastructureCost error:', error);
-      return new Response(
-        JSON.stringify({
+      return jsonResponse({
           error: 'Internal error',
           message: error.message
-        }),
-        {
-          status: 500,
-          headers: { 'content-type': 'application/json' }
-        }
-      );
+        }, 500);
     }
   }
 
@@ -238,28 +233,19 @@ export class InfrastructureCost {
 
     // Validate inputs
     if (!service) {
-      return new Response(
-        JSON.stringify({ error: 'service is required' }),
-        { status: 400, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'service is required' }, 400);
     }
 
     if (cost_cents === undefined || cost_cents < 0) {
-      return new Response(
-        JSON.stringify({ error: 'cost_cents must be non-negative' }),
-        { status: 400, headers: { 'content-type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'cost_cents must be non-negative' }, 400);
     }
 
     const validServices = ['workers', 'r2_operations', 'r2_storage', 'r2_bandwidth', 'durable_objects', 'stripe'];
     if (!validServices.includes(service)) {
-      return new Response(
-        JSON.stringify({ 
+      return jsonResponse({ 
           error: 'invalid service',
           valid_services: validServices
-        }),
-        { status: 400, headers: { 'content-type': 'application/json' } }
-      );
+        }, 400);
     }
 
     // Use current month if period not specified
@@ -282,13 +268,7 @@ export class InfrastructureCost {
     // Update aggregates
     await this.updateAggregates(service, cost_cents, costPeriod);
 
-    return new Response(
-      JSON.stringify(costRecord),
-      {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+    return jsonResponse(costRecord, 201);
   }
 
   /**
@@ -353,17 +333,11 @@ export class InfrastructureCost {
       };
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         period,
         costs,
         timestamp: new Date().toISOString()
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -385,19 +359,13 @@ export class InfrastructureCost {
       }))
       .sort((a, b) => b.cost_cents - a.cost_cents);
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         period,
         total_cents: total,
         total_dollars: total / 100,
         breakdown,
         timestamp: new Date().toISOString()
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 
   /**
@@ -418,16 +386,10 @@ export class InfrastructureCost {
       })
     );
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse({
         months: breakdown.length,
         breakdown,
         timestamp: new Date().toISOString()
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      }
-    );
+      });
   }
 }
