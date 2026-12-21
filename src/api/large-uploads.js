@@ -14,6 +14,7 @@ import { MAX_MULTIPART_UPLOAD_BYTES, UPLOAD_PART_BYTES } from '../utils/upload-l
 import { buildContentUrl } from '../utils/content-domain.js';
 import { contentStore } from '../providers/storage/index.js';
 import { recordNewContent } from './new-content.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /** How long an upload in parts may stay open; ContentMetadata's alarm discards it after. */
 export const UPLOAD_SESSION_MS = 24 * 3600 * 1000;
@@ -24,7 +25,6 @@ const post = (path, body) => new Request(`http://internal${path}`, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
 });
 const metadataStub = (env, cid) => env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid));
-const profileStub = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
 const partLength = (session, n) => n < session.part_count ? session.part_size
   : session.size_bytes - session.part_size * (session.part_count - 1);
 
@@ -45,7 +45,7 @@ async function sha512(body) {
 }
 
 async function balanceRefusal(profile, size, months) {
-  const { balance_cents: balance } = await (await profile.fetch(new Request('http://internal/balance'))).json();
+  const { balance_cents: balance } = await (await profile.getBalance()).json();
   const check = checkBalanceSufficient(balance, size, months);
   if (check.sufficient) return null;
   return fail(402, 'insufficient_balance', { message: generateInsufficientBalanceMessage(balance, check.required),
@@ -82,13 +82,13 @@ async function openUpload(request, env, auth) {
   const circleDenied = await admitCircle(request, env, auth, 'content:write', undefined);
   if (circleDenied) return circleDenied;
   const userId = auth.user.userId;
-  const profile = profileStub(env, userId);
+  const profile = userProfile(env, userId);
   const poor = await balanceRefusal(profile, size, months);
   if (poor) return poor;
 
   const id = crypto.randomUUID();
   const expiresAt = Date.now() + UPLOAD_SESSION_MS;
-  const slot = await profile.fetch(post('/upload-slots', { id, expires_at: expiresAt }));
+  const slot = await profile.uploadSlot('', { id, expires_at: expiresAt });
   if (!slot.ok) return slot;
   const multipart = await contentStore(env).createMultipartUpload(cid, { httpMetadata: { contentType } });
   const partCount = Math.ceil(size / UPLOAD_PART_BYTES);
@@ -97,7 +97,7 @@ async function openUpload(request, env, auth) {
   const opened = await metadataStub(env, cid).fetch(post('/upload-session', session));
   if (!opened.ok) {
     await multipart.abort().catch(() => {});
-    await profile.fetch(post('/upload-slots/release', { id }));
+    await profile.uploadSlot('release', { id });
     return opened;
   }
   return Response.json({ cid, upload_id: id, part_size: UPLOAD_PART_BYTES, part_count: partCount, size_bytes: size,
@@ -115,7 +115,7 @@ async function readSession(env, cid, id, userId) {
 
 async function close(env, session, discard) {
   await metadataStub(env, session.cid).fetch(post('/upload-session/close', { id: session.id, discard }));
-  await profileStub(env, session.user_id).fetch(post('/upload-slots/release', { id: session.id }));
+  await userProfile(env, session.user_id).uploadSlot('release', { id: session.id });
 }
 
 async function uploadPart(request, env, auth, cid, n) {
@@ -158,12 +158,12 @@ async function completeUpload(request, env, auth, cid) {
   }
 
   // Verified: charge now. A refusal keeps the verified object until the session expires.
-  const profile = profileStub(env, auth.user.userId);
+  const profile = userProfile(env, auth.user.userId);
   const cost = calculateRetentionCost(session.size_bytes, session.retention_months);
   const poor = await balanceRefusal(profile, session.size_bytes, session.retention_months);
   if (poor) return poor;
   const spender = spenderOf(auth);
-  const debit = await profile.fetch(post('/balance/debit', { amount_microdollars: centsToMicrodollars(cost), spender }));
+  const debit = await profile.debitBalance({ amount_microdollars: centsToMicrodollars(cost), spender });
   if (!debit.ok) return Response.json(await debit.json(), { status: debit.status });
   const debitData = await debit.json();
   const recorded = await recordNewContent(env, { cid, size_bytes: session.size_bytes, retention_months: session.retention_months,

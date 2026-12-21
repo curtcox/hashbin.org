@@ -24,6 +24,7 @@ import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrol
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 // Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
@@ -39,8 +40,16 @@ export const IMPORT_VENDORS = Object.freeze({
   google: { audience: 'googleapis.com', action: 'google:drive:read', resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }
 });
 
-const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-export const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
+export const call = async (env, userId, path, method = 'GET', body) => {
+  const p = userProfile(env, userId);
+  let response;
+  if (path.startsWith('/imports/')) response = await p.imports(path.slice('/imports/'.length), { method, body });
+  else if (path === '/aliases') response = await p.listAliases();
+  else if (path.startsWith('/aliases/')) response = await p.personalAlias(path, { method, body });
+  else if (path.startsWith('/dba/')) response = await p.dba(path.slice('/dba/'.length), { method, body });
+  else throw new Error(`Unsupported UserProfile path: ${path}`);
+  return response.json();
+};
 export const getConfig = async (env, userId, vendor) => (await call(env, userId, `/imports/config/${vendor}`)).config;
 const putConfig = (env, userId, vendor, record) => call(env, userId, `/imports/config/${vendor}`, 'PUT', record);
 export const guarded = handler => async (...args) => {
@@ -121,8 +130,9 @@ function expected(vendor, record) {
  * @returns {Promise<number>} what was charged, in cents (a fraction of a cent for most prices)
  */
 export async function charge(env, auth, microdollars, requestId) {
-  const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+  const response = await userProfile(env, auth.user.userId).debitBalance({
+    amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth)
+  });
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
   return microdollarsToCents(microdollars);
 }

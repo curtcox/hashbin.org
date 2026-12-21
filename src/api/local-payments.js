@@ -5,6 +5,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export async function handleLocalDevDeposit(request, env) {
   if (env.ENVIRONMENT !== 'local') {
@@ -55,12 +56,9 @@ export async function handleLocalDevDeposit(request, env) {
   }
 
   const userId = authResult.user.userId;
-  const userProfileId = env.USER_PROFILES.idFromName(userId);
-  const userProfileStub = env.USER_PROFILES.get(userProfileId);
+  const profile = userProfile(env, userId);
 
-  const balanceResponse = await userProfileStub.fetch(
-    new Request('http://internal/balance')
-  );
+  const balanceResponse = await profile.getBalance();
 
   if (!balanceResponse.ok) {
     return jsonResponse(
@@ -75,14 +73,8 @@ export async function handleLocalDevDeposit(request, env) {
   const balanceData = await balanceResponse.json();
   const balance_before = balanceData.balance_cents;
 
-  const depositResponse = await userProfileStub.fetch(
-    // Money is in tally: in local mode, add it to the local tally and the hashbin allowance.
-    new Request('http://internal/balance/dev-fund', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount_cents, key: `local_${crypto.randomUUID()}` })
-    })
-  );
+  // Money is in tally: in local mode, add it to the local tally and the hashbin allowance.
+  const depositResponse = await profile.devFundBalance({ amount_cents, key: `local_${crypto.randomUUID()}` });
 
   if (!depositResponse.ok) {
     const error = await depositResponse.json();

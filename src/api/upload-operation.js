@@ -3,6 +3,7 @@ import { authenticate } from '../auth/middleware.js';
 import { handleUploadContent } from './content-upload.js';
 import { operationFromRequest } from '../utils/upload-operation.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export async function handleUploadOperation(request, env) {
   const descriptor = operationFromRequest(request), auth = await authenticate(request, env);
@@ -10,10 +11,8 @@ export async function handleUploadOperation(request, env) {
   if (!auth.authenticated) return json({ error: 'unauthorized' }, 401);
   if (!descriptor) return json({ error: 'invalid_operation' }, 400);
   if (expected !== null && expected !== account || request.method === 'POST' && expected === null) return json({ error: 'operation_account_changed' }, 409);
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(account));
-  const rpc = (action, extra = {}) => profile.fetch(new Request(`http://internal/upload-operations/${action}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ descriptor, ...extra })
-  }));
+  const profile = userProfile(env, account);
+  const rpc = (action, extra = {}) => profile.uploadOperation(action, { descriptor, ...extra });
   if (request.method === 'GET') {
     const read = await rpc('read');
     if (!read.ok) return read;

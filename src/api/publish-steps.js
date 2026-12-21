@@ -20,10 +20,11 @@ import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrol
 import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
-const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
+const call = async (env, userId, path, method = 'GET', body) =>
+  (await userProfile(env, userId).steps(path.replace(/^\/steps\//, ''), { method, body })).json();
 export const getConfig = async (env, userId) => (await call(env, userId, '/steps/config')).config;
 const putConfig = (env, userId, record) => call(env, userId, '/steps/config', 'PUT', record);
 const sameAccess = (a, b) => JSON.stringify(accessOf(a)) === JSON.stringify(accessOf(b));
@@ -36,8 +37,9 @@ const guarded = handler => async (...args) => {
 
 /** Charge `microdollars` (a generated price, src/pricing/); returns the charge in cents. */
 async function charge(env, auth, microdollars, requestId) {
-  const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+  const response = await userProfile(env, auth.user.userId).debitBalance({
+    amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth)
+  });
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
   return microdollarsToCents(microdollars);
 }
@@ -68,7 +70,7 @@ export const handlePutSteps = guarded(async (request, env) => {
   const userId = auth.user.userId;
   requireStepKeys(env);
   const settings = validateStepSettings(await request.json().catch(() => null));
-  const link = (await call(env, userId, '/dba/link')).link;
+  const link = (await (await userProfile(env, userId).dba('link')).json()).link;
   if (!link?.account) throw new StepError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: publish steps run on your own devicebasedauth.org account');
   const existing = await getConfig(env, userId);
   const now = Date.now();

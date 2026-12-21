@@ -4,6 +4,7 @@ import { signDownloadToken } from '../auth/download-tokens.js';
 import { getContentBaseUrl } from '../utils/content-domain.js';
 import { validate256tCID } from '../utils/hash256t.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 export async function handleDownloads(request, env) {
   const response = await routeDownloads(request, env);
   const headers = new Headers(response.headers);
@@ -17,16 +18,14 @@ async function routeDownloads(request, env) {
   // Access (session-only management, downloads:spend for signing) is declared in the route table.
   const user = auth.user;
   const minting = path === '/api/downloads/sign';
-  const stub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(user.userId));
-  const call = (route, verb = method, data) => stub.fetch(new Request(`https://internal${route}`, { method: verb,
-    ...(data === undefined ? {} : { body: JSON.stringify(data) }) }));
+  const profile = userProfile(env, user.userId);
   try {
     const data = ['PUT', 'POST', 'DELETE'].includes(method) ? await request.json() : {};
-    if (path === '/api/downloads/budget' && ['GET', 'PUT'].includes(method)) return call('/download/budget', method, method === 'PUT' ? data : undefined);
+    if (path === '/api/downloads/budget' && ['GET', 'PUT'].includes(method)) return profile.download('budget', { method, body: method === 'PUT' ? data : undefined });
     const key = path.match(/^\/api\/(auth\/apikeys|oauth\/grants|auth\/dba\/credentials)\/([^/]+)\/download-budget$/);
     const kinds = { 'auth/apikeys': 'key', 'oauth/grants': 'oauth', 'auth/dba/credentials': 'dba' };
-    if (key && method === 'PUT') return call('/download/key-budget', 'PUT', { key_id: key[2], kind: kinds[key[1]], caps: data.caps });
-    if (path === '/api/downloads/sessions' && ['GET', 'DELETE'].includes(method)) return call('/download/sessions', method, method === 'DELETE' ? { sid: data.session_id } : undefined);
+    if (key && method === 'PUT') return profile.download('key-budget', { method: 'PUT', body: { key_id: key[2], kind: kinds[key[1]], caps: data.caps } });
+    if (path === '/api/downloads/sessions' && ['GET', 'DELETE'].includes(method)) return profile.download('sessions', { method, body: method === 'DELETE' ? { sid: data.session_id } : undefined });
     if (minting && method === 'POST') {
       if (!env.DOWNLOAD_TOKEN_SECRET) return json({ error: 'Download signing is not configured' }, 503);
       if (!Array.isArray(data.cids) || !data.cids.length || data.cids.length > 100 || data.cids.some(cid => typeof cid !== 'string' || !validate256tCID(cid))) return json({ error: 'Supply 1–100 valid CIDs' }, 400);
@@ -44,16 +43,16 @@ async function routeDownloads(request, env) {
       else if (user.dba) {
         // The profile keeps this credential's record (scopes, cap, status, expiry), which
         // every funded download checks; links never outlive the credential.
-        const recorded = await call('/dba/credentials/record', 'POST', { spender: spenderOf(auth) });
+        const recorded = await profile.dba('credentials/record', { method: 'POST', body: { spender: spenderOf(auth) } });
         if (!recorded.ok) return recorded;
         seconds = Math.min(seconds, user.dba.exp - iat);
         if (seconds < 1) return json({ error: 'This devicebasedauth.org credential has expired' }, 401);
         identity = { u: user.userId, k: user.dba.credentialId, kind: 'dba' };
       } else {
-        const created = await call('/download/sessions', 'POST', {});
+        const created = await profile.download('sessions', { method: 'POST', body: {} });
         if (!created.ok) return created;
         const { sid } = await created.json();
-        const activated = await call('/download/session/activate', 'POST', { sid });
+        const activated = await profile.download('session/activate', { method: 'POST', body: { sid } });
         if (!activated.ok) return activated;
         identity = { u: user.userId, sid, kind: 'session' };
       }
@@ -64,7 +63,7 @@ async function routeDownloads(request, env) {
     if (path === '/api/downloads/session' && method === 'POST') {
       if (!env.DOWNLOAD_TOKEN_SECRET) return json({ error: 'Download signing is not configured' }, 503);
       if (data.cid !== undefined && (typeof data.cid !== 'string' || !validate256tCID(data.cid))) return json({ error: 'Invalid CID' }, 400);
-      const created = await call('/download/sessions', 'POST', {});
+      const created = await profile.download('sessions', { method: 'POST', body: {} });
       if (!created.ok) return created;
       const { sid } = await created.json();
       const iat = Math.floor(Date.now() / 1000);

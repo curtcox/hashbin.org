@@ -13,13 +13,13 @@ import { openInvite, sealInvite } from '../utils/alias-invites.js';
 import { cleanLabel } from '../durable-objects/shared-aliases.js';
 import { ensureAliasProfile } from './aliases.js';
 import { jsonPrivate as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 /** The owner took this account off the name, let it lapse, deleted it or closed their account. */
 const ended = () => json({ error: 'share_ended', message: 'This alias is no longer shared with you' }, 410);
 const ENDED = new Set(['not_a_member', 'alias_not_found', 'profile_not_found', 'account_closed']);
 
 async function ask(env, user, operation, body) {
-  const response = await env.USER_PROFILES.get(env.USER_PROFILES.idFromName(user))
-    .fetch(new Request(`https://internal/aliases/shared/${operation}`, { method: 'POST', body: JSON.stringify(body) }));
+  const response = await userProfile(env, user).sharedAlias(operation, body);
   return { response, data: await response.clone().json().catch(() => ({})) };
 }
 

@@ -10,12 +10,11 @@ import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
-  const response = await profile.fetch(new Request('http://internal/balance/deposit', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount_microdollars: centsToMicrodollars(amount), spender })
-  }));
+  const response = await profile.depositBalance({ amount_microdollars: centsToMicrodollars(amount), spender });
   if (!response.ok) throw new Error('Failed to restore balance after rejected retention change');
 }
 
@@ -173,12 +172,9 @@ export async function handleExtendContent(request, env, cid) {
     const cost_cents = calculateRetentionCost(size_bytes, months_to_add);
 
     // Check balance
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    const balanceResponse = await userProfileStub.fetch(
-      new Request('http://internal/balance')
-    );
+    const userProfileStub = userProfile(env, userId);
+
+    const balanceResponse = await userProfileStub.getBalance();
     const balanceData = await balanceResponse.json();
     const balance_cents = balanceData.balance_cents;
 
@@ -204,13 +200,7 @@ export async function handleExtendContent(request, env, cid) {
     let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
 
     if (cost_cents > 0) {
-      const debitResponse = await userProfileStub.fetch(
-        new Request('http://internal/balance/debit', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ amount_microdollars: centsToMicrodollars(cost_cents), spender })
-        })
-      );
+      const debitResponse = await userProfileStub.debitBalance({ amount_microdollars: centsToMicrodollars(cost_cents), spender });
 
       if (!debitResponse.ok) {
         const error = await debitResponse.json();

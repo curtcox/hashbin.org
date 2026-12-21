@@ -4,6 +4,7 @@ import { generate256tHash } from '../utils/hash256t.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { handleUploadContent } from './content-upload.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -41,8 +42,7 @@ export async function handlePublish(request, env) {
     const retention = Number(url.searchParams.get('retention_months') || auth.user.profile?.default_retention_months || 1);
     if (!Number.isInteger(retention) || retention < 1 || retention > 120) return json({ error: 'invalid_retention' }, 400);
     const cost = calculateRetentionCost(bytes.byteLength, retention);
-    const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(auth.user.userId));
-    const balance = await (await profile.fetch(new Request('http://internal/balance'))).json();
+    const balance = await (await userProfile(env, auth.user.userId).getBalance()).json();
     const token = await signOAuthJwt({ token_type: 'publish_approval', user_id: auth.user.userId, app_id: app.app_id, redirect_uri: url.searchParams.get('redirect_uri'), cid, content_type: contentType, retention_months: retention, cost_cents: cost, jti: crypto.randomUUID(), exp: Math.floor(Date.now() / 1000) + 300 }, env.OAUTH_SIGNING_KEY);
     return json({ cid, size_bytes: bytes.byteLength, retention_months: retention, cost_cents: cost, balance_cents: balance.balance_cents, approval: token });
   }
@@ -52,8 +52,7 @@ export async function handlePublish(request, env) {
   if (claims.token_type !== 'publish_approval' || claims.user_id !== auth.user.userId || claims.cid !== cid || claims.content_type !== contentType) return json({ error: 'approval_mismatch' }, 400);
   if (!await getPublishApp(env, claims.app_id, claims.redirect_uri)) return json({ error: 'invalid_client' }, 400);
   if (claims.cost_cents !== calculateRetentionCost(bytes.byteLength, claims.retention_months)) return json({ error: 'price_changed' }, 409);
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(auth.user.userId));
-  const consumed = await profile.fetch(new Request('http://internal/oauth/codes/redeem', { method: 'POST', body: JSON.stringify({ jti: claims.jti, expires_at: claims.exp }) }));
+  const consumed = await userProfile(env, auth.user.userId).redeemOAuthCode({ jti: claims.jti, expires_at: claims.exp });
   if (!consumed.ok) return json({ error: 'approval_used' }, 409);
   const uploadUrl = new URL('/api/content', url);
   uploadUrl.searchParams.set('retention_months', claims.retention_months);

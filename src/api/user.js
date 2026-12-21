@@ -6,6 +6,7 @@
 import { authenticate } from '../auth/middleware.js';
 import { isInlineContent } from '../utils/hash256t.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /**
  * GET /api/user/uploads
@@ -26,10 +27,9 @@ export async function handleGetUserUploads(request, env) {
     const limit = Math.max(1, Math.min(Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50, 100));
     const cursor = url.searchParams.get('cursor');
     const sort = url.searchParams.get('sort') || 'uploaded_at_desc';
-    const stub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
+    const profile = userProfile(env, authResult.user.userId);
     const fetchPage = async (pageLimit, pageCursor, order) => {
-      const query = new URLSearchParams({ limit: String(pageLimit), ...(pageCursor ? { cursor: pageCursor } : {}), ...(order ? { order } : {}) });
-      const response = await stub.fetch(new Request(`http://internal/uploads?${query}`));
+      const response = await profile.listUploads({ limit: pageLimit, cursor: pageCursor, order });
       if (!response.ok) throw Object.assign(new Error('Upload history unavailable'), { response });
       return response.json();
     };

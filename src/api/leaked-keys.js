@@ -11,17 +11,16 @@ import { verifyApiKey } from '../auth/download-tokens.js';
 import { hashApiKey } from '../auth/utils.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 async function judge(env, entry) {
   const kind = entry.token.startsWith('hba_') ? 'admin' : entry.token.startsWith('hbk_') ? 'user' : null;
   if (!kind || !env.DOWNLOAD_TOKEN_SECRET) return 'false_positive';
   let route;
   try { route = await verifyApiKey(entry.token, env.DOWNLOAD_TOKEN_SECRET, kind === 'admin' ? 'hba' : 'hbk'); } catch { return 'false_positive'; }
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(route.u));
-  const response = await profile.fetch(new Request('http://internal/leaked-key', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ kind: kind === 'admin' ? 'admin' : 'api', key_id: route.k, key_hash: await hashApiKey(entry.token), url: entry.url })
-  }));
+  const response = await userProfile(env, route.u).revokeLeakedKey({
+    kind: kind === 'admin' ? 'admin' : 'api', key_id: route.k, key_hash: await hashApiKey(entry.token), url: entry.url
+  });
   if (!response.ok) return undefined;
   const done = await response.json();
   if (done.revoked && kind === 'admin') await raiseAlert(env, route, entry.url);

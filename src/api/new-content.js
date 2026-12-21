@@ -48,12 +48,10 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
     }))));
   }
 
-  await step('history', () => userProfileStub.fetch(new Request('http://internal/uploads', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ content_hash: cid, app_id: upload.app_id || null, grant_id: upload.grant_id || null,
-      size_bytes, payment_id: transactionId, alias: upload.alias })
-  })));
+  await step('history', () => userProfileStub.addUpload({
+    content_hash: cid, app_id: upload.app_id || null, grant_id: upload.grant_id || null,
+    size_bytes, payment_id: transactionId, alias: upload.alias
+  }));
 
   await step('stats', async () => {
     await recordContentUpload(env, size_bytes, inline);

@@ -6,9 +6,6 @@ import { centsToMicrodollars } from '../utils/pricing.js';
 import { undoDebit } from './content.js';
 
 const DELAYS_MS = [100, 400];
-const post = (path, body) => new Request(`http://internal${path}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
-});
 
 /** Runs `step`, which must be safe to repeat, again if it throws or answers 500. */
 export async function repeated(step) {
@@ -32,12 +29,12 @@ export async function debitUpload(profile, cost_cents, spender) {
   const charge = { amount_microdollars: centsToMicrodollars(cost_cents), spender, request_id: `upload:${crypto.randomUUID()}`, request_created_at: Date.now() };
   let failure;
   try {
-    const response = await repeated(() => profile.fetch(post('/balance/debit', charge)));
+    const response = await repeated(() => profile.debitBalance(charge));
     if (response.status !== 500) return response;
     failure = new Error((await response.json().catch(() => ({}))).error || 'The charge failed');
   } catch (error) { failure = error; }
   const settled = await settle(async () => {
-    const response = await repeated(() => profile.fetch(post('/balance/receipt', { request_id: charge.request_id, cancel_if_missing: true })));
+    const response = await repeated(() => profile.getBalanceReceipt({ request_id: charge.request_id, cancel_if_missing: true }));
     if (!response.ok) throw new Error('No receipt');
     if (!(await response.json())?.cancelled) await undoDebit(profile, cost_cents, spender);
   });

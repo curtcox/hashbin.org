@@ -17,6 +17,7 @@ import { debitUpload, orRefund, repeated } from './upload-charge.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /**
  * POST /api/content
@@ -140,17 +141,14 @@ export async function handleUploadContent(request, env, publishContext = null, e
       const stopped = await publishContext.beforeMutation();
       if (stopped) return stopped;
     }
+    const userProfileStub = userProfile(env, userId);
     if (isInline) {
-      const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
-      const limited = await profile.fetch(new Request('http://internal/inline-upload', { method: 'POST' }));
+      const limited = await userProfileStub.recordInlineUpload();
       if (!limited.ok) return limited;
     }
 
     // Check balance (skip for inline content which is free)
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    const balanceResponse = await repeated(() => userProfileStub.fetch(new Request('http://internal/balance')));
+    const balanceResponse = await repeated(() => userProfileStub.getBalance());
     const balanceData = await balanceResponse.json();
     const balance_cents = balanceData.balance_cents;
 
@@ -265,20 +263,14 @@ export async function handleUploadContent(request, env, publishContext = null, e
       }
 
       // Add to user's upload history
-      await userProfileStub.fetch(
-        new Request('http://internal/uploads', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            content_hash: hash_256t,
-            app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
-            grant_id: authResult.user.oauth?.grantId || null,
-            size_bytes: size_bytes,
-            payment_id: transactionId,
-            alias: publishContext?.alias
-          })
-        })
-      );
+      await userProfileStub.addUpload({
+        content_hash: hash_256t,
+        app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
+        grant_id: authResult.user.oauth?.grantId || null,
+        size_bytes: size_bytes,
+        payment_id: transactionId,
+        alias: publishContext?.alias
+      });
 
       return jsonResponse({
           cid: hash_256t,
