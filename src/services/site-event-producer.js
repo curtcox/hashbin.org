@@ -5,6 +5,7 @@ import { dbaIssuer } from '../auth/dba.js';
 import { signHashbinEvent, siteEventSigningReady } from './site-events.js';
 import { getContentMetadata } from './content-deletion.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { MICRO_PER_CENT, microdollarsToCents } from '../utils/money.js';
 
 const CONSENT = 'site-events';
 export const SITE_EVENT_OUTBOX = 'evout:';
@@ -100,7 +101,7 @@ export async function stageBalanceEvents(object, data, direction, result) {
   if (String(data.request_id || '').startsWith('site-event:')) return;
   if (direction === 'debit' && result.balance_before_cents >= LOW_BALANCE_CENTS && result.balance_after_cents < LOW_BALANCE_CENTS) {
     await stageSiteEvent(object, { type: 'balance.low', jti: `low_${data.request_id ? String(data.request_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 100) : crypto.randomUUID().replace(/-/g, '')}`,
-      data: { balance_microdollars: Math.max(0, result.balance_after_cents * 10000 - SITE_EVENT_PRICE_MICRODOLLARS), threshold_microdollars: LOW_BALANCE_CENTS * 10000 } });
+      data: { balance_microdollars: Math.max(0, result.balance_after_cents * MICRO_PER_CENT - SITE_EVENT_PRICE_MICRODOLLARS), threshold_microdollars: LOW_BALANCE_CENTS * MICRO_PER_CENT } });
   }
 }
 
@@ -178,7 +179,7 @@ async function attempt(object, message) {
     // The fee appears in balance history once, whatever happens to delivery.
     await env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(message.user_id)).fetch(new Request('http://internal/transaction', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -SITE_EVENT_PRICE_MICRODOLLARS / 10000, amount_microdollars: -SITE_EVENT_PRICE_MICRODOLLARS,
+      body: JSON.stringify({ transaction_id: `site-event:${message.jti}`, type: 'site_event', user_id: message.user_id, amount_cents: -microdollarsToCents(SITE_EVENT_PRICE_MICRODOLLARS), amount_microdollars: -SITE_EVENT_PRICE_MICRODOLLARS,
         balance_before_cents: message.payment.balance_before_cents, balance_after_cents: message.payment.balance_after_cents, cid: message.data.cid })
     }));
     message.payment.recorded = true;

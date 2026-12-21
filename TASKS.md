@@ -294,8 +294,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   balance/debit is called from 11 files and first-login profile creation (profileExists === false) is repeated in 3
 - [ ] One shared JSON response helper; no local json() copies ^B28
   155 raw new Response(JSON.stringify(...)) and ~27 local json/jsonResponse helpers (14 identical); put it in src/api/conventions.js
-- [/] One MICRO_PER_CENT constant imported everywhere ^B29 who:claude
+- [x] One MICRO_PER_CENT constant imported everywhere ^B29 who:claude done:2026-12-21
   10,000 µ$/cent defined 5 times (tally.js, pricing.js twice, skus.js, conventions.js) plus 12 bare 10_000 conversions
+  Single MICRO_PER_CENT (and centsToMicrodollars/microdollarsToCents) in src/utils/money.js; replaced all 5 local definitions and 12 bare 10_000 conversions; 173 test files (1565 tests) and lint pass
 - [ ] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29
   Replaces grep-style tests with no-restricted-syntax/no-restricted-imports so bypasses fail in the editor and CI
 - [ ] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28

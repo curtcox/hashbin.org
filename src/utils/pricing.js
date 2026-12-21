@@ -4,19 +4,16 @@
  */
 
 import { COST_POLICY } from './cost-policy.js';
+import { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents } from './money.js';
+
+export { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents };
 
 // Storage: $0.03 per GB (10^9 bytes) per month, charged in whole µ$ with a one-cent minimum per
 // upload or extension. Owner decision 2026-12-14: keep the advertised prices, charge in µ$
 // (done/micro_storage.md). src/pricing/skus.js reports the same rate per GiB.
 export const STORAGE_MICRODOLLARS_PER_GB_MONTH = 30_000;
-export const STORAGE_MINIMUM_MICRODOLLARS = 10_000;
+export const STORAGE_MINIMUM_MICRODOLLARS = MICRO_PER_CENT;
 export const BASE_RATE_PER_GB_PER_MONTH = STORAGE_MICRODOLLARS_PER_GB_MONTH / 1e6;
-const MICRO_PER_CENT = 10_000;
-
-/** Whole µ$ for a cents amount that came from µ$ (cents may be fractional). */
-export function centsToMicrodollars(cents) {
-  return Math.round(cents * MICRO_PER_CENT);
-}
 
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
 export const GLOBAL_ALIAS_YEARLY_CENTS = 100;
@@ -59,7 +56,7 @@ export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
  * @returns {number} Cost in cents
  */
 export function calculateRetentionCost(sizeBytes, retentionMonths) {
-  return calculateRetentionMicrodollars(sizeBytes, retentionMonths) / MICRO_PER_CENT;
+  return microdollarsToCents(calculateRetentionMicrodollars(sizeBytes, retentionMonths));
 }
 
 /**

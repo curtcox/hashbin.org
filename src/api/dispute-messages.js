@@ -12,6 +12,7 @@
  */
 import { spenderOf } from '../auth/scopes.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { microdollarsToCents } from '../utils/money.js';
 
 export const DISPUTE_MESSAGE_MICRODOLLARS = PRICE_MICRODOLLARS.dispute_message;
 
@@ -72,7 +73,7 @@ export async function handleUploaderMessages(request, env, cid, disputeId) {
     return sent;
   }
   const body = await sent.json();
-  return Response.json({ ...body, cost_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, cost_cents: DISPUTE_MESSAGE_MICRODOLLARS / 10_000 }, { status: 201 });
+  return Response.json({ ...body, cost_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, cost_cents: microdollarsToCents(DISPUTE_MESSAGE_MICRODOLLARS) }, { status: 201 });
 }
 
 /**

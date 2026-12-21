@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { COST_POLICY, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, identifiedDownloadPriceUc, joinedSummaryWorstCostMicrodollars, tallyOverheadMicrodollars } from '../utils/cost-policy.js';
 import { DBA_SUMMARY_MICRODOLLARS } from '../api/dba-summary.js';
-import { MICRO_PER_CENT } from '../durable-objects/tally.js';
+import { MICRO_PER_CENT } from '../utils/money.js';
 
 const setAside = cents => cents * MICRO_PER_CENT * (1 - COST_POLICY.revenueKept);
 

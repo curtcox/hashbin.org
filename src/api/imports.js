@@ -22,6 +22,7 @@ import { handleUploadContent } from './content-upload.js';
 import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
 import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { microdollarsToCents } from '../utils/money.js';
 
 // Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
@@ -123,7 +124,7 @@ export async function charge(env, auth, microdollars, requestId) {
   const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
-  return microdollars / 10_000;
+  return microdollarsToCents(microdollars);
 }
 
 /** The public view: never the key, the poll token or the credential. */

@@ -19,6 +19,7 @@ import { decodeJws, verifyProvenance, provenanceMadeWith, VerificationError } fr
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { contentStore } from '../providers/storage/index.js';
+import { microdollarsToCents } from '../utils/money.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -83,7 +84,7 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
       body: JSON.stringify({ amount_microdollars: PROVENANCE_PRICE_MICRODOLLARS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
     if (!charged.ok) { const error = await charged.json().catch(() => ({})); throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
   });
-  return json({ cid, ...statementView(entry), added, cost_cents: added ? PROVENANCE_PRICE_MICRODOLLARS / 10_000 : 0, cost_microdollars: added ? PROVENANCE_PRICE_MICRODOLLARS : 0 }, added ? 201 : 200);
+  return json({ cid, ...statementView(entry), added, cost_cents: added ? microdollarsToCents(PROVENANCE_PRICE_MICRODOLLARS) : 0, cost_microdollars: added ? PROVENANCE_PRICE_MICRODOLLARS : 0 }, added ? 201 : 200);
 });
 
 /**

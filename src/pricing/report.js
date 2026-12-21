@@ -1,9 +1,10 @@
 // Markdown report of the generated price table (docs/business/prices.md).
 import { generatePrices, checkPrices } from './generate.js';
 import { SKUS } from './skus.js';
+import { MICRO_PER_CENT } from '../utils/money.js';
 
 const STATUS = { in_band: 'in band', above_ceiling: 'above ceiling', below_floor: '**below floor**' };
-const usd = microdollars => `$${(microdollars / 1e6).toFixed(microdollars < 1e4 ? 6 : 4)}`;
+const usd = microdollars => `$${(microdollars / 1e6).toFixed(microdollars < MICRO_PER_CENT ? 6 : 4)}`;
 
 /** The generated price report, as Markdown. */
 export function renderPriceReport(table = generatePrices(SKUS)) {

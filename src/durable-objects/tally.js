@@ -10,9 +10,9 @@
  * charge may call tally in the middle of a request without another request slipping in.
  */
 import { createMeter, localMeter } from '../vendor/tally/index.js';
+import { MICRO_PER_CENT } from '../utils/money.js';
 
 export const SERVICE = 'hashbin';
-export const MICRO_PER_CENT = 10_000;
 const DEFAULT_ORIGIN = 'https://tally.devicebasedauth.org';
 
 /**

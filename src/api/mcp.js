@@ -7,6 +7,7 @@
  * docs_search, reads only the public docs files (src/services/docs-mcp.js).
  */
 import { calculateRetentionMicrodollars } from '../utils/pricing.js';
+import { MICRO_PER_CENT, centsToMicrodollars } from '../utils/money.js';
 import { docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
 import { docsSearch } from '../services/docs-mcp.js';
 import { ACCOUNT_TOOLS } from './mcp-account-tools.js';
@@ -161,7 +162,7 @@ export async function handleMcp(request, env, invoke, may = () => false) {
   const response = await tool.call(args, invoke, env);
   let body;
   try { body = await response.json(); } catch { body = { error: 'unexpected_response', status: response.status }; }
-  if (tool.name === 'balance' && response.ok) body.balance_microdollars = Math.round(body.balance_cents * 10000);
+  if (tool.name === 'balance' && response.ok) body.balance_microdollars = centsToMicrodollars(body.balance_cents);
   const headers = {};
   for (const name of ['X-Cost-Microdollars', 'X-Balance-Microdollars']) if (response.headers.has(name)) headers[name] = response.headers.get(name);
   return result({ content: [{ type: 'text', text: JSON.stringify(body) }], isError: !response.ok }, headers);
@@ -178,7 +179,7 @@ async function dryRun(tool, args, invoke, may) {
   if (may('balance:read')) {
     const response = await invoke('GET', '/api/balance');
     const body = response.ok ? await response.json().catch(() => null) : null;
-    if (Number.isFinite(body?.balance_cents)) Object.assign(answer, { balance_microdollars: Math.round(body.balance_cents * 10000), sufficient: body.balance_cents * 10000 >= quote.price_microdollars });
+    if (Number.isFinite(body?.balance_cents)) Object.assign(answer, { balance_microdollars: centsToMicrodollars(body.balance_cents), sufficient: body.balance_cents * MICRO_PER_CENT >= quote.price_microdollars });
   }
   return { content: [{ type: 'text', text: JSON.stringify(answer) }], structuredContent: answer, isError: false };
 }

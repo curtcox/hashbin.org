@@ -18,6 +18,7 @@ import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
 import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
 import { contentStore } from '../providers/storage/index.js';
+import { microdollarsToCents } from '../utils/money.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -38,7 +39,7 @@ async function charge(env, auth, microdollars, requestId) {
   const response = await profile(env, auth.user.userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
-  return microdollars / 10_000;
+  return microdollarsToCents(microdollars);
 }
 
 /** The public view: never the key, the poll token or the credential. */

@@ -10,7 +10,8 @@ import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { checkCaveats } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { stageDownloadOutbox } from './download-outbox.js';
-import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount, MICRO_PER_CENT } from './tally.js';
+import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount } from './tally.js';
+import { MICRO_PER_CENT } from '../utils/money.js';
 
 
 // A retried request must name the same amount; a µ$ amount is told apart from cents, and cents

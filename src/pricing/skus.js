@@ -12,8 +12,8 @@ import {
   BASE_RATE_PER_GB_PER_MONTH, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
   ALIAS_SALE_MINIMUM_FEE_CENTS,
 } from '../utils/pricing.js';
+import { MICRO_PER_CENT } from '../utils/money.js';
 
-const CENT = 10_000; // µ$
 const GIB_IN_GB = 1024 ** 3 / 1e9;
 const ONE_CENT_FILE = { size_bytes: 65, retention_months: 1, retention_payments: [{ amount_cents: 1 }], r2_meta_version: 2 };
 
@@ -56,7 +56,7 @@ export const SKUS = {
     unit: 'upload', charge: 'action',
     // The upload's operations and the allowance downloadAllowance() grants a one-cent file.
     cost_microdollars: (UPLOAD_COST_DOLLARS + downloadAllowance(ONE_CENT_FILE) * downloadCostDollars(ONE_CENT_FILE)) * 1e6,
-    price_microdollars: CENT,
+    price_microdollars: MICRO_PER_CENT,
     basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus the ${downloadAllowance(ONE_CENT_FILE)} downloads downloadAllowance() grants a one-cent file.`,
   },
   identified_download: {
@@ -96,7 +96,7 @@ export const SKUS = {
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 10, doRequests: 4, rowsRead: 6, rowsWritten: 13 }, AUTH, RECORD)) +
       31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
       2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
-    price_microdollars: PERSONAL_ALIAS_MONTHLY_CENTS * CENT,
+    price_microdollars: PERSONAL_ALIAS_MONTHLY_CENTS * MICRO_PER_CENT,
     basis: `${P.aliasChangesPerDay} changes a day for 31 days, each a Worker request, a DO request, 4 row reads and 2 writes.`,
   },
   global_alias_year: {
@@ -106,7 +106,7 @@ export const SKUS = {
     cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 10, rowsRead: 130, rowsWritten: 34 }, AUTH)) +
       12 * 31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
       2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
-    price_microdollars: GLOBAL_ALIAS_YEARLY_CENTS * CENT,
+    price_microdollars: GLOBAL_ALIAS_YEARLY_CENTS * MICRO_PER_CENT,
     basis: 'A claim or renewal plus a year of the maximum daily changes, priced as for personal aliases.',
     ceiling_reason: 'Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.',
   },
@@ -115,7 +115,7 @@ export const SKUS = {
     unit: 'sale', charge: 'action',
     // Listing, offer and transfer; each returned competing offer adds 2 DO requests (up to 99).
     cost_microdollars: operationsCost(plus({ worker: 2, cpuMs: 20, doRequests: 10 + 2 * 99, rowsRead: 20 + 4 * 99, rowsWritten: 20 + 4 * 99 }, AUTH)) + 2 * METER,
-    price_microdollars: ALIAS_SALE_MINIMUM_FEE_CENTS * CENT,
+    price_microdollars: ALIAS_SALE_MINIMUM_FEE_CENTS * MICRO_PER_CENT,
     basis: 'Listing, held offer and transfer across the alias record and both profiles, and up to 99 returned offers.',
     ceiling_reason: 'Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.',
   },

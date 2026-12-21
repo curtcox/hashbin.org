@@ -3,7 +3,8 @@
 // responses also carry µ$ (1 cent = 10,000 µ$) in fields and the standard headers, and balance
 // refusals are 402 with required_microdollars and the deposit link.
 
-const MICROS_PER_CENT = 10_000;
+import { MICRO_PER_CENT, centsToMicrodollars } from '../utils/money.js';
+
 const COST_FIELDS = ['charged_cents', 'cost_cents', 'price_cents'];
 const BALANCE_FIELDS = ['new_balance_cents', 'balance_after_cents', 'balance_cents'];
 export const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
@@ -38,17 +39,17 @@ export async function withConventions(response, billable = false) {
   const headers = new Headers(response.headers);
   const balance = firstNumber(body, BALANCE_FIELDS);
   if (refusal) {
-    const required = Number.isFinite(body.required_cents) ? Math.round(body.required_cents * MICROS_PER_CENT) : null;
+    const required = Number.isFinite(body.required_cents) ? centsToMicrodollars(body.required_cents) : null;
     if (required !== null && body.required_microdollars === undefined) body.required_microdollars = required;
     body.code ??= 'insufficient_balance';
     body.links = { deposit: DEPOSIT_URL, ...(body.links && typeof body.links === 'object' ? body.links : {}) };
   } else {
     // µ$ prices make cents fractional; the µ$ amount is whole.
-    body.cost_microdollars ??= Math.round(cost * MICROS_PER_CENT);
+    body.cost_microdollars ??= centsToMicrodollars(cost);
     headers.set('X-Cost-Microdollars', String(body.cost_microdollars));
   }
   if (balance !== null) {
-    body.balance_microdollars ??= balance * MICROS_PER_CENT;
+    body.balance_microdollars ??= balance * MICRO_PER_CENT;
     headers.set('X-Balance-Microdollars', String(body.balance_microdollars));
   }
   headers.delete('content-length');

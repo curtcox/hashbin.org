@@ -6,6 +6,7 @@
  * its caveats, spend cap and price. The two paid tools answer a dry run with the route's price.
  */
 import { calculateRetentionMicrodollars } from '../utils/pricing.js';
+import { centsToMicrodollars } from '../utils/money.js';
 import { MINIMUM_MTBR_MS, bandwidthPriceCents } from '../utils/rate-limit-pricing.js';
 import { ALIAS, CID, INLINE_BYTES, object, paid, query, read } from './mcp-schema.js';
 
@@ -76,7 +77,7 @@ export const ACCOUNT_TOOLS = [
       if (size <= INLINE_BYTES) return { error: 'inline_content', message: 'Inline content (64 bytes or less) has no download limits' };
       const requests = Math.floor(a.duration_seconds / (a.min_time_between_requests_ms / 1000));
       if (requests < 1) return { error: 'invalid_arguments', message: 'duration_seconds must be at least min_time_between_requests_ms' };
-      return { operation: 'buy_download_allowance', max_requests: requests, price_microdollars: bandwidthPriceCents(requests) * 10000 };
+      return { operation: 'buy_download_allowance', max_requests: requests, price_microdollars: centsToMicrodollars(bandwidthPriceCents(requests)) };
     }
   },
   {

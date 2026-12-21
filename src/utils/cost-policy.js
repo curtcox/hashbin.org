@@ -1,5 +1,7 @@
 // USD list prices, reviewed 2026-10-24. See docs/cost-safety.md for sources.
 // Use marginal prices (ignore included usage) so estimates err on the safe side.
+import { MICRO_PER_CENT } from './money.js';
+
 export const COST_POLICY = Object.freeze({
   joinedSummaryMaxTransactions: 10000,
   workerPerMillion: 0.30,
@@ -115,13 +117,13 @@ export const MIN_LEASE_CHARGE_UC = (() => {
 // writes here. Card fees are added on top by tally now, so the share revenueKept sets aside
 // (1 - 0.92) is free to cover this; tallyOverheadMicrodollars must stay inside it (tally-overhead.test.js).
 export const TALLY_SETTLEMENT_MICRODOLLARS = 21;
-export const TALLY_SETTLE_AMOUNT_MICRODOLLARS = 10_000;
+export const TALLY_SETTLE_AMOUNT_MICRODOLLARS = MICRO_PER_CENT;
 export const METER_ROWS_PER_CHARGE = 2;
 
 /** Worst-case tally cost of one charge of `cents`, in µ$ (whole µ$, rounded up). */
 export function tallyOverheadMicrodollars(cents) {
   if (!Number.isSafeInteger(cents) || cents < 1) throw new Error('Invalid charge');
-  return Math.ceil(cents * 10_000 * TALLY_SETTLEMENT_MICRODOLLARS / TALLY_SETTLE_AMOUNT_MICRODOLLARS) +
+  return Math.ceil(cents * MICRO_PER_CENT * TALLY_SETTLEMENT_MICRODOLLARS / TALLY_SETTLE_AMOUNT_MICRODOLLARS) +
     METER_ROWS_PER_CHARGE * COST_POLICY.doRowsWrittenPerMillion;
 }
 
