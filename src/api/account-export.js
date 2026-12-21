@@ -1,6 +1,8 @@
 // GET /api/account/export (PRINCIPLES.md §3.1.1): a self-serve export of everything HashBin holds
 // for the signed-in account, in the `hashbin-account-export/1` format (docs/account-export.md).
 
+import { userProfile } from '../durable-objects/clients/user-profile.js';
+
 const TRANSACTION_PAGE = 100;
 
 async function readJson(stub, url) {
@@ -16,8 +18,7 @@ async function readJson(stub, url) {
  */
 export async function handleAccountExport(request, env) {
   const userId = request.user.userId;
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-  const exported = await readJson(profile, 'https://internal/export');
+  const exported = await (async () => { const r = await userProfile(env, userId).exportProfile(); return r.ok ? r.json() : null; })();
   if (!exported) return Response.json({ error: 'Profile not found' }, { status: 404 });
 
   const registry = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));

@@ -11,6 +11,7 @@
 import { dbaVerifier } from '../auth/dba.js';
 import { forgetPushedDbaRevocations } from '../auth/dba-auth.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
 
@@ -47,9 +48,7 @@ export async function handleDbaEvent(request, env) {
         const link = await env.DBA_LINKS.get(env.DBA_LINKS.idFromName(account)).fetch(new Request('https://dba-link/link'));
         if (link.ok) {
           const { user_id: userId } = await link.json();
-          const applied = await env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(new Request('https://internal/site-events/consent', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dba_account: account, types, version })
-          }));
+          const applied = await userProfile(env, userId).siteEvents('consent', { method: 'POST', body: { dba_account: account, types, version } });
           if (!applied.ok) throw new Error('not recorded');
         } else await link.body?.cancel();
       }

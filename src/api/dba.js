@@ -12,21 +12,10 @@
 import { authenticate } from '../auth/middleware.js';
 import { claimDbaLink, dbaIssuer, dbaOidcClient, linkedUserId, releaseDbaLink } from '../auth/dba.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const STATE_TTL_SECONDS = 600;
 const ACCOUNT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
-
-
-function profileStub(env, userId) {
-  return env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-}
-
-async function profileCall(env, userId, path, method = 'GET', body) {
-  return profileStub(env, userId).fetch(new Request(`https://internal${path}`, {
-    method,
-    ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  }));
-}
 
 function unavailable(error) {
   return json({ error: 'dba_unavailable', message: `Could not reach devicebasedauth.org: ${error.message}` }, 502);
@@ -42,7 +31,8 @@ function notConfigured() {
  */
 export async function handleGetDbaLink(request, env) {
   const { user } = await authenticate(request, env);
-  const [response, consent] = await Promise.all([profileCall(env, user.userId, '/dba/link'), profileCall(env, user.userId, '/site-events/consent')]);
+  const profile = userProfile(env, user.userId);
+  const [response, consent] = await Promise.all([profile.dba('link'), profile.siteEvents('consent')]);
   const { link } = response.ok ? await response.json() : { link: null };
   const { types } = consent.ok ? await consent.json() : { types: [] };
   return json({ linked: Boolean(link), account: link?.account || null, linked_at: link?.linked_at || null, issuer: dbaIssuer(env), site_events: link ? types : [] });
@@ -62,7 +52,7 @@ export async function handleStartDbaLink(request, env) {
   } catch (error) {
     return unavailable(error);
   }
-  const stored = await profileCall(env, user.userId, '/dba/oidc-state', 'POST', { state: begun.state, ttl_seconds: STATE_TTL_SECONDS });
+  const stored = await userProfile(env, user.userId).dba('oidc-state', { method: 'POST', body: { state: begun.state, ttl_seconds: STATE_TTL_SECONDS } });
   if (!stored.ok) return json({ error: 'link_failed', message: 'Could not start linking' }, 500);
   return json({ url: begun.url, expires_in: STATE_TTL_SECONDS });
 }
@@ -72,7 +62,7 @@ export async function handleStartDbaLink(request, env) {
  * longer names it, or the account was deleted or moved. Such a link may be taken over.
  */
 export async function staleOwner(env, account, ownerId) {
-  const response = await profileCall(env, ownerId, '/profile');
+  const response = await userProfile(env, ownerId).getProfile();
   if (response.status === 404) return true;
   if (!response.ok) return false;
   const owner = await response.json();
@@ -102,7 +92,7 @@ export async function handleFinishDbaLink(request, env) {
   if (!oidc) return notConfigured();
 
   // Single use: whatever happens next, this state cannot finish another link.
-  const taken = await profileCall(env, user.userId, '/dba/oidc-state/take', 'POST', {});
+  const taken = await userProfile(env, user.userId).dba('oidc-state/take', { method: 'POST', body: {} });
   if (!taken.ok) return json({ error: 'no_pending_link', message: 'No link is in progress, or it expired. Start again.' }, 400);
   const saved = await taken.json();
 
@@ -118,7 +108,7 @@ export async function handleFinishDbaLink(request, env) {
     return json({ error: 'link_failed', message: 'devicebasedauth.org did not name an account' }, 400);
   }
 
-  const current = await profileCall(env, user.userId, '/dba/link');
+  const current = await userProfile(env, user.userId).dba('link');
   const previous = current.ok ? (await current.json()).link?.account : null;
 
   // Index first, then the profile: authentication needs both, so a failure between the
@@ -136,7 +126,7 @@ export async function handleFinishDbaLink(request, env) {
   if (!claimed.ok) return json({ error: 'link_failed', message: 'Could not record the link' }, 500);
   const { linked_at: linkedAt } = await claimed.json();
 
-  const updated = await profileCall(env, user.userId, '/dba/link', 'PUT', { account, linked_at: linkedAt });
+  const updated = await userProfile(env, user.userId).dba('link', { method: 'PUT', body: { account, linked_at: linkedAt } });
   if (!updated.ok) {
     await releaseDbaLink(env, account, user.userId);
     return json(await updated.json().catch(() => ({ error: 'link_failed' })), updated.status);
@@ -152,7 +142,7 @@ export async function handleUnlinkDba(request, env) {
   const { user } = await authenticate(request, env);
   // An account made by signing in with devicebasedauth.org has no other way in.
   if (user.userId.startsWith('dba_')) return json({ error: 'last_sign_in_method', message: 'This account was created with devicebasedauth.org and has no other way to sign in, so it cannot be unlinked' }, 409);
-  const response = await profileCall(env, user.userId, '/dba/link', 'DELETE', {});
+  const response = await userProfile(env, user.userId).dba('link', { method: 'DELETE', body: {} });
   if (!response.ok) return json(await response.json().catch(() => ({ error: 'unlink_failed' })), response.status);
   const { unlinked } = await response.json();
   if (unlinked) await releaseDbaLink(env, unlinked, user.userId);
@@ -166,7 +156,7 @@ export async function handleUnlinkDba(request, env) {
  */
 export async function handleListDbaCredentials(request, env) {
   const { user } = await authenticate(request, env);
-  const response = await profileCall(env, user.userId, '/dba/credentials');
+  const response = await userProfile(env, user.userId).dba('credentials');
   if (!response.ok) return json({ credentials: [] });
   return json(await response.json());
 }

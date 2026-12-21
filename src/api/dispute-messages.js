@@ -13,12 +13,12 @@
 import { spenderOf } from '../auth/scopes.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export const DISPUTE_MESSAGE_MICRODOLLARS = PRICE_MICRODOLLARS.dispute_message;
 
 const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const record = (env, cid) => env.DISPUTE_RECORD.get(env.DISPUTE_RECORD.idFromName(`dispute:${cid}`));
-const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
 const thread = (env, cid, body) => record(env, cid).fetch(new Request('http://internal/messages', post(body)));
 const validId = value => typeof value === 'string' && /^disp_[A-Za-z0-9-]{1,64}$/.test(value);
 const validCid = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(value);
@@ -30,7 +30,7 @@ async function metadataOf(env, cid) {
 
 async function notice(env, userId, path, body) {
   try {
-    await profile(env, userId).fetch(new Request(`http://internal/dispute-messages/${path}`, post(body)));
+    await userProfile(env, userId).disputeNotices(path, { method: 'POST', body });
   } catch (error) {
     console.error('Dispute message notice failed:', error?.message);
   }
@@ -59,9 +59,9 @@ export async function handleUploaderMessages(request, env, cid, disputeId) {
   if (!checked.ok) return checked;
   const requestId = `dispute-message:${disputeId}:${crypto.randomUUID()}`;
   const spender = spenderOf(request.auth);
-  const charged = await profile(env, userId).fetch(new Request('http://internal/balance/debit', post({
+  const charged = await userProfile(env, userId).debitBalance({
     amount_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, request_id: requestId, request_created_at: Date.now(), spender
-  })));
+  });
   if (!charged.ok) {
     const error = await charged.json().catch(() => ({}));
     return Response.json({ error: error.error || 'payment_failed', message: error.message }, { status: charged.status === 402 ? 402 : charged.status });
@@ -69,7 +69,7 @@ export async function handleUploaderMessages(request, env, cid, disputeId) {
   const sent = await thread(env, cid, { dispute_id: disputeId, party: 'uploader', action: 'send', text });
   if (!sent.ok) {
     // Refused between the check and the send (another message used the last slot, or it closed)
-    await profile(env, userId).fetch(new Request('http://internal/balance/deposit', post({ amount_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, spender })));
+    await userProfile(env, userId).depositBalance({ amount_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, spender });
     return sent;
   }
   const body = await sent.json();
@@ -106,5 +106,5 @@ export async function handleAdminDisputeMessages(request, env, cid) {
 
 /** GET /api/account/dispute-messages: disputes on the user's content with unread reporter messages. */
 export async function handleDisputeNotices(request, env) {
-  return profile(env, request.user.userId).fetch(new Request('http://internal/dispute-messages'));
+  return userProfile(env, request.user.userId).disputeNotices();
 }

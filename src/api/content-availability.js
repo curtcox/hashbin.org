@@ -3,6 +3,7 @@
 // and what covering the refusals would have cost are for people who paid to store or serve it.
 import { isInlineContent } from '../utils/hash256t.js';
 import { bandwidthPriceCents } from '../utils/rate-limit-pricing.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const CID = /^[A-Za-z0-9_-]{8,94}$/;
 const ROLES = ['upload', 'extension', 'bandwidth', 'funded'];
@@ -31,7 +32,7 @@ export async function paidContent(env, userId, cid = null) {
   const query = cid ? `?cid=${encodeURIComponent(cid)}` : '';
   const [paid, funded] = await Promise.all([
     env.PAYMENT_RECORDS.get(env.PAYMENT_RECORDS.idFromName(userId)).fetch(new Request(`https://internal/paid-content${query}`)),
-    env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(new Request(`https://internal/download/funded-content${query}`))
+    userProfile(env, userId).getFundedContent(query)
   ]);
   if (!paid.ok) throw new Error('Paid content unavailable');
   const byCid = new Map();

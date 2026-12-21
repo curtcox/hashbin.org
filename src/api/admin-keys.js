@@ -10,13 +10,10 @@ import { authenticate, requireAuth } from '../auth/middleware.js';
 import { generateApiKey } from '../auth/download-tokens.js';
 import { generateKeyId, hashApiKey, validateKeyName } from '../auth/utils.js';
 import { ADMIN_SCOPES, ALL_ADMIN_SCOPES, parseScopes } from '../auth/scopes.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const MAX_ADMIN_KEY_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function adminProfile(env, userId) {
-  return env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-}
 
 /**
  * POST /api/admin/keys — body { name?, scopes, expires_in_days }
@@ -52,17 +49,13 @@ export async function handleCreateAdminKey(request, env) {
 
   const keyId = generateKeyId();
   const adminKey = await generateApiKey(authResult.user.userId, keyId, env.DOWNLOAD_TOKEN_SECRET, 'hba');
-  const response = await adminProfile(env, authResult.user.userId).fetch(new Request('http://internal/admin-keys', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      key_id: keyId,
-      key_hash: await hashApiKey(adminKey),
-      name,
-      scopes,
-      expires_at: new Date(Date.now() + days * DAY_MS).toISOString()
-    })
-  }));
+  const response = await userProfile(env, authResult.user.userId).createAdminKey({
+    key_id: keyId,
+    key_hash: await hashApiKey(adminKey),
+    name,
+    scopes,
+    expires_at: new Date(Date.now() + days * DAY_MS).toISOString()
+  });
   if (!response.ok) return response;
 
   return Response.json({
@@ -80,7 +73,7 @@ export async function handleListAdminKeys(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const response = await adminProfile(env, authResult.user.userId).fetch(new Request('http://internal/admin-keys'));
+  const response = await userProfile(env, authResult.user.userId).listAdminKeys();
   if (!response.ok) return response;
   return Response.json({ keys: await response.json(), scopes: ADMIN_SCOPES });
 }
@@ -93,7 +86,5 @@ export async function handleRevokeAdminKey(request, env, keyId) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  return adminProfile(env, authResult.user.userId).fetch(
-    new Request(`http://internal/admin-keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' })
-  );
+  return userProfile(env, authResult.user.userId).revokeAdminKey(keyId);
 }

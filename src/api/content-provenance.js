@@ -21,6 +21,7 @@ import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -33,9 +34,8 @@ const guarded = handler => async (...args) => {
   try { return await handler(...args); }
   catch (e) { if (e instanceof ProvenanceError) return json({ error: e.code, message: e.message }, e.status); throw e; }
 };
-const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-const call = async (env, userId, path, method = 'GET', body) =>
-  (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
+const callProvenance = async (env, userId, subpath, method = 'GET', body) =>
+  (await userProfile(env, userId).provenance(subpath, { method, body })).json();
 
 async function metadataOf(env, cid) {
   const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
@@ -77,11 +77,12 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
   if (typeof statement !== 'string' || !statement || statement.length > MAX_STATEMENT_CHARS) throw new ProvenanceError(400, 'invalid_statement', 'Send { "statement": "<the compact JWS from devicebasedauth.org POST /api/v1/provenance>" }');
   const metadata = await metadataOf(env, cid);
   if (metadata.uploader_id !== userId) throw new ProvenanceError(403, 'not_publisher', 'Only the content’s publisher can attach provenance to it');
-  const link = (await call(env, userId, '/dba/link')).link;
+  const link = (await (await userProfile(env, userId).dba('link')).json()).link;
   if (!link?.account) throw new ProvenanceError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: statements name the DBA account that published');
   const { entry, added } = await keepStatement(env, userId, link.account, cid, statement, async statementId => {
-    const charged = await profile(env, userId).fetch(new Request('https://internal/balance/debit', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount_microdollars: PROVENANCE_PRICE_MICRODOLLARS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth) }) }));
+    const charged = await userProfile(env, userId).debitBalance({
+      amount_microdollars: PROVENANCE_PRICE_MICRODOLLARS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth)
+    });
     if (!charged.ok) { const error = await charged.json().catch(() => ({})); throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
   });
   return json({ cid, ...statementView(entry), added, cost_cents: added ? microdollarsToCents(PROVENANCE_PRICE_MICRODOLLARS) : 0, cost_microdollars: added ? PROVENANCE_PRICE_MICRODOLLARS : 0 }, added ? 201 : 200);
@@ -99,7 +100,7 @@ export async function keepStatement(env, userId, dbaAccount, cid, statement, cha
   // the content (up to 90 MB) or fetching keys: those bytes were verified when first kept.
   let claimed;
   try { claimed = decodeJws(statement, MAX_STATEMENT_CHARS).payload?.jti; } catch { claimed = undefined; }
-  const keptStatements = async () => (await call(env, userId, `/provenance/${encodeURIComponent(cid)}`)).statements || [];
+  const keptStatements = async () => (await callProvenance(env, userId, encodeURIComponent(cid))).statements || [];
   if (typeof claimed === 'string') {
     const same = (await keptStatements()).find(e => e.payload.jti === claimed && e.statement === statement && e.payload.sub === dbaAccount);
     if (same) return { entry: same, added: false };
@@ -120,13 +121,13 @@ export async function keepStatement(env, userId, dbaAccount, cid, statement, cha
   if (kept) return { entry: kept, added: false };
   await charge(payload.jti);
   const entry = { statement, payload, verified_at: Date.now() };
-  const saved = await call(env, userId, `/provenance/${encodeURIComponent(cid)}`, 'POST', entry);
+  const saved = await callProvenance(env, userId, encodeURIComponent(cid), 'POST', entry);
   return { entry, added: saved.added };
 }
 
 export const handleGetProvenance = guarded(async (request, env, cid) => {
   const { uploader_id: uploader } = await metadataOf(env, cid);
-  const statements = uploader ? (await call(env, uploader, `/provenance/${encodeURIComponent(cid)}`)).statements : [];
+  const statements = uploader ? (await callProvenance(env, uploader, encodeURIComponent(cid))).statements : [];
   return json({ cid, issuer: dbaVerifier(env)?.issuer ?? null, statements: (statements || []).map(statementView) });
 });
 
@@ -134,6 +135,6 @@ export const handleDeleteProvenance = guarded(async (request, env, cid, jti) => 
   const auth = await authenticate(request, env);
   const metadata = await metadataOf(env, cid);
   if (metadata.uploader_id !== auth.user.userId) throw new ProvenanceError(403, 'not_publisher', 'Only the content’s publisher can remove its provenance');
-  const result = await call(env, auth.user.userId, `/provenance/${encodeURIComponent(cid)}/${encodeURIComponent(jti)}`, 'DELETE');
+  const result = await callProvenance(env, auth.user.userId, `${encodeURIComponent(cid)}/${encodeURIComponent(jti)}`, 'DELETE');
   return result.removed ? json({ removed: true }) : json({ error: 'not_found', message: 'No such statement on this content' }, 404);
 });

@@ -4,12 +4,12 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { changeJoinedAlias } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
 import { jsonPrivate as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export async function ensureAliasProfile(env, auth) {
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(auth.user.userId));
+  const profile = userProfile(env, auth.user.userId);
   if (auth.user.profileExists === false) {
-    const response = await profile.fetch(new Request('https://internal/profile', { method: 'POST',
-      body: JSON.stringify({ user_id: auth.user.userId, providers: [] }) }));
+    const response = await profile.createProfile({ user_id: auth.user.userId, providers: [] });
     if (!response.ok && response.status !== 409) throw new Error('Profile creation unavailable');
   }
   return profile;
@@ -36,7 +36,7 @@ export async function handleUserAliases(request, env) {
   // Renew/delete/settings also act on the stored CID, which a caller cannot
   // replace with an allowed CID in a fabricated request body.
   if (name && request.user.caveats?.cids) {
-    const response = await profile.fetch(new Request('https://internal/aliases'));
+    const response = await profile.listAliases();
     if (!response.ok) return response;
     const alias = (await response.json()).personal.find(a => a.name === normalizeAliasName(name));
     if (alias) {
@@ -44,9 +44,7 @@ export async function handleUserAliases(request, env) {
       if (denied) return denied;
     }
   }
-  const response = await profile.fetch(new Request(`https://internal${url.pathname.replace('/api/user', '')}`, {
-    method, ...(body ? { body: JSON.stringify(body) } : {})
-  }));
+  const response = await profile.personalAlias(url.pathname.replace('/api/user', ''), { method, body });
   // Not one of this account's own names: it may be one another account shared with it.
   if (name && response.status === 404 && ['PUT', 'DELETE'].includes(method)) {
     const joined = await changeJoinedAlias(request, env, name, method, body);

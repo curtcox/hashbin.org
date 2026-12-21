@@ -5,6 +5,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /**
  * GET /api/balance
@@ -22,25 +23,14 @@ export async function handleGetBalance(request, env) {
 
   try {
     const userId = authResult.user.userId;
-    const id = env.USER_PROFILES.idFromName(userId);
-    const stub = env.USER_PROFILES.get(id);
-    
+    const profile = userProfile(env, userId);
+
     // If profile doesn't exist yet, create it (handles first login)
     if (authResult.user.profileExists === false) {
-      await stub.fetch(
-        new Request('http://internal/profile', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            user_id: userId,
-            providers: []
-          })
-        })
-      );
+      await profile.createProfile({ user_id: userId, providers: [] });
     }
-    
-    const response = await stub.fetch(new Request('http://internal/balance'));
-    return response;
+
+    return profile.getBalance();
   } catch (error) {
     return jsonResponse({
         error: 'Internal error',

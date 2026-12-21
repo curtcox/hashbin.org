@@ -17,18 +17,16 @@ import { startSignInSession } from '../auth/sign-in-sessions.js';
 import { DBA_SIGN_IN } from '../providers/sign-in/dba.js';
 import { staleOwner } from './dba.js';
 import { jsonNoStore as json } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 const fail = error => json({ error: error.code || 'sign_in_failed', message: error.message }, error.status || 500);
-
-const profileCall = (env, userId, path, method = 'GET', body) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(
-  new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }));
 
 /** A new account for a DBA account, named after it; a deleted one with that name is left alone. */
 async function createAccount(env, account) {
   for (const userId of [`dba_${account}`, `dba_${account}_${Date.now().toString(36)}`]) {
-    const created = await profileCall(env, userId, '/profile', 'POST', { user_id: userId, providers: ['dba'] });
+    const created = await userProfile(env, userId).createProfile({ user_id: userId, providers: ['dba'] });
     if (created.ok) return userId;
     if (created.status !== 409) throw Object.assign(new Error('Could not create the account'), { status: 500, code: 'sign_in_failed' });
-    const existing = await (await profileCall(env, userId, '/profile')).json();
+    const existing = await (await userProfile(env, userId).getProfile()).json();
     // Created by an earlier attempt that failed before linking: finish that one.
     if (!existing.deleted_at && !existing.migrated_to && !existing.dba_link) return userId;
   }
@@ -44,7 +42,7 @@ async function accountFor(env, account) {
   if (claimed.status === 409) throw Object.assign(new Error('This devicebasedauth.org account was just linked to another HashBin account. Sign in again.'), { status: 409, code: 'dba_account_linked_elsewhere' });
   if (!claimed.ok) throw Object.assign(new Error('Could not record the link'), { status: 500, code: 'sign_in_failed' });
   const { linked_at: linkedAt } = await claimed.json();
-  const stored = await profileCall(env, userId, '/dba/link', 'PUT', { account, linked_at: linkedAt });
+  const stored = await userProfile(env, userId).dba('link', { method: 'PUT', body: { account, linked_at: linkedAt } });
   if (!stored.ok) throw Object.assign(new Error('Could not record the link'), { status: 500, code: 'sign_in_failed' });
   return { userId, created: true };
 }
@@ -76,7 +74,7 @@ export async function handleFinishDbaSignIn(request, env) {
 
 export async function handleGetSignInMethods(request, env) {
   const { user } = await authenticate(request, env);
-  const response = await profileCall(env, user.userId, '/sign-in/methods');
+  const response = await userProfile(env, user.userId).signIn('methods');
   const { methods } = await response.json();
   return json({ methods, current: user.authMethod, available: { clerk: true, dba_signin: DBA_SIGN_IN.configured(env), dba_step_up: true } });
 }
@@ -85,6 +83,6 @@ export async function handlePutSignInMethods(request, env) {
   const { user } = await authenticate(request, env);
   const body = await request.json().catch(() => null);
   if (!body || typeof body.methods !== 'object' || Array.isArray(body.methods)) return json({ error: 'invalid_methods', message: 'Send { methods: { clerk?, dba_signin?, dba_step_up? } }' }, 400);
-  const response = await profileCall(env, user.userId, '/sign-in/methods', 'PUT', { methods: body.methods });
+  const response = await userProfile(env, user.userId).signIn('methods', { method: 'PUT', body: { methods: body.methods } });
   return json(await response.json(), response.status);
 }
