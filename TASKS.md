@@ -307,12 +307,15 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Documented DO clients, chargeUser/ensureUserProfile, shared JSON helpers, MICRO_PER_CENT, and ESLint boundary rules in AGENTS.md
 - [ ] Find and add tools that flag duplication and boundary bypasses in CI and release ^B32
   B26-B31 were found by hand; pick tools that would have caught them, run them in deploy.yml and the pre-push hook with a ratchet baseline like check:file-sizes
-  - [/] Evaluate copy-paste detection (e.g. jscpd) over src/ and workers/ ^B32-dupes who:claude
+  - [x] Evaluate copy-paste detection (e.g. jscpd) over src/ and workers/ ^B32-dupes who:claude done:2026-12-21
     Should flag the 14 identical json() helpers and the repeated debit/profile-create flows (B27, B28)
-  - [/] Evaluate module-boundary checking (e.g. dependency-cruiser or eslint-plugin-boundaries) ^B32-boundaries who:claude
+    Added zero-dep espree token-clone detector scripts/check-duplication.mjs with ratchet baseline (57 grandfathered clones >= 50 tokens)
+  - [x] Evaluate module-boundary checking (e.g. dependency-cruiser or eslint-plugin-boundaries) ^B32-boundaries who:claude done:2026-12-21
     Should flag DO namespace access outside client modules (B26) and keep src/providers/ rules declarative instead of grep tests
-  - [/] Evaluate a repeated-literal check for money and unit constants ^B32-literals who:claude
+    Added declarative layer-boundary + madge cycle checker scripts/check-boundaries.mjs with ratchet baseline (0 layer violations, 3 grandfathered cycles)
+  - [x] Evaluate a repeated-literal check for money and unit constants ^B32-literals who:claude done:2026-12-21
     Should flag 10_000 µ$/cent defined 5 times (B29); eslint no-magic-numbers with an allowlist, or a small script
+    Added espree repeated numeric/unit constant checker scripts/check-literals.mjs with ratchet baseline (18 grandfathered entries)
   - [ ] Wire the chosen tools into lint, the pre-push hook and deploy.yml with a no-growth baseline ^B32-wire after:B32-dupes,B32-boundaries,B32-literals
     Baseline may only shrink, as scripts/file-size-baseline.json; document the commands in AGENTS.md
 - [/] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide who:claude

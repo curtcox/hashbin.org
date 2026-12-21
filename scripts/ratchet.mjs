@@ -1,0 +1,199 @@
+/**
+ * Shared no-growth ratchet baseline helpers for repository quality checks.
+ * Modeled after scripts/check-file-sizes.mjs: grandfathered violations may only shrink
+ * or disappear, never grow or be added.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const ZERO_SHA = /^0+$/;
+
+/** Return a copy of `object` with keys sorted lexicographically. */
+export function sortKeys(object) {
+  return Object.fromEntries(Object.entries(object).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * Compare current violations against a ratcheted baseline.
+ * @param {Record<string, number>} current - Key -> current count/size (> 0)
+ * @param {Record<string, number>} baseline - Key -> grandfathered maximum count/size
+ * @returns {{ added: { key: string, value: number }[], grew: { key: string, value: number, allowed: number }[], stale: { key: string, allowed: number, value: number | undefined, reason: 'fixed' | 'shrank' }[] }}
+ */
+export function checkRatchet(current, baseline) {
+  const added = [];
+  const grew = [];
+  const stale = [];
+  for (const [key, value] of Object.entries(current)) {
+    const allowed = baseline[key];
+    if (allowed === undefined) added.push({ key, value });
+    else if (value > allowed) grew.push({ key, value, allowed });
+  }
+  for (const [key, allowed] of Object.entries(baseline)) {
+    const value = current[key];
+    if (value === undefined) stale.push({ key, allowed, value: undefined, reason: 'fixed' });
+    else if (value < allowed) stale.push({ key, allowed, value, reason: 'shrank' });
+  }
+  return { added, grew, stale };
+}
+
+/**
+ * Lower or drop baseline entries to lock in improvements; never adds or raises entries.
+ * @param {Record<string, number>} current - Current violations
+ * @param {Record<string, number>} baseline - Existing baseline
+ * @returns {Record<string, number>} Tightened baseline
+ */
+export function tightenRatchet(current, baseline) {
+  const next = {};
+  for (const [key, allowed] of Object.entries(baseline)) {
+    const value = current[key];
+    if (value !== undefined && value > 0) next[key] = Math.min(value, allowed);
+  }
+  return sortKeys(next);
+}
+
+/**
+ * Grandfather every current violation (used only when adopting a new check).
+ * @param {Record<string, number>} current - Current violations
+ * @returns {Record<string, number>} Full baseline
+ */
+export function grandfatherRatchet(current) {
+  return sortKeys(current);
+}
+
+/**
+ * Find entries added or raised between `before` and `after`.
+ * @param {Record<string, number>} before - Baseline at remote base
+ * @param {Record<string, number>} after - Baseline at pushed tip
+ * @returns {{ key: string, before: number | undefined, after: number }[]}
+ */
+export function findRatchetLoosening(before, after) {
+  return Object.entries(after)
+    .filter(([key, value]) => before[key] === undefined || value > before[key])
+    .map(([key, value]) => ({ key, before: before[key], after: value }));
+}
+
+function git(args, options = {}) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
+}
+
+function exists(sha) {
+  try {
+    git(['cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function remoteDefaultSha(remote) {
+  try {
+    return git(['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/HEAD`], { stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return '';
+  }
+}
+
+/** Read the `entries` map from a baseline JSON file (returns `{}` if missing). */
+export function readBaselineFile(baselinePath) {
+  try {
+    return JSON.parse(readFileSync(baselinePath, 'utf8')).entries || {};
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+}
+
+/** Read a baseline file at a git commit SHA, or null if absent at that commit. */
+export function readBaselineAt(sha, baselinePath) {
+  try {
+    const text = git(['show', `${sha}:${baselinePath}`], { stdio: ['ignore', 'pipe', 'ignore'] });
+    return JSON.parse(text).entries || {};
+  } catch {
+    return null;
+  }
+}
+
+/** Write a baseline JSON file with sorted keys. */
+export function writeBaselineFile(baselinePath, comment, entries) {
+  const document = { comment, entries: sortKeys(entries) };
+  writeFileSync(baselinePath, `${JSON.stringify(document, null, 2)}\n`);
+}
+
+/**
+ * Run a standard ratcheted check CLI (`--update-baseline`, `--write-baseline`, `--pre-push`, or default tree check).
+ * @param {object} config - Check configuration
+ * @returns {Promise<number>} Exit code (0 on pass, 1 on failure, 2 on bad CLI usage)
+ */
+export async function runRatchetCli(config) {
+  const { argv, baselinePath, comment, updateHint, collect, describeKey, label } = config;
+  const [mode, ...rest] = argv;
+
+  const runCheck = async () => {
+    const { counts, details } = await collect();
+    const baseline = readBaselineFile(baselinePath);
+    const { added, grew, stale } = checkRatchet(counts, baseline);
+    const problems = added.length + grew.length + stale.length;
+    if (problems) {
+      for (const item of added) {
+        console.error(`✗ New ${label}: ${describeKey(item.key, details)} (count ${item.value}).`);
+      }
+      for (const item of grew) {
+        console.error(`✗ ${label} grew: ${describeKey(item.key, details)} (${item.value} > baseline ${item.allowed}).`);
+      }
+      for (const item of stale) {
+        const now = item.reason === 'fixed' ? 'is now fixed' : `shrank to ${item.value}`;
+        console.error(`✗ ${label} ${item.key} ${now} (baseline ${item.allowed}). Lock in the improvement: ${updateHint}`);
+      }
+      return 1;
+    }
+    const ratcheted = Object.keys(baseline).length;
+    console.log(`✓ ${label} check passed${ratcheted ? ` (${ratcheted} ratcheted in ${baselinePath})` : ''}.`);
+    return 0;
+  };
+
+  if (mode === '--pre-push') {
+    const remote = rest[0] || 'origin';
+    const input = readFileSync(0, 'utf8');
+    let loosenedAny = false;
+    for (const line of input.split('\n')) {
+      const [localRef, localSha, , remoteSha] = line.trim().split(/\s+/);
+      if (!localSha || ZERO_SHA.test(localSha)) continue;
+      const base = remoteSha && !ZERO_SHA.test(remoteSha) && exists(remoteSha) ? remoteSha : '';
+      const baselineBase = base || remoteDefaultSha(remote);
+      const tipBaseline = readBaselineAt(localSha, baselinePath) || {};
+      const baseBaseline = (baselineBase && readBaselineAt(baselineBase, baselinePath)) || tipBaseline;
+      const loosened = findRatchetLoosening(baseBaseline, tipBaseline);
+      for (const item of loosened) {
+        const change = item.before === undefined ? `adds ${item.key}` : `raises ${item.key} from ${item.before} to ${item.after}`;
+        console.error(`✗ ${localRef}: ${baselinePath} ${change}. The ratchet only moves down.`);
+        loosenedAny = true;
+      }
+    }
+    const treeCode = await runCheck();
+    return loosenedAny || treeCode ? 1 : 0;
+  }
+
+  if (mode === '--update-baseline') {
+    const before = readBaselineFile(baselinePath);
+    const { counts } = await collect();
+    const after = tightenRatchet(counts, before);
+    writeBaselineFile(baselinePath, comment, after);
+    console.log(`Baseline tightened: ${Object.keys(before).length} → ${Object.keys(after).length} ratcheted entries.`);
+    return runCheck();
+  }
+
+  if (mode === '--write-baseline') {
+    const { counts } = await collect();
+    const entries = grandfatherRatchet(counts);
+    writeBaselineFile(baselinePath, comment, entries);
+    console.log(`Baseline written with ${Object.keys(entries).length} grandfathered entries in ${baselinePath}.`);
+    return 0;
+  }
+
+  if (mode && mode !== '--all') {
+    console.error(`Unknown option ${mode}. Use --update-baseline, --write-baseline, or --pre-push.`);
+    return 2;
+  }
+
+  return runCheck();
+}
