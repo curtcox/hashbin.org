@@ -30,6 +30,7 @@ import { uploadResource } from './upload-resource.js';
 import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
 import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 import { jsonNoStore as json } from '../api/conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
@@ -151,7 +152,7 @@ export async function validateDbaCredential(request, env) {
   try {
     userId = await linkedUserId(env, account);
     if (!userId) return notLinked;
-    const response = await env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(new Request('http://internal/profile'));
+    const response = await userProfile(env, userId).getProfile();
     if (!response.ok) return notLinked;
     profile = await response.json();
   } catch (_error) {

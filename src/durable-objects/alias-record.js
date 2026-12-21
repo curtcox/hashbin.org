@@ -3,6 +3,7 @@ import { GLOBAL_ALIAS_YEARLY_CENTS, ALIAS_SALE_FEE_RATE, ALIAS_SALE_MINIMUM_FEE_
 import { retentionWithinCap } from '../utils/cost-policy.js';
 import { storedSpender } from '../utils/credential-spend.js';
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { userProfile } from './clients/user-profile.js';
 
 const DAY = 86400000;
 const GRACE = 30 * DAY;
@@ -73,7 +74,19 @@ export class AliasRecord {
   }
 
   async profile(userId, path, body) {
-    const response = await this.env.USER_PROFILES.get(this.env.USER_PROFILES.idFromName(userId)).fetch(post(path, body));
+    const target = userProfile(this.env, userId);
+    const options = { signal: AbortSignal.timeout(5000) };
+    let response;
+    if (path === '/aliases/can-act') response = await target.canActOnAliases(options);
+    else if (path === '/aliases/count-change') response = await target.countAliasChange(body, options);
+    else if (path === '/aliases/purchase-limit') response = await target.checkAliasPurchaseLimit(body, options);
+    else if (path === '/aliases/index') response = await target.updateAliasIndex(body, options);
+    else if (path === '/balance/receipt') response = await target.getBalanceReceipt(body, options);
+    else if (path === '/balance/debit') response = await target.debitBalance(body, options);
+    else if (path === '/balance/deposit') response = await target.depositBalance(body, options);
+    else if (path === '/balance/ack') response = await target.ackBalanceReceipt(body, options);
+    else if (path === '/site-events/alias-expiring') response = await target.siteEvents('alias-expiring', { method: 'POST', body, ...options });
+    else throw new Error(`Unsupported profile path: ${path}`);
     if (!response.ok) {
       let code = 'profile_unavailable';
       try { code = (await response.json()).error || code; } catch { /* Preserve the status when the response is not JSON. */ }

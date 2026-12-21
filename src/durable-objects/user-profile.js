@@ -27,6 +27,7 @@ import { handleDisputeNotices } from './user-profile-disputes.js';
 import { exportProfile } from './user-profile-export.js';
 import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
 import { jsonResponse } from '../api/conventions.js';
+import { userProfile } from './clients/user-profile.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -268,8 +269,7 @@ export class UserProfile {
         const moving = await this.state.storage.get('profile');
         if (moving?.alias_move_to && !moving.migrated_to) return Response.json({ error: 'account_moving' }, { status: 503 });
         if (moving?.migrated_to) {
-          const forwarded = await this.env.USER_PROFILES.get(this.env.USER_PROFILES.idFromName(moving.migrated_to))
-            .fetch(new Request('https://internal/balance/ack', { method: 'POST', body: JSON.stringify(data) }));
+          const forwarded = await userProfile(this.env, moving.migrated_to).ackBalanceReceipt(data);
           if (!forwarded.ok) return forwarded;
         }
         const key = `balance-receipt:${data.request_id}`;

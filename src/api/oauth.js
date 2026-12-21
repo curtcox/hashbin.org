@@ -3,6 +3,7 @@ import { authenticate, requireAuth } from '../auth/middleware.js';
 import { SPENDING_SCOPES, isExactHttpsOrigin, parseCaveats, parseScopes } from '../auth/scopes.js';
 import { createPkceChallenge, generateOAuthSecret, sha256Hex, signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 import { jsonNoStore as jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const AUTHORIZATION_CODE_TTL_SECONDS = 10 * 60;
@@ -173,28 +174,18 @@ function grantedAccess(data, validation) {
 }
 
 async function createGrant(env, userId, grantData) {
-  const profileId = env.USER_PROFILES.idFromName(userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  const grantRequest = () => new Request('http://internal/oauth/grants', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(grantData)
-  });
+  const profile = userProfile(env, userId);
 
-  let response = await profileStub.fetch(grantRequest());
+  let response = await profile.createOAuthGrant(grantData);
   if (response.status === 404) {
     // Some Clerk-authenticated users can reach OAuth authorize before profile provisioning completes.
-    const createProfileResponse = await profileStub.fetch(new Request('http://internal/profile', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        user_id: userId,
-        providers: []
-      })
-    }));
+    const createProfileResponse = await profile.createProfile({
+      user_id: userId,
+      providers: []
+    });
 
     if (createProfileResponse.ok || createProfileResponse.status === 409) {
-      response = await profileStub.fetch(grantRequest());
+      response = await profile.createOAuthGrant(grantData);
     } else {
       let details = `status=${createProfileResponse.status}`;
       try {
@@ -222,13 +213,7 @@ async function createGrant(env, userId, grantData) {
 }
 
 async function storeRefreshToken(env, userId, tokenData) {
-  const profileId = env.USER_PROFILES.idFromName(userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  const response = await profileStub.fetch(new Request('http://internal/oauth/refresh-tokens', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(tokenData)
-  }));
+  const response = await userProfile(env, userId).storeOAuthRefreshToken(tokenData);
 
   if (!response.ok) {
     throw new Error('Failed to persist refresh token');
@@ -238,13 +223,7 @@ async function storeRefreshToken(env, userId, tokenData) {
 }
 
 async function rotateRefreshToken(env, userId, tokenData) {
-  const profileId = env.USER_PROFILES.idFromName(userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  const response = await profileStub.fetch(new Request('http://internal/oauth/refresh-tokens/rotate', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(tokenData)
-  }));
+  const response = await userProfile(env, userId).rotateOAuthRefreshToken(tokenData);
 
   if (response.status === 422) {
     return { error: 'invalid_scope' };
@@ -360,12 +339,7 @@ function tokenScopes(requested, available) {
 // Authorization codes work once
 async function redeemCode(env, codePayload) {
   if (typeof codePayload.jti !== 'string') return false;
-  const profileStub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(codePayload.user_id));
-  const response = await profileStub.fetch(new Request('http://internal/oauth/codes/redeem', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jti: codePayload.jti, expires_at: codePayload.exp })
-  }));
+  const response = await userProfile(env, codePayload.user_id).redeemOAuthCode({ jti: codePayload.jti, expires_at: codePayload.exp });
   return response.ok;
 }
 
@@ -512,9 +486,7 @@ export async function handleGetAccountSettings(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const profileId = env.USER_PROFILES.idFromName(authResult.user.userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  return profileStub.fetch(new Request('http://internal/settings'));
+  return userProfile(env, authResult.user.userId).getSettings();
 }
 
 export async function handleUpdateAccountSettings(request, env) {
@@ -522,13 +494,7 @@ export async function handleUpdateAccountSettings(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const profileId = env.USER_PROFILES.idFromName(authResult.user.userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  return profileStub.fetch(new Request('http://internal/settings', {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
-    body: await request.text()
-  }));
+  return userProfile(env, authResult.user.userId).updateSettingsRaw(await request.text());
 }
 
 export async function handleListAuthorizations(request, env) {
@@ -536,9 +502,7 @@ export async function handleListAuthorizations(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const profileId = env.USER_PROFILES.idFromName(authResult.user.userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  const grantsResponse = await profileStub.fetch(new Request('http://internal/oauth/grants'));
+  const grantsResponse = await userProfile(env, authResult.user.userId).listOAuthGrants();
   if (!grantsResponse.ok) {
     return grantsResponse;
   }
@@ -565,8 +529,7 @@ export async function handleRevokeAllAuthorizations(request, env) {
   const authResult = await authenticate(request, env);
   const authError = requireAuth(authResult);
   if (authError) return authError;
-  const stub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
-  return stub.fetch(new Request('http://internal/oauth/grants', { method: 'DELETE' }));
+  return userProfile(env, authResult.user.userId).revokeAllOAuthGrants();
 }
 
 export async function handleRevokeAuthorization(request, env, id) {
@@ -574,11 +537,7 @@ export async function handleRevokeAuthorization(request, env, id) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const profileId = env.USER_PROFILES.idFromName(authResult.user.userId);
-  const profileStub = env.USER_PROFILES.get(profileId);
-  return profileStub.fetch(new Request(`http://internal/oauth/grants/${encodeURIComponent(id)}`, {
-    method: 'DELETE'
-  }));
+  return userProfile(env, authResult.user.userId).revokeOAuthGrant(encodeURIComponent(id));
 }
 
 /**
@@ -613,12 +572,7 @@ export async function handleUpdateAuthorization(request, env, grantId) {
     update.caveats = caveats;
   }
 
-  const profileStub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(authResult.user.userId));
-  return profileStub.fetch(new Request(`http://internal/oauth/grants/${encodeURIComponent(grantId)}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(update)
-  }));
+  return userProfile(env, authResult.user.userId).narrowOAuthGrant(encodeURIComponent(grantId), update);
 }
 
 export async function handleOAuthRevoke(request, env) {
@@ -631,25 +585,15 @@ export async function handleOAuthRevoke(request, env) {
       return new Response(null, { status: 200 });
     }
 
-    const profileId = env.USER_PROFILES.idFromName(userId);
-    const profileStub = env.USER_PROFILES.get(profileId);
-    await profileStub.fetch(new Request('http://internal/oauth/refresh-tokens/revoke', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        token_hash: await sha256Hex(token)
-      })
-    }));
+    await userProfile(env, userId).revokeOAuthRefreshToken({
+      token_hash: await sha256Hex(token)
+    });
     return new Response(null, { status: 200 });
   }
 
   try {
     const payload = await verifyOAuthJwt(token, env.OAUTH_SIGNING_KEY);
-    const profileId = env.USER_PROFILES.idFromName(payload.user_id);
-    const profileStub = env.USER_PROFILES.get(profileId);
-    await profileStub.fetch(new Request(`http://internal/oauth/grants-by-id/${payload.grant_id}`, {
-      method: 'POST'
-    }));
+    await userProfile(env, payload.user_id).revokeOAuthGrantById(payload.grant_id);
   } catch (_error) {
     // OAuth revocation is intentionally idempotent and quiet.
   }

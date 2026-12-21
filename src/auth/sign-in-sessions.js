@@ -8,15 +8,13 @@
  * it at once.
  */
 import { signOAuthJwt, verifyOAuthJwt } from './oauth.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 export const SIGN_IN_TOKEN_PREFIX = 'hbs_';
 export const SIGN_IN_SESSION_SECONDS = 12 * 3600;
 const TOKEN_TYPE = 'hashbin_sign_in';
 
-const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-const call = (env, userId, path, body) => profile(env, userId).fetch(new Request(`https://internal${path}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
-}));
+const call = (env, userId, path, body) => userProfile(env, userId).signIn(path.replace(/^\/sign-in\//, ''), { method: 'POST', body });
 
 function randomSid() {
   const bytes = crypto.getRandomValues(new Uint8Array(24));

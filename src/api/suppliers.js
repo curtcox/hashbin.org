@@ -13,6 +13,7 @@ import {
 import { validate256tCID } from '../utils/hash256t.js';
 import { scanSupplier } from '../utils/supplier-scanning.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const MAX_SUPPLIERS_PER_USER = 20;
 const SCAN_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
@@ -78,12 +79,9 @@ export async function handleCreateSupplier(request, env) {
     }
 
     // Check user's supplier limit
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    const profileResponse = await userProfileStub.fetch(
-      new Request('http://internal/profile')
-    );
+    const profile = userProfile(env, userId);
+
+    const profileResponse = await profile.getProfile();
     const profileData = await profileResponse.json();
     
     const supplierCount = profileData.supplier_count || 0;
@@ -119,13 +117,7 @@ export async function handleCreateSupplier(request, env) {
     );
 
     // Update user profile with new supplier
-    await userProfileStub.fetch(
-      new Request('http://internal/suppliers/add', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ supplier_id: supplierId })
-      })
-    );
+    await profile.addSupplier({ supplier_id: supplierId });
 
     // Trigger scan asynchronously
     // Note: We don't await this so the user gets a quick response
@@ -171,12 +163,7 @@ export async function handleListSuppliers(request, env) {
     const limit = parseInt(url.searchParams.get('limit') || '20');
 
     // Get user's supplier IDs
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    const profileResponse = await userProfileStub.fetch(
-      new Request('http://internal/profile')
-    );
+    const profileResponse = await userProfile(env, userId).getProfile();
     const profileData = await profileResponse.json();
     
     const supplierIds = profileData.supplier_ids || [];
@@ -296,16 +283,7 @@ export async function handleDeleteSupplier(request, env, supplierId) {
     );
 
     // Remove from user profile
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    await userProfileStub.fetch(
-      new Request('http://internal/suppliers/remove', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ supplier_id: supplierId })
-      })
-    );
+    await userProfile(env, userId).removeSupplier({ supplier_id: supplierId });
 
     return jsonResponse({ success: true });
   } catch (error) {

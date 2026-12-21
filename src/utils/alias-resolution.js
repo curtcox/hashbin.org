@@ -1,5 +1,6 @@
 import { readCostSafety } from './cost-safety-state.js';
 import { normalizeAliasName } from './alias-names.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const environments = new WeakMap();
 const TTL = 60000;
@@ -38,9 +39,9 @@ export async function resolvePersonalAlias(env, identity, name, trustedApi = fal
     // Install before awaiting the DO to coalesce concurrent misses.
     current.personal.set(key, entry);
     entry.pending = (async () => {
-      const response = await env.USER_PROFILES.get(env.USER_PROFILES.idFromName(identity.u))
-        .fetch(new Request(trustedApi ? 'https://internal/aliases' : 'https://internal/aliases/resolve-map', {
-          ...(trustedApi ? {} : { method: 'POST', body: JSON.stringify({ identity }) }), signal: AbortSignal.timeout(5000) }));
+      const target = userProfile(env, identity.u);
+      const signal = AbortSignal.timeout(5000);
+      const response = trustedApi ? await target.listAliases({ signal }) : await target.resolveAliasMap({ identity }, { signal });
       if (response.status === 401 || response.status === 404) return { invalid: true };
       if (!response.ok) throw new Error('Alias resolution unavailable');
       const { personal } = await response.json();

@@ -12,6 +12,7 @@ import { sessionProvider } from '../providers/sign-in/index.js';
 import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /**
  * Handle OAuth callback endpoint
@@ -56,19 +57,10 @@ export async function handleSessionInfo(request, env) {
 
   // If profile doesn't exist yet, create it
   if (user.authMethod === 'clerk' && user.profileExists === false) {
-    const userProfileId = env.USER_PROFILES.idFromName(user.userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-
-    await userProfileStub.fetch(
-      new Request('http://internal/profile', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          user_id: user.userId,
-          providers: []
-        })
-      })
-    );
+    await userProfile(env, user.userId).createProfile({
+      user_id: user.userId,
+      providers: []
+    });
   }
 
   return jsonResponse({
@@ -192,16 +184,12 @@ export async function handleLinkProvider(request, env) {
     }, 501);
 }
 
-function userProfileStub(env, userId) {
-  return env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-}
-
 /**
  * Default key name: "Key", then "Key 2", "Key 3"...
  */
-async function defaultKeyName(stub) {
+async function defaultKeyName(profile) {
   try {
-    const response = await stub.fetch(new Request('http://internal/apikeys', { method: 'GET' }));
+    const response = await profile.listApiKeys();
     const names = response.ok ? (await response.json()).map(key => key.name) : [];
     if (!names.includes('Key')) return 'Key';
     let n = 2;
@@ -231,8 +219,8 @@ export async function handleCreateApiKey(request, env) {
     return jsonResponse({ error: 'Invalid request body', message: 'Request body must be valid JSON' }, 400);
   }
 
-  const stub = userProfileStub(env, authResult.user.userId);
-  const keyName = typeof body.name === 'string' && body.name.trim() !== '' ? body.name : await defaultKeyName(stub);
+  const profile = userProfile(env, authResult.user.userId);
+  const keyName = typeof body.name === 'string' && body.name.trim() !== '' ? body.name : await defaultKeyName(profile);
   const nameValidation = validateKeyName(keyName);
   if (!nameValidation.valid) {
     return jsonResponse({ error: 'Invalid key name', message: nameValidation.message }, 400);
@@ -267,19 +255,15 @@ export async function handleCreateApiKey(request, env) {
   const keyId = generateKeyId();
   const apiKey = await generateApiKey(authResult.user.userId, keyId, env.DOWNLOAD_TOKEN_SECRET);
 
-  const response = await stub.fetch(new Request('http://internal/apikeys', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      key_id: keyId,
-      key_hash: await hashApiKey(apiKey),
-      download_budget: body.download_budget,
-      name: keyName,
-      scopes,
-      caveats,
-      expires_at: expirationValidation.expiresAt
-    })
-  }));
+  const response = await profile.createApiKey({
+    key_id: keyId,
+    key_hash: await hashApiKey(apiKey),
+    download_budget: body.download_budget,
+    name: keyName,
+    scopes,
+    caveats,
+    expires_at: expirationValidation.expiresAt
+  });
 
   if (!response.ok) {
     return jsonResponse(await response.json(), response.status);
@@ -302,9 +286,7 @@ export async function handleListApiKeys(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const response = await userProfileStub(env, authResult.user.userId).fetch(
-    new Request('http://internal/apikeys', { method: 'GET' })
-  );
+  const response = await userProfile(env, authResult.user.userId).listApiKeys();
   return jsonResponse(await response.json(), response.status);
 }
 
@@ -317,9 +299,7 @@ export async function handleRevokeApiKey(request, env, keyId) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  const response = await userProfileStub(env, authResult.user.userId).fetch(
-    new Request(`http://internal/apikeys/${encodeURIComponent(keyId)}`, { method: 'DELETE' })
-  );
+  const response = await userProfile(env, authResult.user.userId).revokeApiKey(keyId);
   return jsonResponse(await response.json(), response.status);
 }
 
@@ -386,13 +366,7 @@ export async function handleUpdateApiKey(request, env, keyId) {
     return jsonResponse({ error: 'Nothing to update', message: 'Provide name, scopes or caveats' }, 400);
   }
 
-  return userProfileStub(env, authResult.user.userId).fetch(
-    new Request(`http://internal/apikeys/${encodeURIComponent(keyId)}/update`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(update)
-    })
-  );
+  return userProfile(env, authResult.user.userId).updateApiKey(keyId, update);
 }
 
 /**
@@ -506,14 +480,7 @@ export async function handleDeleteAccount(request, env) {
 
   // Delete profile in UserProfile DO (soft delete)
   await closeAccountAliases(env, authResult.user.userId);
-  const userProfileId = env.USER_PROFILES.idFromName(authResult.user.userId);
-  const userProfileStub = env.USER_PROFILES.get(userProfileId);
-
-  const response = await userProfileStub.fetch(
-    new Request('http://internal/profile', {
-      method: 'DELETE'
-    })
-  );
+  const response = await userProfile(env, authResult.user.userId).deleteProfile();
 
   if (!response.ok) {
     const error = await response.json();

@@ -1,19 +1,20 @@
+import { userProfile } from '../durable-objects/clients/user-profile.js';
+
 /** Release names and return holds before retiring an account. Safe to repeat. */
 export async function closeAccountAliases(env, userId) {
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
-  const close = await profile.fetch(new Request('https://internal/aliases/close', { method: 'POST' }));
+  const profile = userProfile(env, userId);
+  const close = await profile.closeAliases();
   if (close.status === 404) return;
   if (!close.ok) throw new Error('Could not close alias purchases');
-  const response = await profile.fetch(new Request('https://internal/aliases'));
+  const response = await profile.listAliases();
   if (response.status === 404) return;
   if (!response.ok) throw new Error('Could not list account aliases');
   const aliases = await response.json();
   const names = new Set([...(aliases.global || []), ...(aliases.offers || [])].map(a => a.name));
   // Names shared by other accounts: take this account off their member lists.
-  const shared = (stub, operation, body) => stub.fetch(new Request(`https://internal/aliases/shared/${operation}`, { method: 'POST', body: JSON.stringify(body) }));
-  const { joined = [] } = await (await shared(profile, 'list', {})).json();
+  const { joined = [] } = await (await profile.sharedAlias('list', {})).json();
   for (const { owner, owner_name: name } of joined) {
-    const left = await shared(env.USER_PROFILES.get(env.USER_PROFILES.idFromName(owner)), 'remove', { name, member: userId });
+    const left = await userProfile(env, owner).sharedAlias('remove', { name, member: userId });
     // Already removed, or the owner's name or account is gone.
     if (!left.ok && ![403, 404].includes(left.status)) throw new Error('Could not leave shared aliases');
   }

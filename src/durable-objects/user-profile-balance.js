@@ -12,6 +12,7 @@ import { COST_POLICY } from '../utils/cost-policy.js';
 import { stageDownloadOutbox } from './download-outbox.js';
 import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount } from './tally.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
+import { userProfile } from './clients/user-profile.js';
 import { jsonResponse } from '../api/conventions.js';
 
 
@@ -73,8 +74,7 @@ export const balanceMethods = {
     const profile = await this.state.storage.get('profile');
     if (data.alias_origin && (profile?.alias_move_to || profile?.migrated_to)) {
       if (!profile.migrated_to) return Response.json({ error: 'account_moving' }, { status: 503 });
-      return this.env.USER_PROFILES.get(this.env.USER_PROFILES.idFromName(profile.migrated_to))
-        .fetch(new Request('https://internal/balance/deposit', { method: 'POST', body: JSON.stringify(data) }));
+      return userProfile(this.env, profile.migrated_to).depositBalance(data);
     }
 
     if (!profile) {

@@ -15,6 +15,7 @@ import { ALL_ADMIN_SCOPES, ALL_USER_SCOPES } from './scopes.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { validateDbaCredential } from './dba-auth.js';
 import { jsonResponse } from '../api/conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 // Error codes for authentication failures
 export const AUTH_ERROR_CODES = {
@@ -159,14 +160,9 @@ async function validateApiKey(apiKey, env) {
     const keyId = route.k;
 
     // Get the full key details from UserProfile DO
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
+    const profileClient = userProfile(env, userId);
 
-    const keyResponse = await userProfileStub.fetch(
-      new Request(`http://internal/apikeys/${keyId}`, {
-        method: 'GET'
-      })
-    );
+    const keyResponse = await profileClient.getApiKey(keyId);
 
     if (!keyResponse.ok) {
       return {
@@ -203,20 +199,12 @@ async function validateApiKey(apiKey, env) {
     // Note: This is fire-and-forget to avoid blocking the request
     // In production, consider using ExecutionContext.waitUntil() if available
     // or implementing this as a post-request hook
-    userProfileStub.fetch(
-      new Request(`http://internal/apikeys/${keyId}/use`, {
-        method: 'POST'
-      })
-    ).catch(() => {
+    profileClient.useApiKey(keyId).catch(() => {
       // Ignore errors updating last_used_at
     });
 
     // Get user profile
-    const profileResponse = await userProfileStub.fetch(
-      new Request('http://internal/profile', {
-        method: 'GET'
-      })
-    );
+    const profileResponse = await profileClient.getProfile();
 
     if (!profileResponse.ok) {
       return {
@@ -269,15 +257,15 @@ async function validateAdminKey(adminKey, env) {
   if (!env.ADMIN_USER_ID || route.u !== env.ADMIN_USER_ID) return invalid;
 
   try {
-    const profileStub = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(route.u));
-    const response = await profileStub.fetch(new Request(`http://internal/admin-keys/${encodeURIComponent(route.k)}`));
+    const profileClient = userProfile(env, route.u);
+    const response = await profileClient.getAdminKey(route.k);
     if (!response.ok) return invalid;
     const key = await response.json();
     if (key.key_hash !== await hashApiKey(adminKey)) return invalid;
     if (key.revoked_at) return { valid: false, error: AUTH_ERROR_CODES.AUTH_KEY_REVOKED, message: 'Admin key has been revoked' };
     if (new Date(key.expires_at) <= new Date()) return { valid: false, error: AUTH_ERROR_CODES.AUTH_EXPIRED, message: 'Admin key has expired' };
 
-    profileStub.fetch(new Request(`http://internal/admin-keys/${encodeURIComponent(route.k)}/use`, { method: 'POST' })).catch(() => {});
+    profileClient.useAdminKey(route.k).catch(() => {});
     return { valid: true, userId: route.u, keyId: route.k, scopes: (key.scopes || []).filter(scope => scope.startsWith('admin:')) };
   } catch (_error) {
     return invalid;
@@ -307,11 +295,8 @@ async function validateOAuthAccessToken(token, env, request) {
       if (!/^DPoP /i.test(request.headers.get('authorization') || '')) throw new Error('DPoP authorization required');
       await verifyDPoP(request, env, { expectedJkt: payload.cnf.jkt, accessToken: token });
     } else if (/^DPoP /i.test(request.headers.get('authorization') || '')) throw new Error('Unbound access token');
-    const userProfileId = env.USER_PROFILES.idFromName(payload.user_id);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    const response = await userProfileStub.fetch(new Request('http://internal/profile', {
-      method: 'GET'
-    }));
+    const profileClient = userProfile(env, payload.user_id);
+    const response = await profileClient.getProfile();
 
     if (!response.ok) {
       return {
@@ -330,9 +315,7 @@ async function validateOAuthAccessToken(token, env, request) {
       };
     }
 
-    const grantResponse = await userProfileStub.fetch(new Request(`http://internal/oauth/grants/${payload.grant_id}`, {
-      method: 'GET'
-    }));
+    const grantResponse = await profileClient.getOAuthGrant(payload.grant_id);
     if (!grantResponse.ok) {
       return {
         valid: false,
@@ -351,7 +334,7 @@ async function validateOAuthAccessToken(token, env, request) {
       };
     }
 
-    await userProfileStub.fetch(new Request(`http://internal/oauth/activity/${payload.grant_id}`, { method: 'POST' }));
+    await profileClient.useOAuthGrant(payload.grant_id);
     return {
       valid: true,
       userId: payload.user_id,
@@ -538,15 +521,9 @@ async function authenticateUncached(request, env) {
       if (validation.valid) {
         // Fetch user profile from UserProfile DO
         const userId = validation.userId;
-        const userProfileId = env.USER_PROFILES.idFromName(userId);
-        const userProfileStub = env.USER_PROFILES.get(userProfileId);
 
         try {
-          const response = await userProfileStub.fetch(
-            new Request('http://internal/profile', {
-              method: 'GET'
-            })
-          );
+          const response = await userProfile(env, userId).getProfile();
 
           if (!response.ok) {
             if (response.status === 404) {

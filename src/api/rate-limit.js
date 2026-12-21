@@ -11,6 +11,7 @@ import {
   formatCents 
 } from '../utils/rate-limit-pricing.js';
 import { jsonResponse } from './conventions.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 /**
  * POST /api/content/rate-limit/purchase
@@ -124,12 +125,9 @@ export async function handlePurchaseRateLimit(request, env) {
     );
 
     // Check user balance
-    const userProfileId = env.USER_PROFILES.idFromName(userId);
-    const userProfileStub = env.USER_PROFILES.get(userProfileId);
-    
-    const balanceResponse = await userProfileStub.fetch(
-      new Request('http://internal/balance')
-    );
+    const profile = userProfile(env, userId);
+
+    const balanceResponse = await profile.getBalance();
     const balanceData = await balanceResponse.json();
     const balance_cents = balanceData.balance_cents;
 
@@ -143,13 +141,7 @@ export async function handlePurchaseRateLimit(request, env) {
     }
 
     // Debit balance
-    const debitResponse = await userProfileStub.fetch(
-      new Request('http://internal/balance/debit', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ amount_cents: pricing.priceCents, spender })
-      })
-    );
+    const debitResponse = await profile.debitBalance({ amount_cents: pricing.priceCents, spender });
 
     if (!debitResponse.ok) {
       const error = await debitResponse.json();
@@ -178,13 +170,7 @@ export async function handlePurchaseRateLimit(request, env) {
 
     if (!purchaseResponse.ok) {
       // Rollback balance debit (credit it back, with the key's or app's spending room)
-      await userProfileStub.fetch(
-        new Request('http://internal/balance/deposit', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ amount_cents: pricing.priceCents, spender })
-        })
-      );
+      await profile.depositBalance({ amount_cents: pricing.priceCents, spender });
 
       return purchaseResponse;
     }

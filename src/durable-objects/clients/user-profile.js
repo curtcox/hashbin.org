@@ -19,6 +19,7 @@ export function userProfile(env, userId) {
     exportProfile: () => doGet(target, '/export'),
     getSettings: () => doGet(target, '/settings'),
     updateSettings: data => doPatch(target, '/settings', data),
+    updateSettingsRaw: rawBody => doFetch(target, '/settings', { method: 'PATCH', rawBody, headers: { 'content-type': 'application/json' } }),
 
     // Balance & receipts
     getBalance: () => doGet(target, '/balance'),
@@ -73,7 +74,7 @@ export function userProfile(env, userId) {
 
     // Aliases (personal, shared, global index, lifecycle)
     listAliases: options => doGet(target, '/aliases', options),
-    getAliasResolveMap: options => doGet(target, '/aliases/resolve-map', options),
+    resolveAliasMap: (data, options) => doPost(target, '/aliases/resolve-map', data, options),
     personalAlias: (path, options) => doFetch(target, path, options),
     sharedAlias: (operation, data) => doPost(target, `/aliases/shared/${operation}`, data),
     updateAliasIndex: (data, options) => doPost(target, '/aliases/index', data, options),

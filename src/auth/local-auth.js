@@ -3,6 +3,8 @@
  * Used for fully local development (no external auth providers).
  */
 
+import { userProfile } from '../durable-objects/clients/user-profile.js';
+
 const LOCAL_USER_ID_MAX_LENGTH = 256;
 const LOCAL_STARTING_BALANCE_CENTS = 1000;
 
@@ -24,12 +26,9 @@ export function validateLocalUserId(rawUserId) {
 }
 
 export async function getOrCreateLocalProfile(env, userId) {
-  const userProfileId = env.USER_PROFILES.idFromName(userId);
-  const userProfileStub = env.USER_PROFILES.get(userProfileId);
+  const userProfileClient = userProfile(env, userId);
 
-  const profileResponse = await userProfileStub.fetch(
-    new Request('http://internal/profile', { method: 'GET' })
-  );
+  const profileResponse = await userProfileClient.getProfile();
 
   if (profileResponse.ok) {
     const profile = await profileResponse.json();
@@ -40,22 +39,16 @@ export async function getOrCreateLocalProfile(env, userId) {
     throw new Error('Failed to load user profile');
   }
 
-  const createResponse = await userProfileStub.fetch(
-    new Request('http://internal/profile', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        user_id: userId,
-        providers: ['local'],
-        initial_balance_cents: LOCAL_STARTING_BALANCE_CENTS
-      })
-    })
-  );
+  const createResponse = await userProfileClient.createProfile({
+    user_id: userId,
+    providers: ['local'],
+    initial_balance_cents: LOCAL_STARTING_BALANCE_CENTS
+  });
 
   // Page scripts and the navigation can both make the first authenticated
   // request. The other request's successful creation is also success here.
   if (createResponse.status === 409) {
-    const existing = await userProfileStub.fetch(new Request('http://internal/profile'));
+    const existing = await userProfileClient.getProfile();
     if (existing.ok) return { profile: await existing.json(), created: false };
   }
 

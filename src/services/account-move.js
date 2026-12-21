@@ -17,6 +17,7 @@
 import { uploadsFromEntries } from '../durable-objects/upload-history.js';
 import { circleRequired } from '../utils/circle-binding.js';
 import { BACKUP_PATH, RESTORE_PATH } from '../utils/backup.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 
 const OUTBOX_PREFIX = 'download-outbox:';
 
@@ -138,7 +139,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
     }
 
     if (!dryRun && !old.alias_move_to) {
-      const frozen = await stub(env, 'USER_PROFILES', from).fetch(new Request('https://move/aliases/close', { method: 'POST' }));
+      const frozen = await userProfile(env, from).closeAliases();
       if (!frozen.ok) throw new Error('Could not freeze alias changes for account move');
       oldEntries = await readEntries(env, 'USER_PROFILES', from);
       const aliasNamesToSettle = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
@@ -148,9 +149,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
         }));
         if (!settled.ok) throw new Error(`Alias ${name} has accounting pending; retry the move`);
       }
-      const barrier = await stub(env, 'USER_PROFILES', from).fetch(new Request('https://move/aliases/move', {
-        method: 'POST', body: JSON.stringify({ to })
-      }));
+      const barrier = await userProfile(env, from).moveAliases({ to });
       if (!barrier.ok) throw new Error('Could not freeze alias credits for account move');
       oldEntries = await readEntries(env, 'USER_PROFILES', from);
       old = oldEntries.profile;
@@ -188,7 +187,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   // Shared personal aliases name accounts on both sides: the owner in each member's pointer, and
   // each member in the owner's record (src/durable-objects/shared-aliases.js).
   const shared = async (user, operation, body) => {
-    const response = await stub(env, 'USER_PROFILES', user).fetch(new Request(`https://move/aliases/shared/${operation}`, { method: 'POST', body: JSON.stringify(body) }));
+    const response = await userProfile(env, user).sharedAlias(operation, body);
     if (!response.ok && response.status !== 404) throw new Error(`Could not move shared aliases of ${user}`);
   };
   const members = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('personal-alias:')).flatMap(([, alias]) => (alias.members || []).map(member => member.user_id)));

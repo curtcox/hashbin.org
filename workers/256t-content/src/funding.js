@@ -2,6 +2,7 @@ import { verifyApiKey, verifyDownloadToken, verifyDownloadOAuth, signDownloadTok
 import { exclusive } from './mutex.js';
 import { readCostSafety } from '../../../src/utils/cost-safety-state.js';
 import { MIN_LEASE_CHARGE_UC } from '../../../src/utils/cost-policy.js';
+import { userProfile } from '../../../src/durable-objects/clients/user-profile.js';
 
 const byEnv = new WeakMap();
 function state(env) {
@@ -28,11 +29,9 @@ export async function parseIdentity(request, env, cid, signedToken, strict, scop
   if (strict) throw new Error('Identity required');
   return null;
 }
-function stub(env, identity) { return env.USER_PROFILES.get(env.USER_PROFILES.idFromName(identity.u)); }
 function idKey(identity) { return JSON.stringify([identity.u, identity.kind, identity.k || identity.sid]); }
 async function call(env, identity, path, data) {
-  const response = await stub(env, identity).fetch(new Request(`https://internal/download/${path}`, { method: 'POST',
-    body: JSON.stringify({ identity, ...data }) }));
+  const response = await userProfile(env, identity.u).download(path, { method: 'POST', body: { identity, ...data } });
   if (response.status === 401 || response.status === 404) return { invalid: true };
   if (!response.ok) throw new Error('Funding unavailable');
   return response.json();
@@ -119,7 +118,7 @@ export async function handshake(request, env) {
   let identity;
   try { identity = await verifyDownloadToken(token, env.DOWNLOAD_TOKEN_SECRET, 'handshake', 60); }
   catch { return new Response('Invalid handshake', { status: 401, headers: { 'Cache-Control': 'no-store' } }); }
-  const response = await stub(env, identity).fetch(new Request('https://internal/download/session/activate', { method: 'POST', body: JSON.stringify({ sid: identity.sid }) }));
+  const response = await userProfile(env, identity.u).download('session/activate', { method: 'POST', body: { sid: identity.sid } });
   if (!response.ok) return new Response('Invalid handshake', { status: response.status, headers: { 'Cache-Control': 'no-store' } });
   const session = await response.json(), iat = Math.floor(Date.now() / 1000);
   const cookie = await signDownloadToken({ u: identity.u, sid: identity.sid, kind: 'session', type: 'cookie', iat, exp: Math.floor(session.expires_at / 1000) }, env.DOWNLOAD_TOKEN_SECRET);

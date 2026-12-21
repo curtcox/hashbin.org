@@ -11,6 +11,7 @@
 
 import { closeAccountAliases } from '../../services/alias-lifecycle.js';
 import { jsonResponse as json } from '../../api/conventions.js';
+import { userProfile } from '../../durable-objects/clients/user-profile.js';
 
 const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
 
@@ -91,20 +92,16 @@ export async function handleClerkWebhook(request, env) {
     return json({ received: true, ignored: true });
   }
 
-  const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
+  const profile = userProfile(env, userId);
 
   if (event.type === 'user.deleted') {
     await closeAccountAliases(env, userId);
-    const response = await profile.fetch(new Request('http://internal/profile', { method: 'DELETE' }));
+    const response = await profile.deleteProfile();
     // 404: the user never used HashBin, nothing to delete
     return json({ received: true, deleted: response.ok }, response.ok || response.status === 404 ? 200 : 500);
   }
 
   // user.created / user.updated: make sure a profile exists (409 = already there)
-  const response = await profile.fetch(new Request('http://internal/profile', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ user_id: userId, providers: providersFrom(event.data) })
-  }));
+  const response = await profile.createProfile({ user_id: userId, providers: providersFrom(event.data) });
   return json({ received: true, created: response.status === 201 }, response.ok || response.status === 409 ? 200 : 500);
 }
