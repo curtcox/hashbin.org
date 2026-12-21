@@ -29,9 +29,9 @@ src/                     Main Worker (hashbin.org): API, cron jobs, Durable Obje
   health.js              /health checks and /api/config
   api/                   One module per API area (content, oauth, payments, disputes, admin-*)
   auth/                  Authentication: middleware, scopes, OAuth, DPoP, admin, local auth
-  durable-objects/       20 DO classes (bound in wrangler.toml) plus their helpers
+  durable-objects/       20 DO classes (bound in wrangler.toml), helpers, and typed RPC clients (clients/)
   providers/             The only code that touches Clerk (sign-in/) or R2 buckets (storage/)
-  services/ utils/       Shared logic: pricing, cost policy and monitoring, deletion, backups
+  services/ utils/       Shared logic: billing (chargeUser), money, pricing, cost policy/monitoring, deletion, backups
   integration/           Multi-module tests
   vendor/                Third-party code copied in unchanged (devicebasedauth.org verifier and its replay-cache DO); refresh by copying, never edit
 workers/
@@ -107,13 +107,24 @@ there, and `POST /api/balance/dev-deposit` adds more
   dispatcher enforces it, and a test fails for any route without a valid declaration. A new
   scope needs an entry in `USER_SCOPES` or `ADMIN_SCOPES`. After changing `API_ROUTES`, run
   `node scripts/docs/generate-api-route-index.mjs` to refresh the route index in `docs/API.md`.
-- **A new Durable Object** needs its class exported from `src/index.js`, a binding and a
-  migration in `wrangler.toml`, and the same binding in `wrangler.local.toml`
-  (`src/wrangler-bindings.test.js` checks the first and last).
+- **Durable Object clients:** Call Durable Objects only through their typed clients in
+  `src/durable-objects/clients/` (`userProfile`, `contentMetadata`, `paymentRecord`, etc.). Never
+  call `idFromName()` / `.get()` or construct internal DO URLs outside `src/durable-objects/clients/`
+  (enforced by ESLint). A new Durable Object needs its class exported from `src/index.js`, a
+  client module in `src/durable-objects/clients/`, a binding and a migration in `wrangler.toml`,
+  and the same binding in `wrangler.local.toml` (`src/wrangler-bindings.test.js` checks the first
+  and last).
+- **Billing and profile provisioning:** Use `chargeUser()` and `ensureUserProfile()` in
+  `src/services/billing.js` for balance debits, deferred refunds/transaction records, and
+  first-login (`profileExists === false`) profile creation. Never add a local copy.
 - **Outside providers** (Clerk, R2) are reached only through `src/providers/`: `sessionProvider()`
-  for sign-in, `contentStore(env)` and `backupStore(env)` for objects. `src/providers/providers.test.js`
-  fails on a direct `@clerk/backend` import, `CLERK_*` key or `env.*_BUCKET` elsewhere.
-- **Errors** are JSON `{ error, ... }` with the right HTTP status.
+  for sign-in, `contentStore(env)` and `backupStore(env)` for objects. Both ESLint and
+  `src/providers/providers.test.js` fail on a direct `@clerk/backend` import, `CLERK_*` key or
+  `env.*_BUCKET` elsewhere.
+- **JSON responses and errors:** Errors are JSON `{ error, ... }` with the right HTTP status. Use
+  `jsonResponse`, `jsonNoStore`, `jsonPrivate`, and `jsonError` from `src/api/conventions.js` (or
+  `Response.json`). Never write `new Response(JSON.stringify(...))` or define a local `json()`
+  response helper (enforced by ESLint).
 - **Frontend:** no framework, no bundler. Escape anything dynamic before it reaches
   `innerHTML` with `escapeHtml` from `/js/html.js`, or build nodes with `textContent`. Link
   new public pages from `frontend/sitemap.html`.
@@ -125,6 +136,9 @@ there, and `POST /api/balance/dev-deposit` adds more
   `src/utils/pricing.js` (calculateRetentionMicrodollars) and checked by the generator; debit and
   refund them with `amount_microdollars`. Balances live in tally (µ$); records keep `*_cents`
   (possibly fractional) with `amount_microdollars` beside it on new writes. Don't duplicate either.
+  Import `MICRO_PER_CENT`, `centsToMicrodollars`, and `microdollarsToCents` from
+  `src/utils/money.js` — never define a local cent constant or bare `10_000` conversion (enforced
+  by ESLint).
 - **File sizes** have per-type limits (source code 32 KiB, HTML/CSS 64 KiB, prose 48 KiB,
   raster images 256 KiB, and 64 KiB for `frontend/sdk/hashbin.js`, which must stay one
   SRI-pinned file; the full list is `RULES` in `scripts/check-file-sizes.mjs`). When a file

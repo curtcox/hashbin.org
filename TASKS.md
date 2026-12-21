@@ -303,7 +303,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29 who:claude done:2026-12-21
   Replaces grep-style tests with no-restricted-syntax/no-restricted-imports so bypasses fail in the editor and CI
   Added ESLint no-restricted-syntax/no-restricted-imports boundary rules in .eslintrc.cjs for DO clients, JSON helpers, money constants, and Clerk/R2 providers, plus src/eslint-boundaries.test.js; 0 errors, 176/176 test files pass
-- [/] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28 who:claude
+- [x] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28 who:claude done:2026-12-21
+  Documented DO clients, chargeUser/ensureUserProfile, shared JSON helpers, MICRO_PER_CENT, and ESLint boundary rules in AGENTS.md
 - [ ] Find and add tools that flag duplication and boundary bypasses in CI and release ^B32
   B26-B31 were found by hand; pick tools that would have caught them, run them in deploy.yml and the pre-push hook with a ratchet baseline like check:file-sizes
   - [ ] Evaluate copy-paste detection (e.g. jscpd) over src/ and workers/ ^B32-dupes
