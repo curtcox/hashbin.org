@@ -45,6 +45,29 @@ describe('linking a devicebasedauth.org account', () => {
     expect((await env.DBA_LINKS.get(DBA_ACCOUNT).fetch(new Request('https://x/link'))).status).toBe(200);
   });
 
+  it('returns linking to the requesting terminal without changing account authorization', async () => {
+    env.OAUTH_SIGNING_KEY = 'test-terminal-signing-key';
+    const start = await call(session('/api/auth/dba/link/start', {
+      method: 'POST', body: JSON.stringify({ terminal_port: 53002 })
+    }));
+    expect(start.status).toBe(200);
+    const { url, terminal_state: state } = await start.json();
+    const authorize = new URL(url);
+    const params = new URLSearchParams({ state: authorize.searchParams.get('state'), code: 'good-code' });
+    oidc.nonce = authorize.searchParams.get('nonce');
+    const callback = await call(new Request(`${ORIGIN}/auth/dba/callback?${params}`));
+    expect(callback.status).toBe(303);
+    const local = new URL(callback.headers.get('Location'));
+    expect(local.origin).toBe('http://127.0.0.1:53002');
+    expect(local.searchParams.get('state')).toBe(state);
+    const body = JSON.stringify(Object.fromEntries(local.searchParams));
+    const unauthenticated = await call(new Request(`${ORIGIN}/api/auth/dba/link/finish`, { method: 'POST', body }));
+    expect(unauthenticated.status).toBe(401);
+    const finish = await call(session('/api/auth/dba/link/finish', { method: 'POST', body }));
+    expect(finish.status).toBe(200);
+    expect(await finish.json()).toMatchObject({ linked: true, account: DBA_ACCOUNT });
+  });
+
   it('uses the registered production callback outside local mode', async () => {
     const { dbaOidcClient } = await import('./dba.js');
     const client = dbaOidcClient({ ENVIRONMENT: 'production', DBA_ISSUER: ISSUER }, new Request('https://hashbin.org/api/auth/dba/link/start'));

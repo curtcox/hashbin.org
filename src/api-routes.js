@@ -13,6 +13,7 @@ import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider
 import { MCP_ACCESS, handleMcp } from './api/mcp.js';
 import { BULK_ACCESS, handleBulk } from './api/bulk.js';
 import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
+import { handleDbaCallback } from './api/dba-terminal.js';
 import { handleDbaSummary } from './api/dba-summary.js';
 import { handleGetBalance, handleGetBalanceHistory } from './api/balance.js';
 import { handleCalculateRetention, handleMoneyMoved } from './api/retention-quote.js';
@@ -118,6 +119,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/auth/dba/link/finish', access: ACCOUNT_SESSION, sensitive: true, handler: handleFinishDbaLink },
   { method: 'GET', path: '/api/auth/dba/credentials', access: SESSION, handler: handleListDbaCredentials },
   // Sign in with devicebasedauth.org, and the account's sign-in methods (done/dba_only_accounts.md)
+  { method: 'GET', path: '/auth/dba/callback', access: PUBLIC, handler: handleDbaCallback },
   { method: 'POST', path: '/api/auth/dba/signin/start', access: PUBLIC, handler: handleStartDbaSignIn },
   { method: 'POST', path: '/api/auth/dba/signin/finish', access: PUBLIC, handler: handleFinishDbaSignIn },
   { method: 'GET', path: '/api/account/sign-in-methods', access: SESSION, handler: handleGetSignInMethods },

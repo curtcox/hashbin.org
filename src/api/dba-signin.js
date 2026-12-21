@@ -15,6 +15,7 @@ import { authenticate } from '../auth/middleware.js';
 import { claimDbaLink, linkedUserId } from '../auth/dba.js';
 import { startSignInSession } from '../auth/sign-in-sessions.js';
 import { DBA_SIGN_IN } from '../providers/sign-in/dba.js';
+import { terminalAuthorization, terminalPort } from './dba-terminal.js';
 import { staleOwner } from './dba.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
@@ -48,7 +49,11 @@ async function accountFor(env, account) {
 }
 
 export async function handleStartDbaSignIn(request, env) {
-  try { return json(await DBA_SIGN_IN.begin(env, request)); }
+  try {
+    const port = await terminalPort(request, env);
+    const started = await DBA_SIGN_IN.begin(env, request);
+    return json({ ...started, ...await terminalAuthorization(env, started.url, port, started.expires_in) });
+  }
   catch (error) { return fail(error); }
 }
 

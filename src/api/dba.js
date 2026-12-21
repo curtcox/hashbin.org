@@ -11,6 +11,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { claimDbaLink, dbaIssuer, dbaOidcClient, linkedUserId, releaseDbaLink } from '../auth/dba.js';
+import { terminalAuthorization, terminalPort } from './dba-terminal.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 
@@ -46,6 +47,9 @@ export async function handleStartDbaLink(request, env) {
   const { user } = await authenticate(request, env);
   const oidc = dbaOidcClient(env, request);
   if (!oidc) return notConfigured();
+  let port;
+  try { port = await terminalPort(request, env); }
+  catch (error) { return json({ error: error.code, message: error.message }, error.status); }
   let begun;
   try {
     begun = await oidc.begin({ scope: 'openid profile' });
@@ -54,7 +58,7 @@ export async function handleStartDbaLink(request, env) {
   }
   const stored = await userProfile(env, user.userId).dba('oidc-state', { method: 'POST', body: { state: begun.state, ttl_seconds: STATE_TTL_SECONDS } });
   if (!stored.ok) return json({ error: 'link_failed', message: 'Could not start linking' }, 500);
-  return json({ url: begun.url, expires_in: STATE_TTL_SECONDS });
+  return json({ ...await terminalAuthorization(env, begun.url, port, STATE_TTL_SECONDS), expires_in: STATE_TTL_SECONDS });
 }
 
 /**

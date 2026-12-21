@@ -127,6 +127,7 @@
 - hashbin:op/get_api_user_aliases_personal_name: GET /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations.html#get_api_user_aliases_personal_name
 - hashbin:op/get_api_user_availability: GET /api/user/availability https://hashbin.org/docs/api/operations-2.html#get_api_user_availability
 - hashbin:op/get_api_user_uploads: GET /api/user/uploads https://hashbin.org/docs/api/operations-2.html#get_api_user_uploads
+- hashbin:op/get_auth_dba_callback: GET /auth/dba/callback https://hashbin.org/docs/api/operations-2.html#get_auth_dba_callback
 - hashbin:op/get_health: GET /health https://hashbin.org/docs/api/operations-2.html#get_health
 - hashbin:op/get_oauth_authorize: GET /oauth/authorize https://hashbin.org/docs/api/operations-2.html#get_oauth_authorize
 - hashbin:op/get_oauth_dpop_nonce: GET /oauth/dpop-nonce https://hashbin.org/docs/api/operations-2.html#get_oauth_dpop_nonce
@@ -212,7 +213,7 @@
 - hashbin:op/post_api_living: POST /api/living https://hashbin.org/docs/api/operations-2.html#post_api_living
 - hashbin:op/post_api_living_living_id_run: POST /api/living/{living_id}/run https://hashbin.org/docs/api/operations-2.html#post_api_living_living_id_run
 - hashbin:op/post_api_payments_calculate: POST /api/payments/calculate https://hashbin.org/docs/api/operations-2.html#post_api_payments_calculate
-- hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-2.html#post_api_publish
+- hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-3.html#post_api_publish
 - hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-3.html#post_api_steps_finish
 - hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-3.html#post_api_suppliers
 - hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-3.html#post_api_suppliers_supplier_id_scan
@@ -249,6 +250,7 @@
 - hashbin:error/insufficient_balance: insufficient_balance https://hashbin.org/docs/api/errors.html#insufficient_balance
 - hashbin:error/invalid_credentials: invalid_credentials https://hashbin.org/docs/api/errors.html#invalid_credentials
 - hashbin:error/invalid_summary: invalid_summary https://hashbin.org/docs/api/errors.html#invalid_summary
+- hashbin:error/invalid_terminal_port: invalid_terminal_port https://hashbin.org/docs/api/errors.html#invalid_terminal_port
 - hashbin:error/not_found: not_found https://hashbin.org/docs/api/errors.html#not_found
 - hashbin:error/online_required: online_required https://hashbin.org/docs/api/errors.html#online_required
 - hashbin:error/request_too_large: request_too_large https://hashbin.org/docs/api/errors.html#request_too_large

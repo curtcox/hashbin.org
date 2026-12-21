@@ -8,6 +8,7 @@ import { applyRateLimit, authenticate } from './auth/middleware.js';
 import { handleOAuthCorsPreflight, withOAuthCors } from './auth/oauth-cors.js';
 import { handleClerkWebhook } from './providers/sign-in/clerk-webhook.js';
 import { gitShaInfo, setBundledGitSha } from './build-info.js';
+import { DBA_CALLBACK_PATH } from './auth/dba.js';
 import { handleApiRoutes } from './api-routes.js';
 import { scheduledJobs } from './scheduled-jobs.js';
 import { jsonResponse } from './api/conventions.js';
@@ -63,7 +64,7 @@ export default {
     if (rateLimitError) return rateLimitError;
 
     // API and OAuth routes
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
+    if (url.pathname === DBA_CALLBACK_PATH || url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
         url.pathname === '/v1/prices' || url.pathname === '/v1/books' ||
         url.pathname.startsWith('/.well-known/oauth-protected-resource') || url.pathname === '/.well-known/jwks.json' || url.pathname === '/.well-known/devicebasedauth.json' || url.pathname === '/.well-known/dba-audience.json') {
       const response = await handleApiRoutes(url, request, env, ctx);

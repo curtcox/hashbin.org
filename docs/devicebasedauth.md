@@ -21,6 +21,30 @@ Short-lived DBA access tokens (`dba token --aud hashbin.org`) are accepted as
 `Authorization: Bearer <token>` (JWS `typ` `dba-access+jwt`), with the same grants and no
 device binding.
 
+## Set up an account from the terminal
+
+Run the helper from this checkout. Open its printed approval URL in a browser on the same
+computer and approve at devicebasedauth.org. HashBin returns the callback to the waiting
+loopback listener, and the terminal completes sign-in. Capture the revocable session token
+instead of displaying it:
+
+```sh
+session="$(node scripts/dba-terminal.mjs)"
+```
+
+This opens the HashBin account already linked to your DBA identity or creates a DBA-only account.
+To link an existing HashBin account, provide that account's existing session credential:
+
+```sh
+HASHBIN_SESSION_TOKEN="$session" node scripts/dba-terminal.mjs --link
+```
+
+Terminal clients can pass `terminal_port` in the JSON sent to the existing sign-in or link start
+route. Verify that the callback state matches the returned `terminal_state`, then send the code
+and state to the corresponding finish route. Include the sign-in ticket for sign-in or the same
+account authorization for linking. The port must be bound on IPv4 loopback and the callback
+window is 10 minutes.
+
 ## AI clients on `/mcp` (connector tokens)
 
 An MCP client (Claude, ChatGPT, Claude Code, …) connects to `https://hashbin.org/mcp` with DBA

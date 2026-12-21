@@ -320,8 +320,10 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Baseline may only shrink, as scripts/file-size-baseline.json; document the commands in AGENTS.md
     Wired check:quality (duplication, boundaries, literals) into npm run lint, .githooks/pre-push, .github/workflows/deploy.yml, and AGENTS.md; 180/180 unit test files pass
   Completed all four B32 parts with zero new dependencies and ratcheted baselines
-- [/] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide who:claude
+- [x] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide who:claude done:2026-12-21
   An owner who works from a terminal or an agent can do almost everything with a DBA device credential and `hashbin:account` step-up, but only once a HashBin account is linked: `POST /api/auth/dba/signin/start` and the DBA link both end in a browser OIDC redirect, until then credentials get `account_not_linked`, and DBA's shared balances answer with the link address. Proposal: let a `hashbin:account` credential from an unlinked DBA account create its `dba_<account>` account, or link it, through the same online step-up DBA already answers for account routes; or offer a device-code start for a CLI. docs/devicebasedauth.md, "Accounts without Clerk". needs:decide because it lets an account begin without a browser sign-in.
+  Curt approved the signed terminal loopback flow for production on 2026-12-21. It preserves DBA owner approval and existing HashBin account authentication.
+  Added the signed IPv4 loopback handoff and a Node helper for OIDC sign-in and linking. Tests cover both paths, tamper refusal and account-session checks.
 - [x] AI host entries with current OpenAI models before GPT-4.1/4o retire 2027-01-14 ^ai-host-models-2027 who:claude done:2026-12-13
   Follows ^B19; plan in `docs/ai-host.md`.
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).

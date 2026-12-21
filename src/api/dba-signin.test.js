@@ -41,6 +41,32 @@ describe('signing in with devicebasedauth.org', () => {
     expect(key.status).toBe(201);
   });
 
+  it('finishes an owner-authorized terminal sign-in through the registered callback', async () => {
+    const started = await t.call(post('/api/auth/dba/signin/start', { terminal_port: 53002 }));
+    expect(started.status).toBe(200);
+    const { url, ticket, terminal_state: state } = await started.json();
+    const authorize = new URL(url);
+    t.oidc.nonce = authorize.searchParams.get('nonce');
+    t.oidc.account = 'terminal_dba';
+    const params = new URLSearchParams({ state: authorize.searchParams.get('state'), code: 'good-code' });
+    const callback = await t.call(new Request(`${ORIGIN}/auth/dba/callback?${params}`));
+    expect(callback.status).toBe(303);
+    expect(callback.headers.get('Referrer-Policy')).toBe('no-referrer');
+    const local = new URL(callback.headers.get('Location'));
+    expect(local.origin).toBe('http://127.0.0.1:53002');
+    expect(local.searchParams.get('state')).toBe(state);
+    expect(local.searchParams.get('code')).toBe('good-code');
+    params.set('state', `${params.get('state')}invalid`);
+    const forged = await t.call(new Request(`${ORIGIN}/auth/dba/callback?${params}`));
+    expect(forged.status).toBe(400);
+    expect(forged.headers.has('Location')).toBe(false);
+    const finished = await t.call(post('/api/auth/dba/signin/finish', {
+      ...Object.fromEntries(local.searchParams), ticket
+    }));
+    expect(finished.status).toBe(200);
+    expect(await finished.json()).toMatchObject({ user_id: 'dba_terminal_dba', created: true });
+  });
+
   it('opens the account a DBA account is already linked to', async () => {
     expect((await t.link('alice', 'alice_dba')).status).toBe(200);
     const { status, body } = await signIn('alice_dba');
