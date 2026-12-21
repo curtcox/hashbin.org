@@ -6,6 +6,7 @@ import { countOutcome, claimReport, settleReport, scheduleFlush } from './availa
 import { COST_POLICY, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS } from '../../../src/utils/cost-policy.js';
 import { aliasSafety, resolveAlias, sampleAliasResolution } from '../../../src/utils/alias-resolution.js';
 import { contentStore } from '../../../src/providers/storage/index.js';
+import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
 const MAX_REQUESTS_PER_WINDOW = 30;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const ipWindows = new Map();
@@ -29,9 +30,7 @@ async function takeDownload(env, cid, funded = false, payment = {}) {
       const report = claimReport(env, cid);
       let accepted = false;
       try {
-        const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid))
-          .fetch(new Request(`https://internal/download/reserve${funded ? '?funded=true' : ''}`, { method: 'POST',
-            ...(report ? { body: JSON.stringify({ report }) } : {}) }));
+        const response = await contentMetadata(env, cid).reserveDownload({ funded, report });
         const result = { ...await response.json(), status: response.status };
         accepted = result.report_accepted === true;
         if (!Number.isInteger(result.count) || result.count < 0 || result.count > COST_POLICY.leaseSize ||

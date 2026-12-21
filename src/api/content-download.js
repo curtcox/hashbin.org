@@ -8,6 +8,7 @@ import { recordContentDownload } from '../utils/platform-stats.js';
 import { tryAlternateSuppliers } from '../utils/supplier-fallback.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * GET /{cid} or /{cid}.{ext}
@@ -29,11 +30,8 @@ export async function handleDownloadContent(request, env, cid, extension = null)
     const isInline = isInlineContent(cid);
 
     // Fetch metadata to validate existence/expiration and capture content type
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    const metadataResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/content')
-    );
+    const contentClient = contentMetadata(env, cid);
+    const metadataResponse = await contentClient.getContent();
 
     if (!metadataResponse.ok) {
       if (metadataResponse.status === 404) {
@@ -137,11 +135,7 @@ export async function handleDownloadContent(request, env, cid, extension = null)
     }
 
     // Check rate limit before serving content
-    const rateLimitResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/rate-limit/check', {
-        method: 'POST'
-      })
-    );
+    const rateLimitResponse = await contentClient.checkRateLimit();
 
     if (!rateLimitResponse.ok) {
       // Rate limit exceeded (429) or other error
@@ -292,14 +286,7 @@ export async function handleDownloadContent(request, env, cid, extension = null)
  */
 async function incrementDownloadCount(env, cid) {
   try {
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    await contentMetadataStub.fetch(
-      new Request('http://internal/increment-download', {
-        method: 'POST'
-      })
-    );
+    await contentMetadata(env, cid).incrementDownload();
   } catch (error) {
     // Ignore errors - download count is not critical
     console.error('Error incrementing download count:', error);

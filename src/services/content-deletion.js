@@ -4,6 +4,7 @@
  * Creates public deletion records for transparency
  */
 import { contentStore } from '../providers/storage/index.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * Delete content completely from the system
@@ -18,12 +19,7 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
   try {
     // Fetch metadata if not provided
     if (!metadata) {
-      const metadataId = env.CONTENT_METADATA.idFromName(hash_256t);
-      const metadataStub = env.CONTENT_METADATA.get(metadataId);
-      
-      const metadataResponse = await metadataStub.fetch(
-        new Request('https://dummy/content', { method: 'GET' })
-      );
+      const metadataResponse = await contentMetadata(env, hash_256t).getContent();
       
       if (metadataResponse.status === 404) {
         // Content already deleted or never existed
@@ -56,12 +52,7 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
 
     // Delete ContentMetadata DO entry
     try {
-      const metadataId = env.CONTENT_METADATA.idFromName(hash_256t);
-      const metadataStub = env.CONTENT_METADATA.get(metadataId);
-      
-      await metadataStub.fetch(
-        new Request('https://dummy/content', { method: 'DELETE' })
-      );
+      await contentMetadata(env, hash_256t).deleteContent();
       console.log(`Deleted ContentMetadata: ${hash_256t}`);
     } catch (error) {
       console.warn(`Failed to delete ContentMetadata ${hash_256t}:`, error.message);
@@ -113,12 +104,7 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
  */
 export async function getContentMetadata(env, hash_256t) {
   try {
-    const metadataId = env.CONTENT_METADATA.idFromName(hash_256t);
-    const metadataStub = env.CONTENT_METADATA.get(metadataId);
-    
-    const response = await metadataStub.fetch(
-      new Request('https://dummy/content', { method: 'GET' })
-    );
+    const response = await contentMetadata(env, hash_256t).getContent();
     
     if (response.status === 404) {
       return null;

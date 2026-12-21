@@ -18,6 +18,7 @@ import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * POST /api/content
@@ -169,10 +170,9 @@ export async function handleUploadContent(request, env, publishContext = null, e
     }
 
     // Check if content already exists
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(hash_256t);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const existsResponse = await repeated(() => contentMetadataStub.fetch(new Request('http://internal/exists')));
+    const contentMetadataStub = contentMetadata(env, hash_256t);
+
+    const existsResponse = await repeated(() => contentMetadataStub.checkExists());
     const existsData = await existsResponse.json();
 
     // Deleted content stays deleted (it may have been taken down); don't charge for it
@@ -219,19 +219,13 @@ export async function handleUploadContent(request, env, publishContext = null, e
 
       // Extend retention
       const transactionId = crypto.randomUUID();
-      const extendResponse = await contentMetadataStub.fetch(
-        new Request('http://internal/extend', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            months_to_add: minRetention,
-            amount_cents: extensionCost,
-            amount_microdollars: centsToMicrodollars(extensionCost),
-            payer_id: userId,
-            payment_id: transactionId
-          })
-        })
-      );
+      const extendResponse = await contentMetadataStub.extendRetention({
+        months_to_add: minRetention,
+        amount_cents: extensionCost,
+        amount_microdollars: centsToMicrodollars(extensionCost),
+        payer_id: userId,
+        payment_id: transactionId
+      });
       if (!extendResponse.ok) {
         if (extendResponse.status < 500) await undoDebit(userProfileStub, extensionCost, spender);
         return extendResponse;

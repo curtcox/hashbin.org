@@ -22,6 +22,7 @@ import { disputedText, URGENT_CATEGORIES } from './dispute-triage.js';
 import { getRepeatInfringers } from '../api/admin-disputes.js';
 import { handleDeleteContent } from '../api/content-deletion.js';
 import { contentStore } from '../providers/storage/index.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 export const RULE_CONFIDENCE = 0.8;
 export const OWNER_VALUE_CENTS = 5000;
@@ -72,8 +73,7 @@ export function limitDecision(dispute, answer, floor) {
 
 /** Block (451 on 256t.us) or serve the disputed content. */
 export async function setBlocked(env, cid, blocked, disputeId) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid))
-    .fetch(new Request('http://internal/availability', json({ disputed: blocked })));
+  const response = await contentMetadata(env, cid).setAvailability({ disputed: blocked });
   if (!response.ok) throw new Error('Failed to publish content availability');
   try {
     if (blocked) await contentStore(env).put(`${cid}.disputed`, JSON.stringify({ dispute_id: disputeId, updated_at: new Date().toISOString() }), { httpMetadata: { contentType: 'application/json' } });
@@ -189,7 +189,7 @@ export async function finalizeDisputeDecisions(env, now = Date.now()) {
       const dispute = await response.json();
       if ((dispute.tier || 1) < OWNER_TIER && ['open', 'under_review'].includes(dispute.status)
         && now - new Date(dispute.updated_at || dispute.created_at).getTime() >= PENDING_RETRY_MS) {
-        const content = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(entry.cid)).fetch(new Request('http://internal/content'));
+        const content = await contentMetadata(env, entry.cid).getContent();
         if (content.ok && await runDisputeTiers(env, entry.cid, await content.json())) counts.retried++;
         continue;
       }

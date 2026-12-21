@@ -20,12 +20,10 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
   const { cid, size_bytes, retention_months, cost_cents, user_id, spender, debit, inline } = upload;
   const contentType = upload.content_type || 'application/octet-stream';
   const transactionId = crypto.randomUUID();
-  const metadataResponse = await repeated(() => contentMetadataStub.fetch(new Request('http://internal/content', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ hash_256t: cid, size_bytes, uploader_id: user_id, retention_months,
-      amount_cents: cost_cents, amount_microdollars: centsToMicrodollars(cost_cents), payment_id: transactionId, content_type: contentType })
-  })));
+  const metadataResponse = await repeated(() => contentMetadataStub.createContent({
+    hash_256t: cid, size_bytes, uploader_id: user_id, retention_months,
+    amount_cents: cost_cents, amount_microdollars: centsToMicrodollars(cost_cents), payment_id: transactionId, content_type: contentType
+  }));
   const refusal = metadataResponse.ok ? null : await metadataResponse.clone().json().catch(() => null);
   // A repeat finds the row its first try wrote before the answer was lost.
   const written = refusal?.content?.retention_payments?.[0]?.payment_id === transactionId ? refusal.content : null;

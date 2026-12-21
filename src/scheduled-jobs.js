@@ -6,6 +6,7 @@ import { runCostMonitor } from './services/cost-monitor.js';
 import { disputeExpires } from './durable-objects/dispute-record.js';
 import { DECIDED_STATUSES } from './durable-objects/dispute-decisions.js';
 import { finalizeDisputeDecisions } from './services/dispute-tiers.js';
+import { contentMetadata } from './durable-objects/clients/content-metadata.js';
 
 // A dispute decided by rules or the model closes when its appeal window does, not on expiry
 async function decidedBelowOwner(stub) {
@@ -329,10 +330,7 @@ export const scheduledJobs = {
           }
 
           if (dispute.target_type !== 'alias') {
-          const availability = env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(dispute.cid));
-          const availabilityResponse = await availability.fetch(new Request('http://internal/availability', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ disputed: false })
-          }));
+          const availabilityResponse = await contentMetadata(env, dispute.cid).setAvailability({ disputed: false });
           if (!availabilityResponse.ok) throw new Error('Failed to publish dispute closure');
           // A closed dispute no longer blocks the content: 256t.us serves 451 while this marker exists
           await contentStore(env).delete(`${dispute.cid}.disputed`);

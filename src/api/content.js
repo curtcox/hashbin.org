@@ -11,6 +11,7 @@ import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanc
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
@@ -58,12 +59,7 @@ export function contentDeletedResponse() {
  */
 export async function handleGetContent(request, env, cid) {
   try {
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const response = await contentMetadataStub.fetch(
-      new Request('http://internal/content')
-    );
+    const response = await contentMetadata(env, cid).getContent();
     
     if (!response.ok) {
       return response;
@@ -91,14 +87,7 @@ export async function handleGetContent(request, env, cid) {
  */
 export async function handleCheckContentExists(request, env, cid) {
   try {
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const response = await contentMetadataStub.fetch(
-      new Request('http://internal/exists')
-    );
-    
-    return response;
+    return await contentMetadata(env, cid).checkExists();
   } catch (error) {
     return jsonResponse({
         error: 'Failed to check content',
@@ -148,12 +137,9 @@ export async function handleExtendContent(request, env, cid) {
     const userId = authResult.user.userId;
 
     // Get content metadata to find size
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const contentResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/content')
-    );
+    const contentMetadataStub = contentMetadata(env, cid);
+
+    const contentResponse = await contentMetadataStub.getContent();
 
     if (!contentResponse.ok) {
       return contentResponse;
@@ -212,19 +198,13 @@ export async function handleExtendContent(request, env, cid) {
 
     // Extend retention
     const transactionId = crypto.randomUUID();
-    const extendResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/extend', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          months_to_add: months_to_add,
-          amount_cents: cost_cents,
-          amount_microdollars: centsToMicrodollars(cost_cents),
-          payer_id: userId,
-          payment_id: transactionId
-        })
-      })
-    );
+    const extendResponse = await contentMetadataStub.extendRetention({
+      months_to_add: months_to_add,
+      amount_cents: cost_cents,
+      amount_microdollars: centsToMicrodollars(cost_cents),
+      payer_id: userId,
+      payment_id: transactionId
+    });
 
     if (!extendResponse.ok) {
       if (extendResponse.status < 500) await undoDebit(userProfileStub, cost_cents, spender);

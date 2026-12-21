@@ -15,16 +15,13 @@ import { buildContentUrl } from '../utils/content-domain.js';
 import { contentStore } from '../providers/storage/index.js';
 import { recordNewContent } from './new-content.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /** How long an upload in parts may stay open; ContentMetadata's alarm discards it after. */
 export const UPLOAD_SESSION_MS = 24 * 3600 * 1000;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 const fail = (status, error, extra = {}) => Response.json({ error, ...extra }, { status });
-const post = (path, body) => new Request(`http://internal${path}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
-});
-const metadataStub = (env, cid) => env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid));
 const partLength = (session, n) => n < session.part_count ? session.part_size
   : session.size_bytes - session.part_size * (session.part_count - 1);
 
@@ -94,7 +91,7 @@ async function openUpload(request, env, auth) {
   const partCount = Math.ceil(size / UPLOAD_PART_BYTES);
   const session = { id, cid, user_id: userId, upload_id: multipart.uploadId, size_bytes: size, content_type: contentType,
     retention_months: months, part_size: UPLOAD_PART_BYTES, part_count: partCount, expires_at: expiresAt };
-  const opened = await metadataStub(env, cid).fetch(post('/upload-session', session));
+  const opened = await contentMetadata(env, cid).openUploadSession(session);
   if (!opened.ok) {
     await multipart.abort().catch(() => {});
     await profile.uploadSlot('release', { id });
@@ -106,7 +103,7 @@ async function openUpload(request, env, auth) {
 
 async function readSession(env, cid, id, userId) {
   if (typeof id !== 'string' || !id) return { response: fail(400, 'invalid_upload', { message: 'upload_id is required' }) };
-  const response = await metadataStub(env, cid).fetch(new Request(`http://internal/upload-session?id=${encodeURIComponent(id)}`));
+  const response = await contentMetadata(env, cid).getUploadSession(id);
   const session = response.ok ? await response.json() : null;
   // Someone else's upload looks the same as none.
   if (!session || session.user_id !== userId) return { response: fail(404, 'upload_not_found') };
@@ -114,7 +111,7 @@ async function readSession(env, cid, id, userId) {
 }
 
 async function close(env, session, discard) {
-  await metadataStub(env, session.cid).fetch(post('/upload-session/close', { id: session.id, discard }));
+  await contentMetadata(env, session.cid).closeUploadSession({ id: session.id, discard });
   await userProfile(env, session.user_id).uploadSlot('release', { id: session.id });
 }
 
@@ -136,7 +133,7 @@ async function completeUpload(request, env, auth, cid) {
   try { body = await request.json(); } catch { return fail(400, 'invalid_upload', { message: 'Send a JSON body' }); }
   const { session, response } = await readSession(env, cid, body.upload_id, auth.user.userId);
   if (response) return response;
-  const metadata = metadataStub(env, cid);
+  const metadata = contentMetadata(env, cid);
   const store = contentStore(env);
   if (session.state === 'open') {
     const parts = Array.isArray(body.parts) ? body.parts : [];
@@ -145,7 +142,7 @@ async function completeUpload(request, env, auth, cid) {
     }
     try { await store.resumeMultipartUpload(cid, session.upload_id).complete(parts.map(p => ({ partNumber: p.part_number, etag: p.etag }))); }
     catch (error) { return fail(400, 'invalid_parts', { message: error.message }); }
-    await metadata.fetch(post('/upload-session/state', { id: session.id, state: 'completed' }));
+    await metadata.updateUploadSessionState({ id: session.id, state: 'completed' });
   }
   if (session.state !== 'verified') {
     const object = await store.get(cid);
@@ -154,7 +151,7 @@ async function completeUpload(request, env, auth, cid) {
       await close(env, session, true);
       return fail(400, 'cid_mismatch', { message: 'The uploaded bytes do not match the CID; nothing was stored or charged' });
     }
-    await metadata.fetch(post('/upload-session/state', { id: session.id, state: 'verified' }));
+    await metadata.updateUploadSessionState({ id: session.id, state: 'verified' });
   }
 
   // Verified: charge now. A refusal keeps the verified object until the session expires.

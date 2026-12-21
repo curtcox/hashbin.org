@@ -10,11 +10,12 @@
  */
 import { hashIP } from '../utils/ip-hash.js';
 import { runDisputeTiers, setBlocked } from '../services/dispute-tiers.js';
+import { contentMetadata as contentMetadataClient } from '../durable-objects/clients/content-metadata.js';
 
 const REASON_MAX = 1000;
 
 async function contentMetadata(env, cid) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadataClient(env, cid).getContent();
   return response.ok ? response.json() : null;
 }
 

@@ -10,6 +10,7 @@ import { triageDispute } from '../services/dispute-triage.js';
 import { runDisputeTiers } from '../services/dispute-tiers.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
+import { contentMetadata as contentMetadataClient } from '../durable-objects/clients/content-metadata.js';
 
 // Intimate-image reports are seen only by administrators: the explanation, links and
 // statement can identify the person shown, and the uploader must not learn who reported
@@ -47,9 +48,7 @@ export async function handleCreateDispute(request, env) {
     }
 
     // Check if content exists
-    const contentId = env.CONTENT_METADATA.idFromName(data.cid);
-    const contentStub = env.CONTENT_METADATA.get(contentId);
-    const contentResponse = await contentStub.fetch(new Request('http://internal/content'));
+    const contentResponse = await contentMetadataClient(env, data.cid).getContent();
     
     if (!contentResponse.ok) {
       return jsonResponse({ error: 'CID_NOT_FOUND' }, 404);
@@ -134,11 +133,7 @@ export async function handleCreateDispute(request, env) {
       })
     }));
 
-    const availability = env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(data.cid));
-    const availabilityResponse = await availability.fetch(new Request('http://internal/availability', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ disputed: true })
-    }));
+    const availabilityResponse = await contentMetadataClient(env, data.cid).setAvailability({ disputed: true });
     if (!availabilityResponse.ok) throw new Error('Failed to publish content availability');
 
     try {

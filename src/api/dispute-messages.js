@@ -14,6 +14,7 @@ import { spenderOf } from '../auth/scopes.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 export const DISPUTE_MESSAGE_MICRODOLLARS = PRICE_MICRODOLLARS.dispute_message;
 
@@ -24,7 +25,7 @@ const validId = value => typeof value === 'string' && /^disp_[A-Za-z0-9-]{1,64}$
 const validCid = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(value);
 
 async function metadataOf(env, cid) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadata(env, cid).getContent();
   return response.ok ? response.json() : null;
 }
 

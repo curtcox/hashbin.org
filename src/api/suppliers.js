@@ -14,6 +14,7 @@ import { validate256tCID } from '../utils/hash256t.js';
 import { scanSupplier } from '../utils/supplier-scanning.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 const MAX_SUPPLIERS_PER_USER = 20;
 const SCAN_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
@@ -458,12 +459,7 @@ export async function handleRescanSupplier(request, env, supplierId) {
 export async function handleGetCIDSuppliers(request, env, cid) {
   try {
     // Query ContentMetadata for alternate suppliers
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const response = await contentMetadataStub.fetch(
-      new Request('http://internal/suppliers')
-    );
+    const response = await contentMetadata(env, cid).getSuppliers();
 
     if (!response.ok) {
       // If content not found, return empty suppliers list
@@ -550,24 +546,15 @@ async function performSupplierScan(env, supplierId, supplier) {
     // Update ContentMetadata for each CID
     for (const cid of scanResult.cids) {
       try {
-        const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-        const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-        
         // Construct URL properly (avoid double slashes)
         const baseUrl = supplier.base_url.replace(/\/$/, ''); // Remove trailing slash
         const supplierUrl = `${baseUrl}/${cid}`;
-        
-        await contentMetadataStub.fetch(
-          new Request('http://internal/suppliers/add', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              supplier_id: supplierId,
-              supplier_name: supplier.name,
-              supplier_url: supplierUrl
-            })
-          })
-        );
+
+        await contentMetadata(env, cid).addSupplier({
+          supplier_id: supplierId,
+          supplier_name: supplier.name,
+          supplier_url: supplierUrl
+        });
       } catch (error) {
         console.error(`Failed to update ContentMetadata for ${cid}:`, error);
       }

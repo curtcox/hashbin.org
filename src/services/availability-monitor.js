@@ -2,6 +2,7 @@
 // than 20% on a busy file means reports are being lost or counted twice.
 // todo/availability_stats.md section 6.
 import { isInlineContent } from '../utils/hash256t.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
 // At 1% sampling, 10,000 requests give about 100 samples: a sampling error near 10%.
@@ -32,8 +33,7 @@ export async function availabilityDivergence(env, now = new Date()) {
   for (const row of rows) {
     const sampled = Number(row.requests);
     if (!(sampled >= MIN_SAMPLED_REQUESTS) || typeof row.cid !== 'string' || isInlineContent(row.cid)) continue;
-    const stats = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(row.cid))
-      .fetch(new Request('https://internal/availability/stats?series=hourly'));
+    const stats = await contentMetadata(env, row.cid).getAvailabilityStats('hourly');
     if (!stats.ok) continue;
     const bucket = (await stats.json()).series?.find(entry => entry.at === hour);
     const reported = bucket ? bucket.served + bucket.limited + bucket.unavailable : 0;

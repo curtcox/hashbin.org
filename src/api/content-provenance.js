@@ -22,6 +22,7 @@ import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -38,7 +39,7 @@ const callProvenance = async (env, userId, subpath, method = 'GET', body) =>
   (await userProfile(env, userId).provenance(subpath, { method, body })).json();
 
 async function metadataOf(env, cid) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadata(env, cid).getContent();
   if (!response.ok) throw new ProvenanceError(404, 'content_not_found', 'No such content');
   return response.json();
 }

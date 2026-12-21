@@ -26,6 +26,7 @@ import { validateSyncSource } from './import-syncs.js';
 import { contentBytes, getConfig as getStepsConfig, usable as usableSteps } from './publish-steps.js';
 import { handleUploadContent } from './content-upload.js';
 import { jsonNoStore as json } from './conventions.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 // A run that has not finished in this long (a Worker killed mid-run) no longer blocks the next.
 const RUN_HOLD_MS = 120000;
@@ -36,7 +37,7 @@ function view(record) {
 }
 
 async function metadataOf(env, cid) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadata(env, cid).getContent();
   return response.ok ? response.json() : null;
 }
 

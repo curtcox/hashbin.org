@@ -7,6 +7,7 @@ import { adminActorId } from '../auth/admin.js';
 import { checkCaveats, hasScope } from '../auth/scopes.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * DELETE /api/content/{cid}
@@ -23,9 +24,8 @@ export async function handleDeleteContent(request, env, cid) {
     }
 
     // Get content metadata
-    const contentId = env.CONTENT_METADATA.idFromName(cid);
-    const contentStub = env.CONTENT_METADATA.get(contentId);
-    const contentResponse = await contentStub.fetch(new Request('http://internal/content'));
+    const contentClient = contentMetadata(env, cid);
+    const contentResponse = await contentClient.getContent();
 
     if (!contentResponse.ok) {
       return jsonResponse({ error: 'NOT_FOUND' }, 404);
@@ -58,14 +58,10 @@ export async function handleDeleteContent(request, env, cid) {
     const deletedBy = isAdmin ? 'admin' : 'uploader';
 
     // 1. Soft delete content in ContentMetadata
-    const deleteResponse = await contentStub.fetch(new Request('http://internal/soft-delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        deleted_by: deletedBy,
-        deletion_reason: reason
-      })
-    }));
+    const deleteResponse = await contentClient.softDelete({
+      deleted_by: deletedBy,
+      deletion_reason: reason
+    });
 
     if (!deleteResponse.ok) {
       const error = await deleteResponse.json();

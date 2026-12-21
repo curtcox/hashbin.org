@@ -12,6 +12,7 @@ import {
 } from '../utils/rate-limit-pricing.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * POST /api/content/rate-limit/purchase
@@ -61,12 +62,9 @@ export async function handlePurchaseRateLimit(request, env) {
     const userId = authResult.user.userId;
 
     // Get content metadata
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const contentResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/content')
-    );
+    const contentClient = contentMetadata(env, cid);
+
+    const contentResponse = await contentClient.getContent();
 
     if (!contentResponse.ok) {
       if (contentResponse.status === 404) {
@@ -152,21 +150,15 @@ export async function handlePurchaseRateLimit(request, env) {
 
     // Create rate limit record
     const recordId = crypto.randomUUID();
-    const purchaseResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/rate-limit/purchase', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          record_id: recordId,
-          payer_id: userId,
-          min_time_between_requests_ms: minTimeBetweenRequestsMs,
-          duration_seconds: durationSeconds,
-          max_requests: pricing.maxRequests,
-          max_bytes: pricing.maxBytes,
-          price_cents: pricing.priceCents
-        })
-      })
-    );
+    const purchaseResponse = await contentClient.purchaseRateLimit({
+      record_id: recordId,
+      payer_id: userId,
+      min_time_between_requests_ms: minTimeBetweenRequestsMs,
+      duration_seconds: durationSeconds,
+      max_requests: pricing.maxRequests,
+      max_bytes: pricing.maxBytes,
+      price_cents: pricing.priceCents
+    });
 
     if (!purchaseResponse.ok) {
       // Rollback balance debit (credit it back, with the key's or app's spending room)
@@ -229,14 +221,7 @@ export async function handlePurchaseRateLimit(request, env) {
  */
 export async function handleGetRateLimit(request, env, cid) {
   try {
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const response = await contentMetadataStub.fetch(
-      new Request('http://internal/rate-limit')
-    );
-    
-    return response;
+    return await contentMetadata(env, cid).getRateLimit();
   } catch (error) {
     return jsonResponse({
         error: 'Failed to get rate limit',

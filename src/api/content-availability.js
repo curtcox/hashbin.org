@@ -4,6 +4,7 @@
 import { isInlineContent } from '../utils/hash256t.js';
 import { bandwidthPriceCents } from '../utils/rate-limit-pricing.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 const CID = /^[A-Za-z0-9_-]{8,94}$/;
 const ROLES = ['upload', 'extension', 'bandwidth', 'funded'];
@@ -12,8 +13,7 @@ const SORTS = ['last_paid_at', 'limited_fraction', 'limited', 'served', 'project
 export const AVAILABILITY_WINDOW = 100;
 
 async function stats(env, cid, series = null) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid))
-    .fetch(new Request(`https://internal/availability/stats${series ? `?series=${series}` : ''}`));
+  const response = await contentMetadata(env, cid).getAvailabilityStats(series);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('Availability unavailable');
   return response.json();

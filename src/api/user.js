@@ -7,6 +7,7 @@ import { authenticate } from '../auth/middleware.js';
 import { isInlineContent } from '../utils/hash256t.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 /**
  * GET /api/user/uploads
@@ -80,14 +81,14 @@ async function enrichUpload(env, upload) {
   const base = { cid, size_bytes: upload.size_bytes, uploaded_at: upload.uploaded_at, created_at: upload.uploaded_at,
     expires_at: null, is_inline: isInlineContent(cid), rate_limit_status: null, download_count: 0 };
   try {
-    const stub = env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid));
-    const contentResponse = await stub.fetch(new Request('http://internal/content'));
+    const contentClient = contentMetadata(env, cid);
+    const contentResponse = await contentClient.getContent();
     // Content may have been deleted or expired
     if (!contentResponse.ok) return { ...base, deleted: true };
     const content = await contentResponse.json();
     let rateLimitStatus = null;
     if (!isInlineContent(cid)) {
-      const rateLimitResponse = await stub.fetch(new Request('http://internal/rate-limit'));
+      const rateLimitResponse = await contentClient.getRateLimit();
       if (rateLimitResponse.ok) rateLimitStatus = await rateLimitResponse.json();
     }
     return { ...base, size_bytes: content.size_bytes, expires_at: content.expires_at,

@@ -21,6 +21,7 @@ import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
 const call = async (env, userId, path, method = 'GET', body) =>
@@ -148,7 +149,7 @@ export const handleRunSteps = guarded(async (request, env, cid) => {
   const auth = await authenticate(request, env);
   const userId = auth.user.userId;
   const body = await request.json().catch(() => ({}));
-  const metadataResponse = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const metadataResponse = await contentMetadata(env, cid).getContent();
   if (!metadataResponse.ok) throw new StepError(404, 'content_not_found', 'No such content');
   const metadata = await metadataResponse.json();
   if (metadata.uploader_id !== userId) throw new StepError(403, 'not_publisher', 'Only the content’s publisher can run publish steps on it');
@@ -218,7 +219,7 @@ export async function runAutoSteps(env, userId, cid, metadata) {
 }
 
 export async function handleGetNotes(request, env, cid) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadata(env, cid).getContent();
   if (!response.ok) return json({ error: 'content_not_found' }, 404);
   const { uploader_id: uploader } = await response.json();
   const note = uploader ? (await call(env, uploader, `/steps/notes/${encodeURIComponent(cid)}`)).note : null;

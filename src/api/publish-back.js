@@ -25,6 +25,7 @@ import { PUBLISH_BACK, charge, getConfig, guarded, usable, vendorOf } from './im
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { contentStore } from '../providers/storage/index.js';
 import { jsonNoStore as json } from './conventions.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
@@ -72,7 +73,7 @@ export function publishPlan(vendor, target, url) {
 }
 
 async function contentOf(env, cid, userId) {
-  const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid)).fetch(new Request('http://internal/content'));
+  const response = await contentMetadata(env, cid).getContent();
   if (!response.ok) throw new StepError(404, 'content_not_found', 'No such content');
   const metadata = await response.json();
   if (metadata.uploader_id !== userId) throw new StepError(403, 'not_publisher', 'Only the content’s publisher can publish it back');

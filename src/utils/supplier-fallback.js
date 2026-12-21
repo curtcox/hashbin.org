@@ -5,6 +5,7 @@
 
 import { generate256tHash, getContentSize } from './hash256t.js';
 import { getMimeType } from './mime-types.js';
+import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
 // Configuration constants
 const ROLLING_WINDOW_SIZE = 100; // Rolling window size for statistics
@@ -160,12 +161,9 @@ export async function fetchFromAlternate(supplierUrl, cid, request) {
 export async function tryAlternateSuppliers(env, cid, request, extension = null) {
   try {
     // Get alternate suppliers for this CID
-    const contentMetadataId = env.CONTENT_METADATA.idFromName(cid);
-    const contentMetadataStub = env.CONTENT_METADATA.get(contentMetadataId);
-    
-    const suppliersResponse = await contentMetadataStub.fetch(
-      new Request('http://internal/suppliers')
-    );
+    const contentClient = contentMetadata(env, cid);
+
+    const suppliersResponse = await contentClient.getSuppliers();
 
     if (!suppliersResponse.ok) {
       return null;
@@ -230,11 +228,7 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
           );
 
           // Increment download count
-          await contentMetadataStub.fetch(
-            new Request('http://internal/increment-download', {
-              method: 'POST'
-            })
-          );
+          await contentClient.incrementDownload();
 
           // Return redirect response
           return new Response(null, {
@@ -266,11 +260,7 @@ export async function tryAlternateSuppliers(env, cid, request, extension = null)
 
           if (result.success) {
             // Increment download count
-            await contentMetadataStub.fetch(
-              new Request('http://internal/increment-download', {
-                method: 'POST'
-              })
-            );
+            await contentClient.incrementDownload();
 
             // Determine MIME type
             const mimeType = extension ? getMimeType(extension) : 

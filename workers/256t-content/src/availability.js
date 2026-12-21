@@ -2,6 +2,7 @@
 // they ride the reserve call a busy file makes anyway, and an idle tail is flushed once.
 // Counts lost to isolate eviction are not recovered.
 import { LIMIT_REASONS, REPORT_FIELDS as FIELDS, emptyCounts, countsEmpty as isEmpty } from '../../../src/utils/availability-report.js';
+import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
 
 const UNAVAILABLE = { 404: 'gone', 451: 'legal', 503: 'error' };
 const FLUSH_DELAY_MS = 25000;
@@ -82,8 +83,7 @@ export function scheduleFlush(env, cid, ctx) {
     if (!report) return;
     let accepted = false;
     try {
-      const response = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(cid))
-        .fetch(new Request('https://internal/availability/report', { method: 'POST', body: JSON.stringify({ report }) }));
+      const response = await contentMetadata(env, cid).reportAvailability(report);
       accepted = response.ok && (await response.json()).report_accepted === true;
     } finally { settleReport(env, cid, report, accepted); }
   }).catch(error => console.warn('Availability report failed', error.message)));

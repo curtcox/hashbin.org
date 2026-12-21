@@ -6,6 +6,7 @@ import { securityHeaders } from '../../shared/headers.js';
 import { exclusive } from '../../256t-content/src/mutex.js';
 import { HOSTED_BOOTSTRAP, BOOTSTRAP_VERSION, FRAME_VERSIONS } from './bootstrap.js';
 import { contentStore } from '../../../src/providers/storage/index.js';
+import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
 
 const states = new WeakMap();
 const MAX_ENTRIES = 10000;
@@ -121,7 +122,7 @@ async function runtime(request, env, url, ctx, manifest) {
   const key = new Request(`https://runtime-cache.invalid/${pin.cid}`);
   let cached = await cache?.match(key);
   if (!cached) {
-    const metadataResponse = await env.CONTENT_METADATA.get(env.CONTENT_METADATA.idFromName(pin.cid)).fetch(new Request('https://internal/content'));
+    const metadataResponse = await contentMetadata(env, pin.cid).getContent();
     if (!metadataResponse.ok) return reply(404, 'Runtime unavailable');
     const data = await metadataResponse.json();
     const meta = data.content || data;
