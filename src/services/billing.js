@@ -10,12 +10,11 @@ import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 /**
  * Ensure a user's UserProfile Durable Object exists, creating it on first login
  * (`profileExists === false`) or when `force` is true (e.g. after a 404).
- *
  * @param {object} env - Worker environment bindings
  * @param {object|string} userOrAuth - Auth result (`{ user }`), user object, or userId string
- * @param {object} [options]
- * @param {boolean} [options.force=false] - Create even when `profileExists` is not explicitly false
- * @param {string[]} [options.providers=[]] - Initial auth providers for the profile
+ * @param {object} [options] - Provisioning options
+ * @param {boolean} [options.force] - Create even when `profileExists` is not explicitly false
+ * @param {string[]} [options.providers] - Initial auth providers for the profile
  * @returns {Promise<object>} The user's UserProfile RPC client
  */
 export async function ensureUserProfile(env, userOrAuth, { force = false, providers = [] } = {}) {
@@ -44,13 +43,12 @@ export async function ensureUserProfile(env, userOrAuth, { force = false, provid
  * Provision the profile if needed, debit the user's balance, and optionally record a
  * PaymentRecord transaction. Returns helpers for deferred transaction recording or refund
  * when a downstream step sits between the debit and final confirmation.
- *
  * @param {object} env - Worker environment bindings
- * @param {object} options
+ * @param {object} options - Charge parameters
  * @param {string} [options.userId] - HashBin user ID (inferred from `auth.user.userId` if omitted)
  * @param {object} [options.auth] - Auth result `{ user: { userId, profileExists, ... } }`
  * @param {object} [options.profile] - Existing UserProfile RPC client
- * @param {boolean} [options.ensureProfile=true] - Provision profile first when `auth.user.profileExists === false`
+ * @param {boolean} [options.ensureProfile] - Provision profile first when `auth.user.profileExists === false`
  * @param {number} [options.amountMicrodollars] - Charge amount in integer micro-dollars (µ$)
  * @param {number} [options.amountCents] - Charge amount in cents (used when `amountMicrodollars` is omitted)
  * @param {object} [options.spender] - Credential spend descriptor (defaults to `spenderOf(auth)` when `auth` is provided)
