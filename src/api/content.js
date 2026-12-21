@@ -14,6 +14,7 @@ import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 import { expirationIndex } from '../durable-objects/clients/expiration-index.js';
+import { chargeUser } from '../services/billing.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
@@ -185,17 +186,17 @@ export async function handleExtendContent(request, env, cid) {
     const circleDenied = await admitCircle(request, env, authResult, 'content:extend', extensionResource(cid, data));
     if (circleDenied) return circleDenied;
     // Debit balance if needed
+    let charge = null;
     let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
 
     if (cost_cents > 0) {
-      const debitResponse = await userProfileStub.debitBalance({ amount_microdollars: centsToMicrodollars(cost_cents), spender });
+      charge = await chargeUser(env, { userId, profile: userProfileStub, amountMicrodollars: centsToMicrodollars(cost_cents), spender });
 
-      if (!debitResponse.ok) {
-        const error = await debitResponse.json();
-        return jsonResponse(error, debitResponse.status);
+      if (!charge.ok) {
+        return jsonResponse(charge.error, charge.status);
       }
 
-      debitData = await debitResponse.json();
+      debitData = charge.debit;
     }
 
     // Extend retention
@@ -229,17 +230,24 @@ export async function handleExtendContent(request, env, cid) {
     }
 
     // Record transaction
-    await paymentRecord(env, userId).recordTransaction({
+    const extensionTx = {
       transaction_id: transactionId,
       type: 'cid_extension',
-      user_id: userId,
       amount_cents: -cost_cents,
       amount_microdollars: -centsToMicrodollars(cost_cents),
-      balance_before_cents: debitData.balance_before_cents,
-      balance_after_cents: debitData.balance_after_cents,
       cid: cid,
       retention_months: months_to_add
-    });
+    };
+    if (charge) {
+      await charge.recordTransaction(extensionTx);
+    } else {
+      await paymentRecord(env, userId).recordTransaction({
+        ...extensionTx,
+        user_id: userId,
+        balance_before_cents: debitData.balance_before_cents,
+        balance_after_cents: debitData.balance_after_cents
+      });
+    }
 
     return jsonResponse({
         cid: cid,

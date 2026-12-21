@@ -5,7 +5,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { jsonResponse } from './conventions.js';
-import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { ensureUserProfile } from '../services/billing.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
 /**
@@ -23,13 +23,8 @@ export async function handleGetBalance(request, env) {
   }
 
   try {
-    const userId = authResult.user.userId;
-    const profile = userProfile(env, userId);
-
     // If profile doesn't exist yet, create it (handles first login)
-    if (authResult.user.profileExists === false) {
-      await profile.createProfile({ user_id: userId, providers: [] });
-    }
+    const profile = await ensureUserProfile(env, authResult);
 
     return profile.getBalance();
   } catch (error) {

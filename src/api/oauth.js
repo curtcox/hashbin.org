@@ -4,6 +4,7 @@ import { SPENDING_SCOPES, isExactHttpsOrigin, parseCaveats, parseScopes } from '
 import { createPkceChallenge, generateOAuthSecret, sha256Hex, signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 import { jsonNoStore as jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { ensureUserProfile } from '../services/billing.js';
 import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -178,23 +179,12 @@ async function createGrant(env, userId, grantData) {
   let response = await profile.createOAuthGrant(grantData);
   if (response.status === 404) {
     // Some Clerk-authenticated users can reach OAuth authorize before profile provisioning completes.
-    const createProfileResponse = await profile.createProfile({
-      user_id: userId,
-      providers: []
-    });
-
-    if (createProfileResponse.ok || createProfileResponse.status === 409) {
-      response = await profile.createOAuthGrant(grantData);
-    } else {
-      let details = `status=${createProfileResponse.status}`;
-      try {
-        const data = await createProfileResponse.json();
-        details = `${details}, error=${data.error || 'unknown'}, message=${data.message || 'unknown'}`;
-      } catch (_error) {
-        // Ignore non-JSON bodies.
-      }
-      throw new Error(`Failed to create oauth profile: ${details}`);
+    try {
+      await ensureUserProfile(env, userId, { force: true });
+    } catch (error) {
+      throw new Error(`Failed to create oauth profile: ${error.details || error.message}`);
     }
+    response = await profile.createOAuthGrant(grantData);
   }
 
   if (!response.ok) {

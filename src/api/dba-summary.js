@@ -5,6 +5,7 @@ import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { centsToMicrodollars, microdollarsToCents } from '../utils/money.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { chargeUser } from '../services/billing.js';
 
 // The generated price in µ$ (src/pricing/skus.js): what one refresh costs, at the margin floor.
 export const DBA_SUMMARY_MICRODOLLARS = PRICE_MICRODOLLARS.dba_summary;
@@ -17,12 +18,22 @@ export async function handleDbaSummary(request, env) {
   const profile = userProfile(env, user.userId);
   const records = paymentRecord(env, user.userId);
   const id = `joined-${crypto.randomUUID()}`;
-  const paid = await profile.debitBalance({ amount_microdollars: DBA_SUMMARY_MICRODOLLARS, request_id: id,
-    ...(user.dba?.service ? {} : { spender: spenderOf({ user }) }) });
-  if (!paid.ok) return Response.json({ error: 'Balance cannot pay for summary', code: 'insufficient_balance', required_microdollars: DBA_SUMMARY_MICRODOLLARS, links: { deposit: 'https://hashbin.org/deposit.html' } }, { status: 402 });
-  const debit = await paid.json();
-  await records.recordTransaction({ transaction_id: id, type: 'dba_summary', user_id: user.userId, amount_cents: microdollarsToCents(DBA_SUMMARY_MICRODOLLARS), amount_microdollars: DBA_SUMMARY_MICRODOLLARS,
-    balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents, actor: user.dba?.service ? 'devicebasedauth.org joined view' : user.userId });
+  const charged = await chargeUser(env, {
+    userId: user.userId,
+    profile,
+    amountMicrodollars: DBA_SUMMARY_MICRODOLLARS,
+    requestId: id,
+    requestCreatedAt: null,
+    spender: user.dba?.service ? undefined : spenderOf({ user }),
+    transaction: {
+      transaction_id: id,
+      type: 'dba_summary',
+      amount_cents: microdollarsToCents(DBA_SUMMARY_MICRODOLLARS),
+      amount_microdollars: DBA_SUMMARY_MICRODOLLARS,
+      actor: user.dba?.service ? 'devicebasedauth.org joined view' : user.userId,
+    },
+  });
+  if (!charged.ok) return Response.json({ error: 'Balance cannot pay for summary', code: 'insufficient_balance', required_microdollars: DBA_SUMMARY_MICRODOLLARS, links: { deposit: 'https://hashbin.org/deposit.html' } }, { status: 402 });
   const totals = await records.getDbaSummary();
   if (!totals.ok) return totals;
   const spend = await totals.json();

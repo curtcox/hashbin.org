@@ -11,7 +11,7 @@ import { checkCaveats } from '../auth/scopes.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { openInvite, sealInvite } from '../utils/alias-invites.js';
 import { cleanLabel } from '../durable-objects/shared-aliases.js';
-import { ensureAliasProfile } from './aliases.js';
+import { ensureUserProfile } from '../services/billing.js';
 import { jsonPrivate as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 /** The owner took this account off the name, let it lapse, deleted it or closed their account. */
@@ -66,7 +66,7 @@ export async function handleGetSharedAlias(request, env, match) {
   if (limited) return limited;
   const name = normalizeAliasName(match[1]);
   if (!name) return json({ error: 'invalid_name' }, 400);
-  await ensureAliasProfile(env, request.auth);
+  await ensureUserProfile(env, request.auth);
   const own = await ask(env, request.auth.user.userId, 'read', { name });
   const joined = own.data.error === 'alias_not_found' ? await pointer(request, env, name) : null;
   const response = joined
@@ -114,7 +114,7 @@ export async function handleJoinAlias(request, env) {
   if (!invite) return json({ error: 'invite_not_found' }, 404);
   const user = request.auth.user.userId;
   if (invite.owner === user) return json({ error: 'own_alias', message: 'This is already your alias' }, 409);
-  await ensureAliasProfile(env, request.auth);
+  await ensureUserProfile(env, request.auth);
   const joining = { name: data.name ?? invite.name, owner: invite.owner, owner_name: invite.name, label };
   // Look before using up the invitation, so that a taken name can be retried under another one.
   const free = await ask(env, user, 'join', { ...joining, check: true });

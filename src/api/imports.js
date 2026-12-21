@@ -16,7 +16,6 @@
  * resources the publisher chose. DBA charges its import fee to the publisher's DBA balance.
  */
 import { authenticate } from '../auth/middleware.js';
-import { spenderOf } from '../auth/scopes.js';
 import { DBA_AUDIENCE, dbaIssuer } from '../auth/dba.js';
 import { handleUploadContent } from './content-upload.js';
 import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
@@ -25,6 +24,7 @@ import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { chargeUser } from '../services/billing.js';
 
 // Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
@@ -130,10 +130,8 @@ function expected(vendor, record) {
  * @returns {Promise<number>} what was charged, in cents (a fraction of a cent for most prices)
  */
 export async function charge(env, auth, microdollars, requestId) {
-  const response = await userProfile(env, auth.user.userId).debitBalance({
-    amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth)
-  });
-  if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
+  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
+  if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
   return microdollarsToCents(microdollars);
 }
 

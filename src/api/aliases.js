@@ -4,17 +4,10 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { changeJoinedAlias } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
 import { jsonPrivate as json } from './conventions.js';
-import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { ensureUserProfile } from '../services/billing.js';
 import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
-export async function ensureAliasProfile(env, auth) {
-  const profile = userProfile(env, auth.user.userId);
-  if (auth.user.profileExists === false) {
-    const response = await profile.createProfile({ user_id: auth.user.userId, providers: [] });
-    if (!response.ok && response.status !== 409) throw new Error('Profile creation unavailable');
-  }
-  return profile;
-}
+export const ensureAliasProfile = ensureUserProfile;
 
 /** Forward authorized personal-alias requests; identity and spender come from auth only. */
 export async function handleUserAliases(request, env) {

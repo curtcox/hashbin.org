@@ -13,7 +13,6 @@
  * - DELETE /api/content/:cid/provenance/:jti   (the publisher)
  */
 import { authenticate } from '../auth/middleware.js';
-import { spenderOf } from '../auth/scopes.js';
 import { DBA_AUDIENCE, dbaVerifier } from '../auth/dba.js';
 import { decodeJws, verifyProvenance, provenanceMadeWith, VerificationError } from '../vendor/devicebasedauth/index.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
@@ -23,6 +22,7 @@ import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { chargeUser } from '../services/billing.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -81,10 +81,12 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
   const link = (await (await userProfile(env, userId).dba('link')).json()).link;
   if (!link?.account) throw new ProvenanceError(409, 'dba_not_linked', 'Link this account to devicebasedauth.org first: statements name the DBA account that published');
   const { entry, added } = await keepStatement(env, userId, link.account, cid, statement, async statementId => {
-    const charged = await userProfile(env, userId).debitBalance({
-      amount_microdollars: PROVENANCE_PRICE_MICRODOLLARS, request_id: `provenance:${cid}:${statementId}`, request_created_at: Date.now(), spender: spenderOf(auth)
+    const charged = await chargeUser(env, {
+      auth,
+      amountMicrodollars: PROVENANCE_PRICE_MICRODOLLARS,
+      requestId: `provenance:${cid}:${statementId}`,
     });
-    if (!charged.ok) { const error = await charged.json().catch(() => ({})); throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
+    if (!charged.ok) throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, charged.error.error || 'payment_failed', charged.error.message || 'Could not charge the balance');
   });
   return json({ cid, ...statementView(entry), added, cost_cents: added ? microdollarsToCents(PROVENANCE_PRICE_MICRODOLLARS) : 0, cost_microdollars: added ? PROVENANCE_PRICE_MICRODOLLARS : 0 }, added ? 201 : 200);
 });

@@ -16,6 +16,7 @@ import { contentStore } from '../providers/storage/index.js';
 import { recordNewContent } from './new-content.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { chargeUser } from '../services/billing.js';
 
 /** How long an upload in parts may stay open; ContentMetadata's alarm discards it after. */
 export const UPLOAD_SESSION_MS = 24 * 3600 * 1000;
@@ -160,9 +161,9 @@ async function completeUpload(request, env, auth, cid) {
   const poor = await balanceRefusal(profile, session.size_bytes, session.retention_months);
   if (poor) return poor;
   const spender = spenderOf(auth);
-  const debit = await profile.debitBalance({ amount_microdollars: centsToMicrodollars(cost), spender });
-  if (!debit.ok) return Response.json(await debit.json(), { status: debit.status });
-  const debitData = await debit.json();
+  const charge = await chargeUser(env, { auth, profile, amountMicrodollars: centsToMicrodollars(cost), spender });
+  if (!charge.ok) return Response.json(charge.error, { status: charge.status });
+  const debitData = charge.debit;
   const recorded = await recordNewContent(env, { cid, size_bytes: session.size_bytes, retention_months: session.retention_months,
     cost_cents: cost, content_type: session.content_type, user_id: auth.user.userId, spender, debit: debitData, inline: false,
     app_id: auth.user.oauth?.appId, grant_id: auth.user.oauth?.grantId }, profile, metadata);

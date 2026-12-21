@@ -12,7 +12,6 @@
  * lifetime needs approving again.
  */
 import { authenticate } from '../auth/middleware.js';
-import { spenderOf } from '../auth/scopes.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
@@ -22,6 +21,7 @@ import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { chargeUser } from '../services/billing.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
 const call = async (env, userId, path, method = 'GET', body) =>
@@ -38,10 +38,8 @@ const guarded = handler => async (...args) => {
 
 /** Charge `microdollars` (a generated price, src/pricing/); returns the charge in cents. */
 async function charge(env, auth, microdollars, requestId) {
-  const response = await userProfile(env, auth.user.userId).debitBalance({
-    amount_microdollars: microdollars, request_id: requestId, request_created_at: Date.now(), spender: spenderOf(auth)
-  });
-  if (!response.ok) { const error = await response.json().catch(() => ({})); throw new StepError(response.status, error.error || 'payment_failed', error.message || 'Could not charge the balance'); }
+  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
+  if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
   return microdollarsToCents(microdollars);
 }
 

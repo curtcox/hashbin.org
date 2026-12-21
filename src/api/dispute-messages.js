@@ -10,12 +10,12 @@
  * No email: a reporter's message raises an in-app notice on the uploader's account
  * (GET /api/account/dispute-messages, shown on the dashboard).
  */
-import { spenderOf } from '../auth/scopes.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { chargeUser } from '../services/billing.js';
 
 export const DISPUTE_MESSAGE_MICRODOLLARS = PRICE_MICRODOLLARS.dispute_message;
 
@@ -58,18 +58,19 @@ export async function handleUploaderMessages(request, env, cid, disputeId) {
   const checked = await thread(env, cid, { dispute_id: disputeId, party: 'uploader', action: 'check', text });
   if (!checked.ok) return checked;
   const requestId = `dispute-message:${disputeId}:${crypto.randomUUID()}`;
-  const spender = spenderOf(request.auth);
-  const charged = await userProfile(env, userId).debitBalance({
-    amount_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, request_id: requestId, request_created_at: Date.now(), spender
+  const charged = await chargeUser(env, {
+    auth: request.auth,
+    userId,
+    amountMicrodollars: DISPUTE_MESSAGE_MICRODOLLARS,
+    requestId,
   });
   if (!charged.ok) {
-    const error = await charged.json().catch(() => ({}));
-    return Response.json({ error: error.error || 'payment_failed', message: error.message }, { status: charged.status === 402 ? 402 : charged.status });
+    return Response.json({ error: charged.error.error || 'payment_failed', message: charged.error.message }, { status: charged.status === 402 ? 402 : charged.status });
   }
   const sent = await thread(env, cid, { dispute_id: disputeId, party: 'uploader', action: 'send', text });
   if (!sent.ok) {
     // Refused between the check and the send (another message used the last slot, or it closed)
-    await userProfile(env, userId).depositBalance({ amount_microdollars: DISPUTE_MESSAGE_MICRODOLLARS, spender });
+    await charged.refund();
     return sent;
   }
   const body = await sent.json();

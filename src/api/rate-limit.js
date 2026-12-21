@@ -13,7 +13,7 @@ import {
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
-import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { chargeUser } from '../services/billing.js';
 
 /**
  * POST /api/content/rate-limit/purchase
@@ -140,14 +140,11 @@ export async function handlePurchaseRateLimit(request, env) {
     }
 
     // Debit balance
-    const debitResponse = await profile.debitBalance({ amount_cents: pricing.priceCents, spender });
+    const charge = await chargeUser(env, { userId, profile, amountCents: pricing.priceCents, spender });
 
-    if (!debitResponse.ok) {
-      const error = await debitResponse.json();
-      return jsonResponse(error, debitResponse.status);
+    if (!charge.ok) {
+      return jsonResponse(charge.error, charge.status);
     }
-
-    const debitData = await debitResponse.json();
 
     // Create rate limit record
     const recordId = crypto.randomUUID();
@@ -163,7 +160,7 @@ export async function handlePurchaseRateLimit(request, env) {
 
     if (!purchaseResponse.ok) {
       // Rollback balance debit (credit it back, with the key's or app's spending room)
-      await profile.depositBalance({ amount_cents: pricing.priceCents, spender });
+      await charge.refund();
 
       return purchaseResponse;
     }
@@ -171,13 +168,9 @@ export async function handlePurchaseRateLimit(request, env) {
     const purchaseData = await purchaseResponse.json();
 
     // Record transaction
-    await paymentRecord(env, userId).recordTransaction({
+    await charge.recordTransaction({
       transaction_id: recordId,
       type: 'rate_limit_purchase',
-      user_id: userId,
-      amount_cents: -pricing.priceCents,
-      balance_before_cents: debitData.balance_before_cents,
-      balance_after_cents: debitData.balance_after_cents,
       cid: cid,
       min_time_between_requests_ms: minTimeBetweenRequestsMs,
       duration_seconds: durationSeconds,

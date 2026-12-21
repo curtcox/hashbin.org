@@ -13,6 +13,7 @@ import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { ensureUserProfile } from '../services/billing.js';
 
 /**
  * Handle OAuth callback endpoint
@@ -56,11 +57,8 @@ export async function handleSessionInfo(request, env) {
   const user = authResult.user;
 
   // If profile doesn't exist yet, create it
-  if (user.authMethod === 'clerk' && user.profileExists === false) {
-    await userProfile(env, user.userId).createProfile({
-      user_id: user.userId,
-      providers: []
-    });
+  if (user.authMethod === 'clerk') {
+    await ensureUserProfile(env, user);
   }
 
   return jsonResponse({
