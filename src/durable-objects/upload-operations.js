@@ -2,9 +2,9 @@
 import { uploadOperationDescriptor, uploadOperationResource } from '../utils/upload-operation.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { getContentSize } from '../utils/hash256t.js';
+import { jsonResponse as json } from '../api/conventions.js';
 
 const publicRow = row => row && ({ ...row.descriptor, state: row.state, receipt: row.receipt });
-const json = (body, status = 200) => Response.json(body, { status });
 
 export async function handleUploadOperations(owner, request) {
   const { descriptor: input, claim, receipt } = await request.json();

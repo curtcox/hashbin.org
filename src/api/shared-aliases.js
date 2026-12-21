@@ -12,8 +12,7 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { openInvite, sealInvite } from '../utils/alias-invites.js';
 import { cleanLabel } from '../durable-objects/shared-aliases.js';
 import { ensureAliasProfile } from './aliases.js';
-
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+import { jsonPrivate as json } from './conventions.js';
 /** The owner took this account off the name, let it lapse, deleted it or closed their account. */
 const ended = () => json({ error: 'share_ended', message: 'This alias is no longer shared with you' }, 410);
 const ENDED = new Set(['not_a_member', 'alias_not_found', 'profile_not_found', 'account_closed']);

@@ -23,6 +23,7 @@ import { ProvenanceError, keepStatement, statementView } from './content-provena
 import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
+import { jsonNoStore as json } from './conventions.js';
 
 // Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
@@ -38,7 +39,6 @@ export const IMPORT_VENDORS = Object.freeze({
   google: { audience: 'googleapis.com', action: 'google:drive:read', resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }
 });
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
 export const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
 export const getConfig = async (env, userId, vendor) => (await call(env, userId, `/imports/config/${vendor}`)).config;

@@ -10,8 +10,7 @@ import { dbaVerifier } from '../auth/dba.js';
 import { verifyApiKey } from '../auth/download-tokens.js';
 import { hashApiKey } from '../auth/utils.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
-
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+import { jsonNoStore as json } from './conventions.js';
 
 async function judge(env, entry) {
   const kind = entry.token.startsWith('hba_') ? 'admin' : entry.token.startsWith('hbk_') ? 'user' : null;

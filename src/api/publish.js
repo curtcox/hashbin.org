@@ -3,9 +3,9 @@ import { signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 import { generate256tHash } from '../utils/hash256t.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { handleUploadContent } from './content-upload.js';
+import { jsonNoStore as json } from './conventions.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export async function getPublishApp(env, clientId, redirectUri) {
   const registry = env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));

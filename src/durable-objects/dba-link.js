@@ -8,8 +8,7 @@
  */
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
-
-const json = (body, status = 200) => Response.json(body, { status });
+import { jsonResponse as json } from '../api/conventions.js';
 
 export class DbaLink {
   constructor(state, env) {

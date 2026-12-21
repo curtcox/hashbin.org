@@ -10,6 +10,53 @@ const BALANCE_FIELDS = ['new_balance_cents', 'balance_after_cents', 'balance_cen
 export const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
 export const EXPOSED_HEADERS = 'X-Cost-Microdollars, X-Balance-Microdollars';
 
+const toHeaderObject = headers => headers instanceof Headers ? Object.fromEntries(headers) : headers;
+
+/**
+ * JSON HTTP response (`content-type: application/json`).
+ * @param {unknown} body - JSON-serializable payload
+ * @param {number} [status=200] - HTTP status code
+ * @param {HeadersInit} [headers] - Optional extra response headers
+ * @returns {Response}
+ */
+export function jsonResponse(body, status = 200, headers) {
+  return Response.json(body, headers ? { status, headers } : { status });
+}
+
+/**
+ * Non-cacheable JSON HTTP response (`Cache-Control: no-store`).
+ * @param {unknown} body - JSON-serializable payload
+ * @param {number} [status=200] - HTTP status code
+ * @param {HeadersInit} [headers] - Optional extra response headers
+ * @returns {Response}
+ */
+export function jsonNoStore(body, status = 200, headers) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...toHeaderObject(headers) } });
+}
+
+/**
+ * Private non-cacheable JSON HTTP response (`Cache-Control: private, no-store`).
+ * @param {unknown} body - JSON-serializable payload
+ * @param {number} [status=200] - HTTP status code
+ * @param {HeadersInit} [headers] - Optional extra response headers
+ * @returns {Response}
+ */
+export function jsonPrivate(body, status = 200, headers) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', ...toHeaderObject(headers) } });
+}
+
+/**
+ * Standard JSON error response `{ error, message?, ...extra }`.
+ * @param {number} status - HTTP error status code
+ * @param {string} error - Machine-readable error code or title
+ * @param {string} [message] - Human-readable error explanation
+ * @param {object} [extra] - Additional response fields
+ * @returns {Response}
+ */
+export function jsonError(status, error, message, extra) {
+  return jsonResponse({ error, ...(message !== undefined ? { message } : {}), ...extra }, status);
+}
+
 const firstNumber = (body, fields) => {
   // Cents may be fractional now that prices are whole µ$ (src/pricing/).
   for (const field of fields) if (Number.isFinite(body[field])) return body[field];
@@ -53,5 +100,5 @@ export async function withConventions(response, billable = false) {
     headers.set('X-Balance-Microdollars', String(body.balance_microdollars));
   }
   headers.delete('content-length');
-  return new Response(JSON.stringify(body), { status: refusal ? 402 : response.status, statusText: refusal ? 'Payment Required' : response.statusText, headers });
+  return Response.json(body, { status: refusal ? 402 : response.status, statusText: refusal ? 'Payment Required' : response.statusText, headers });
 }

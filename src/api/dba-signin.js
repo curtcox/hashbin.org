@@ -16,8 +16,7 @@ import { claimDbaLink, linkedUserId } from '../auth/dba.js';
 import { startSignInSession } from '../auth/sign-in-sessions.js';
 import { DBA_SIGN_IN } from '../providers/sign-in/dba.js';
 import { staleOwner } from './dba.js';
-
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+import { jsonNoStore as json } from './conventions.js';
 const fail = error => json({ error: error.code || 'sign_in_failed', message: error.message }, error.status || 500);
 
 const profileCall = (env, userId, path, method = 'GET', body) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId)).fetch(

@@ -8,9 +8,10 @@
  * are the bytes, which would not fit one JSON request.
  */
 
+import { jsonError } from './conventions.js';
+
 export const MAX_BULK_OPERATIONS = 100;
 const CID = /^[A-Za-z0-9_-]{1,200}$/;
-const jsonError = (status, error, message) => Response.json({ error, message }, { status });
 
 /** The scopes that reach /api/bulk: one of the operations' own. Each operation rechecks its own. */
 export const BULK_ACCESS = ['uploads:read', 'content:extend', 'content:delete'];

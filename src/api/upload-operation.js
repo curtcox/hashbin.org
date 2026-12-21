@@ -2,11 +2,11 @@
 import { authenticate } from '../auth/middleware.js';
 import { handleUploadContent } from './content-upload.js';
 import { operationFromRequest } from '../utils/upload-operation.js';
+import { jsonNoStore as json } from './conventions.js';
 
 export async function handleUploadOperation(request, env) {
   const descriptor = operationFromRequest(request), auth = await authenticate(request, env);
   const account = auth.user?.userId, expected = new URL(request.url).searchParams.get('expected_account');
-  const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
   if (!auth.authenticated) return json({ error: 'unauthorized' }, 401);
   if (!descriptor) return json({ error: 'invalid_operation' }, 400);
   if (expected !== null && expected !== account || request.method === 'POST' && expected === null) return json({ error: 'operation_account_changed' }, 409);

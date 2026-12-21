@@ -24,12 +24,12 @@ import { StepError, signedFetch } from '../services/step-keys.js';
 import { PUBLISH_BACK, charge, getConfig, guarded, usable, vendorOf } from './imports.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { contentStore } from '../providers/storage/index.js';
+import { jsonNoStore as json } from './conventions.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const bad = message => { throw new StepError(400, 'invalid_target', message); };
 const text = (v, max) => typeof v === 'string' && v.length >= 1 && v.length <= max && ![...v].some(c => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
 

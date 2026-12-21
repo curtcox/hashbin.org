@@ -22,12 +22,12 @@ import { normalizeAliasName } from '../utils/alias-names.js';
 import { decodeJws, verifySiteEvent } from '../vendor/devicebasedauth/index.js';
 import { StepError } from '../services/step-keys.js';
 import { SETUP_PRICE_MICRODOLLARS, call, charge, getConfig, guarded, runImport, vendorOf } from './imports.js';
+import { jsonNoStore as json } from './conventions.js';
 
 export const MAX_SYNCS = 20;
 const SYNC_ID = /^syn_[a-z0-9]{16}$/;
 const MAX_EVENT_BYTES = 4096;
 const SHA = /^[0-9a-f]{40}$/;
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 function newSyncId() {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';

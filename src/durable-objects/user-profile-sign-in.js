@@ -19,7 +19,7 @@ export function signInMethodsOf(profile) {
   return { ...DEFAULT_SIGN_IN_METHODS, ...(profile?.sign_in_methods || {}) };
 }
 
-const json = (body, status = 200) => Response.json(body, { status });
+import { jsonResponse as json } from '../api/conventions.js';
 
 async function sessionRows(storage) {
   return [...(await storage.list({ prefix: SESSION_PREFIX, limit: MAX_SESSIONS * 2 })).entries()];

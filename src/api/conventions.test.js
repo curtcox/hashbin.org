@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { namespace, setupDba } from '../../test-utils/dba-fixture.js';
 import { ContentMetadata } from '../durable-objects/content-metadata.js';
 import { ExpirationIndex } from '../durable-objects/expiration-index.js';
-import { withConventions } from './conventions.js';
+import { jsonError, jsonNoStore, jsonPrivate, jsonResponse, withConventions } from './conventions.js';
 
 let t;
 beforeEach(async () => {
@@ -76,5 +76,26 @@ describe('J8 conventions', () => {
     expect(paid.headers.get('X-Balance-Microdollars')).toBeNull();
     const html = new Response('<p>cost_cents</p>', { headers: { 'content-type': 'text/html' } });
     expect(await withConventions(html, true)).toBe(html);
+  });
+
+  it('provides shared JSON response helpers', async () => {
+    const plain = jsonResponse({ ok: true }, 201, { 'X-Test': '1' });
+    expect(plain.status).toBe(201);
+    expect(plain.headers.get('content-type')).toBe('application/json');
+    expect(plain.headers.get('x-test')).toBe('1');
+    expect(await plain.json()).toEqual({ ok: true });
+
+    const noStore = jsonNoStore({ secret: true });
+    expect(noStore.status).toBe(200);
+    expect(noStore.headers.get('cache-control')).toBe('no-store');
+
+    const priv = jsonPrivate({ own: true }, 202, { 'Retry-After': '10' });
+    expect(priv.status).toBe(202);
+    expect(priv.headers.get('cache-control')).toBe('private, no-store');
+    expect(priv.headers.get('retry-after')).toBe('10');
+
+    const err = jsonError(403, 'forbidden', 'Denied', { code: 'nope' });
+    expect(err.status).toBe(403);
+    expect(await err.json()).toEqual({ error: 'forbidden', message: 'Denied', code: 'nope' });
   });
 });

@@ -4,13 +4,7 @@
  */
 
 import { authenticate } from '../auth/middleware.js';
-
-function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'content-type': 'application/json' }
-  });
-}
+import { jsonResponse } from './conventions.js';
 
 export async function handleLocalDevDeposit(request, env) {
   if (env.ENVIRONMENT !== 'local') {

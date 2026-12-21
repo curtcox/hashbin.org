@@ -2,6 +2,7 @@ import { verifyDPoP, dpopNonce } from '../auth/dpop.js';
 import { authenticate, requireAuth } from '../auth/middleware.js';
 import { SPENDING_SCOPES, isExactHttpsOrigin, parseCaveats, parseScopes } from '../auth/scopes.js';
 import { createPkceChallenge, generateOAuthSecret, sha256Hex, signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
+import { jsonNoStore as jsonResponse } from './conventions.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const AUTHORIZATION_CODE_TTL_SECONDS = 10 * 60;
@@ -27,16 +28,6 @@ function extractRefreshTokenUserId(refreshToken) {
   return userId || null;
 }
 
-function jsonResponse(body, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json',
-      'Cache-Control': 'no-store',
-      ...extraHeaders
-    }
-  });
-}
 
 export async function getApplication(env, clientId) {
   const id = env.APPLICATION_REGISTRY.idFromName('global');

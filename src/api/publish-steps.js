@@ -19,9 +19,9 @@ import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, 
 import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
 import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
+import { jsonNoStore as json } from './conventions.js';
 
 const RENEW_WITHIN_S = 7 * 86400;
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const profile = (env, userId) => env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));
 const call = async (env, userId, path, method = 'GET', body) => (await profile(env, userId).fetch(new Request(`https://internal${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }))).json();
 export const getConfig = async (env, userId) => (await call(env, userId, '/steps/config')).config;

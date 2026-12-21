@@ -3,8 +3,7 @@ import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { signDownloadToken } from '../auth/download-tokens.js';
 import { getContentBaseUrl } from '../utils/content-domain.js';
 import { validate256tCID } from '../utils/hash256t.js';
-
-const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+import { jsonNoStore as json } from './conventions.js';
 export async function handleDownloads(request, env) {
   const response = await routeDownloads(request, env);
   const headers = new Headers(response.headers);

@@ -10,9 +10,9 @@
 
 import { dbaVerifier } from '../auth/dba.js';
 import { forgetPushedDbaRevocations } from '../auth/dba-auth.js';
+import { jsonNoStore as json } from './conventions.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
-const json = (body, status) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /**
  * Verify and apply one webhook event. Answers 204 when applied.

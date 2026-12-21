@@ -10,6 +10,7 @@
  */
 
 import { closeAccountAliases } from '../../services/alias-lifecycle.js';
+import { jsonResponse as json } from '../../api/conventions.js';
 
 const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
 
@@ -58,10 +59,6 @@ export async function verifySvixSignature(secret, headers, body, nowSeconds = Ma
     const [version, signature] = entry.split(',');
     return version === 'v1' && signature && timingSafeEqual(signature, expected);
   });
-}
-
-function json(body, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
 function providersFrom(user) {

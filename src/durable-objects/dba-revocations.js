@@ -9,7 +9,7 @@
  * lists stay authoritative: this only ever adds revocations.
  */
 
-const json = (body, status = 200) => Response.json(body, { status });
+import { jsonResponse as json } from '../api/conventions.js';
 const MAX_ENTRIES = 10000;
 const PRUNE_EVERY_MS = 3600 * 1000;
 

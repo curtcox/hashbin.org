@@ -11,6 +11,7 @@ import { hashApiKey, generateKeyId, validateKeyName, validateExpiration, isSessi
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
+import { jsonResponse } from './conventions.js';
 
 /**
  * Handle OAuth callback endpoint
@@ -237,13 +238,6 @@ export async function handleLinkProvider(request, env) {
       headers: { 'content-type': 'application/json' }
     }
   );
-}
-
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' }
-  });
 }
 
 function userProfileStub(env, userId) {

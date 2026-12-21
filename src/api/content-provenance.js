@@ -20,6 +20,7 @@ import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
+import { jsonNoStore as json } from './conventions.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
 export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
@@ -28,7 +29,6 @@ const MAX_STATEMENT_CHARS = 8192;
 export class ProvenanceError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const guarded = handler => async (...args) => {
   try { return await handler(...args); }
   catch (e) { if (e instanceof ProvenanceError) return json({ error: e.code, message: e.message }, e.status); throw e; }

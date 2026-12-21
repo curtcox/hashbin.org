@@ -3,10 +3,7 @@ import { checkCaveats, spenderOf, hasScope, isSessionAuth, insufficientScopeResp
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { changeJoinedAlias } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
-
-function json(body, status = 200) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
-}
+import { jsonPrivate as json } from './conventions.js';
 
 export async function ensureAliasProfile(env, auth) {
   const profile = env.USER_PROFILES.get(env.USER_PROFILES.idFromName(auth.user.userId));

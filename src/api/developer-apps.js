@@ -13,10 +13,10 @@
 import { authenticate, requireAuth } from '../auth/middleware.js';
 import { isAccountSessionAuth } from '../auth/scopes.js';
 import { webOrigin } from '../auth/shared-origins.js';
+import { jsonNoStore as json } from './conventions.js';
 
 const registry = env => env.APPLICATION_REGISTRY.get(env.APPLICATION_REGISTRY.idFromName('global'));
 
-const json = (body, status) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /** The credential a delegated request came through, recorded on the app it registers. */
 export function registeringCredential(user) {

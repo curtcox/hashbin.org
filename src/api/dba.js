@@ -11,11 +11,11 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { claimDbaLink, dbaIssuer, dbaOidcClient, linkedUserId, releaseDbaLink } from '../auth/dba.js';
+import { jsonNoStore as json } from './conventions.js';
 
 const STATE_TTL_SECONDS = 600;
 const ACCOUNT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 function profileStub(env, userId) {
   return env.USER_PROFILES.get(env.USER_PROFILES.idFromName(userId));

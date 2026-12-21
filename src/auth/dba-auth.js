@@ -29,6 +29,7 @@ import { circleRequestResource } from '../utils/circle-binding.js';
 import { uploadResource } from './upload-resource.js';
 import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
 import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
+import { jsonNoStore as json } from '../api/conventions.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
@@ -242,8 +243,6 @@ function becomeAccountSession(user) {
 
 /** An allow that a person answered (step-up), not one by timeout or without gates. */
 const steppedUp = result => Array.isArray(result.gates) && result.gates.some(gate => gate?.by === 'answer') && !result.gates.some(gate => gate?.by === 'timeout');
-
-const json = (body, status) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /** The scope a route needs that this DBA credential could get only online, or null. */
 function onlineScopeFor(user, access) {

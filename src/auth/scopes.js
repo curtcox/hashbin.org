@@ -1,6 +1,7 @@
 import { validate256tCID } from '../utils/hash256t.js';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-limits.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
+import { jsonError } from '../api/conventions.js';
 
 /**
  * Scopes: the single list of what a delegated credential may do.
@@ -99,13 +100,6 @@ export function isAccountSessionAuth(authResult) {
 
 export function hasScope(authResult, scope) {
   return Boolean(authResult?.authenticated && authResult.user?.scopes?.includes(scope));
-}
-
-function jsonError(status, error, message) {
-  return new Response(JSON.stringify({ error, message }), {
-    status,
-    headers: { 'content-type': 'application/json' }
-  });
 }
 
 export function insufficientScopeResponse(scope) {

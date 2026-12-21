@@ -25,10 +25,10 @@ import { IMPORT_PRICE_MICRODOLLARS, call, charge, fetchImport, getConfig, guarde
 import { validateSyncSource } from './import-syncs.js';
 import { contentBytes, getConfig as getStepsConfig, usable as usableSteps } from './publish-steps.js';
 import { handleUploadContent } from './content-upload.js';
+import { jsonNoStore as json } from './conventions.js';
 
 // A run that has not finished in this long (a Worker killed mid-run) no longer blocks the next.
 const RUN_HOLD_MS = 120000;
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 function view(record) {
   const { running_until: runningUntil, ...rest } = record;

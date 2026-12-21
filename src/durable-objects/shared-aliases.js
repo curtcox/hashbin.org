@@ -1,6 +1,7 @@
 import { normalizeAliasName, validateAliasCid } from '../utils/alias-names.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { INVITE_DAYS, INVITE_TRIES, hashInviteCode, newInviteCode, normalizeInviteCode } from '../utils/alias-invites.js';
+import { jsonPrivate as answer } from '../api/conventions.js';
 
 /**
  * Personal aliases shared between accounts (docs/shared-aliases.md). The owner's UserProfile holds
@@ -20,7 +21,6 @@ export const MAX_MEMBERS = 20;
 export const MAX_INVITES = 10;
 export const MAX_JOINED = 100;
 
-const answer = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', ...headers } });
 const fail = (error, status, extra = {}) => answer({ error, ...extra }, status,
   error === 'change_limit' ? { 'Retry-After': String(Math.ceil((DAY - Date.now() % DAY) / 1000)) } : {});
 
