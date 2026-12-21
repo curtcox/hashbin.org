@@ -2,7 +2,8 @@
 
 The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md):
 the only source of truth for what is done, what blocks launch and what's next. If another
-document disagrees with it, this file wins. Agents: see "Work tracking" in [AGENTS.md](AGENTS.md).
+document disagrees with it, this file wins. Agents: see "Work tracking" in [AGENTS.md](AGENTS.md). Finished tasks moved
+out to keep it under its size limit: [done/tasks_2026-12.md](done/tasks_2026-12.md).
 
 - **Last audited:** 2026-11-25 (rows checked against the code, the docs and the live sites; live acceptance items were not rerun)
 - **Production:** `https://hashbin.org`, `https://256t.us` and `https://hashbin.app` deploy on every push to `main`. The first-party editors on `*.hashbin.page` (plus `pages.hashbin.us`) and the AI credential host `ai.hashbin.page` deploy when the owner dispatches their workflows. Only Python Online is enabled on the run domain.
@@ -116,61 +117,14 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 ## Soon after launch
 
-- [x] R2 cleanup of soft-deleted content ^S1
-  Deletions queue the CID in the DeletionRecord; the daily cron removes the bytes after 24h (200 per run; the `.deleted` marker stays).
-  Re-uploading, extending or donating to deleted content returns 410 before charging.
-- [x] Clerk webhook endpoint `POST /api/webhooks/clerk` ^S2
-  Svix-verified; `user.deleted` soft-deletes the profile and disables its API keys; `user.created`/`updated` ensure a profile exists.
-  Configured in production (L1).
-- [x] Operator alert delivery (email/webhook) ^S3
-  **Decision: generic webhook.** New alerts POST to `ALERT_WEBHOOK_URL` (Slack/Discord-compatible JSON); `POST /api/admin/alerts/test` checks delivery.
-  **Ops:** create the webhook and set the `ALERT_WEBHOOK_URL` GitHub secret.
-- [x] Admin dispute review UI ^S4
-  `/admin/disputes.html` (admin sign-in only): open disputes with reporter contact and evidence; under review, deny and uphold (takedown with a public reason); repeat-infringer list.
-- [x] Deletion transactions shown in transaction history ^S5
-  "Content Deletion" rows with the reason and closed dispute, plus a filter option.
-- [x] Developer app update/delete (`PATCH`/`DELETE /api/developers/apps/{id}`) ^S6
-  Owner-only (others get 404), with Edit/Delete in the developer console; delete is a soft delete.
-  Redirect URIs must be https or localhost with no fragment.
-  App names are HTML-escaped everywhere they're shown.
-  OAuth tokens can't manage developer apps.
 - [ ] Production OAuth third-party publishing smoke test ^S7 needs:ops who:curt #external
   `done/third_party_publishing.md` "Production Deployment Verification".
-- [x] Donation UI for content ^S8
-  Retired 2026-12-09 with Stripe (tally T11): donations need a DBA user funding a hashbin allowance, so the anonymous card donation card, route and helpers are gone; `/api/donate/cid/{cid}` answers 410.
-- [x] Dev-dependency vulnerabilities (wrangler, playwright, sharp, eslint plugins) ^S9
-  `npm audit` reports 0 in the root and in `examples/textpad-expo` (2026-12-11): wrangler 4.173.1, c8 12, Expo 57.0.34, and npm overrides for the packages whose parents still ask for vulnerable versions. GitHub's Dependabot lists the current set.
-- [x] Per-IP rate limit on dispute submission (10/hour per plan) ^S10
-  Counted per hashed IP in hourly buckets in the DisputeIndex, before any other check; returns 429 with `Retry-After`.
-  The report form explains the wait.
-- [x] Delete button for uploaders on the upload detail page ^S11
-  Shown only when an authenticated `GET /api/content/{cid}` returns `is_owner`; asks for confirmation.
-  The public view of that endpoint omits uploader and payer IDs and the deletion reason.
-- [x] Make the Playwright E2E suite runnable and run it in CI ^S12
-  `npm run test:e2e` starts or reuses `npm run dev:local` (Chromium; `E2E_ALL_BROWSERS=1` for all) and runs in the local API workflow and deploy CI.
-- [x] Fix the legacy grep-based shell checks in `npm test` ^S13
-  `npm test` runs them after the unit tests; the supplier checks need `npm run dev:local`.
-- [x] Track upheld copyright removals per uploader (repeat-infringer policy) ^S14
-  An admin removal that closes a copyright dispute records a strike (one per CID); `GET /api/admin/repeat-infringers`; the nightly alert fires at 3 strikes in 365 days.
-  Closing an account is manual.
-- [x] Expired disputes unblock their content ^S15
-  The nightly job closes non-copyright disputes after 30 days and deletes the `{cid}.disputed` marker (`src/index-expired-disputes.test.js`).
-- [x] Pricing examples and retention wording match billing ^S16
-  Pricing page, FAQ and docs use billing's calendar months, whole-cent rounding and the 90 MB limit; re-uploading existing content is charged as an extension.
 - [/] Cap prepaid retention; say what happens to it if HashBin shuts down ^S17 after:L5
   Outstanding retention is capped at 10 years across uploads, extensions, donations and DO enforcement.
   Terms §7A: 30 days' notice of a shutdown, downloads and an account-data copy during it, and a refund of remaining balance; prepaid storage and alias terms past shutdown are not refunded.
   Closing an account without cause refunds the balance (§7).
   **Left:** the legal pages are still drafts (L5).
   `docs/cost-safety.md`
-- [x] Update Cloudflare prices in cost estimation ^S18
-  Shared prices in `src/utils/cost-policy.js`: $0.30/M Workers, free R2 egress, class A/B, CPU and DO rates.
-  Estimates and hourly monitor share it; download costs scale by request count.
-- [x] Copyright disputes shouldn't restore content without a counter-notice ^S19
-  **Decision: copyright reports never expire.** Content stays blocked until an admin decides.
-  A recorded counter-notice (`PATCH /api/admin/disputes/{cid}` `action: counter_notice`, or the admin page) restores the content 12 weekdays later unless a court action is recorded first.
-  DMCA §2–3, Terms §6, FAQ and the report pages say so.
-  Open owner question on deleting upheld content: `docs/legal-review.md` item 5.
 - [/] Hourly cost monitor and automatic brake ^S20 needs:ops who:curt #external
   Hourly GraphQL cost monitor with retry-safe monthly snapshots and 93-day history, completed-month refreshes, sampled per-file counts, $25/$50 alert and brake, monthly kept revenue, the `/admin/costs` page, and export/invoice reconciliation.
   Delivery and reservations fail closed on invalid safety state.
@@ -187,28 +141,11 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Reservations recheck takedowns every minute.
   Local cache tests pass; regional acceptance remains.
   `docs/decisions/edge_cache.md`.
-- [x] Availability statistics: served versus 429 per file, visible from every 429 and to everyone who paid to store or serve it ^S23 who:claude done:2026-12-14
-  `todo/availability_stats.md`
-  Phases 1-5 and the cost rows and divergence monitor deployed 2026-12-14 (0705ac2..5f1ecd9); SDK v0.8.0; live checks of the routes pass. Owner-side live acceptance is ^S23-live.
 - [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
   Account circle activation in production: set the DBA_API_KEY secret (a funded verifier key of the hashbin.org audience owner), then CIRCLE_ACTIVATION = "on" in wrangler.toml [vars]; off, existing bindings are still enforced and none can be made (DBA B19)
-- [x] Sign in with devicebasedauth.org alongside Clerk ^S25 done:2026-11-27
-  Direct browser sign-in implemented: non-extractable SDK key in IndexedDB; saved devices bypass Clerk; shared API transport signs each request and answers nonce/gate challenges; uploads and publishing use it too.
-  A revoked device never silently falls back to Clerk.
-  Device sessions reach session routes except `ACCOUNT_SESSION` (minting credentials, ending the account); link controls are hidden for devices.
-  SDK v1.4.0 vendored with pinned source integrity and a checked minified hash.
-  Stage A is optional (owner chose direct sign-in, 2026-11-27).
-  Live browser enrollment, device-only account access across reloads and revocation refusal verified (2026-11-27); test credential revoked.
-  Link controls explicitly hide with inline display because shared button styles override the native hidden attribute; they stay hidden if loading link state fails.
-  Regular Clerk/Google sign-in was restored and verified after the test.
-  Publishing carries the verified original request into its internal upload so URL-bound proofs are not replayed; the regression test also checks approval reuse and revocation.
-  `todo/dba_integration.md`
 - [ ] Live acceptance of availability statistics ^S23-live who:curt needs:ops #external
   Seen in production: a file exhausting its allowance shows 429s with X-HashBin-Limit-Reason and Link, and its counts on info.html#availability; optionally give the zone WAF rate rule a custom body linking there (CF5). todo/availability_stats.md Phase 6.
-- [x] Fix dev-dependency vulnerabilities (vite critical, semver moderate) ^dev-audit-2026-12 who:claude needs:js done:2026-12-16
-  Root: vite (critical, GHSA-p4f5-76q4-ffq7 / dependabot#137) and semver (moderate, GHSA-rfgr-cjwv-66j6); examples/textpad-expo: semver (moderate). Runtime audit (npm audit --omit=dev) is 0. Fixable via npm audit fix.
-  npm audit fix in root and examples/textpad-expo: 0 vulnerabilities in both; 164 unit test files, lint (0 errors) and check:file-sizes pass.
 
 ## Backlog
 
@@ -372,6 +309,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Should flag 10_000 µ$/cent defined 5 times (B29); eslint no-magic-numbers with an allowlist, or a small script
   - [ ] Wire the chosen tools into lint, the pre-push hook and deploy.yml with a no-growth baseline ^B32-wire after:B32-dupes,B32-boundaries,B32-literals
     Baseline may only shrink, as scripts/file-size-baseline.json; document the commands in AGENTS.md
+- [ ] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide
+  An owner who works from a terminal or an agent can do almost everything with a DBA device credential and `hashbin:account` step-up, but only once a HashBin account is linked: `POST /api/auth/dba/signin/start` and the DBA link both end in a browser OIDC redirect, until then credentials get `account_not_linked`, and DBA's shared balances answer with the link address. Proposal: let a `hashbin:account` credential from an unlinked DBA account create its `dba_<account>` account, or link it, through the same online step-up DBA already answers for account routes; or offer a device-code start for a CLI. docs/devicebasedauth.md, "Accounts without Clerk". needs:decide because it lets an account begin without a browser sign-in.
 
 ## Ecosystem principles
 
