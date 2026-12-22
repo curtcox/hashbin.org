@@ -180,7 +180,7 @@ there, and `POST /api/balance/dev-deposit` adds more
 ## Work tracking
 
 Work is tracked in [TASKS.md](TASKS.md), a
-[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+[Tasklines](https://github.com/curtcox/todo/blob/155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03/docs/formats/tasklines.md) list:
 the only source of truth for what is done, what blocks launch and what's next. Tasks keep the
 stable IDs STATUS.md gave them (`L…` launch blockers, `S…` soon after launch, `B…` backlog) as
 names: `^L19`. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
@@ -199,6 +199,8 @@ anything else would change.
 5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
    waits on something. Don't start it unless asked.
 
+- Use `tl archive --all` to move finished tasks to [TASKS-done.md](TASKS-done.md).
+  Tasklines keeps finished tasks in the active list while open tasks depend on them.
 - Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
   Tasks needing dashboards, credentials or legal decisions are `who:curt`: prepare everything
   that can be prepared in code, then say what's left for them.

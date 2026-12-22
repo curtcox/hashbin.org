@@ -1,9 +1,10 @@
 # HashBin.org: work
 
-The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md):
+The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03/docs/formats/tasklines.md):
 the only source of truth for what is done, what blocks launch and what's next. If another
-document disagrees with it, this file wins. Agents: see "Work tracking" in [AGENTS.md](AGENTS.md). Finished tasks moved
-out to keep it under its size limit: [done/tasks_2026-12.md](done/tasks_2026-12.md).
+document disagrees with it, this file wins. See "Work tracking" in [AGENTS.md](AGENTS.md).
+Finished tasks are in [TASKS-done.md](TASKS-done.md) and the
+[earlier December archive](done/tasks_2026-12.md).
 
 - **Last audited:** 2026-11-25 (rows checked against the code, the docs and the live sites; live acceptance items were not rerun)
 - **Production:** `https://hashbin.org`, `https://256t.us` and `https://hashbin.app` deploy on every push to `main`. The first-party editors on `*.hashbin.page` (plus `pages.hashbin.us`) and the AI credential host `ai.hashbin.page` deploy when the owner dispatches their workflows. Only Python Online is enabled on the run domain.
@@ -32,13 +33,6 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Production Clerk instance on `clerk.hashbin.org` with Google and GitHub sign-in; webhook delivering; `/health` healthy; the owner's account is on its production user ID.
   Left: GitHub, linking and mobile browser checks (CL10).
   `todo/clerk_remaining.md`
-- [x] Stripe live mode ^L2
-  Superseded by L24: HashBin takes no card payments since money moved to tally (2026-12-09).
-  Remove the Stripe secrets and webhook endpoint once L24 is live.
-- [x] Health check flags missing payment configuration ^L3
-  `/health` → `checks.tally` (TALLY_KEY and a way to reach tally); `checks.stripe` is gone with Stripe.
-- [x] `256t.us` DNS, TLS, and content worker live ^L4
-  `https://256t.us` is served by the content Worker on Workers custom domains (DNS record and certificate created on deploy).
 - [/] Real Terms of Service ^L5 needs:legal who:curt after:L21
   Draft in `frontend/terms.html`, marked DRAFT.
   Owner: fill in placeholders, confirm the policy choices, remove the DRAFT notice.
@@ -53,34 +47,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Owner: register the agent with the U.S.
   Copyright Office and fill in agent details; set up NCMEC CSAM reporting.
   See `docs/legal-review.md`.
-- [x] Public UI for reporting content (dispute submission + open disputes list) ^L8
-  `/disputes/submit.html`, `/disputes/index.html`, `/disputes/view.html?cid=`, a dispute notice and "Report this content" link on `/info.html`, links from the FAQ, footer and sitemap; `/public-records.html` lists deletion records. 256t.us returns 451 for disputed and 404 for deleted content.
-- [x] Upload size limit matches reality ^L9
-  **Decision: cap at 90 MB.** Enforced server-side (`src/utils/upload-limits.js`, 413 before buffering), in the upload UI and docs, and published as `max_upload_bytes` in `/api/config`.
-  Larger files are B6.
-  L11 should include an upload near 90 MB.
-- [x] Metadata backups: daily snapshots ^L10
-  **Decision: nightly snapshots (RPO 24h).** `BackupIndex` and the 02:00 UTC cron snapshot every stateful Durable Object to `hashbin-backups-prod`, keeping 30 runs; admin API and `scripts/backup/restore-snapshot.mjs` restore.
-  Stale or failed runs raise a critical alert.
-  Runbook: `docs/backup-and-restore.md`.
-  **Ops:** record production evidence of a completed run with `failed: 0` (`todo/deployment_checklist.md`).
 - [/] End-to-end production test: real OAuth login, real deposit, upload, download from 256t.us, dispute, deletion ^L11 needs:ops who:curt #external after:L1
   Passed in production: Google sign-in, a live $1.00 deposit credited by the webhook, upload, unchanged download from `https://256t.us/{cid}`, dispute block (451) and deny (200), uploader delete (404); alias claim, renewal, personal override, transaction history and anonymous redirect/inline download.
   **Remaining:** rerun sign-in on the live Clerk instance (L1); a paid two-account alias sale and identified redirect (B17), which needs a second funded account.
-- [x] Extend retention from the dashboard ^L13
-  Extend Retention card on `/dashboard/uploads/{cid}`: quote from `/api/payments/calculate`, confirmation, then `POST /api/content/{cid}/extend`.
-- [x] No known vulnerabilities in runtime dependencies ^L14
-  `npm audit --omit=dev` reports zero vulnerabilities and gates deployment.
-- [x] Content deletion and dispute moderation work in production ^L15
-  `DELETE /api/content/{cid}` and the admin dispute API work in production.
-  Admin endpoints take the `ADMIN_USER_ID` session or a scoped `hba_` admin key.
-  Runbook: `docs/ADMIN_SYSTEM.md` → Content Moderation.
-- [x] Upload and supplier detail pages reachable from their lists ^L16
-  The Worker serves `/dashboard/uploads/{cid}` and `/dashboard/suppliers/{id}` from their `detail.html` pages without losing the ID.
-- [x] Pricing consistent across code, UI, and docs ^L17
-  **Decision: no minimum charge; cost rounds up to the next cent** (master plan Decision #16).
-- [x] Signed-in pages that call the API at load work with Clerk ^L18
-  `frontend/js/auth.js` initializes Clerk once and `getSessionToken()` waits for it, so pages that call the API on load work.
 - [/] TAKE IT DOWN Act removal process for non-consensual intimate images ^L19 needs:ops,legal who:curt #external
   An "Intimate image shared without consent" reason on `/disputes/submit.html` (signature, good-faith statement, contact) blocks the content at once, never expires, replaces any other open dispute and skips the re-report cooldown; details are admin-only.
   A critical alert fires on filing and hourly once a report is within 24h of its 48-hour deadline; the admin page lists these first.
@@ -88,8 +57,6 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Notice at `/take-it-down.html`, linked from the form, footer, Terms §6, Privacy, DMCA, FAQ and sitemap.
   **Left:** set `ALERT_WEBHOOK_URL` (S3); confirm the notice wording (`docs/legal-review.md` item 8).
   Runbook: `docs/ADMIN_SYSTEM.md`.
-- [x] Card fee on deposits: clear, accurate wording ^L20
-  Superseded by L24: tally takes card payments and shows its fee; HashBin's pages and Terms §3 point there.
 - [ ] Form the operating entity and move accounts into it ^L21 needs:ops,legal who:curt #external
   Recommended: a Missouri single-member LLC ($50 online, no annual report).
   Then EIN, business bank account, and Stripe, Cloudflare, Clerk, domains and the DMCA registration in its name.
@@ -160,9 +127,6 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   packages/hashbin-sdk/ template + scripts/build-npm-sdk.mjs build hashbin-sdk@0.8.0 byte-identical to /sdk/v0.8.0/ (npm pack checked, 16 kB). The name is free on npm. Left: the owner publishes.
   Code done; publishing is the owner's (B3-publish)
   - [ ] Publish hashbin-sdk to npm (npm run build:npm-sdk, then npm publish dist/npm/hashbin-sdk) ^B3-publish who:curt needs:secrets
-- [-] Peer-to-peer balance transfer ^B5 needs:decide who:curt
-  `todo/balance_transfer.md` — undecided whether it should exist
-  Owner 2026-12-16 (asked in session): not in HashBin; noted in tally as ^balance-transfers
 - [ ] Append-only event log to R2 for every state change (Decision #15, RPO ≤1h) ^B8
   Deferred by the L10 decision
 - [/] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
@@ -246,56 +210,11 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   For supported HashBin-managed origins, provide authenticated REST operations to publish, inspect and remove the DBA proof at the exact hostname’s /.well-known/devicebasedauth.json. Use the existing host-ownership and deployment boundaries, and keep the proof separate from ordinary content or aliases. Consider an MCP wrapper with the same permissions. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, the DBA integration and applicable hosting/operator guides, and MCP tool docs if exposed. Include an executable publish, verify and remove example. Test unauthorized and cross-host writes, public delivery on the exact HTTPS host, retry and cleanup.
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
-- [x] One client module per Durable Object; callers stop building internal URLs ^B26 who:claude done:2026-12-21
-  76 files call env.<DO>.idFromName/get directly (USER_PROFILES ~60 sites in 38 files) with hand-written 'http://internal/...' paths; start with USER_PROFILES, one DO at a time
-  Added 19 typed DO client modules + rpc.js under src/durable-objects/clients/ and migrated all callers across src/; 0 direct DO idFromName/fetch calls remain outside clients; 174/174 unit test files pass
-- [x] One chargeUser() for profile creation, debit and transaction record ^B27 after:B26 who:claude done:2026-12-21
-  balance/debit is called from 11 files and first-login profile creation (profileExists === false) is repeated in 3
-  Added src/services/billing.js (ensureUserProfile, chargeUser with refund/recordTransaction) and migrated 13 API callers; 175/175 unit test files pass
-- [x] One shared JSON response helper; no local json() copies ^B28 who:claude done:2026-12-21
-  155 raw new Response(JSON.stringify(...)) and ~27 local json/jsonResponse helpers (14 identical); put it in src/api/conventions.js
-  Shared jsonResponse/jsonNoStore/jsonPrivate/jsonError in src/api/conventions.js; removed all local copies and replaced all 384 raw new Response(JSON.stringify(...)) calls across src/; 173 test files (1566 tests) and lint pass
-- [x] One MICRO_PER_CENT constant imported everywhere ^B29 who:claude done:2026-12-21
-  10,000 µ$/cent defined 5 times (tally.js, pricing.js twice, skus.js, conventions.js) plus 12 bare 10_000 conversions
-  Single MICRO_PER_CENT (and centsToMicrodollars/microdollarsToCents) in src/utils/money.js; replaced all 5 local definitions and 12 bare 10_000 conversions; 173 test files (1565 tests) and lint pass
-- [x] ESLint boundary rules: DO access only via clients, no raw JSON responses, no local cent constants ^B30 after:B26,B28,B29 who:claude done:2026-12-21
-  Replaces grep-style tests with no-restricted-syntax/no-restricted-imports so bypasses fail in the editor and CI
-  Added ESLint no-restricted-syntax/no-restricted-imports boundary rules in .eslintrc.cjs for DO clients, JSON helpers, money constants, and Clerk/R2 providers, plus src/eslint-boundaries.test.js; 0 errors, 176/176 test files pass
-- [x] AGENTS.md: use the DO clients, chargeUser and response helper; never add a local copy ^B31 after:B26,B27,B28 who:claude done:2026-12-21
-  Documented DO clients, chargeUser/ensureUserProfile, shared JSON helpers, MICRO_PER_CENT, and ESLint boundary rules in AGENTS.md
-- [x] Find and add tools that flag duplication and boundary bypasses in CI and release ^B32 done:2026-12-21
-  B26-B31 were found by hand; pick tools that would have caught them, run them in deploy.yml and the pre-push hook with a ratchet baseline like check:file-sizes
-  - [x] Evaluate copy-paste detection (e.g. jscpd) over src/ and workers/ ^B32-dupes who:claude done:2026-12-21
-    Should flag the 14 identical json() helpers and the repeated debit/profile-create flows (B27, B28)
-    Added zero-dep espree token-clone detector scripts/check-duplication.mjs with ratchet baseline (57 grandfathered clones >= 50 tokens)
-  - [x] Evaluate module-boundary checking (e.g. dependency-cruiser or eslint-plugin-boundaries) ^B32-boundaries who:claude done:2026-12-21
-    Should flag DO namespace access outside client modules (B26) and keep src/providers/ rules declarative instead of grep tests
-    Added declarative layer-boundary + madge cycle checker scripts/check-boundaries.mjs with ratchet baseline (0 layer violations, 3 grandfathered cycles)
-  - [x] Evaluate a repeated-literal check for money and unit constants ^B32-literals who:claude done:2026-12-21
-    Should flag 10_000 µ$/cent defined 5 times (B29); eslint no-magic-numbers with an allowlist, or a small script
-    Added espree repeated numeric/unit constant checker scripts/check-literals.mjs with ratchet baseline (18 grandfathered entries)
-  - [x] Wire the chosen tools into lint, the pre-push hook and deploy.yml with a no-growth baseline ^B32-wire after:B32-dupes,B32-boundaries,B32-literals who:claude done:2026-12-21
-    Baseline may only shrink, as scripts/file-size-baseline.json; document the commands in AGENTS.md
-    Wired check:quality (duplication, boundaries, literals) into npm run lint, .githooks/pre-push, .github/workflows/deploy.yml, and AGENTS.md; 180/180 unit test files pass
-  Completed all four B32 parts with zero new dependencies and ratcheted baselines
-- [x] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide who:claude done:2026-12-21
-  An owner who works from a terminal or an agent can do almost everything with a DBA device credential and `hashbin:account` step-up, but only once a HashBin account is linked: `POST /api/auth/dba/signin/start` and the DBA link both end in a browser OIDC redirect, until then credentials get `account_not_linked`, and DBA's shared balances answer with the link address. Proposal: let a `hashbin:account` credential from an unlinked DBA account create its `dba_<account>` account, or link it, through the same online step-up DBA already answers for account routes; or offer a device-code start for a CLI. docs/devicebasedauth.md, "Accounts without Clerk". needs:decide because it lets an account begin without a browser sign-in.
-  Curt approved the signed terminal loopback flow for production on 2026-12-21. It preserves DBA owner approval and existing HashBin account authentication.
-  Added the signed IPv4 loopback handoff and a Node helper for OIDC sign-in and linking. Tests cover both paths, tamper refusal and account-session checks.
 - [x] AI host entries with current OpenAI models before GPT-4.1/4o retire 2027-01-14 ^ai-host-models-2027 who:claude done:2026-12-13
   Follows ^B19; plan in `docs/ai-host.md`.
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
 - [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy needs:ops who:curt after:ai-host-models-2027
   Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
-- [x] Break the 3 circular imports in scripts/boundaries-baseline.json ^B33 who:claude needs:js done:2026-12-21
-  Empty scripts/boundaries-baseline.json: circle-binding cycle, auth/middleware<->auth/utils cycle, and dispute-messages<->dispute-record cycle.
-  Broke all 3 circular imports (circleProfile/readCircle in auth/circle-binding.js, AUTH_ERROR_CODES in auth/utils.js, NCII_CLAIM_TYPE in durable-objects/dispute-messages.js); scripts/boundaries-baseline.json is now empty (3 -> 0); 180/180 test files and lint pass.
-- [x] Work down repeated constants in scripts/literals-baseline.json ^B34 who:claude needs:js done:2026-12-21
-  Deduplicate repeated numeric/unit constants (DAY_MS, INLINE_CONTENT_THRESHOLD, etc.) and tighten scripts/literals-baseline.json to empty.
-  Added src/utils/units.js, exported shared INLINE_CONTENT_THRESHOLD/REASON_MAX/RENEW_WITHIN_S/MINIMUM_MTBR_MS/SORT_WINDOW, removed dead ROLLING_WINDOW_SIZE, grouped unit literals by family in check-literals.mjs; scripts/literals-baseline.json is now empty (18 -> 0); 180/180 test files and lint pass.
-- [x] Work down code duplication ratchet in scripts/duplication-baseline.json ^B35 who:claude needs:js done:2026-12-21
-  Deduplicate the 57 grandfathered token clones (>= 50 tokens) across src/ and workers/ and tighten scripts/duplication-baseline.json.
-  Eliminated all 57 grandfathered token clones (57 -> 0) across DO base class, suppliers, step-keys/imports/publish-steps, user-profile/content/dispute/alias DOs, crypto/webhooks/auth/scopes/analytics/content-worker; scripts/duplication-baseline.json is now empty; 180/180 test files and lint pass.
 
 ## Ecosystem principles
 
