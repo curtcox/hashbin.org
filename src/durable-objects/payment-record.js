@@ -1,5 +1,5 @@
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { indexPaidContent, listPaidContent } from './paid-content.js';
 import { jsonResponse } from '../api/conventions.js';
 
@@ -9,16 +9,8 @@ import { jsonResponse } from '../api/conventions.js';
  * 
  * One instance per user_id to store all their transactions
  */
-export class PaymentRecord {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class PaymentRecord extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 

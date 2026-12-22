@@ -1,4 +1,4 @@
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 
 /**
  * ExpirationIndex Durable Object: the single global index of when content expires.
@@ -29,16 +29,8 @@ function validCid(cid) {
 
 const rowKey = (date, cid) => `${ROW_PREFIX}${date}:${cid}`;
 
-export class ExpirationIndex {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class ExpirationIndex extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 

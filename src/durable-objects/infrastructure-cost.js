@@ -4,7 +4,7 @@
  * Single instance stores aggregate costs for all services
  */
 
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { COST_POLICY as P } from '../utils/cost-policy.js';
 import { costPeriodBounds } from '../utils/cost-period.js';
 import { COST_USAGE_UNITS, validCostUsage } from '../utils/cost-measurements.js';
@@ -35,16 +35,8 @@ function trailingHourlyAverage(history, period, through) {
 }
 
 
-export class InfrastructureCost {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class InfrastructureCost extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 

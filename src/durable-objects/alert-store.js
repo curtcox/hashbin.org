@@ -1,4 +1,4 @@
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
 
 /**
@@ -30,16 +30,8 @@ export async function deliverAlert(env, alert) {
  * Stores and manages system alerts with deduplication
  */
 
-export class AlertStore {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class AlertStore extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const path = url.pathname;
 

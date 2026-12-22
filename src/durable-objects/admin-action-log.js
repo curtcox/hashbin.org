@@ -4,25 +4,17 @@
  * Singleton: admin-action-log:global
  */
 
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
 
 /**
  * AdminActionLog Durable Object
  */
-export class AdminActionLog {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
+export class AdminActionLog extends BackedUpDurableObject {
   /**
    * Handle requests to this Durable Object
    */
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 

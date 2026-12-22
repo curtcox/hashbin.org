@@ -3,27 +3,15 @@
  * Manages alternate supplier registrations and their CID mappings
  */
 
-import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
 
 /**
  * Supplier Registry Durable Object
  * Stores supplier information, CID mappings, and statistics
  */
-export class SupplierRegistry {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
-    const response = await this.handleRequest(request);
-    await this.ensureBackupRegistration();
-    return response;
-  }
+export class SupplierRegistry extends BackedUpDurableObject {
+  backupBinding = 'SUPPLIER_REGISTRY';
 
   /**
    * Name this object was created with, once its data identifies it
@@ -31,16 +19,6 @@ export class SupplierRegistry {
   async backupName() {
     const supplier = await this.state.storage.get('supplier');
     return supplier?.supplier_id;
-  }
-
-  /**
-   * Register with the BackupIndex (once per object; see src/utils/backup.js)
-   */
-  async ensureBackupRegistration() {
-    if (this.backupRegistered) return;
-    const name = await this.backupName();
-    if (!name) return;
-    this.backupRegistered = await registerForBackup(this.state, this.env, 'SUPPLIER_REGISTRY', name);
   }
 
   async handleRequest(request) {

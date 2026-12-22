@@ -3,7 +3,7 @@
  * Stores metadata for uploaded content including hash, size, expiration, and contest status
  */
 
-import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { retentionWithinCap } from '../utils/cost-policy.js';
 import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
@@ -15,20 +15,8 @@ import { DAY_MS } from '../utils/units.js';
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * DAY_MS; // 30 days in milliseconds
 
-export class ContentMetadata {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
-    const response = await this.handleRequest(request);
-    await this.ensureBackupRegistration();
-    return response;
-  }
+export class ContentMetadata extends BackedUpDurableObject {
+  backupBinding = 'CONTENT_METADATA';
 
   /**
    * Name this object was created with, once its data identifies it
@@ -36,16 +24,6 @@ export class ContentMetadata {
   async backupName() {
     const content = await this.state.storage.get('content');
     return content?.hash_256t;
-  }
-
-  /**
-   * Register with the BackupIndex (once per object; see src/utils/backup.js)
-   */
-  async ensureBackupRegistration() {
-    if (this.backupRegistered) return;
-    const name = await this.backupName();
-    if (!name) return;
-    this.backupRegistered = await registerForBackup(this.state, this.env, 'CONTENT_METADATA', name);
   }
 
   async handleRequest(request) {

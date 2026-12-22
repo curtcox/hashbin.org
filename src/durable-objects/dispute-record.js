@@ -3,7 +3,7 @@
  * Stores dispute records and history for a single CID
  */
 
-import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
 import { NCII_CLAIM_TYPE, appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
 import { jsonResponse } from '../api/conventions.js';
@@ -49,20 +49,8 @@ export function addWeekdays(date, days) {
  * DisputeRecord Durable Object
  * One instance per CID
  */
-export class DisputeRecord {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
-    const response = await this.handleRequest(request);
-    await this.ensureBackupRegistration();
-    return response;
-  }
+export class DisputeRecord extends BackedUpDurableObject {
+  backupBinding = 'DISPUTE_RECORD';
 
   /**
    * Name this object was created with, once its data identifies it
@@ -71,16 +59,6 @@ export class DisputeRecord {
     const active = await this.state.storage.get('active_dispute');
     const cid = active?.cid || (await this.state.storage.get('dispute_history'))?.[0]?.cid;
     return cid ? `dispute:${cid}` : null;
-  }
-
-  /**
-   * Register with the BackupIndex (once per object; see src/utils/backup.js)
-   */
-  async ensureBackupRegistration() {
-    if (this.backupRegistered) return;
-    const name = await this.backupName();
-    if (!name) return;
-    this.backupRegistered = await registerForBackup(this.state, this.env, 'DISPUTE_RECORD', name);
   }
 
   /**

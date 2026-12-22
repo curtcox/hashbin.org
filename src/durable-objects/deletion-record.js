@@ -8,19 +8,11 @@ const PENDING_PREFIX = 'pending:';
  */
 
 import { createHash } from 'node:crypto';
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
 
-export class DeletionRecord {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class DeletionRecord extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 

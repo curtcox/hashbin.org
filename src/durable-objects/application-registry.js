@@ -1,5 +1,5 @@
 import { originWarnings } from '../auth/shared-origins.js';
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { DEFAULT_RUN, runEmbedders, runOrigin } from '../utils/run-origin.js';
 import { jsonResponse } from '../api/conventions.js';
 import { adminActionLog } from './clients/admin-action-log.js';
@@ -110,16 +110,8 @@ function safetySummary(result) {
   return { checked_at: result.checked_at, fix: count('warn'), consider: count('info'), unreadable: result.pages.filter(page => page.error).length };
 }
 
-export class ApplicationRegistry {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+export class ApplicationRegistry extends BackedUpDurableObject {
+  async handleRequest(request) {
     const url = new URL(request.url);
     const byRun = url.pathname.match(/^\/run\/by-app\/([^/]+)$/);
     if (byRun && request.method === 'GET') return this.getRun(byRun[1]);

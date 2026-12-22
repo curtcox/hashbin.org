@@ -4,7 +4,7 @@
  * Singleton: dispute-index:global
  */
 
-import { handleBackupRequest } from '../utils/backup.js';
+import { BackedUpDurableObject } from './base.js';
 import { disputeExpires } from './dispute-record.js';
 import { jsonResponse } from '../api/conventions.js';
 import { HOUR_MS } from '../utils/units.js';
@@ -16,19 +16,11 @@ const RATE_WINDOW_MS = HOUR_MS;
 /**
  * DisputeIndex Durable Object
  */
-export class DisputeIndex {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-  }
-
+export class DisputeIndex extends BackedUpDurableObject {
   /**
    * Handle requests to this Durable Object
    */
-  async fetch(request) {
-    const backupResponse = await handleBackupRequest(this.state, request);
-    if (backupResponse) return backupResponse;
-
+  async handleRequest(request) {
     const url = new URL(request.url);
     const method = request.method;
 
