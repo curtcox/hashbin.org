@@ -142,20 +142,17 @@ export const oauthMethods = {
       }))
     });
   },
-  async getOAuthGrant(grantId) {
+  async loadOAuthProfile() {
     const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
+    if (!profile) return { errorResponse: jsonResponse({ error: 'Profile not found' }, 404) };
     this.normalizeOAuthCollections(profile);
-    const grant = profile.oauth_grants.find((entry) => entry.grant_id === grantId);
-    if (!grant) {
-      return jsonResponse({ error: 'Grant not found' }, 404);
-    }
-
-    return jsonResponse(grant);
+    return { profile };
+  },
+  async getOAuthGrant(grantId) {
+    const loaded = await this.loadOAuthProfile();
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const grant = loaded.profile.oauth_grants.find((entry) => entry.grant_id === grantId);
+    return grant ? jsonResponse(grant) : jsonResponse({ error: 'Grant not found' }, 404);
   },
   /**
    * Revoke grants, with their refresh tokens
@@ -174,17 +171,11 @@ export const oauthMethods = {
     return revokedAt;
   },
   async revokeOAuthGrantByApp(appId) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
-    this.normalizeOAuthCollections(profile);
+    const loaded = await this.loadOAuthProfile();
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile } = loaded;
     const grants = profile.oauth_grants.filter((entry) => entry.app_id === appId && !entry.revoked_at);
-    if (grants.length === 0) {
-      return jsonResponse({ error: 'Grant not found' }, 404);
-    }
+    if (grants.length === 0) return jsonResponse({ error: 'Grant not found' }, 404);
 
     const revokedAt = this.revokeGrants(profile, grants);
     await this.state.storage.put('profile', profile);
@@ -192,17 +183,11 @@ export const oauthMethods = {
     return Response.json({ success: true, app_id: appId, revoked: grants.length, revoked_at: revokedAt });
   },
   async revokeOAuthGrantById(grantId) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
-    this.normalizeOAuthCollections(profile);
+    const loaded = await this.loadOAuthProfile();
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile } = loaded;
     const grant = profile.oauth_grants.find((entry) => entry.grant_id === grantId && !entry.revoked_at);
-    if (!grant) {
-      return jsonResponse({ error: 'Grant not found' }, 404);
-    }
+    if (!grant) return jsonResponse({ error: 'Grant not found' }, 404);
 
     const revokedAt = this.revokeGrants(profile, [grant]);
     await this.state.storage.put('profile', profile);
@@ -210,13 +195,9 @@ export const oauthMethods = {
     return Response.json({ success: true, grant_id: grantId, app_id: grant.app_id, revoked_at: revokedAt });
   },
   async storeOAuthRefreshToken(data) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
-    this.normalizeOAuthCollections(profile);
+    const loaded = await this.loadOAuthProfile();
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile } = loaded;
 
     const refreshToken = {
       token_hash: data.token_hash,
@@ -235,15 +216,16 @@ export const oauthMethods = {
 
     return jsonResponse(refreshToken, 201);
   },
+  async loadOAuthRefreshToken(tokenHash) {
+    const loaded = await this.loadOAuthProfile();
+    if (loaded.errorResponse) return loaded;
+    const token = loaded.profile.oauth_refresh_tokens.find((entry) => entry.token_hash === tokenHash);
+    return { profile: loaded.profile, token };
+  },
   async rotateOAuthRefreshToken(data) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
-    this.normalizeOAuthCollections(profile);
-    const token = profile.oauth_refresh_tokens.find((entry) => entry.token_hash === data.current_token_hash);
+    const loaded = await this.loadOAuthRefreshToken(data.current_token_hash);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, token } = loaded;
     // Check client/key binding before reuse handling: another client cannot revoke this grant.
     if (!token || token.app_id !== data.client_id || (token.dpop_jkt && token.dpop_jkt !== data.dpop_jkt)) {
       return Response.json({ error: 'Refresh token not found' }, { status: 404 });
@@ -297,16 +279,11 @@ export const oauthMethods = {
     });
   },
   async revokeOAuthRefreshToken(data) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({ error: 'Profile not found' }, 404);
-    }
-
-    this.normalizeOAuthCollections(profile);
     // A stale client may disconnect after another tab rotated this token.
     // Possession still identifies the family that must be revoked.
-    const token = profile.oauth_refresh_tokens.find((entry) => entry.token_hash === data.token_hash);
+    const loaded = await this.loadOAuthRefreshToken(data.token_hash);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, token } = loaded;
     if (!token) {
       return jsonResponse({ success: true });
     }

@@ -1,7 +1,7 @@
 import { downloadBudget, downloadIdentityValid, identityKey, UC_PER_CENT as UC, validDownloadCaps } from '../utils/download-budget.js';
 import { findSpender, recordSpend, rollSpend, spendRoomCents } from '../utils/credential-spend.js';
 import { readDownloadLease, downloadLeaseEntries } from './download-leases.js';
-import { stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
+import { pushDownloadOutbox as outbox, stageDownloadOutbox, hasDownloadOutbox } from './download-outbox.js';
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { recordFundedContent, listFundedContent } from './funded-content.js';
 import { funds, give, spend } from './tally.js';
@@ -10,11 +10,6 @@ export { flushDownloadOutbox } from './download-outbox.js';
 
 // Identities that are a credential with its own monthly spending limit (credential-spend.js)
 const DELEGATED = new Set(['key', 'oauth', 'dba']);
-
-function outbox(profile, event) {
-  profile.download_event_sequence = (profile.download_event_sequence || 0) + 1;
-  (profile.download_outbox ||= []).push({ id: crypto.randomUUID(), user_id: profile.user_id, sequence: profile.download_event_sequence, period: new Date().toISOString().slice(0, 7), ...event });
-}
 /**
  * Moves whole cents between the user's money in tally and the download float: a positive amount
  * is charged (download_spend), a negative one given back (download_refund). False if tally

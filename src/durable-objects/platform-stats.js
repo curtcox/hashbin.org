@@ -161,13 +161,7 @@ export class PlatformStats {
         content: {
           uploads_last_hour: uploads.last,
           avg_uploads_per_hour: uploads.average,
-          total_files: stats.total_uploads || 0,
-          total_size_bytes: stats.total_uploads_bytes || 0,
-          inline_content_count: stats.inline_content_count || 0,
-          active_files: stats.active_content_count || 0,
-          expired_files: stats.expired_files || 0,
-          expiring_soon_count: stats.expiring_soon_count || 0,
-          total_downloads: stats.total_downloads || 0
+          ...this.contentSummary(stats)
         },
         users: {
           total_accounts: stats.total_users || 0,
@@ -253,12 +247,9 @@ export class PlatformStats {
     };
   }
 
-  /**
-   * Get content statistics
-   */
-  async getContentStats(stats) {
+  /** Shared content-count summary fields. */
+  contentSummary(stats) {
     return {
-      timestamp: new Date().toISOString(),
       total_files: stats.total_uploads || 0,
       total_size_bytes: stats.total_uploads_bytes || 0,
       inline_content_count: stats.inline_content_count || 0,
@@ -266,6 +257,16 @@ export class PlatformStats {
       expired_files: stats.expired_files || 0,
       expiring_soon_count: stats.expiring_soon_count || 0,
       total_downloads: stats.total_downloads || 0
+    };
+  }
+
+  /**
+   * Get content statistics
+   */
+  async getContentStats(stats) {
+    return {
+      timestamp: new Date().toISOString(),
+      ...this.contentSummary(stats)
     };
   }
 

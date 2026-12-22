@@ -86,18 +86,20 @@ export const keyMethods = {
         expires_at: apiKey.expires_at
       }, 201);
   },
+  async loadProfileWithApiKey(keyId, retire = false) {
+    const profile = await this.state.storage.get('profile');
+    if (!profile) return { errorResponse: jsonResponse({ error: 'Profile not found' }, 404) };
+    if (retire && retireUnscopedKeys(profile)) await this.state.storage.put('profile', profile);
+    const apiKey = profile.api_keys.find(key => key.key_id === keyId);
+    if (!apiKey) return { errorResponse: jsonResponse({ error: 'API key not found' }, 404) };
+    return { profile, apiKey };
+  },
   /**
    * List all API keys (without key values)
    */
   async listApiKeys() {
     const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
+    if (!profile) return jsonResponse({ error: 'Profile not found' }, 404);
     if (retireUnscopedKeys(profile)) await this.state.storage.put('profile', profile);
 
     // Return keys without hashes
@@ -119,45 +121,17 @@ export const keyMethods = {
    * Get specific API key by ID
    */
   async getApiKey(keyId) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
-    if (retireUnscopedKeys(profile)) await this.state.storage.put('profile', profile);
-
-    const apiKey = profile.api_keys.find(key => key.key_id === keyId);
-
-    if (!apiKey) {
-      return jsonResponse({
-          error: 'API key not found'
-        }, 404);
-    }
-
-    return jsonResponse(apiKey);
+    const loaded = await this.loadProfileWithApiKey(keyId, true);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    return jsonResponse(loaded.apiKey);
   },
   /**
    * Revoke an API key
    */
   async revokeApiKey(keyId) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
-    const apiKey = profile.api_keys.find(key => key.key_id === keyId);
-
-    if (!apiKey) {
-      return jsonResponse({
-          error: 'API key not found'
-        }, 404);
-    }
+    const loaded = await this.loadProfileWithApiKey(keyId);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, apiKey } = loaded;
 
     if (apiKey.revoked_at) {
       // Idempotent - already revoked, return success
@@ -182,21 +156,9 @@ export const keyMethods = {
    * Update last_used_at timestamp for an API key
    */
   async updateLastUsed(keyId) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
-    const apiKey = profile.api_keys.find(key => key.key_id === keyId);
-
-    if (!apiKey) {
-      return jsonResponse({
-          error: 'API key not found'
-        }, 404);
-    }
+    const loaded = await this.loadProfileWithApiKey(keyId);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, apiKey } = loaded;
 
     apiKey.last_used_at = new Date().toISOString();
     
@@ -317,28 +279,29 @@ export const keyMethods = {
     }
     return Response.json((profile.admin_keys || []).map(({ key_hash: _hash, ...visible }) => visible));
   },
-  async getAdminKey(keyId) {
+  async loadAdminKey(keyId) {
     const profile = await this.state.storage.get('profile');
     const key = profile?.admin_keys?.find((entry) => entry.key_id === keyId);
-    return key ? Response.json(key) : Response.json({ error: 'Admin key not found' }, { status: 404 });
+    if (!key) return { errorResponse: Response.json({ error: 'Admin key not found' }, { status: 404 }) };
+    return { profile, key };
+  },
+  async getAdminKey(keyId) {
+    const loaded = await this.loadAdminKey(keyId);
+    return loaded.errorResponse || Response.json(loaded.key);
   },
   async revokeAdminKey(keyId) {
-    const profile = await this.state.storage.get('profile');
-    const key = profile?.admin_keys?.find((entry) => entry.key_id === keyId);
-    if (!key) {
-      return Response.json({ error: 'Admin key not found' }, { status: 404 });
-    }
+    const loaded = await this.loadAdminKey(keyId);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, key } = loaded;
     key.revoked_at ||= new Date().toISOString();
     profile.updated_at = new Date().toISOString();
     await this.state.storage.put('profile', profile);
     return Response.json({ success: true, revoked_at: key.revoked_at });
   },
   async recordAdminKeyUse(keyId) {
-    const profile = await this.state.storage.get('profile');
-    const key = profile?.admin_keys?.find((entry) => entry.key_id === keyId);
-    if (!key) {
-      return Response.json({ error: 'Admin key not found' }, { status: 404 });
-    }
+    const loaded = await this.loadAdminKey(keyId);
+    if (loaded.errorResponse) return loaded.errorResponse;
+    const { profile, key } = loaded;
     key.last_used_at = new Date().toISOString();
     key.usage_count = (key.usage_count || 0) + 1;
     await this.state.storage.put('profile', profile);

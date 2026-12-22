@@ -374,14 +374,9 @@ export class UserProfile {
         return await this.revokeOAuthRefreshToken(data);
       }
 
-      if (url.pathname === '/suppliers/add' && method === 'POST') {
+      if (method === 'POST' && (url.pathname === '/suppliers/add' || url.pathname === '/suppliers/remove')) {
         const data = await request.json();
-        return await this.addSupplier(data);
-      }
-
-      if (url.pathname === '/suppliers/remove' && method === 'POST') {
-        const data = await request.json();
-        return await this.removeSupplier(data);
+        return url.pathname === '/suppliers/add' ? await this.addSupplier(data) : await this.removeSupplier(data);
       }
 
       return new Response('Not Found', { status: 404 });
@@ -600,81 +595,40 @@ export class UserProfile {
     return next.toISOString();
   }
 
+  /** Update `profile.supplier_ids` with `mutate` and persist the updated count. */
+  async updateSuppliers(mutate) {
+    const profile = await this.state.storage.get('profile');
+    if (!profile) return jsonResponse({ error: 'Profile not found' }, 404);
+    profile.supplier_ids ||= [];
+    const error = mutate(profile);
+    if (error) return error;
+    profile.supplier_count = profile.supplier_ids.length;
+    profile.updated_at = new Date().toISOString();
+    await this.state.storage.put('profile', profile);
+    return jsonResponse({ success: true, supplier_count: profile.supplier_count });
+  }
+
   /**
    * Add supplier to user profile
    */
-  async addSupplier(data) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
-    const supplierId = data.supplier_id;
-    
-    // Initialize supplier arrays if needed
-    if (!profile.supplier_ids) {
-      profile.supplier_ids = [];
-    }
-    if (!profile.supplier_count) {
-      profile.supplier_count = 0;
-    }
-
-    // Check if already added
-    if (profile.supplier_ids.includes(supplierId)) {
-      return jsonResponse({
-          error: 'Supplier already added'
-        }, 409);
-    }
-
-    // Add supplier
-    profile.supplier_ids.push(supplierId);
-    profile.supplier_count = profile.supplier_ids.length;
-    profile.updated_at = new Date().toISOString();
-
-    await this.state.storage.put('profile', profile);
-
-    return jsonResponse({
-        success: true,
-        supplier_count: profile.supplier_count
-      });
+  addSupplier(data) {
+    return this.updateSuppliers(profile => {
+      if (profile.supplier_ids.includes(data.supplier_id)) {
+        return jsonResponse({ error: 'Supplier already added' }, 409);
+      }
+      profile.supplier_ids.push(data.supplier_id);
+      return null;
+    });
   }
 
   /**
    * Remove supplier from user profile
    */
-  async removeSupplier(data) {
-    const profile = await this.state.storage.get('profile');
-
-    if (!profile) {
-      return jsonResponse({
-          error: 'Profile not found'
-        }, 404);
-    }
-
-    const supplierId = data.supplier_id;
-    
-    // Initialize supplier arrays if needed
-    if (!profile.supplier_ids) {
-      profile.supplier_ids = [];
-    }
-    if (!profile.supplier_count) {
-      profile.supplier_count = 0;
-    }
-
-    // Remove supplier
-    profile.supplier_ids = profile.supplier_ids.filter(id => id !== supplierId);
-    profile.supplier_count = profile.supplier_ids.length;
-    profile.updated_at = new Date().toISOString();
-
-    await this.state.storage.put('profile', profile);
-
-    return jsonResponse({
-        success: true,
-        supplier_count: profile.supplier_count
-      });
+  removeSupplier(data) {
+    return this.updateSuppliers(profile => {
+      profile.supplier_ids = profile.supplier_ids.filter(id => id !== data.supplier_id);
+      return null;
+    });
   }
 }
 

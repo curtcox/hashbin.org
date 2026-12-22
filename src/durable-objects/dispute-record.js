@@ -219,18 +219,9 @@ export class DisputeRecord extends BackedUpDurableObject {
     }
 
     // Check re-dispute rate limit (30 days); it never delays an intimate-image report
-    const lastClosedDispute = isNcii ? null : history
-      .filter(d => d.closed_at)
-      .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at))[0];
-
-    if (lastClosedDispute) {
-      const daysSinceClosed = (Date.now() - new Date(lastClosedDispute.closed_at).getTime()) / (1000 * 60 * 60 * 24);
-      if (daysSinceClosed < 30) {
-        return jsonResponse({ 
-          error: 'REDISPUTE_TOO_SOON',
-          days_remaining: Math.ceil(30 - daysSinceClosed)
-        }, 429);
-      }
+    const daysRemaining = isNcii ? 0 : this.redisputeDaysRemaining(history);
+    if (daysRemaining > 0) {
+      return jsonResponse({ error: 'REDISPUTE_TOO_SOON', days_remaining: daysRemaining }, 429);
     }
 
     // Create dispute
@@ -483,6 +474,16 @@ export class DisputeRecord extends BackedUpDurableObject {
     return jsonResponse({ recorded: true });
   }
 
+  /** Days remaining in the 30-day re-dispute cooldown, or 0 if eligible. */
+  redisputeDaysRemaining(history) {
+    const lastClosed = history
+      .filter(d => d.closed_at)
+      .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at))[0];
+    if (!lastClosed) return 0;
+    const daysSinceClosed = (Date.now() - new Date(lastClosed.closed_at).getTime()) / (1000 * 60 * 60 * 24);
+    return daysSinceClosed < 30 ? Math.ceil(30 - daysSinceClosed) : 0;
+  }
+
   /**
    * Check if can create new dispute (for rate limiting)
    */
@@ -498,19 +499,13 @@ export class DisputeRecord extends BackedUpDurableObject {
 
     // Check re-dispute rate limit
     const history = await this.state.storage.get('dispute_history') || [];
-    const lastClosedDispute = history
-      .filter(d => d.closed_at)
-      .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at))[0];
-
-    if (lastClosedDispute) {
-      const daysSinceClosed = (Date.now() - new Date(lastClosedDispute.closed_at).getTime()) / (1000 * 60 * 60 * 24);
-      if (daysSinceClosed < 30) {
-        return jsonResponse({ 
-          can_dispute: false,
-          reason: 'REDISPUTE_TOO_SOON',
-          days_remaining: Math.ceil(30 - daysSinceClosed)
-        });
-      }
+    const daysRemaining = this.redisputeDaysRemaining(history);
+    if (daysRemaining > 0) {
+      return jsonResponse({ 
+        can_dispute: false,
+        reason: 'REDISPUTE_TOO_SOON',
+        days_remaining: daysRemaining
+      });
     }
 
     return jsonResponse({ 

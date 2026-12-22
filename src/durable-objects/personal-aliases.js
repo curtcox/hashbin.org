@@ -5,7 +5,7 @@ import { findSpender, recordSpend, rollSpend, spendRoomCents, storedSpender } fr
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { downloadIdentityValid } from '../utils/download-budget.js';
 import { spend } from './tally.js';
-import { stageDownloadOutbox } from './download-outbox.js';
+import { pushDownloadOutbox, stageDownloadOutbox } from './download-outbox.js';
 import { stageAliasExpiring, EXPIRING_BEFORE_MS } from '../services/site-event-producer.js';
 import { JOINED, joinedAliases, repoint } from './shared-aliases.js';
 import { DAY_MS as DAY } from '../utils/units.js';
@@ -49,9 +49,7 @@ export async function scheduleAliasAlarm(owner, at) {
 }
 
 function event(profile, entries, body) {
-  profile.download_event_sequence = (profile.download_event_sequence || 0) + 1;
-  (profile.download_outbox ||= []).push({ id: crypto.randomUUID(), user_id: profile.user_id,
-    sequence: profile.download_event_sequence, period: new Date().toISOString().slice(0, 7), ...body });
+  pushDownloadOutbox(profile, body);
   stageDownloadOutbox(profile, entries);
 }
 

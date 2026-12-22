@@ -11,6 +11,11 @@ import { DAY_MS as DAY } from '../utils/units.js';
 const GRACE = 30 * DAY;
 const OUTBOX = 'outbox:';
 const PENDING_EVENTS = 'pending-event:';
+async function putEntriesBatched(txn, entries) {
+  const pairs = Object.entries(entries);
+  for (let i = 0; i < pairs.length; i += 128) await txn.put(Object.fromEntries(pairs.slice(i, i + 128)));
+}
+
 const error = (code, status = 400) => Object.assign(new Error(code), { status });
 
 function publicRecord(record, name) {
@@ -354,8 +359,7 @@ export class AliasRecord {
       result: pending.result, status: pending.status, until: pending.created_at + 31 * DAY } };
     for (const item of events) entries[`${OUTBOX}${String(item.sequence).padStart(16, '0')}`] = item;
     await storage.transaction(async txn => {
-      const pairs = Object.entries(entries);
-      for (let i = 0; i < pairs.length; i += 128) await txn.put(Object.fromEntries(pairs.slice(i, i + 128)));
+      await putEntriesBatched(txn, entries);
       await txn.delete('pending');
       const stagedKeys = [...staged.keys()];
       for (let i = 0; i < stagedKeys.length; i += 128) await txn.delete(stagedKeys.slice(i, i + 128));
@@ -430,10 +434,7 @@ export class AliasRecord {
     if (events.length || (expired && !record.lapsed) || record.renewal_retry_at) {
       if (expired) record.lapsed = true;
       entries.alias = record;
-      await storage.transaction(async txn => {
-        const pairs = Object.entries(entries);
-        for (let i = 0; i < pairs.length; i += 128) await txn.put(Object.fromEntries(pairs.slice(i, i + 128)));
-      });
+      await storage.transaction(txn => putEntriesBatched(txn, entries));
     }
     for (const [key, receipt] of await storage.list({ prefix: 'receipt:' })) if (receipt.until <= now) await storage.delete(key);
     // Site events (DBA B11 J7): the owner's profile decides (consent, 1¢) once per paid period.

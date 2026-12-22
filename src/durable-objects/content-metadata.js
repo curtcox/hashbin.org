@@ -427,35 +427,18 @@ export class ContentMetadata extends BackedUpDurableObject {
         }, 429);
     }
 
-    // Check if this is the first request (last_served_at is null)
-    if (!content.last_served_at) {
-      // Allow the first request
+    // Allow first request or once enough time has passed since last served
+    const lastServedAt = content.last_served_at ? new Date(content.last_served_at) : null;
+    if (!lastServedAt || now.getTime() - lastServedAt.getTime() >= effectiveMTBR) {
       content.last_served_at = now.toISOString();
       await this.state.storage.put('content', content);
 
       const nextAvailableAt = new Date(now.getTime() + effectiveMTBR);
       return jsonResponse({
-          allowed: true,
-          next_available_at: nextAvailableAt.toISOString(),
-          effective_mtbr_ms: effectiveMTBR
-        });
-    }
-
-    // Check if enough time has passed
-    const lastServedAt = new Date(content.last_served_at);
-    const timeSinceLastServed = now.getTime() - lastServedAt.getTime();
-
-    if (timeSinceLastServed >= effectiveMTBR) {
-      // Allow the request
-      content.last_served_at = now.toISOString();
-      await this.state.storage.put('content', content);
-
-      const nextAvailableAt = new Date(now.getTime() + effectiveMTBR);
-      return jsonResponse({
-          allowed: true,
-          next_available_at: nextAvailableAt.toISOString(),
-          effective_mtbr_ms: effectiveMTBR
-        });
+        allowed: true,
+        next_available_at: nextAvailableAt.toISOString(),
+        effective_mtbr_ms: effectiveMTBR
+      });
     }
 
     // Rate limited
@@ -619,67 +602,45 @@ export class ContentMetadata extends BackedUpDurableObject {
       });
   }
 
+  /** Update `content.alternate_suppliers` and persist the record. */
+  async updateAlternateSuppliers(mutate) {
+    const content = await this.state.storage.get('content');
+    if (!content) return jsonResponse({ error: 'Content not found' }, 404);
+    content.alternate_suppliers ||= [];
+    const error = mutate(content);
+    if (error) return error;
+    await this.state.storage.put('content', content);
+    return jsonResponse({ success: true });
+  }
+
   /**
    * Add alternate supplier
    */
-  async addSupplier(data) {
-    const content = await this.state.storage.get('content');
-
-    if (!content) {
-      return jsonResponse({
-          error: 'Content not found'
-        }, 404);
-    }
-
-    if (!content.alternate_suppliers) {
-      content.alternate_suppliers = [];
-    }
-
-    // Check if supplier already exists
-    const exists = content.alternate_suppliers.some(s => s.supplier_id === data.supplier_id);
-    if (exists) {
-      return jsonResponse({
-          error: 'Supplier already added'
-        }, 409);
-    }
-
-    // Add supplier
-    content.alternate_suppliers.push({
-      supplier_id: data.supplier_id,
-      supplier_name: data.supplier_name,
-      supplier_url: data.supplier_url,
-      verified_at: new Date().toISOString()
+  addSupplier(data) {
+    return this.updateAlternateSuppliers(content => {
+      if (content.alternate_suppliers.some(s => s.supplier_id === data.supplier_id)) {
+        return jsonResponse({ error: 'Supplier already added' }, 409);
+      }
+      content.alternate_suppliers.push({
+        supplier_id: data.supplier_id,
+        supplier_name: data.supplier_name,
+        supplier_url: data.supplier_url,
+        verified_at: new Date().toISOString()
+      });
+      return null;
     });
-
-    await this.state.storage.put('content', content);
-
-    return jsonResponse({ success: true });
   }
 
   /**
    * Remove alternate supplier
    */
-  async removeSupplier(data) {
-    const content = await this.state.storage.get('content');
-
-    if (!content) {
-      return jsonResponse({
-          error: 'Content not found'
-        }, 404);
-    }
-
-    if (!content.alternate_suppliers) {
-      content.alternate_suppliers = [];
-    }
-
-    // Remove supplier
-    content.alternate_suppliers = content.alternate_suppliers.filter(
-      s => s.supplier_id !== data.supplier_id
-    );
-
-    await this.state.storage.put('content', content);
-
-    return jsonResponse({ success: true });
+  removeSupplier(data) {
+    return this.updateAlternateSuppliers(content => {
+      content.alternate_suppliers = content.alternate_suppliers.filter(
+        s => s.supplier_id !== data.supplier_id
+      );
+      return null;
+    });
   }
 
   /**

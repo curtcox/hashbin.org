@@ -11,6 +11,15 @@ const SEEN = 50; // event ids remembered per sync, against DBA's retry
 const NOTE_FIELDS = ['last_error', 'last_cid', 'last_run_at', 'updated_at'];
 const VENDOR = /^(?:github|microsoft|google)$/;
 
+/** Handle GET/PUT/DELETE for a single record key, or load the record for a POST action. */
+async function handleRecordCrud(storage, key, field, action, method, request) {
+  if (!action && method === 'GET') return { response: Response.json({ [field]: (await storage.get(key)) || null }) };
+  if (!action && method === 'PUT') { await storage.put(key, await request.json()); return { response: Response.json({ ok: true }) }; }
+  if (!action && method === 'DELETE') { const old = (await storage.get(key)) || null; await storage.delete(key); return { response: Response.json({ [field]: old }) }; }
+  if (method !== 'POST') return { response: Response.json({ error: 'Not found' }, { status: 404 }) };
+  return { body: await request.json(), record: await storage.get(key) };
+}
+
 export const importsMethods = {
   async handleImports(pathname, method, request) {
     if (pathname === '/imports/configs' && method === 'GET') {
@@ -24,11 +33,8 @@ export const importsMethods = {
     if (sync) return this.handleImportSync(SYNC + sync[1], sync[2], method, request);
     const match = /^\/imports\/config\/([^/]+)$/.exec(pathname);
     if (!match || !VENDOR.test(match[1])) return Response.json({ error: 'Not found' }, { status: 404 });
-    const key = KEY + match[1];
-    if (method === 'GET') return Response.json({ config: (await this.state.storage.get(key)) || null });
-    if (method === 'PUT') { await this.state.storage.put(key, await request.json()); return Response.json({ ok: true }); }
-    if (method === 'DELETE') { const old = (await this.state.storage.get(key)) || null; await this.state.storage.delete(key); return Response.json({ config: old }); }
-    return Response.json({ error: 'Not found' }, { status: 404 });
+    const result = await handleRecordCrud(this.state.storage, KEY + match[1], 'config', null, method, request);
+    return result.response || Response.json({ error: 'Not found' }, { status: 404 });
   },
 
   /**
@@ -37,12 +43,9 @@ export const importsMethods = {
    */
   async handleLiving(key, action, method, request) {
     const storage = this.state.storage;
-    if (!action && method === 'GET') return Response.json({ living: (await storage.get(key)) || null });
-    if (!action && method === 'PUT') { await storage.put(key, await request.json()); return Response.json({ ok: true }); }
-    if (!action && method === 'DELETE') { const old = (await storage.get(key)) || null; await storage.delete(key); return Response.json({ living: old }); }
-    if (method !== 'POST') return Response.json({ error: 'Not found' }, { status: 404 });
-    const body = await request.json();
-    const record = await storage.get(key);
+    const loaded = await handleRecordCrud(storage, key, 'living', action, method, request);
+    if (loaded.response) return loaded.response;
+    const { body, record } = loaded;
     if (!record) return Response.json({ claimed: false, missing: true });
     if (action === 'claim') {
       if ((record.running_until || 0) > body.now) return Response.json({ claimed: false, running_until: record.running_until });
@@ -56,12 +59,9 @@ export const importsMethods = {
   /** One import sync (src/api/import-syncs.js); claim and note are atomic in this object. */
   async handleImportSync(key, action, method, request) {
     const storage = this.state.storage;
-    if (!action && method === 'GET') return Response.json({ sync: (await storage.get(key)) || null });
-    if (!action && method === 'PUT') { await storage.put(key, await request.json()); return Response.json({ ok: true }); }
-    if (!action && method === 'DELETE') { const old = (await storage.get(key)) || null; await storage.delete(key); return Response.json({ sync: old }); }
-    if (method !== 'POST') return Response.json({ error: 'Not found' }, { status: 404 });
-    const body = await request.json();
-    const record = await storage.get(key);
+    const loaded = await handleRecordCrud(storage, key, 'sync', action, method, request);
+    if (loaded.response) return loaded.response;
+    const { body, record } = loaded;
     if (!record) return Response.json({ claimed: false });
     if (action === 'claim') {
       if (record.seen.includes(body.jti)) return Response.json({ claimed: false });

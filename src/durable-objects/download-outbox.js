@@ -5,6 +5,18 @@ import { platformStats } from './clients/platform-stats.js';
 const PREFIX = 'download-outbox:';
 const BATCH_SIZE = 16;
 
+/** Append a sequenced accounting event onto `profile.download_outbox`. */
+export function pushDownloadOutbox(profile, event) {
+  profile.download_event_sequence = (profile.download_event_sequence || 0) + 1;
+  (profile.download_outbox ||= []).push({
+    id: crypto.randomUUID(),
+    user_id: profile.user_id,
+    sequence: profile.download_event_sequence,
+    period: new Date().toISOString().slice(0, 7),
+    ...event
+  });
+}
+
 // Include pending events in the same atomic put as the balance and receipts.
 // The array remains only as a staging area and for migration of old profiles.
 export function stageDownloadOutbox(profile, entries) {
