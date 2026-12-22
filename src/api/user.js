@@ -5,7 +5,7 @@
 
 import { authenticate } from '../auth/middleware.js';
 import { isInlineContent } from '../utils/hash256t.js';
-import { jsonResponse } from './conventions.js';
+import { jsonResponse, unauthorizedResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { SORT_WINDOW } from '../durable-objects/upload-history.js';
@@ -16,13 +16,7 @@ import { SORT_WINDOW } from '../durable-objects/upload-history.js';
  */
 export async function handleGetUserUploads(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const url = new URL(request.url);

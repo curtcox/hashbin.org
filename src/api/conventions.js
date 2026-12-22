@@ -57,6 +57,32 @@ export function jsonError(status, error, message, extra) {
   return jsonResponse({ error, ...(message !== undefined ? { message } : {}), ...extra }, status);
 }
 
+/**
+ * Standard 401 JSON response for handlers requiring authentication.
+ * @returns {Response}
+ */
+export function unauthorizedResponse() {
+  return jsonError(401, 'Unauthorized', 'Authentication required');
+}
+
+/**
+ * Standard insufficient-balance JSON response (upgraded to 402 by withConventions).
+ * @param {number} balanceCents - Current user balance in cents
+ * @param {{ required: number, shortfall: number }} balanceCheck - Result of checkBalanceSufficient
+ * @param {string} message - Human-readable shortfall explanation
+ * @returns {Response}
+ */
+export function insufficientBalanceResponse(balanceCents, balanceCheck, message) {
+  return jsonResponse({
+    error: 'insufficient_balance',
+    message,
+    required_cents: balanceCheck.required,
+    balance_cents: balanceCents,
+    shortfall_cents: balanceCheck.shortfall,
+    deposit_url: '/balance/deposit'
+  }, 400);
+}
+
 const firstNumber = (body, fields) => {
   // Cents may be fractional now that prices are whole µ$ (src/pricing/).
   for (const field of fields) if (Number.isFinite(body[field])) return body[field];

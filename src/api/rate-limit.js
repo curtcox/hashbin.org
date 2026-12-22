@@ -10,7 +10,7 @@ import {
   validateRateLimitPurchase,
   formatCents 
 } from '../utils/rate-limit-pricing.js';
-import { jsonResponse } from './conventions.js';
+import { jsonResponse, unauthorizedResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { chargeUser } from '../services/billing.js';
@@ -21,13 +21,7 @@ import { chargeUser } from '../services/billing.js';
  */
 export async function handlePurchaseRateLimit(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const data = await request.json();

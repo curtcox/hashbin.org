@@ -4,7 +4,7 @@
  */
 
 import { authenticate } from '../auth/middleware.js';
-import { jsonResponse } from './conventions.js';
+import { jsonResponse, unauthorizedResponse } from './conventions.js';
 import { ensureUserProfile } from '../services/billing.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
@@ -14,13 +14,7 @@ import { paymentRecord } from '../durable-objects/clients/payment-record.js';
  */
 export async function handleGetBalance(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     // If profile doesn't exist yet, create it (handles first login)
@@ -41,13 +35,7 @@ export async function handleGetBalance(request, env) {
  */
 export async function handleGetBalanceHistory(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const url = new URL(request.url);

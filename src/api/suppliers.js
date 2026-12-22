@@ -12,7 +12,7 @@ import {
 } from '../utils/supplier-validation.js';
 import { validate256tCID } from '../utils/hash256t.js';
 import { scanSupplier } from '../utils/supplier-scanning.js';
-import { jsonResponse } from './conventions.js';
+import { jsonResponse, unauthorizedResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { supplierRegistry } from '../durable-objects/clients/supplier-registry.js';
@@ -21,19 +21,35 @@ import { HOUR_MS } from '../utils/units.js';
 const MAX_SUPPLIERS_PER_USER = 20;
 const SCAN_COOLDOWN_MS = HOUR_MS; // 1 hour
 
+/** Authenticate and load a supplier, enforcing ownership. */
+async function loadOwnedSupplier(request, env, supplierId) {
+  const authResult = await authenticate(request, env);
+  if (!authResult.authenticated) return { errorResponse: unauthorizedResponse() };
+
+  const userId = authResult.user.userId;
+  const supplierClient = supplierRegistry(env, supplierId);
+  const supplierResponse = await supplierClient.getSupplier();
+  if (!supplierResponse.ok) return { errorResponse: supplierResponse };
+
+  const supplier = await supplierResponse.json();
+  if (supplier.owner_user_id !== userId) {
+    return {
+      errorResponse: jsonResponse({
+        error: 'Forbidden',
+        message: 'You do not own this supplier'
+      }, 403)
+    };
+  }
+  return { userId, supplierClient, supplier };
+}
+
 /**
  * POST /api/suppliers
  * Register a new alternate supplier
  */
 export async function handleCreateSupplier(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const data = await request.json();
@@ -142,13 +158,7 @@ export async function handleCreateSupplier(request, env) {
  */
 export async function handleListSuppliers(request, env) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const userId = authResult.user.userId;
@@ -225,36 +235,10 @@ export async function handleGetSupplier(request, env, supplierId) {
  * Remove a supplier
  */
 export async function handleDeleteSupplier(request, env, supplierId) {
-  const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
-
   try {
-    const userId = authResult.user.userId;
-
-    // Get supplier to verify ownership
-    const supplierClient = supplierRegistry(env, supplierId);
-
-    const supplierResponse = await supplierClient.getSupplier();
-
-    if (!supplierResponse.ok) {
-      return supplierResponse;
-    }
-
-    const supplier = await supplierResponse.json();
-
-    // Verify ownership
-    if (supplier.owner_user_id !== userId) {
-      return jsonResponse({
-          error: 'Forbidden',
-          message: 'You do not own this supplier'
-        }, 403);
-    }
+    const owned = await loadOwnedSupplier(request, env, supplierId);
+    if (owned.errorResponse) return owned.errorResponse;
+    const { userId, supplierClient } = owned;
 
     // Delete supplier
     await supplierClient.deleteSupplier();
@@ -276,37 +260,11 @@ export async function handleDeleteSupplier(request, env, supplierId) {
  * Update supplier (name, active status)
  */
 export async function handleUpdateSupplier(request, env, supplierId) {
-  const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
-
   try {
-    const userId = authResult.user.userId;
+    const owned = await loadOwnedSupplier(request, env, supplierId);
+    if (owned.errorResponse) return owned.errorResponse;
+    const { supplierClient, supplier } = owned;
     const data = await request.json();
-
-    // Get supplier to verify ownership
-    const supplierClient = supplierRegistry(env, supplierId);
-
-    const supplierResponse = await supplierClient.getSupplier();
-
-    if (!supplierResponse.ok) {
-      return supplierResponse;
-    }
-
-    const supplier = await supplierResponse.json();
-
-    // Verify ownership
-    if (supplier.owner_user_id !== userId) {
-      return jsonResponse({
-          error: 'Forbidden',
-          message: 'You do not own this supplier'
-        }, 403);
-    }
 
     // Validate updates
     if (data.name !== undefined) {
@@ -341,36 +299,10 @@ export async function handleUpdateSupplier(request, env, supplierId) {
  * Request rescan of supplier
  */
 export async function handleRescanSupplier(request, env, supplierId) {
-  const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
-
   try {
-    const userId = authResult.user.userId;
-
-    // Get supplier to verify ownership and check cooldown
-    const supplierClient = supplierRegistry(env, supplierId);
-
-    const supplierResponse = await supplierClient.getSupplier();
-
-    if (!supplierResponse.ok) {
-      return supplierResponse;
-    }
-
-    const supplier = await supplierResponse.json();
-
-    // Verify ownership
-    if (supplier.owner_user_id !== userId) {
-      return jsonResponse({
-          error: 'Forbidden',
-          message: 'You do not own this supplier'
-        }, 403);
-    }
+    const owned = await loadOwnedSupplier(request, env, supplierId);
+    if (owned.errorResponse) return owned.errorResponse;
+    const { supplierClient, supplier } = owned;
 
     // Check cooldown
     if (supplier.last_scanned_at) {

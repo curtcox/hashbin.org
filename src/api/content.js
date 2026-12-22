@@ -9,7 +9,7 @@ import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { calculateRetentionCost, centsToMicrodollars, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
-import { jsonResponse } from './conventions.js';
+import { insufficientBalanceResponse, jsonResponse, unauthorizedResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
@@ -105,13 +105,7 @@ export async function handleCheckContentExists(request, env, cid) {
  */
 export async function handleExtendContent(request, env, cid) {
   const authResult = await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  if (!authResult.authenticated) return unauthorizedResponse();
 
   try {
     const data = await request.json();
@@ -171,14 +165,7 @@ export async function handleExtendContent(request, env, cid) {
     const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, months_to_add);
     
     if (!balanceCheck.sufficient) {
-      return jsonResponse({
-          error: 'insufficient_balance',
-          message: generateInsufficientBalanceMessage(balance_cents, balanceCheck.required),
-          required_cents: balanceCheck.required,
-          balance_cents: balance_cents,
-          shortfall_cents: balanceCheck.shortfall,
-          deposit_url: '/balance/deposit'
-        }, 400);
+      return insufficientBalanceResponse(balance_cents, balanceCheck, generateInsufficientBalanceMessage(balance_cents, balanceCheck.required));
     }
 
     if (data.max_cost_cents !== undefined && (!Number.isSafeInteger(data.max_cost_cents) || data.max_cost_cents < 0)) return Response.json({ error: 'invalid_max_cost' }, { status: 400 });

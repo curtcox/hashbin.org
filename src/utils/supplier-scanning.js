@@ -161,21 +161,7 @@ export async function scanGitHubRepository(repoUrl, githubToken) {
       .filter(name => validate256tCID(name))
       .slice(0, MAX_SCAN_CIDS); // Limit number of CIDs
     
-    // Verify each CID
-    const verifiedCIDs = [];
-    const baseRawUrl = repoUrl.replace(/\/$/, ''); // Remove trailing slash
-    
-    for (const cid of potentialCIDs) {
-      const result = await scanSingleCID(baseRawUrl, cid);
-      if (result.success) {
-        verifiedCIDs.push(cid);
-      }
-    }
-    
-    return {
-      success: true,
-      cids: verifiedCIDs
-    };
+    return verifyPotentialCIDs(repoUrl, potentialCIDs);
   } catch (error) {
     return {
       success: false,
@@ -183,6 +169,17 @@ export async function scanGitHubRepository(repoUrl, githubToken) {
       error: error.message
     };
   }
+}
+
+/** Verify each candidate CID under `baseUrl` and return the reachable ones. */
+async function verifyPotentialCIDs(baseUrl, potentialCIDs) {
+  const verifiedCIDs = [];
+  const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+  for (const cid of potentialCIDs) {
+    const result = await scanSingleCID(cleanBaseUrl, cid);
+    if (result.success) verifiedCIDs.push(cid);
+  }
+  return { success: true, cids: verifiedCIDs };
 }
 
 /**
@@ -220,21 +217,7 @@ export async function scanWebDirectory(baseUrl) {
       .filter(name => validate256tCID(name))
       .slice(0, MAX_SCAN_CIDS); // Limit number of CIDs
     
-    // Verify each CID
-    const verifiedCIDs = [];
-    const baseUrlClean = baseUrl.replace(/\/$/, ''); // Remove trailing slash
-    
-    for (const cid of potentialCIDs) {
-      const result = await scanSingleCID(baseUrlClean, cid);
-      if (result.success) {
-        verifiedCIDs.push(cid);
-      }
-    }
-    
-    return {
-      success: true,
-      cids: verifiedCIDs
-    };
+    return verifyPotentialCIDs(baseUrl, potentialCIDs);
   } catch (error) {
     return {
       success: false,

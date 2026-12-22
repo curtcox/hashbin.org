@@ -16,7 +16,7 @@ import { recordNewContent } from './new-content.js';
 import { debitUpload, orRefund, repeated } from './upload-charge.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
-import { jsonResponse } from './conventions.js';
+import { insufficientBalanceResponse, jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
@@ -159,14 +159,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
       const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, retention_months);
       
       if (!balanceCheck.sufficient) {
-        return jsonResponse({
-            error: 'insufficient_balance',
-            message: generateInsufficientBalanceMessage(balance_cents, balanceCheck.required),
-            required_cents: balanceCheck.required,
-            balance_cents: balance_cents,
-            shortfall_cents: balanceCheck.shortfall,
-            deposit_url: '/balance/deposit'
-          }, 400);
+        return insufficientBalanceResponse(balance_cents, balanceCheck, generateInsufficientBalanceMessage(balance_cents, balanceCheck.required));
       }
     }
 
