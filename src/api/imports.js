@@ -19,13 +19,11 @@ import { authenticate } from '../auth/middleware.js';
 import { DBA_AUDIENCE, dbaIssuer } from '../auth/dba.js';
 import { handleUploadContent } from './content-upload.js';
 import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
-import { StepError, RENEW_WITHIN_S, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
+import { StepError, RENEW_WITHIN_S, activatedCredentialRecord, chargeStep, credentialRecordView, credentialRequest, credentialRevoked, newIdentity, pendingCredentialRecord, pollEnrollment, readBoundedBytes, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
-import { microdollarsToCents } from '../utils/money.js';
 import { MIB } from '../utils/units.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
-import { chargeUser } from '../services/billing.js';
 
 // Generated prices in µ$ (src/pricing/skus.js, docs/business/prices.md).
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
@@ -129,24 +127,15 @@ function expected(vendor, record) {
  * Charge `microdollars` (a generated price, src/pricing/) to the caller's balance.
  * @returns {Promise<number>} what was charged, in cents (a fraction of a cent for most prices)
  */
-export async function charge(env, auth, microdollars, requestId) {
-  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
-  if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
-  return microdollarsToCents(microdollars);
-}
+export const charge = chargeStep;
 
 /** The public view: never the key, the poll token or the credential. */
-function view(vendor, record) {
-  if (!record) return { vendor, state: 'none' };
-  return { vendor, state: record.state, ...record.settings, ...(record.state === 'pending' ? { approval_url: record.approval_url, approval_expires_at: record.enrollment_expires } : {}),
-    ...(record.cid ? { credential: { id: record.cid, expires_at: record.exp * 1000 } } : {}), ...(record.last_error ? { last_error: record.last_error } : {}), updated_at: record.updated_at };
-}
+const view = (vendor, record) => credentialRecordView(record, { vendor });
 
 async function activate(env, userId, vendor, record, credential, payload) {
   const secret = await unseal(env, userId, record.sealed, PURPOSE);
-  const s = payload.status.status_list;
-  const next = { ...record, state: 'active', sealed: await seal(env, userId, { private_jwk: secret.private_jwk, credential }, PURPOSE), approval_url: null, enrollment_expires: null,
-    cid: payload.cid, exp: payload.exp, status_uri: s.uri, status_idx: s.idx, last_error: null, updated_at: Date.now() };
+  const sealed = await seal(env, userId, { private_jwk: secret.private_jwk, credential }, PURPOSE);
+  const next = activatedCredentialRecord(record, sealed, payload);
   await putConfig(env, userId, vendor, next);
   return next;
 }
@@ -172,8 +161,8 @@ export const handlePutImport = guarded(async (request, env, vendor) => {
   const request_ = await credentialRequest(secret, { aud: IMPORT_VENDORS[vendor].audience, grants: grantsFor(vendor, settings), lifetime_seconds: settings.lifetime_days * 86400, name: `hashbin.org imports (${vendor})` }, link.account);
   const enrollment = await startEnrollment(env, request_);
   if (existing?.cid) await unseal(env, userId, existing.sealed, PURPOSE).then(s => revokeCredential(env, s)).catch(() => false);
-  const record = { state: 'pending', settings, dba_account: link.account, jkt, sealed: await seal(env, userId, { ...secret, poll_url: enrollment.poll_url }, PURPOSE),
-    approval_url: enrollment.approval_url, enrollment_expires: enrollment.expires_at, cid: null, exp: null, status_uri: null, status_idx: null, created_at: now, updated_at: now };
+  const sealed = await seal(env, userId, { ...secret, poll_url: enrollment.poll_url }, PURPOSE);
+  const record = pendingCredentialRecord({ settings, dbaAccount: link.account, jkt, sealed, enrollment, now });
   await putConfig(env, userId, vendor, record);
   return json({ ...view(vendor, record), cost_cents: cost, next: `Approve on devicebasedauth.org (approval_url), then POST /api/imports/${vendor}/finish` }, 202);
 });
@@ -227,23 +216,7 @@ export async function usable(env, userId, vendor, record) {
   return { record, secret };
 }
 
-async function readBounded(response) {
-  const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array(0);
-  const parts = []; let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_IMPORT_BYTES) throw new StepError(502, 'dba_response', 'devicebasedauth.org returned more than an import may hold');
-      parts.push(value);
-    }
-  } finally { await reader.cancel().catch(() => {}); }
-  const all = new Uint8Array(size); let at = 0;
-  for (const p of parts) { all.set(p, at); at += p.byteLength; }
-  return all;
-}
+const readBounded = response => readBoundedBytes(response, MAX_IMPORT_BYTES, 'devicebasedauth.org returned more than an import may hold');
 
 /** Fetch one file through DBA's import; the answer's bytes and statement. */
 export async function fetchImport(env, secret, vendor, source) {

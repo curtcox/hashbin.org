@@ -11,6 +11,8 @@ import { b64u, decodeJws, exportPublicJwk, generateKeyPair, importJwk, jwkThumbp
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { DAY_SECONDS } from '../utils/units.js';
+import { microdollarsToCents } from '../utils/money.js';
+import { chargeUser } from './billing.js';
 
 export const BROKER_AUDIENCE = 'devicebasedauth.org';
 export const RENEW_WITHIN_S = 7 * DAY_SECONDS;
@@ -85,22 +87,68 @@ export async function credentialRequest(secret, { aud, grants, lifetime_seconds:
   }, privateKey);
 }
 
-async function bounded(response) {
+/** Charge `microdollars` (a generated price) to the caller's balance; throws StepError on failure. */
+export async function chargeStep(env, auth, microdollars, requestId) {
+  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
+  if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
+  return microdollarsToCents(microdollars);
+}
+
+/** Public view of a sealed DBA credential record (never exposes key, poll token, or credential). */
+export function credentialRecordView(record, extra = {}) {
+  if (!record) return { ...extra, state: 'none' };
+  return {
+    ...extra,
+    state: record.state,
+    ...record.settings,
+    ...(record.state === 'pending' ? { approval_url: record.approval_url, approval_expires_at: record.enrollment_expires } : {}),
+    ...(record.cid ? { credential: { id: record.cid, expires_at: record.exp * 1000 } } : {}),
+    ...(record.last_error ? { last_error: record.last_error } : {}),
+    updated_at: record.updated_at
+  };
+}
+
+/** Build a new pending enrollment record for storage in UserProfile. */
+export function pendingCredentialRecord({ settings, dbaAccount, jkt, sealed, enrollment, now }) {
+  return {
+    state: 'pending', settings, dba_account: dbaAccount, jkt, sealed,
+    approval_url: enrollment.approval_url, enrollment_expires: enrollment.expires_at,
+    cid: null, exp: null, status_uri: null, status_idx: null, created_at: now, updated_at: now
+  };
+}
+
+/** Build an activated credential record after enrollment or renewal succeeds. */
+export function activatedCredentialRecord(record, sealed, payload) {
+  const s = payload.status.status_list;
+  return {
+    ...record, state: 'active', sealed, approval_url: null, enrollment_expires: null,
+    cid: payload.cid, exp: payload.exp, status_uri: s.uri, status_idx: s.idx,
+    last_error: null, updated_at: Date.now()
+  };
+}
+
+/** Read at most `maxBytes` from a fetch Response body stream, throwing StepError if exceeded. */
+export async function readBoundedBytes(response, maxBytes, errorMessage) {
   const reader = response.body?.getReader();
-  if (!reader) return '';
+  if (!reader) return new Uint8Array(0);
   const parts = []; let size = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > JSON_LIMIT) throw new StepError(502, 'dba_response', 'devicebasedauth.org returned an oversized answer');
+      if (size > maxBytes) throw new StepError(502, 'dba_response', errorMessage);
       parts.push(value);
     }
   } finally { await reader.cancel().catch(() => {}); }
   const all = new Uint8Array(size); let at = 0;
   for (const p of parts) { all.set(p, at); at += p.byteLength; }
-  return dec.decode(all);
+  return all;
+}
+
+async function bounded(response) {
+  const bytes = await readBoundedBytes(response, JSON_LIMIT, 'devicebasedauth.org returned an oversized answer');
+  return bytes.byteLength ? dec.decode(bytes) : '';
 }
 
 async function issuerCall(env, url, init = {}) {

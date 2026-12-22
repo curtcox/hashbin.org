@@ -19,11 +19,10 @@
 import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { buildContentUrl } from '../utils/content-domain.js';
-import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { StepError, signedFetch } from '../services/step-keys.js';
 import { PUBLISH_BACK, charge, getConfig, guarded, usable, vendorOf } from './imports.js';
+import { contentBytes as bytesOf } from './publish-steps.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
-import { contentStore } from '../providers/storage/index.js';
 import { jsonNoStore as json } from './conventions.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { MIB } from '../utils/units.js';
@@ -95,13 +94,6 @@ export function multipartUpload(metadata, bytes, contentType) {
   let at = 0;
   for (const p of parts) { body.set(p, at); at += p.byteLength; }
   return { body, contentType: `multipart/related; boundary=${boundary}` };
-}
-
-async function bytesOf(env, cid) {
-  if (isInlineContent(cid)) return extractInlineContent(cid);
-  const object = await contentStore(env).get(cid);
-  if (!object) throw new StepError(404, 'content_not_found', 'The content is not stored');
-  return new Uint8Array(await object.arrayBuffer());
 }
 
 /** What the vendor answered, kept short: ids and links only. */

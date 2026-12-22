@@ -15,13 +15,11 @@ import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
-import { StepError, RENEW_WITHIN_S, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
+import { StepError, RENEW_WITHIN_S, activatedCredentialRecord, chargeStep as charge, credentialRecordView as view, credentialRevoked, enrollmentRequest, newIdentity, pendingCredentialRecord, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
 import { contentStore } from '../providers/storage/index.js';
-import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
-import { chargeUser } from '../services/billing.js';
 
 const call = async (env, userId, path, method = 'GET', body) =>
   (await userProfile(env, userId).steps(path.replace(/^\/steps\//, ''), { method, body })).json();
@@ -35,25 +33,10 @@ const guarded = handler => async (...args) => {
   catch (e) { if (e instanceof StepError) return json({ error: e.code, message: e.message, ...e.extra }, e.status); throw e; }
 };
 
-/** Charge `microdollars` (a generated price, src/pricing/); returns the charge in cents. */
-async function charge(env, auth, microdollars, requestId) {
-  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
-  if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
-  return microdollarsToCents(microdollars);
-}
-
-/** The public view: never the key, the poll token or the credential. */
-function view(record) {
-  if (!record) return { state: 'none' };
-  return { state: record.state, ...record.settings, ...(record.state === 'pending' ? { approval_url: record.approval_url, approval_expires_at: record.enrollment_expires } : {}),
-    ...(record.cid ? { credential: { id: record.cid, expires_at: record.exp * 1000 } } : {}), ...(record.last_error ? { last_error: record.last_error } : {}), updated_at: record.updated_at };
-}
-
 async function activate(env, userId, record, credential, payload) {
   const secret = await unseal(env, userId, record.sealed);
-  const s = payload.status.status_list;
-  const next = { ...record, state: 'active', sealed: await seal(env, userId, { private_jwk: secret.private_jwk, credential }), approval_url: null, enrollment_expires: null,
-    cid: payload.cid, exp: payload.exp, status_uri: s.uri, status_idx: s.idx, last_error: null, updated_at: Date.now() };
+  const sealed = await seal(env, userId, { private_jwk: secret.private_jwk, credential });
+  const next = activatedCredentialRecord(record, sealed, payload);
   await putConfig(env, userId, next);
   return next;
 }
@@ -81,8 +64,8 @@ export const handlePutSteps = guarded(async (request, env) => {
   const { jkt, secret } = await newIdentity();
   const enrollment = await startEnrollment(env, await enrollmentRequest(secret, accessOf(settings), link.account));
   if (existing?.cid) await unseal(env, userId, existing.sealed).then(s => revokeCredential(env, s)).catch(() => false);
-  const record = { state: 'pending', settings, dba_account: link.account, jkt, sealed: await seal(env, userId, { ...secret, poll_url: enrollment.poll_url }),
-    approval_url: enrollment.approval_url, enrollment_expires: enrollment.expires_at, cid: null, exp: null, status_uri: null, status_idx: null, created_at: now, updated_at: now };
+  const sealed = await seal(env, userId, { ...secret, poll_url: enrollment.poll_url });
+  const record = pendingCredentialRecord({ settings, dbaAccount: link.account, jkt, sealed, enrollment, now });
   await putConfig(env, userId, record);
   return json({ ...view(record), cost_cents: cost, next: 'Approve on devicebasedauth.org (approval_url), then POST /api/steps/finish' }, 202);
 });
