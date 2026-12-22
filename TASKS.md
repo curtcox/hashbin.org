@@ -293,7 +293,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Work down repeated constants in scripts/literals-baseline.json ^B34 who:claude needs:js done:2026-12-21
   Deduplicate repeated numeric/unit constants (DAY_MS, INLINE_CONTENT_THRESHOLD, etc.) and tighten scripts/literals-baseline.json to empty.
   Added src/utils/units.js, exported shared INLINE_CONTENT_THRESHOLD/REASON_MAX/RENEW_WITHIN_S/MINIMUM_MTBR_MS/SORT_WINDOW, removed dead ROLLING_WINDOW_SIZE, grouped unit literals by family in check-literals.mjs; scripts/literals-baseline.json is now empty (18 -> 0); 180/180 test files and lint pass.
-- [ ] Work down code duplication ratchet in scripts/duplication-baseline.json ^B35 who:claude needs:js
+- [/] Work down code duplication ratchet in scripts/duplication-baseline.json ^B35 who:claude needs:js
   Deduplicate the 57 grandfathered token clones (>= 50 tokens) across src/ and workers/ and tighten scripts/duplication-baseline.json.
 
 ## Ecosystem principles
