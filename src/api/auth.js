@@ -11,7 +11,7 @@ import { hashApiKey, generateKeyId, validateKeyName, validateExpiration, isSessi
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { endSignInSessions, signedInWithin } from '../auth/sign-in-sessions.js';
 import { closeAccountAliases } from '../services/alias-lifecycle.js';
-import { jsonResponse } from './conventions.js';
+import { jsonResponse, parseJsonBody } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { ensureUserProfile } from '../services/billing.js';
 
@@ -210,12 +210,9 @@ export async function handleCreateApiKey(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (_error) {
-    return jsonResponse({ error: 'Invalid request body', message: 'Request body must be valid JSON' }, 400);
-  }
+  const parsed = await parseJsonBody(request, 'Request body must be valid JSON');
+  if (parsed.errorResponse) return parsed.errorResponse;
+  const body = parsed.body;
 
   const profile = userProfile(env, authResult.user.userId);
   const keyName = typeof body.name === 'string' && body.name.trim() !== '' ? body.name : await defaultKeyName(profile);
@@ -332,12 +329,9 @@ export async function handleUpdateApiKey(request, env, keyId) {
     }
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (_error) {
-    return jsonResponse({ error: 'Invalid request body', message: 'Request body must be valid JSON' }, 400);
-  }
+  const parsed = await parseJsonBody(request, 'Request body must be valid JSON');
+  if (parsed.errorResponse) return parsed.errorResponse;
+  const body = parsed.body;
 
   const update = {};
   if (body.name !== undefined) {

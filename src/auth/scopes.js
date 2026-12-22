@@ -114,6 +114,15 @@ function accountSessionRequiredResponse() {
   return jsonError(403, 'session_required', 'Sign in to HashBin to use this endpoint; keys, app tokens and device sessions cannot');
 }
 
+/** Split a route's access declaration into session `levels` and delegated `scopes`. */
+export function splitAccess(access) {
+  const anyOf = Array.isArray(access) ? access : [access];
+  return {
+    levels: anyOf.filter(entry => ACCESS_LEVELS.has(entry)),
+    scopes: anyOf.filter(entry => !ACCESS_LEVELS.has(entry)),
+  };
+}
+
 /**
  * Check a route's declared access against an authentication result.
  * Returns null when allowed, otherwise the error response to send.
@@ -121,9 +130,7 @@ function accountSessionRequiredResponse() {
 export function checkAccess(authResult, access, unauthenticated) {
   if (access === PUBLIC) return null;
   if (!authResult?.authenticated) return unauthenticated();
-  const anyOf = Array.isArray(access) ? access : [access];
-  const levels = anyOf.filter(entry => ACCESS_LEVELS.has(entry));
-  const scopes = anyOf.filter(entry => !ACCESS_LEVELS.has(entry));
+  const { levels, scopes } = splitAccess(access);
   if (scopes.some(scope => hasScope(authResult, scope))) return null;
   const denials = levels.map(level => checkLevel(authResult, level));
   if (denials.some(denied => !denied)) return null;

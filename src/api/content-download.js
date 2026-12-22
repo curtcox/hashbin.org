@@ -10,6 +10,14 @@ import { contentStore } from '../providers/storage/index.js';
 import { jsonResponse } from './conventions.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 
+/** Set attachment Content-Disposition when `?download=true` is requested. */
+function applyDownloadDisposition(headers, url, cid, extension) {
+  if (url.searchParams.get('download') === 'true') {
+    const filename = extension ? `${cid}.${extension}` : cid;
+    headers['Content-Disposition'] = `attachment; filename="${filename}"`;
+  }
+}
+
 /**
  * GET /{cid} or /{cid}.{ext}
  * Download content (public, no authentication required)
@@ -113,18 +121,11 @@ export async function handleDownloadContent(request, env, cid, extension = null)
       headers['Content-Length'] = contentBytes.length.toString();
       
       // Add Content-Disposition if ?download=true
-      const forceDownload = url.searchParams.get('download') === 'true';
-      if (forceDownload) {
-        const filename = extension ? `${cid}.${extension}` : cid;
-        headers['Content-Disposition'] = `attachment; filename="${filename}"`;
-      }
+      applyDownloadDisposition(headers, url, cid, extension);
 
       // For HEAD requests, return headers only
       if (method === 'HEAD') {
-        return new Response(null, {
-          status: 200,
-          headers: headers
-        });
+        return new Response(null, { status: 200, headers });
       }
 
       // Return inline content immediately - no rate limit applies to inline content
@@ -237,18 +238,11 @@ export async function handleDownloadContent(request, env, cid, extension = null)
     }
 
     // Add Content-Disposition if ?download=true
-    const forceDownload = url.searchParams.get('download') === 'true';
-    if (forceDownload) {
-      const filename = extension ? `${cid}.${extension}` : cid;
-      headers['Content-Disposition'] = `attachment; filename="${filename}"`;
-    }
+    applyDownloadDisposition(headers, url, cid, extension);
 
     // For HEAD requests, return headers only
     if (method === 'HEAD') {
-      return new Response(null, {
-        status: rangeHeader ? 206 : 200,
-        headers: headers
-      });
+      return new Response(null, { status: rangeHeader ? 206 : 200, headers });
     }
 
     // Increment download count (fire and forget - intentionally async for performance)

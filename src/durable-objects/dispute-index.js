@@ -13,6 +13,15 @@ import { HOUR_MS } from '../utils/units.js';
 const MAX_SUBMISSIONS_PER_WINDOW = 10;
 const RATE_WINDOW_MS = HOUR_MS;
 
+/** Parse pagination and claim_type filters for dispute listing queries. */
+export function parseDisputeListQuery(url) {
+  return {
+    claimType: url.searchParams.get('claim_type'),
+    limit: Math.min(parseInt(url.searchParams.get('limit') || '50'), 100),
+    offset: parseInt(url.searchParams.get('offset') || '0'),
+  };
+}
+
 /**
  * DisputeIndex Durable Object
  */
@@ -173,9 +182,7 @@ export class DisputeIndex extends BackedUpDurableObject {
     const disputes = await this.state.storage.get('open_disputes') || [];
     
     // Parse query parameters
-    const claimType = url.searchParams.get('claim_type');
-    const limit = Math.min(parseInt(url.searchParams.get('limit') || '50'), 100);
-    const offset = parseInt(url.searchParams.get('offset') || '0');
+    const { claimType, limit, offset } = parseDisputeListQuery(url);
 
     // Filter by claim type if specified
     let filtered = disputes;

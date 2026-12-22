@@ -42,6 +42,10 @@ const plus = (...bundles) => bundles.reduce((sum, bundle) => {
 // devicebasedauth.org charges HashBin 10 µ$ per event token or receipt (docs/site-events.md).
 const DBA_EVENT_FEE = 10;
 
+const aliasRecurringCost = months =>
+  months * 31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
+  2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER;
+
 export const SKUS = {
   storage_gib_month: {
     description: 'Retention of one GiB for one month, with its included download allowance',
@@ -93,9 +97,7 @@ export const SKUS = {
     description: 'One personal alias for one month',
     unit: 'alias-month', charge: 'rent',
     // 31 days of the maximum daily changes plus two 250-byte records (src/utils/alias-names.test.js).
-    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 10, doRequests: 4, rowsRead: 6, rowsWritten: 13 }, AUTH, RECORD)) +
-      31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
-      2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 10, doRequests: 4, rowsRead: 6, rowsWritten: 13 }, AUTH, RECORD)) + aliasRecurringCost(1),
     price_microdollars: PERSONAL_ALIAS_MONTHLY_CENTS * MICRO_PER_CENT,
     basis: `${P.aliasChangesPerDay} changes a day for 31 days, each a Worker request, a DO request, 4 row reads and 2 writes.`,
   },
@@ -103,9 +105,7 @@ export const SKUS = {
     description: 'One global alias for one year',
     unit: 'alias-year', charge: 'rent',
     // A claim or renewal (src/durable-objects/alias-record.js) plus a year of the maximum changes.
-    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 10, rowsRead: 130, rowsWritten: 34 }, AUTH)) +
-      12 * 31 * P.aliasChangesPerDay * operationsCost({ worker: 1, cpuMs: 3, doRequests: 1, rowsRead: 4, rowsWritten: 2 }) +
-      2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER,
+    cost_microdollars: operationsCost(plus({ worker: 1, cpuMs: 20, doRequests: 10, rowsRead: 130, rowsWritten: 34 }, AUTH)) + aliasRecurringCost(12),
     price_microdollars: GLOBAL_ALIAS_YEARLY_CENTS * MICRO_PER_CENT,
     basis: 'A claim or renewal plus a year of the maximum daily changes, priced as for personal aliases.',
     ceiling_reason: 'Abuse deterrent (owner decision 2026-12-13): discourages squatting and wash sales of scarce global names.',

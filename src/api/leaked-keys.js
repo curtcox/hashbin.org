@@ -6,10 +6,10 @@
  * `true_positive`, anything else `false_positive`. A leaked admin key also raises a critical alert.
  * Tokens are never logged or stored; only their digests are compared.
  */
-import { dbaVerifier } from '../auth/dba.js';
 import { verifyApiKey } from '../auth/download-tokens.js';
 import { hashApiKey } from '../auth/utils.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
+import { readDbaWebhookBody } from './dba-events.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { alertStore } from '../durable-objects/clients/alert-store.js';
@@ -42,11 +42,9 @@ async function raiseAlert(env, route, url) {
 }
 
 export async function handleLeakedKeys(request, env) {
-  const verifier = dbaVerifier(env);
-  if (!verifier) return json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'DBA_ISSUER is not a valid issuer' }, 503);
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > LEAKED_KEYS_MAX_LENGTH) return json({ error: 'too_large' }, 413);
-  const jws = (await request.text()).trim();
+  const loaded = await readDbaWebhookBody(request, env, LEAKED_KEYS_MAX_LENGTH, { trim: true });
+  if (loaded.errorResponse) return loaded.errorResponse;
+  const { verifier, body: jws } = loaded;
   let notice;
   const check = async force => (await verifyLeakedKeys(jws, { jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: 'hashbin.org' })).payload;
   try {

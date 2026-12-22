@@ -3,13 +3,12 @@
  * Handles Clerk session validation and API key authentication
  */
 
-import { verifyApiKey } from './download-tokens.js';
+import { enforceTokenDPoP, verifyApiKey } from './download-tokens.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { isSignInToken, validateSignInSession } from './sign-in-sessions.js';
 import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 import { AUTH_ERROR_CODES, hashApiKey, validateApiKeyFormat } from './utils.js';
 import { getOrCreateLocalProfile, validateLocalUserId } from './local-auth.js';
-import { verifyDPoP } from './dpop.js';
 import { verifyOAuthJwt } from './oauth.js';
 import { ALL_ADMIN_SCOPES, ALL_USER_SCOPES } from './scopes.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
@@ -26,6 +25,9 @@ const AUTH_ERROR_STATUS = {
   [AUTH_ERROR_CODES.AUTH_DBA_UNAVAILABLE]: 503,
   [AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED]: 403
 };
+
+const authSuccess = user => ({ authenticated: true, user, error: null });
+const authFailure = error => ({ authenticated: false, user: null, error });
 
 // Rate limiting windows (in milliseconds)
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
@@ -276,10 +278,7 @@ async function validateOAuthAccessToken(token, env, request) {
       };
     }
 
-    if (payload.cnf?.jkt) {
-      if (!/^DPoP /i.test(request.headers.get('authorization') || '')) throw new Error('DPoP authorization required');
-      await verifyDPoP(request, env, { expectedJkt: payload.cnf.jkt, accessToken: token });
-    } else if (/^DPoP /i.test(request.headers.get('authorization') || '')) throw new Error('Unbound access token');
+    await enforceTokenDPoP(request, env, payload, token);
     const profileClient = userProfile(env, payload.user_id);
     const response = await profileClient.getProfile();
 
@@ -456,25 +455,17 @@ async function authenticateUncached(request, env) {
         };
       }
 
-      return {
-        authenticated: true,
-        user: {
-          userId: profile.user_id,
-          sessionId: null,
-          authMethod: 'local',
-          session: true,
-          scopes: sessionScopes(env, profile.user_id),
-          caveats: {},
-          profile
-        },
-        error: null
-      };
+      return authSuccess({
+        userId: profile.user_id,
+        sessionId: null,
+        authMethod: 'local',
+        session: true,
+        scopes: sessionScopes(env, profile.user_id),
+        caveats: {},
+        profile
+      });
     } catch (error) {
-      return {
-        authenticated: false,
-        user: null,
-        error: AUTH_ERROR_CODES.AUTH_INVALID_FORMAT
-      };
+      return authFailure(AUTH_ERROR_CODES.AUTH_INVALID_FORMAT);
     }
   }
 
@@ -548,25 +539,17 @@ async function authenticateUncached(request, env) {
             return { authenticated: false, user: null, error: AUTH_ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED };
           }
 
-          return {
-            authenticated: true,
-            user: {
-              userId: profile.user_id,
-              sessionId: validation.sessionId,
-              authMethod: 'clerk',
-              session: true,
-              scopes: sessionScopes(env, profile.user_id),
-              caveats: {},
-              profile
-            },
-            error: null
-          };
+          return authSuccess({
+            userId: profile.user_id,
+            sessionId: validation.sessionId,
+            authMethod: 'clerk',
+            session: true,
+            scopes: sessionScopes(env, profile.user_id),
+            caveats: {},
+            profile
+          });
         } catch (error) {
-          return {
-            authenticated: false,
-            user: null,
-            error: AUTH_ERROR_CODES.AUTH_INVALID_FORMAT
-          };
+          return authFailure(AUTH_ERROR_CODES.AUTH_INVALID_FORMAT);
         }
       }
 
@@ -633,47 +616,30 @@ async function authenticateUncached(request, env) {
   // Admin key authentication
   if (auth.type === 'apikey' && auth.value?.startsWith('hba_')) {
     const validation = await validateAdminKey(auth.value, env);
-    if (!validation.valid) {
-      return { authenticated: false, user: null, error: validation.error };
-    }
-    return {
-      authenticated: true,
-      user: {
-        userId: validation.userId,
-        keyId: validation.keyId,
-        authMethod: 'admin_key',
-        session: false,
-        scopes: validation.scopes,
-        caveats: {}
-      },
-      error: null
-    };
+    if (!validation.valid) return authFailure(validation.error);
+    return authSuccess({
+      userId: validation.userId,
+      keyId: validation.keyId,
+      authMethod: 'admin_key',
+      session: false,
+      scopes: validation.scopes,
+      caveats: {}
+    });
   }
 
   // API Key authentication
   if (auth.type === 'apikey') {
     const validation = await validateApiKey(auth.value, env);
-    if (!validation.valid) {
-      return {
-        authenticated: false,
-        user: null,
-        error: validation.error
-      };
-    }
-
-    return {
-      authenticated: true,
-      user: {
-        userId: validation.userId,
-        keyId: validation.keyId,
-        authMethod: 'apikey',
-        session: false,
-        scopes: validation.scopes,
-        caveats: validation.caveats,
-        profile: validation.profile
-      },
-      error: null
-    };
+    if (!validation.valid) return authFailure(validation.error);
+    return authSuccess({
+      userId: validation.userId,
+      keyId: validation.keyId,
+      authMethod: 'apikey',
+      session: false,
+      scopes: validation.scopes,
+      caveats: validation.caveats,
+      profile: validation.profile
+    });
   }
 
   return {

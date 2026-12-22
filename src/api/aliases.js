@@ -1,7 +1,7 @@
 import { applyRateLimit } from '../auth/middleware.js';
 import { checkCaveats, spenderOf, hasScope, isSessionAuth, insufficientScopeResponse } from '../auth/scopes.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
-import { changeJoinedAlias } from './shared-aliases.js';
+import { changeJoinedAlias, prepareAliasRequest } from './shared-aliases.js';
 import { aliasSafety, sampleAliasResolution, resolveGlobalAlias, resolvePersonalAlias } from '../utils/alias-resolution.js';
 import { jsonPrivate as json } from './conventions.js';
 import { ensureUserProfile } from '../services/billing.js';
@@ -93,10 +93,9 @@ export async function handleResolveAlias(request, env, match) {
 
 /** Global namespace API. Only dispatcher-verified auth can supply ownership/admin fields. */
 export async function handleGlobalAlias(request, env, match) {
-  const limited = applyRateLimit(request, request.auth);
-  if (limited) return limited;
-  const name = normalizeAliasName(match[1]);
-  if (!name) return json({ error: 'invalid_name' }, 400);
+  const prepared = prepareAliasRequest(request, match[1]);
+  if (prepared.errorResponse) return prepared.errorResponse;
+  const { name } = prepared;
   let data = {};
   if (!['GET', 'DELETE'].includes(request.method)) {
     try { data = await request.json(); } catch { return json({ error: 'invalid_json' }, 400); }

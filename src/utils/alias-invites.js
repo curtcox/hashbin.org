@@ -5,6 +5,8 @@
  *
  * The locator is sealed because it holds the owner's account ID, which is never public.
  */
+import { base64UrlDecodeBytes as unb64u, base64UrlEncodeBytes as b64u, deriveAesGcmKey } from './crypto.js';
+
 const encoder = new TextEncoder();
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base 32: no I, L, O or U
 const CODE_LENGTH = 10; // 50 random bits, with at most INVITE_TRIES guesses each
@@ -12,14 +14,9 @@ const CODE_LENGTH = 10; // 50 random bits, with at most INVITE_TRIES guesses eac
 export const INVITE_DAYS = 7;
 export const INVITE_TRIES = 5;
 
-const b64u = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-const unb64u = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-
 async function sealingKey(env) {
   if (!env.OAUTH_SIGNING_KEY) throw new Error('OAUTH_SIGNING_KEY is not configured');
-  const base = await crypto.subtle.importKey('raw', encoder.encode(env.OAUTH_SIGNING_KEY), 'HKDF', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode('hashbin alias invitation v1') },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return deriveAesGcmKey(env.OAUTH_SIGNING_KEY, 'hashbin alias invitation v1');
 }
 
 /** Seal { owner, name, id, expires } (expires in ms) into a locator only this server can open. */

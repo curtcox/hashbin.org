@@ -269,6 +269,17 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
   const forceDownload = url.searchParams.get('download') === 'true';
   const method = request.method;
 
+  const sendContent = (body, contentType, contentLength) => {
+    const headers = baseHeaders({
+      'content-type': getMimeType(extension, contentType),
+      'content-length': String(contentLength)
+    });
+    if (forceDownload) {
+      headers['Content-Disposition'] = `attachment; filename="${extension ? `${cid}.${extension}` : cid}"`;
+    }
+    return finish(new Response(method === 'HEAD' ? null : body, { status: 200, headers }));
+  };
+
   if (isInlineContent(cid)) {
     let content;
     try {
@@ -276,45 +287,14 @@ async function serveContent(request, env, cid, extension = null, ctx = null, ide
     } catch {
       return textResponse(404, 'Not found');
     }
-
-    const headers = baseHeaders({
-      'content-type': getMimeType(extension, 'application/octet-stream'),
-      'content-length': String(content.byteLength)
-    });
-
-    if (forceDownload) {
-      headers['Content-Disposition'] = `attachment; filename="${extension ? `${cid}.${extension}` : cid}"`;
-    }
-
-    if (method === 'HEAD') {
-      return finish(new Response(null, { status: 200, headers }));
-    }
-
-    return finish(new Response(content, { status: 200, headers }));
+    return sendContent(content, 'application/octet-stream', content.byteLength);
   }
 
   const object = await contentStore(env).get(cid);
   if (!object) {
     return textResponse(404, 'Not found');
   }
-
-  const headers = baseHeaders({
-    'content-type': getMimeType(extension, object.httpMetadata?.contentType || 'application/octet-stream'),
-    'content-length': String(object.size)
-  });
-
-  if (forceDownload) {
-    headers['Content-Disposition'] = `attachment; filename="${extension ? `${cid}.${extension}` : cid}"`;
-  }
-
-  if (method === 'HEAD') {
-    return finish(new Response(null, { status: 200, headers }));
-  }
-
-  return finish(new Response(object.body, {
-    status: 200,
-    headers
-  }));
+  return sendContent(object.body, object.httpMetadata?.contentType || 'application/octet-stream', object.size);
 }
 
 async function linkAvailability(response, cid, reason) {

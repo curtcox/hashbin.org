@@ -60,12 +60,20 @@ export async function changeJoinedAlias(request, env, name, method, data) {
   return forMember(await ask(env, joined.owner, 'point', { ...member, cid: data.cid, expected_cid: data.expected_cid }), joined.name);
 }
 
+/** Rate-limit and normalize an alias route parameter, returning `{ errorResponse }` or `{ name }`. */
+export function prepareAliasRequest(request, rawName) {
+  const limited = applyRateLimit(request, request.auth);
+  if (limited) return { errorResponse: limited };
+  const name = normalizeAliasName(rawName);
+  if (!name) return { errorResponse: json({ error: 'invalid_name' }, 400) };
+  return { name };
+}
+
 /** GET /api/user/aliases/personal/{name}: where the name points right now, never a cached answer. */
 export async function handleGetSharedAlias(request, env, match) {
-  const limited = applyRateLimit(request, request.auth);
-  if (limited) return limited;
-  const name = normalizeAliasName(match[1]);
-  if (!name) return json({ error: 'invalid_name' }, 400);
+  const prepared = prepareAliasRequest(request, match[1]);
+  if (prepared.errorResponse) return prepared.errorResponse;
+  const { name } = prepared;
   await ensureUserProfile(env, request.auth);
   const own = await ask(env, request.auth.user.userId, 'read', { name });
   const joined = own.data.error === 'alias_not_found' ? await pointer(request, env, name) : null;

@@ -12,6 +12,7 @@ import { jsonResponse } from './conventions.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
 import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
+import { parseDisputeListQuery } from '../durable-objects/dispute-index.js';
 import { adminActionLog } from '../durable-objects/clients/admin-action-log.js';
 import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
@@ -26,9 +27,7 @@ export async function handleAdminListDisputes(request, env) {
     
     // Get query parameters
     const status = url.searchParams.get('status') || 'all';
-    const claimType = url.searchParams.get('claim_type');
-    const limit = Math.min(parseInt(url.searchParams.get('limit') || '50'), 100);
-    const offset = parseInt(url.searchParams.get('offset') || '0');
+    const { claimType, limit, offset } = parseDisputeListQuery(url);
 
     // For admin, we need to fetch disputes from index with status filter
     const queryParams = new URLSearchParams();

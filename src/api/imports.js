@@ -129,6 +129,19 @@ function expected(vendor, record) {
  */
 export const charge = chargeStep;
 
+/** Ensure the user has an active import source for `vendor`, returning its config. */
+export async function requireActiveImport(env, userId, vendor) {
+  const config = await getConfig(env, userId, vendor);
+  if (config?.state !== 'active') throw new StepError(409, 'import_not_active', `Set up the ${vendor} import source first (PUT /api/imports/${vendor})`);
+  return config;
+}
+
+/** Ensure the user owns personal alias `alias`, or throw a 404 StepError. */
+export async function requireOwnedPersonalAlias(env, userId, alias) {
+  const owned = (await call(env, userId, '/aliases')).personal ?? [];
+  if (!owned.some(a => a.name === alias)) throw new StepError(404, 'alias_not_found', `You have no personal alias "${alias}"; buy one first (POST /api/user/aliases/personal)`);
+}
+
 /** The public view: never the key, the poll token or the credential. */
 const view = (vendor, record) => credentialRecordView(record, { vendor });
 

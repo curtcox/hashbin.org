@@ -21,7 +21,7 @@
  * session; the linked account and the grant's spend cap apply as for any DBA credential.
  */
 
-import { ACCESS_LEVELS, ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION } from './scopes.js';
+import { ACCESS_LEVELS, ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION, splitAccess } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { authorizeAccountCircle } from './circle-binding.js';
@@ -251,9 +251,7 @@ function onlineScopeFor(user, access) {
   const online = user.dba?.onlineScopes || [];
   if (!online.length || access === PUBLIC) return null;
   // A route may take any one of several scopes and session levels (src/auth/scopes.js checkAccess)
-  const anyOf = Array.isArray(access) ? access : [access];
-  const levels = anyOf.filter(entry => ACCESS_LEVELS.has(entry));
-  const scopes = anyOf.filter(entry => !ACCESS_LEVELS.has(entry));
+  const { levels, scopes } = splitAccess(access);
   if (scopes.some(scope => user.scopes.includes(scope))) return null;
   if (levels.some(level => level === ACCOUNT_SESSION || level === ADMIN_SESSION) && online.includes('account')) return 'account';
   if (levels.includes(SESSION) && user.session) return null;

@@ -3,7 +3,7 @@ import { costPeriodBounds } from '../utils/cost-period.js';
 import { COST_USAGE_UNITS, priceCostUsage } from '../utils/cost-measurements.js';
 import { COST_POLICY as P } from '../utils/cost-policy.js';
 
-import { availabilityDivergence } from './availability-monitor.js';
+import { availabilityDivergence, queryAnalyticsSql, sqlTimestamp } from './availability-monitor.js';
 import { alertStore } from '../durable-objects/clients/alert-store.js';
 import { platformStats } from '../durable-objects/clients/platform-stats.js';
 import { infrastructureCost } from '../durable-objects/clients/infrastructure-cost.js';
@@ -289,12 +289,11 @@ export async function runRunOriginCostMonitor(env, now = new Date()) {
     throw new Error('Configure CLOUDFLARE_ANALYTICS_TOKEN and CLOUDFLARE_ACCOUNT_ID');
   }
   const start = `${now.toISOString().slice(0, 7)}-01 00:00:00`;
-  const end = now.toISOString().replace('T', ' ').slice(0, 19);
-  const response = await fetch(`${API}/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/analytics_engine/sql`, {
-    method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}` },
-    body: `SELECT SUM(_sample_interval * double1) AS requests FROM hashbin_run WHERE timestamp >= toDateTime('${start}') AND timestamp < toDateTime('${end}') FORMAT JSON`,
-    signal: AbortSignal.timeout(15000)
-  });
+  const end = sqlTimestamp(now);
+  const response = await queryAnalyticsSql(
+    env,
+    `SELECT SUM(_sample_interval * double1) AS requests FROM hashbin_run WHERE timestamp >= toDateTime('${start}') AND timestamp < toDateTime('${end}') FORMAT JSON`
+  );
   if (!response.ok) {
     // The operator needs the provider's query error to repair a closed gate.
     // This endpoint returns SQL diagnostics, never the request's bearer token.

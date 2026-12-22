@@ -7,19 +7,15 @@
  * single-use and live 60 seconds; the ticket lives ten minutes and is bound to the state.
  */
 import { dbaIssuer, dbaOidcClient } from '../../auth/dba.js';
+import { base64UrlDecodeBytes as unb64u, base64UrlEncodeBytes as b64u, deriveAesGcmKey } from '../../utils/crypto.js';
 
 export const TICKET_SECONDS = 600;
 const ACCOUNT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const encoder = new TextEncoder();
 
-const b64u = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-const unb64u = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-
 async function ticketKey(env) {
   if (!env.OAUTH_SIGNING_KEY) throw Object.assign(new Error('OAUTH_SIGNING_KEY is not configured'), { status: 503, code: 'sign_in_unavailable' });
-  const base = await crypto.subtle.importKey('raw', encoder.encode(env.OAUTH_SIGNING_KEY), 'HKDF', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode('hashbin dba sign-in ticket v1') },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return deriveAesGcmKey(env.OAUTH_SIGNING_KEY, 'hashbin dba sign-in ticket v1');
 }
 
 /** Seals the OIDC state into a ticket only this server can open. */

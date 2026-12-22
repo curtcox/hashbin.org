@@ -18,16 +18,24 @@ import { KIB } from '../utils/units.js';
 
 const MAX_EVENT_BYTES = 64 * KIB;
 
+/** Validate DBA verifier configuration and read a bounded text webhook body. */
+export async function readDbaWebhookBody(request, env, maxBytes, { trim = false, checkBodyLength = false } = {}) {
+  const verifier = dbaVerifier(env);
+  if (!verifier) return { errorResponse: json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'DBA_ISSUER is not a valid issuer' }, 503) };
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) return { errorResponse: json({ error: 'too_large' }, 413) };
+  const raw = await request.text();
+  if (checkBodyLength && raw.length > maxBytes) return { errorResponse: json({ error: 'too_large' }, 413) };
+  return { verifier, body: trim ? raw.trim() : raw };
+}
+
 /**
  * Verify and apply one webhook event. Answers 204 when applied.
  */
 export async function handleDbaEvent(request, env) {
-  const verifier = dbaVerifier(env);
-  if (!verifier) return json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'DBA_ISSUER is not a valid issuer' }, 503);
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_EVENT_BYTES) return json({ error: 'too_large' }, 413);
-  const body = await request.text();
-  if (body.length > MAX_EVENT_BYTES) return json({ error: 'too_large' }, 413);
+  const loaded = await readDbaWebhookBody(request, env, MAX_EVENT_BYTES, { checkBodyLength: true });
+  if (loaded.errorResponse) return loaded.errorResponse;
+  const { verifier, body } = loaded;
 
   const result = await verifier.handleEvent(body);
   if (!result.ok) return json({ error: 'invalid_event', dba_code: result.code, message: result.message }, result.status);

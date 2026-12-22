@@ -75,15 +75,21 @@ export async function verifyDownloadToken(token, secret, type, maxSeconds) {
     !Number.isInteger(payload.iat) || payload.exp <= now || payload.iat > now || payload.exp - payload.iat > maxSeconds) throw new Error('Expired or invalid token');
   return payload;
 }
+/** Enforce sender-constrained DPoP proof matching when an OAuth access token carries `cnf.jkt`. */
+export async function enforceTokenDPoP(request, env, payload, token) {
+  const isDPoP = /^DPoP /i.test(request?.headers.get('authorization') || '');
+  if (payload.cnf?.jkt) {
+    if (!request || !isDPoP) throw new Error('DPoP authorization required');
+    await verifyDPoP(request, env, { expectedJkt: payload.cnf.jkt, accessToken: token });
+  } else if (isDPoP) throw new Error('Unbound access token');
+}
+
 export async function verifyDownloadOAuth(token, secret, { request, env, scopes = ['downloads:spend'] } = {}) {
   if (!secret || token.length > 8192) throw new Error('Invalid OAuth token');
   const payload = await verifyOAuthJwt(token, secret);
   if (payload.token_type !== 'access' || !payload.user_id || !payload.grant_id || !payload.app_id ||
     !Number.isFinite(payload.exp) || !scopes.some(scope => payload.scopes?.includes(scope))) throw new Error('Missing download scope');
-  if (payload.cnf?.jkt) {
-    if (!request || !/^DPoP /i.test(request.headers.get('authorization') || '')) throw new Error('DPoP authorization required');
-    await verifyDPoP(request, env, { expectedJkt: payload.cnf.jkt, accessToken: token });
-  } else if (/^DPoP /i.test(request?.headers.get('authorization') || '')) throw new Error('Unbound access token');
+  await enforceTokenDPoP(request, env, payload, token);
   return { u: payload.user_id, k: payload.grant_id, app_id: payload.app_id, kind: 'oauth', exp: payload.exp };
 }
 // Keep JWT support in this shared module's dependency graph; no Clerk SDK in the content Worker.

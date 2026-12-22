@@ -11,6 +11,7 @@ import { generateApiKey } from '../auth/download-tokens.js';
 import { generateKeyId, hashApiKey, validateKeyName } from '../auth/utils.js';
 import { ADMIN_SCOPES, ALL_ADMIN_SCOPES, parseScopes } from '../auth/scopes.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { parseJsonBody } from './conventions.js';
 import { DAY_MS } from '../utils/units.js';
 
 const MAX_ADMIN_KEY_DAYS = 90;
@@ -23,12 +24,9 @@ export async function handleCreateAdminKey(request, env) {
   const authError = requireAuth(authResult);
   if (authError) return authError;
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (_error) {
-    return Response.json({ error: 'Invalid request body' }, { status: 400 });
-  }
+  const parsed = await parseJsonBody(request);
+  if (parsed.errorResponse) return parsed.errorResponse;
+  const body = parsed.body;
 
   const scopes = parseScopes(body.scopes, 'admin');
   if (!scopes || scopes.length === 0) {

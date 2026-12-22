@@ -4,6 +4,7 @@
  */
 
 import { API_KEY_PATTERN } from './download-tokens.js';
+import { sha256Hex } from '../utils/crypto.js';
 import { DAY_MS } from '../utils/units.js';
 
 // Error codes for authentication failures
@@ -31,13 +32,8 @@ const MAX_KEY_LIFETIME_DAYS = 365;
  * Hash API key using SHA-256
  * API keys are never stored in plaintext
  */
-export async function hashApiKey(apiKey) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(apiKey);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  return hashHex;
+export function hashApiKey(apiKey) {
+  return sha256Hex(apiKey);
 }
 
 /**

@@ -58,6 +58,20 @@ export function jsonError(status, error, message, extra) {
 }
 
 /**
+ * Parse a JSON request body, returning `{ body }` or `{ errorResponse }` with 400 on invalid JSON.
+ * @param {Request} request - Incoming HTTP request
+ * @param {string} [message] - Optional error message
+ * @returns {Promise<{ body?: unknown, errorResponse?: Response }>}
+ */
+export async function parseJsonBody(request, message) {
+  try {
+    return { body: await request.json() };
+  } catch {
+    return { errorResponse: jsonError(400, 'Invalid request body', message) };
+  }
+}
+
+/**
  * Standard 401 JSON response for handlers requiring authentication.
  * @returns {Response}
  */

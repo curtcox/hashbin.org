@@ -1,23 +1,4 @@
 {
   "comment": "Grandfathered token clones (>= 50 tokens) in src/ and workers/. Clones may not grow; after deduplicating, run: npm run check:duplication -- --update-baseline. See scripts/check-duplication.mjs.",
-  "entries": {
-    "03ccf281c639": 2,
-    "13c3f21fe68a": 2,
-    "14909f84149c": 2,
-    "2c1ac106758e": 2,
-    "2df456329165": 2,
-    "4080260f0250": 2,
-    "6ccaeded16fa": 2,
-    "6dea06104c0a": 2,
-    "830e34a51f10": 2,
-    "8a085f665024": 2,
-    "9959c146b9eb": 2,
-    "bb2ce0ebaf30": 2,
-    "d353d16e8099": 2,
-    "e602417ab82f": 2,
-    "e60a5f654ff8": 2,
-    "ec703a28617f": 2,
-    "f3c54a545411": 2,
-    "f55d0cda1da5": 2
-  }
+  "entries": {}
 }

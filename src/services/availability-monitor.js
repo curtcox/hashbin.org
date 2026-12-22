@@ -10,6 +10,19 @@ export const MIN_SAMPLED_REQUESTS = 10000;
 export const MAX_DIVERGENCE = 0.2;
 const COUNTED_STATUSES = "'200','429','404','451','503'";
 
+/** Format a Date as a Cloudflare Analytics Engine SQL UTC timestamp (`YYYY-MM-DD HH:MM:SS`). */
+export const sqlTimestamp = date => date.toISOString().replace('T', ' ').slice(0, 19);
+
+/** Execute a SQL query against Cloudflare Analytics Engine for the configured account. */
+export function queryAnalyticsSql(env, sql) {
+  return fetch(`${API}/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/analytics_engine/sql`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}` },
+    body: sql,
+    signal: AbortSignal.timeout(15000)
+  });
+}
+
 /**
  * Compares the last complete UTC hour's reported counts with the sample for the busiest files.
  * @param {object} env Worker bindings (analytics token and account, CONTENT_METADATA)
@@ -19,12 +32,10 @@ const COUNTED_STATUSES = "'200','429','404','451','503'";
 export async function availabilityDivergence(env, now = new Date()) {
   if (!env.CONTENT_METADATA || !env.CLOUDFLARE_ANALYTICS_TOKEN || !env.CLOUDFLARE_ACCOUNT_ID) return [];
   const end = new Date(Math.floor(now.getTime() / 3600000) * 3600000), start = new Date(end.getTime() - 3600000);
-  const sqlTime = date => date.toISOString().replace('T', ' ').slice(0, 19);
-  const response = await fetch(`${API}/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/analytics_engine/sql`, {
-    method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}` },
-    body: `SELECT blob1 AS cid, SUM(_sample_interval * double1) AS requests FROM hashbin_downloads WHERE timestamp >= toDateTime('${sqlTime(start)}') AND timestamp < toDateTime('${sqlTime(end)}') AND blob2 IN (${COUNTED_STATUSES}) GROUP BY cid ORDER BY requests DESC LIMIT 5 FORMAT JSON`,
-    signal: AbortSignal.timeout(15000)
-  });
+  const response = await queryAnalyticsSql(
+    env,
+    `SELECT blob1 AS cid, SUM(_sample_interval * double1) AS requests FROM hashbin_downloads WHERE timestamp >= toDateTime('${sqlTimestamp(start)}') AND timestamp < toDateTime('${sqlTimestamp(end)}') AND blob2 IN (${COUNTED_STATUSES}) GROUP BY cid ORDER BY requests DESC LIMIT 5 FORMAT JSON`
+  );
   if (!response.ok) throw new Error(`Download analytics HTTP ${response.status}`);
   const rows = (await response.json()).data;
   if (!Array.isArray(rows)) throw new Error('Download analytics unavailable');

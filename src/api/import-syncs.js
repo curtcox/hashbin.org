@@ -17,11 +17,12 @@
  * should not retry are 2xx or 4xx; 5xx asks for its one retry.
  */
 import { authenticate } from '../auth/middleware.js';
-import { dbaVerifier, linkedUserId } from '../auth/dba.js';
+import { linkedUserId } from '../auth/dba.js';
 import { normalizeAliasName } from '../utils/alias-names.js';
 import { decodeJws, verifySiteEvent } from '../vendor/devicebasedauth/index.js';
 import { StepError } from '../services/step-keys.js';
-import { SETUP_PRICE_MICRODOLLARS, call, charge, getConfig, guarded, runImport, vendorOf } from './imports.js';
+import { SETUP_PRICE_MICRODOLLARS, call, charge, guarded, requireActiveImport, requireOwnedPersonalAlias, runImport, vendorOf } from './imports.js';
+import { readDbaWebhookBody } from './dba-events.js';
 import { jsonNoStore as json } from './conventions.js';
 
 export const MAX_SYNCS = 20;
@@ -112,10 +113,8 @@ export const handleCreateSync = guarded(async (request, env, vendor) => {
   if (!alias) throw new StepError(400, 'invalid_alias', 'alias must name one of your personal aliases');
   const retention = body.retention_months ?? 1;
   if (!Number.isInteger(retention) || retention < 1 || retention > 120) throw new StepError(400, 'invalid_retention', 'retention_months must be 1–120');
-  const config = await getConfig(env, userId, vendor);
-  if (config?.state !== 'active') throw new StepError(409, 'import_not_active', `Set up the ${vendor} import source first (PUT /api/imports/${vendor})`);
-  const owned = (await call(env, userId, '/aliases')).personal ?? [];
-  if (!owned.some(a => a.name === alias)) throw new StepError(404, 'alias_not_found', `You have no personal alias "${alias}"; buy one first (POST /api/user/aliases/personal)`);
+  const config = await requireActiveImport(env, userId, vendor);
+  await requireOwnedPersonalAlias(env, userId, alias);
   const { syncs } = await call(env, userId, '/imports/syncs');
   if (syncs.length >= MAX_SYNCS) throw new StepError(409, 'sync_limit', `At most ${MAX_SYNCS} syncs per account`);
   const cost = await charge(env, auth, SETUP_PRICE_MICRODOLLARS, `imports-sync:${vendor}:${crypto.randomUUID()}`);
@@ -140,11 +139,9 @@ async function note(env, userId, id, fields) {
 /** One routed event from devicebasedauth.org: verify it, re-import and repoint the alias. */
 export const handleSyncEvent = guarded(async (request, env, id) => {
   if (!SYNC_ID.test(id)) return json({ error: 'sync_not_found' }, 404);
-  const verifier = dbaVerifier(env);
-  if (!verifier) return json({ error: 'AUTH_DBA_UNAVAILABLE', message: 'DBA_ISSUER is not a valid issuer' }, 503);
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_EVENT_BYTES) return json({ error: 'too_large' }, 413);
-  const jws = (await request.text()).trim();
+  const loaded = await readDbaWebhookBody(request, env, MAX_EVENT_BYTES, { trim: true });
+  if (loaded.errorResponse) return loaded.errorResponse;
+  const { verifier, body: jws } = loaded;
   let acct;
   try { acct = decodeJws(jws, MAX_EVENT_BYTES).payload.acct; } catch { return json({ error: 'invalid_event', message: 'Expected a site-event+jwt from devicebasedauth.org' }, 400); }
   const userId = typeof acct === 'string' ? await linkedUserId(env, acct) : null;
