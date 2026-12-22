@@ -11,9 +11,9 @@ import { generateApiKey } from '../auth/download-tokens.js';
 import { generateKeyId, hashApiKey, validateKeyName } from '../auth/utils.js';
 import { ADMIN_SCOPES, ALL_ADMIN_SCOPES, parseScopes } from '../auth/scopes.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
+import { DAY_MS } from '../utils/units.js';
 
 const MAX_ADMIN_KEY_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * POST /api/admin/keys — body { name?, scopes, expires_in_days }

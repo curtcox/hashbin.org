@@ -7,6 +7,7 @@ import { getContentMetadata } from './content-deletion.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { MICRO_PER_CENT, microdollarsToCents } from '../utils/money.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
+import { DAY_MS, MINUTE_MS } from '../utils/units.js';
 
 const CONSENT = 'site-events';
 export const SITE_EVENT_OUTBOX = 'evout:';
@@ -14,7 +15,7 @@ export const SITE_EVENT_OUTBOX = 'evout:';
 // The generated price in µ$ (src/pricing/skus.js).
 export const SITE_EVENT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.site_event;
 export const SITE_EVENT_ATTEMPTS = 2;
-const RETRY_MS = 60000;
+const RETRY_MS = MINUTE_MS;
 const MAX_PENDING = 50;
 const TYPES = new Set(['content.published', 'content.expiring', 'alias.expiring', 'balance.low', 'balance.deposited', 'account.link_removed']);
 /**
@@ -24,7 +25,7 @@ const TYPES = new Set(['content.published', 'content.expiring', 'alias.expiring'
 const ACCOUNT_TYPES = new Set(['balance.low', 'balance.deposited', 'account.link_removed']);
 /** balance.low fires when the balance falls below $1, once per descent. */
 export const LOW_BALANCE_CENTS = 100;
-export const EXPIRING_BEFORE_MS = 7 * 86400000;
+export const EXPIRING_BEFORE_MS = 7 * DAY_MS;
 const REMINDERS = 'evexp:';
 const MAX_REMINDERS = 1000;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);

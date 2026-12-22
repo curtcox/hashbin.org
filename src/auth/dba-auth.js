@@ -32,11 +32,12 @@ import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
 import { jsonNoStore as json } from '../api/conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { dbaRevocations } from '../durable-objects/clients/dba-revocations.js';
+import { HOUR_SECONDS, SECOND_MS } from '../utils/units.js';
 
 /** The one path that takes DBA connector tokens. */
 export const CONNECTOR_PATH = '/mcp';
 // A connector token lives an hour (spec/credential.md §6d); anything longer is not DBA's.
-const CONNECTOR_MAX_SECONDS = 3600;
+const CONNECTOR_MAX_SECONDS = HOUR_SECONDS;
 
 // DBA verifier codes (spec/credential.md in devicebasedauth.org) mapped to HashBin's
 // AUTH_ERROR_CODES (src/auth/middleware.js). Anything else is AUTH_INVALID_FORMAT.
@@ -63,7 +64,7 @@ export function dbaStatusKey(status) {
 
 // Revocations DBA pushed to the webhook (DbaRevocations), cached briefly per isolate: one
 // object read per isolate per window instead of one per request.
-const PUSHED_TTL_MS = 30000;
+const PUSHED_TTL_MS = 30 * SECOND_MS;
 let pushed = null;
 
 /**

@@ -3,11 +3,12 @@
 // Counts lost to isolate eviction are not recovered.
 import { LIMIT_REASONS, REPORT_FIELDS as FIELDS, emptyCounts, countsEmpty as isEmpty } from '../../../src/utils/availability-report.js';
 import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
+import { MINUTE_MS } from '../../../src/utils/units.js';
 
 const UNAVAILABLE = { 404: 'gone', 451: 'legal', 503: 'error' };
 const FLUSH_DELAY_MS = 25000;
-const FLUSH_INTERVAL_MS = 60000;
-const MAX_ENTRIES = 10000;
+const FLUSH_INTERVAL_MS = MINUTE_MS;
+const MAX_BUFFERED_ENTRIES = 10000;
 const byEnv = new WeakMap();
 
 function entries(env) {
@@ -18,7 +19,7 @@ function entry(env, cid) {
   const map = entries(env);
   let found = map.get(cid);
   if (!found) {
-    if (map.size >= MAX_ENTRIES) map.delete(map.keys().next().value);
+    if (map.size >= MAX_BUFFERED_ENTRIES) map.delete(map.keys().next().value);
     found = { counts: emptyCounts(), pending: null, sent_at: 0, timer: false };
     map.set(cid, found);
   }

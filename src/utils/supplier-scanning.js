@@ -4,8 +4,9 @@
  */
 
 import { generate256tHash, validate256tCID, getContentSize } from './hash256t.js';
+import { SECOND_MS } from './units.js';
 
-const FETCH_TIMEOUT_MS = 30000; // 30 seconds
+const FETCH_TIMEOUT_MS = 30 * SECOND_MS; // 30 seconds
 const MAX_SCAN_CIDS = 1000; // Maximum CIDs to scan from a group supplier (reduced for serverless environments)
 
 // GitHub URL pattern for parsing raw URLs

@@ -10,8 +10,9 @@
  */
 
 import { jsonResponse as json } from '../api/conventions.js';
-const MAX_ENTRIES = 10000;
-const PRUNE_EVERY_MS = 3600 * 1000;
+import { HOUR_MS } from '../utils/units.js';
+const MAX_REVOCATION_ENTRIES = 10000;
+const PRUNE_EVERY_MS = HOUR_MS;
 
 export class DbaRevocations {
   constructor(state, env) {
@@ -24,7 +25,7 @@ export class DbaRevocations {
     const now = Math.floor(Date.now() / 1000);
 
     if (pathname === '/revoked' && request.method === 'GET') {
-      const rows = await this.state.storage.list({ prefix: 'r:', limit: MAX_ENTRIES });
+      const rows = await this.state.storage.list({ prefix: 'r:', limit: MAX_REVOCATION_ENTRIES });
       const revoked = [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2));
       return json({ revoked });
     }

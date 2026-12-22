@@ -15,7 +15,7 @@ import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { FAMILIES, SETUP_PRICE_MICRODOLLARS, STEP_PRICE_MICRODOLLARS, accessOf, answerText, stepFits, stepNote, stepRequest, validateStepSettings } from '../services/publish-steps.js';
-import { StepError, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
+import { StepError, RENEW_WITHIN_S, credentialRevoked, enrollmentRequest, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyCredential } from '../services/step-keys.js';
 import { contentStore } from '../providers/storage/index.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { jsonNoStore as json } from './conventions.js';
@@ -23,7 +23,6 @@ import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { chargeUser } from '../services/billing.js';
 
-const RENEW_WITHIN_S = 7 * 86400;
 const call = async (env, userId, path, method = 'GET', body) =>
   (await userProfile(env, userId).steps(path.replace(/^\/steps\//, ''), { method, body })).json();
 export const getConfig = async (env, userId) => (await call(env, userId, '/steps/config')).config;

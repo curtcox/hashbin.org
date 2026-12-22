@@ -11,11 +11,11 @@ import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance } from '../utils
 import { readCostSafety } from '../utils/cost-safety-state.js';
 import { emptyCounts, validReport, REPORT_FIELDS, LIMIT_REASONS } from '../utils/availability-report.js';
 import { activeSupplierUrls } from './supplier-redirects.js';
+import { DAY_MS } from '../utils/units.js';
 
 const HOUR_DAYS = 14;
 const DAY_LIMIT = 400;
 const SEEN_IDS = 32;
-const DAY_MS = 86400000;
 // Counts are stored as flat arrays in this field order, to keep the row small.
 const ORDER = Object.entries(REPORT_FIELDS).flatMap(([group, keys]) => keys.map(key => [group, key]));
 

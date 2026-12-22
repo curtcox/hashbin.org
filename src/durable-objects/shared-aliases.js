@@ -2,6 +2,7 @@ import { normalizeAliasName, validateAliasCid } from '../utils/alias-names.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { INVITE_DAYS, INVITE_TRIES, hashInviteCode, newInviteCode, normalizeInviteCode } from '../utils/alias-invites.js';
 import { jsonPrivate as answer } from '../api/conventions.js';
+import { DAY_MS as DAY } from '../utils/units.js';
 
 /**
  * Personal aliases shared between accounts (docs/shared-aliases.md). The owner's UserProfile holds
@@ -14,7 +15,6 @@ import { jsonPrivate as answer } from '../api/conventions.js';
  */
 export const JOINED = 'joined-alias:';
 const PREFIX = 'personal-alias:';
-const DAY = 86400000;
 const GRACE = 30 * DAY;
 export const MAX_HISTORY = 20;
 export const MAX_MEMBERS = 20;

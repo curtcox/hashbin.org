@@ -10,8 +10,9 @@
 import { contentStore } from '../providers/storage/index.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
+import { DAY_MS } from '../utils/units.js';
 
-export const R2_CLEANUP_DELAY_MS = 24 * 60 * 60 * 1000;
+export const R2_CLEANUP_DELAY_MS = DAY_MS;
 // Each item costs ~2 subrequests (R2 batch delete + metadata update); stay well
 // under the per-invocation limit alongside the other cron tasks. Leftovers run tomorrow.
 export const R2_CLEANUP_BATCH = 200;

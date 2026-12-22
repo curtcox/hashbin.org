@@ -9,10 +9,11 @@ import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } f
 import { contentStore } from '../providers/storage/index.js';
 import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
 import { jsonResponse } from '../api/conventions.js';
+import { MINIMUM_MTBR_MS } from '../utils/rate-limit-pricing.js';
+import { DAY_MS } from '../utils/units.js';
 
 // Rate limiting constants
-const DEFAULT_RATE_LIMIT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
-const MINIMUM_MTBR_MS = 100; // Minimum time between requests: 100ms
+const DEFAULT_RATE_LIMIT_MS = 30 * DAY_MS; // 30 days in milliseconds
 
 export class ContentMetadata {
   constructor(state, env) {

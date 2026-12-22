@@ -7,10 +7,11 @@
 import { handleBackupRequest } from '../utils/backup.js';
 import { disputeExpires } from './dispute-record.js';
 import { jsonResponse } from '../api/conventions.js';
+import { HOUR_MS } from '../utils/units.js';
 
 // Dispute submissions allowed per IP per hour
 const MAX_SUBMISSIONS_PER_WINDOW = 10;
-const RATE_WINDOW_MS = 60 * 60 * 1000;
+const RATE_WINDOW_MS = HOUR_MS;
 
 /**
  * DisputeIndex Durable Object

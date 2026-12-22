@@ -11,7 +11,7 @@ export const APPEAL_WINDOW_DAYS = 7;
 export const OWNER_TIER = 3;
 /** Statuses of a dispute decided below the owner and waiting out its appeal window. */
 export const DECIDED_STATUSES = ['upheld', 'denied'];
-const REASON_MAX = 1000;
+export const REASON_MAX = 1000;
 
 const clip = (value, max) => String(value ?? '').slice(0, max);
 

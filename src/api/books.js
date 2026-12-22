@@ -6,10 +6,11 @@
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { platformStats } from '../durable-objects/clients/platform-stats.js';
 import { infrastructureCost } from '../durable-objects/clients/infrastructure-cost.js';
+import { HOUR_SECONDS } from '../utils/units.js';
 
 export const BOOKS_FORMAT = 'hashbin-books/1';
 const MONTHS = 12;
-const CACHE_SECONDS = 3600;
+const CACHE_SECONDS = HOUR_SECONDS;
 const HEADERS = { 'Cache-Control': `public, max-age=${CACHE_SECONDS}`, 'Access-Control-Allow-Origin': '*' };
 
 const round = value => Math.round(value * 100) / 100;

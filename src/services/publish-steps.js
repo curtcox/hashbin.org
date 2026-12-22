@@ -8,6 +8,7 @@
  */
 import { StepError } from './step-keys.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { KIB } from '../utils/units.js';
 
 export const STEP_KINDS = ['summary', 'alt_text', 'translation', 'metadata'];
 // Generated prices in µ$ (src/pricing/skus.js).
@@ -21,8 +22,8 @@ export const FAMILIES = {
 };
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 // The broker takes 1 MiB bodies; base64 adds a third.
-export const MAX_IMAGE_BYTES = 700 * 1024;
-const MAX_TEXT_BYTES = 64 * 1024;
+export const MAX_IMAGE_BYTES = 700 * KIB;
+const MAX_TEXT_BYTES = 64 * KIB;
 const TEXT_TYPES = ['application/json', 'application/xml', 'application/javascript', 'application/x-yaml', 'application/yaml', 'image/svg+xml'];
 
 export const isText = type => type.startsWith('text/') || TEXT_TYPES.includes(type);

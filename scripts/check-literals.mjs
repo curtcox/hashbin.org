@@ -20,8 +20,23 @@ const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
 const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
 
 const UPPER_CONST = /^[A-Z][A-Z0-9_]{2,}$/;
-const UNIT_NAME = /(_MS|_SECONDS|_DAYS|_HOURS|_CENTS|_MICRODOLLARS|_BYTES|_KIB|_MIB|^DAY$|^HOUR$|^MINUTE$|^SECOND$|^MICRO_PER_|^MICROS_PER_)/;
+const UNIT_FAMILIES = [
+  ['ms', /(_MS|^DAY$|^HOUR$|^MINUTE$|^SECOND$)$/],
+  ['s', /_SECONDS$/],
+  ['days', /_DAYS$/],
+  ['hours', /_HOURS$/],
+  ['cents', /_CENTS$/],
+  ['microdollars', /(_MICRODOLLARS|^MICRO_PER_|^MICROS_PER_)/],
+  ['bytes', /(_BYTES|_KIB|_MIB|^KIB$|^MIB$)$/],
+];
 const MIN_UNIT_VALUE = 1000;
+
+function unitFamilyOf(name) {
+  for (const [family, pattern] of UNIT_FAMILIES) {
+    if (pattern.test(name)) return family;
+  }
+  return null;
+}
 
 /** Evaluate a pure numeric literal or constant arithmetic AST expression, or return null. */
 export function evalNumeric(node) {
@@ -77,8 +92,9 @@ export function findRepeatedLiterals(files) {
         if (!byNameValue.has(nvKey)) byNameValue.set(nvKey, new Set());
         byNameValue.get(nvKey).add(path);
 
-        if (UNIT_NAME.test(name) && Math.abs(value) >= MIN_UNIT_VALUE) {
-          const uKey = `unit:${value}`;
+        const family = unitFamilyOf(name);
+        if (family && Math.abs(value) >= MIN_UNIT_VALUE) {
+          const uKey = `unit:${family}:${value}`;
           if (!byUnitValue.has(uKey)) byUnitValue.set(uKey, new Map());
           byUnitValue.get(uKey).set(`${path}:${name}`, path);
         }
@@ -101,7 +117,7 @@ export function findRepeatedLiterals(files) {
   for (const [key, entryMap] of byUnitValue) {
     const distinctFiles = [...new Set(entryMap.values())].sort();
     if (distinctFiles.length < 2) continue;
-    const value = key.slice('unit:'.length);
+    const value = key.split(':').at(-1);
     if (coveredFileSets.has(`${value}::${distinctFiles.join('|')}`)) continue;
     counts[key] = distinctFiles.length;
     details.set(key, `${key} unit literal repeated in ${[...entryMap.keys()].sort().join(', ')}`);

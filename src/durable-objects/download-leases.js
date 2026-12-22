@@ -1,5 +1,7 @@
 // Keep retry receipts out of the profile blob and expire them after one day.
-const RETRY_MS = 86400000;
+import { DAY_MS } from '../utils/units.js';
+
+const RETRY_MS = DAY_MS;
 const PREFIX = 'download-lease:';
 const EXPIRY_PREFIX = 'download-lease-expiry:';
 const timestamp = value => String(value).padStart(16, '0');

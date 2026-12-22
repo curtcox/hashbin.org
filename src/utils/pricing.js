@@ -4,6 +4,7 @@
  */
 
 import { COST_POLICY } from './cost-policy.js';
+import { INLINE_CONTENT_THRESHOLD } from './hash256t.js';
 import { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents } from './money.js';
 
 export { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents };
@@ -27,7 +28,6 @@ export function aliasSaleFee(priceCents) {
 
 // Minimum retention: 30 days (1 month)
 const MINIMUM_RETENTION_MONTHS = 1;
-const INLINE_CONTENT_THRESHOLD = 64;
 
 /**
  * Retention cost in whole µ$: size in GB × months × the storage rate, rounded up to a whole µ$,

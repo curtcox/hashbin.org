@@ -13,8 +13,7 @@ import { runDisputeTiers, setBlocked } from '../services/dispute-tiers.js';
 import { contentMetadata as contentMetadataClient } from '../durable-objects/clients/content-metadata.js';
 import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
 import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
-
-const REASON_MAX = 1000;
+import { REASON_MAX } from '../durable-objects/dispute-decisions.js';
 
 async function contentMetadata(env, cid) {
   const response = await contentMetadataClient(env, cid).getContent();

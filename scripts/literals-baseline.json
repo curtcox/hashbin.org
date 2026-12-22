@@ -1,23 +1,4 @@
 {
   "comment": "Grandfathered repeated numeric/unit constants in src/ and workers/. None may be added or copied further; after deduplicating, run: npm run check:literals -- --update-baseline. See scripts/check-literals.mjs.",
-  "entries": {
-    "const:DAY_MS=86400000": 3,
-    "const:DAY=86400000": 3,
-    "const:INLINE_CONTENT_THRESHOLD=64": 3,
-    "const:MAX_ENTRIES=10000": 2,
-    "const:MINIMUM_MTBR_MS=100": 2,
-    "const:REASON_MAX=1000": 2,
-    "const:RENEW_WITHIN_S=604800": 2,
-    "const:ROLLING_WINDOW_SIZE=100": 2,
-    "const:SORT_WINDOW=200": 2,
-    "unit:10000": 2,
-    "unit:10485760": 2,
-    "unit:262144": 2,
-    "unit:30000": 3,
-    "unit:3600": 2,
-    "unit:3600000": 3,
-    "unit:60000": 3,
-    "unit:65536": 3,
-    "unit:86400000": 9
-  }
+  "entries": {}
 }

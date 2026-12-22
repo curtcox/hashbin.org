@@ -8,6 +8,7 @@ import { isInlineContent } from '../utils/hash256t.js';
 import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
+import { SORT_WINDOW } from '../durable-objects/upload-history.js';
 
 /**
  * GET /api/user/uploads
@@ -71,9 +72,6 @@ export async function handleGetUserUploads(request, env) {
       }, 500);
   }
 }
-
-// Sorts other than by upload time consider at most this many of the newest uploads.
-const SORT_WINDOW = 200;
 
 /** One upload with its content metadata and rate-limit status (two DO requests at most). */
 async function enrichUpload(env, upload) {

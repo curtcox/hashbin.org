@@ -17,9 +17,10 @@ import { recordNewContent } from './new-content.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { chargeUser } from '../services/billing.js';
+import { DAY_MS } from '../utils/units.js';
 
 /** How long an upload in parts may stay open; ContentMetadata's alarm discards it after. */
-export const UPLOAD_SESSION_MS = 24 * 3600 * 1000;
+export const UPLOAD_SESSION_MS = DAY_MS;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 const fail = (status, error, extra = {}) => Response.json({ error, ...extra }, { status });

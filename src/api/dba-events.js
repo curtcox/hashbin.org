@@ -14,8 +14,9 @@ import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { dbaLinks } from '../durable-objects/clients/dba-links.js';
 import { dbaRevocations } from '../durable-objects/clients/dba-revocations.js';
+import { KIB } from '../utils/units.js';
 
-const MAX_EVENT_BYTES = 64 * 1024;
+const MAX_EVENT_BYTES = 64 * KIB;
 
 /**
  * Verify and apply one webhook event. Answers 204 when applied.

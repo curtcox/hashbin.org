@@ -12,11 +12,12 @@ import { docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
 import { docsSearch } from '../services/docs-mcp.js';
 import { ACCOUNT_TOOLS } from './mcp-account-tools.js';
 import { ALIAS, CID, INLINE_BYTES, object, read } from './mcp-schema.js';
+import { KIB, MIB } from '../utils/units.js';
 
 const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/html', 'text/csv', 'application/json'];
 /** Largest text `publish` takes, in UTF-8 bytes; bigger files go through POST /api/content. */
-export const MCP_PUBLISH_MAX_BYTES = 256 * 1024;
-const MAX_MESSAGE_BYTES = 1024 * 1024;
+export const MCP_PUBLISH_MAX_BYTES = 256 * KIB;
+const MAX_MESSAGE_BYTES = MIB;
 /**
  * devicebasedauth.org's J8 dry run over MCP (its spec/conventions.md): a tools/call with this
  * `_meta` key true is quoted, never run. Only tools with `dryRun` answer it (marked `dry_run` in

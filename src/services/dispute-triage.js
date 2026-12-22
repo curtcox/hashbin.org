@@ -15,16 +15,17 @@ import { extractInlineContent, isInlineContent } from '../utils/hash256t.js';
 import { contentStore } from '../providers/storage/index.js';
 import { alertStore } from '../durable-objects/clients/alert-store.js';
 import { disputeRecord } from '../durable-objects/clients/dispute-record.js';
+import { KIB, SECOND_MS } from '../utils/units.js';
 
 export const MODERATION_PATH = '/api/v1/openai/moderations';
 /** Raises a critical alert whenever DBA refuses it. */
 export const URGENT_CATEGORIES = ['sexual/minors'];
 // DBA takes up to 32 strings of 32 768 characters in a 256 KiB body; the start of the content
 // is enough to triage it.
-const MAX_BYTES = 96 * 1024;
+const MAX_BYTES = 96 * KIB;
 const ITEM_CHARS = 32_768;
-const MAX_BODY = 240 * 1024;
-const TIMEOUT_MS = 10_000;
+const MAX_BODY = 240 * KIB;
+const TIMEOUT_MS = 10 * SECOND_MS;
 
 /** The moderation request body for `text`, cut until it fits DBA's body limit. */
 export function moderationBody(text) {

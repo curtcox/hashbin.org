@@ -7,8 +7,9 @@ import { COST_POLICY, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS } fro
 import { aliasSafety, resolveAlias, sampleAliasResolution } from '../../../src/utils/alias-resolution.js';
 import { contentStore } from '../../../src/providers/storage/index.js';
 import { contentMetadata } from '../../../src/durable-objects/clients/content-metadata.js';
+import { MINUTE_MS } from '../../../src/utils/units.js';
 const MAX_REQUESTS_PER_WINDOW = 30;
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = MINUTE_MS;
 const ipWindows = new Map();
 const budgetsByEnv = new WeakMap();
 const MAX_LOCAL_ENTRIES = 10000;

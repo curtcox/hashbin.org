@@ -16,9 +16,10 @@ import { jsonResponse } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { supplierRegistry } from '../durable-objects/clients/supplier-registry.js';
+import { HOUR_MS } from '../utils/units.js';
 
 const MAX_SUPPLIERS_PER_USER = 20;
-const SCAN_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
+const SCAN_COOLDOWN_MS = HOUR_MS; // 1 hour
 
 /**
  * POST /api/suppliers

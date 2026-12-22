@@ -4,6 +4,7 @@
  */
 
 import { API_KEY_PATTERN } from './download-tokens.js';
+import { DAY_MS } from '../utils/units.js';
 
 // Error codes for authentication failures
 export const AUTH_ERROR_CODES = {
@@ -25,7 +26,6 @@ export const AUTH_ERROR_CODES = {
 // API keys last 90 days unless the creator picks a date, and never more than a year.
 const DEFAULT_KEY_LIFETIME_DAYS = 90;
 const MAX_KEY_LIFETIME_DAYS = 365;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Hash API key using SHA-256

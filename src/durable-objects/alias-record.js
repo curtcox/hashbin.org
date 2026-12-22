@@ -6,8 +6,8 @@ import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { userProfile } from './clients/user-profile.js';
 import { paymentRecord } from './clients/payment-record.js';
 import { platformStats } from './clients/platform-stats.js';
+import { DAY_MS as DAY } from '../utils/units.js';
 
-const DAY = 86400000;
 const GRACE = 30 * DAY;
 const OUTBOX = 'outbox:';
 const PENDING_EVENTS = 'pending-event:';

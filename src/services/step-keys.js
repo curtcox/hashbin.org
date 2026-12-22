@@ -10,8 +10,10 @@ import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { b64u, decodeJws, exportPublicJwk, generateKeyPair, importJwk, jwkThumbprint, publicJwk, signJws, unb64u } from '../vendor/devicebasedauth/jose.js';
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { dbaIssuer } from '../auth/dba.js';
+import { DAY_SECONDS } from '../utils/units.js';
 
 export const BROKER_AUDIENCE = 'devicebasedauth.org';
+export const RENEW_WITHIN_S = 7 * DAY_SECONDS;
 const MODELS_ACTION = 'dba:models:invoke';
 const JSON_LIMIT = 32 * 1024;
 const enc = new TextEncoder();

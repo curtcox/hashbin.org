@@ -8,7 +8,7 @@
  */
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024; // 5GB
-const INLINE_CONTENT_THRESHOLD = 64; // bytes
+export const INLINE_CONTENT_THRESHOLD = 64; // bytes
 
 /**
  * Generate 256t hash for content

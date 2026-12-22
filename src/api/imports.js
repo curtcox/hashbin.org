@@ -19,9 +19,10 @@ import { authenticate } from '../auth/middleware.js';
 import { DBA_AUDIENCE, dbaIssuer } from '../auth/dba.js';
 import { handleUploadContent } from './content-upload.js';
 import { ProvenanceError, keepStatement, statementView } from './content-provenance.js';
-import { StepError, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
+import { StepError, RENEW_WITHIN_S, credentialRequest, credentialRevoked, newIdentity, pollEnrollment, renewCredential, requireStepKeys, revokeCredential, seal, signedFetch, startEnrollment, unseal, verifyIssued } from '../services/step-keys.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 import { microdollarsToCents } from '../utils/money.js';
+import { MIB } from '../utils/units.js';
 import { jsonNoStore as json } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { chargeUser } from '../services/billing.js';
@@ -30,8 +31,7 @@ import { chargeUser } from '../services/billing.js';
 export const IMPORT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_run;
 export const SETUP_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.import_setup;
 const PURPOSE = 'hashbin import sources v1';
-const RENEW_WITHIN_S = 7 * 86400;
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 10 * MIB;
 
 /** What each vendor's credential may do: one read action, on resources of these shapes. */
 export const IMPORT_VENDORS = Object.freeze({

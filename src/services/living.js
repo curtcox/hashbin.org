@@ -11,14 +11,15 @@
 import { StepError } from './step-keys.js';
 import { FAMILIES, isText } from './publish-steps.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
+import { KIB } from '../utils/units.js';
 
 // Generated prices in µ$ (src/pricing/skus.js).
 export const LIVING_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.living_run;
 export const SETUP_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.living_setup;
 export const MAX_LIVING = 20;
-export const MAX_TEMPLATE_BYTES = 64 * 1024;
+export const MAX_TEMPLATE_BYTES = 64 * KIB;
 // The broker takes 1 MiB bodies; template, data and JSON escaping stay well under it.
-export const MAX_DATA_BYTES = 256 * 1024;
+export const MAX_DATA_BYTES = 256 * KIB;
 export const MAX_PROMPT = 4000;
 export const MAX_TOKENS = 8192;
 export const LIVING_ID = /^liv_[a-z0-9]{16}$/;

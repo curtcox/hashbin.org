@@ -9,7 +9,7 @@ describe('scripts/check-literals', () => {
     ]);
     expect(counts).toEqual({
       'const:MICRO_PER_CENT=10000': 2,
-      'unit:86400000': 2,
+      'unit:ms:86400000': 2,
     });
     expect(evalNumeric({ type: 'Literal', value: 42 })).toBe(42);
   });
@@ -18,6 +18,14 @@ describe('scripts/check-literals', () => {
     const { counts } = findRepeatedLiterals([
       { path: 'src/a.js', source: 'const MAX_RETRIES = 3;\nconst UNIQUE_MS = 12345;' },
       { path: 'src/b.js', source: 'const MAX_DEPTH = 3;\nconst OTHER_MS = 67890;' },
+    ]);
+    expect(counts).toEqual({});
+  });
+
+  it('does not collide across unrelated unit families', () => {
+    const { counts } = findRepeatedLiterals([
+      { path: 'src/a.js', source: 'const SECOND_MS = 1000;' },
+      { path: 'src/b.js', source: 'const STARTING_BALANCE_CENTS = 1000;' },
     ]);
     expect(counts).toEqual({});
   });

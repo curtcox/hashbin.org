@@ -9,7 +9,6 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 import { supplierRegistry } from '../durable-objects/clients/supplier-registry.js';
 
 // Configuration constants
-const ROLLING_WINDOW_SIZE = 100; // Rolling window size for statistics
 const SUCCESS_RATE_THRESHOLD = 0.95; // 95% success rate required for redirect
 const WARMUP_REQUEST_COUNT = 100; // Requests before redirect is allowed
 const PERIODIC_PROXY_INTERVAL = 100; // Proxy every Nth request for verification

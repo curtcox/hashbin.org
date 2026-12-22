@@ -8,10 +8,10 @@ import { spend } from './tally.js';
 import { stageDownloadOutbox } from './download-outbox.js';
 import { stageAliasExpiring, EXPIRING_BEFORE_MS } from '../services/site-event-producer.js';
 import { JOINED, joinedAliases, repoint } from './shared-aliases.js';
+import { DAY_MS as DAY } from '../utils/units.js';
 
 const PREFIX = 'personal-alias:';
 const RECEIPTS = 'alias-receipt:';
-const DAY = 86400000;
 const GRACE = 30 * DAY;
 const RENEW_BEFORE = 7 * DAY;
 
