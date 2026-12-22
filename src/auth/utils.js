@@ -4,7 +4,23 @@
  */
 
 import { API_KEY_PATTERN } from './download-tokens.js';
-import { AUTH_ERROR_CODES } from './middleware.js';
+
+// Error codes for authentication failures
+export const AUTH_ERROR_CODES = {
+  AUTH_MISSING: 'AUTH_MISSING',
+  AUTH_INVALID_FORMAT: 'AUTH_INVALID_FORMAT',
+  AUTH_EXPIRED: 'AUTH_EXPIRED',
+  AUTH_KEY_REVOKED: 'AUTH_KEY_REVOKED',
+  AUTH_USER_DELETED: 'AUTH_USER_DELETED',
+  AUTH_RATE_LIMITED: 'AUTH_RATE_LIMITED',
+  AUTH_KEY_LIMIT: 'AUTH_KEY_LIMIT',
+  // devicebasedauth.org credentials (src/auth/dba.js)
+  AUTH_DBA_PROOF_INVALID: 'AUTH_DBA_PROOF_INVALID',
+  AUTH_DBA_NOT_LINKED: 'AUTH_DBA_NOT_LINKED',
+  AUTH_DBA_UNAVAILABLE: 'AUTH_DBA_UNAVAILABLE',
+  // The account turned this way of signing in off (done/dba_only_accounts.md D3)
+  AUTH_SIGN_IN_METHOD_DISABLED: 'AUTH_SIGN_IN_METHOD_DISABLED'
+};
 
 // API keys last 90 days unless the creator picks a date, and never more than a year.
 const DEFAULT_KEY_LIFETIME_DAYS = 90;

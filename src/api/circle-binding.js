@@ -1,22 +1,11 @@
 /** Local-only opt-in. Once reserved, a binding survives every login and credential change. */
 import { authenticate } from '../auth/middleware.js';
 import { dbaIssuer, dbaVerifier } from '../auth/dba.js';
+import { circleProfile, readCircle } from '../auth/circle-binding.js';
 import { circleActivationEnabled, circleDescriptor, circleGate, circleJson, circleRefusal, circleRequired, circleResource, providerBindingMatches } from '../utils/circle-binding.js';
 import { circleProvider, circleQuote } from '../services/circle-provider.js';
-import { userProfile } from '../durable-objects/clients/user-profile.js';
 
-/** Internal UserProfile call, never a client-selected account or URL. */
-export function circleProfile(env, userId, action = '', body) {
-  return userProfile(env, userId).circle(action, { method: body === undefined ? 'GET' : 'POST', body });
-}
-
-export async function readCircle(env, userId) {
-  const response = await circleProfile(env, userId);
-  if (!response.ok) throw new Error('circle_state_unavailable');
-  const value = await response.json();
-  if (value.account_id !== userId || !Object.hasOwn(value, 'binding')) throw new Error('circle_state_unavailable');
-  return value;
-}
+export { circleProfile, readCircle };
 
 export async function handleCircle(request, env) {
   const auth = await authenticate(request, env), user = auth.user;

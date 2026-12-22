@@ -5,12 +5,10 @@
 
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
-import { appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
+import { NCII_CLAIM_TYPE, appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
 import { jsonResponse } from '../api/conventions.js';
 
-// Reports of intimate images published without consent (TAKE IT DOWN Act, 47 U.S.C. § 223a).
-// They block the content at once, never expire, and must be decided within 48 hours.
-export const NCII_CLAIM_TYPE = 'ncii';
+export { NCII_CLAIM_TYPE };
 export const NCII_REMOVAL_HOURS = 48;
 const NCII_SIGNATURE_MAX = 200;
 

@@ -7,7 +7,7 @@ import { verifyApiKey } from './download-tokens.js';
 import { sessionProvider } from '../providers/sign-in/index.js';
 import { isSignInToken, validateSignInSession } from './sign-in-sessions.js';
 import { signInMethodsOf } from '../durable-objects/user-profile-sign-in.js';
-import { hashApiKey, validateApiKeyFormat } from './utils.js';
+import { AUTH_ERROR_CODES, hashApiKey, validateApiKeyFormat } from './utils.js';
 import { getOrCreateLocalProfile, validateLocalUserId } from './local-auth.js';
 import { verifyDPoP } from './dpop.js';
 import { verifyOAuthJwt } from './oauth.js';
@@ -17,22 +17,7 @@ import { validateDbaCredential } from './dba-auth.js';
 import { jsonResponse } from '../api/conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 
-// Error codes for authentication failures
-export const AUTH_ERROR_CODES = {
-  AUTH_MISSING: 'AUTH_MISSING',
-  AUTH_INVALID_FORMAT: 'AUTH_INVALID_FORMAT',
-  AUTH_EXPIRED: 'AUTH_EXPIRED',
-  AUTH_KEY_REVOKED: 'AUTH_KEY_REVOKED',
-  AUTH_USER_DELETED: 'AUTH_USER_DELETED',
-  AUTH_RATE_LIMITED: 'AUTH_RATE_LIMITED',
-  AUTH_KEY_LIMIT: 'AUTH_KEY_LIMIT',
-  // devicebasedauth.org credentials (src/auth/dba.js)
-  AUTH_DBA_PROOF_INVALID: 'AUTH_DBA_PROOF_INVALID',
-  AUTH_DBA_NOT_LINKED: 'AUTH_DBA_NOT_LINKED',
-  AUTH_DBA_UNAVAILABLE: 'AUTH_DBA_UNAVAILABLE',
-  // The account turned this way of signing in off (done/dba_only_accounts.md D3)
-  AUTH_SIGN_IN_METHOD_DISABLED: 'AUTH_SIGN_IN_METHOD_DISABLED'
-};
+export { AUTH_ERROR_CODES };
 
 // Failures that are not "who are you?" (401): a known DBA account that isn't linked here,
 // and DBA's keys or revocation lists being unreachable (verification fails closed).

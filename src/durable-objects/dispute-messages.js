@@ -9,7 +9,9 @@
  * Intimate-image reports and alias reports have no thread: messages there could be used to
  * pressure or identify the person who reported.
  */
-import { NCII_CLAIM_TYPE } from './dispute-record.js';
+// Reports of intimate images published without consent (TAKE IT DOWN Act, 47 U.S.C. § 223a).
+// They block the content at once, never expire, and must be decided within 48 hours.
+export const NCII_CLAIM_TYPE = 'ncii';
 
 export const MESSAGE_MAX_CHARS = 2000;
 export const MESSAGES_PER_PARTY = 20;

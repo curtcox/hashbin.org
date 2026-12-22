@@ -287,8 +287,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
 - [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy needs:ops who:curt after:ai-host-models-2027
   Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
-- [/] Break the 3 circular imports in scripts/boundaries-baseline.json ^B33 who:claude needs:js
+- [x] Break the 3 circular imports in scripts/boundaries-baseline.json ^B33 who:claude needs:js done:2026-12-21
   Empty scripts/boundaries-baseline.json: circle-binding cycle, auth/middleware<->auth/utils cycle, and dispute-messages<->dispute-record cycle.
+  Broke all 3 circular imports (circleProfile/readCircle in auth/circle-binding.js, AUTH_ERROR_CODES in auth/utils.js, NCII_CLAIM_TYPE in durable-objects/dispute-messages.js); scripts/boundaries-baseline.json is now empty (3 -> 0); 180/180 test files and lint pass.
 - [ ] Work down repeated constants in scripts/literals-baseline.json ^B34 who:claude needs:js
   Deduplicate repeated numeric/unit constants (DAY_MS, INLINE_CONTENT_THRESHOLD, etc.) and tighten scripts/literals-baseline.json to empty.
 - [ ] Work down code duplication ratchet in scripts/duplication-baseline.json ^B35 who:claude needs:js

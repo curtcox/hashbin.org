@@ -1,8 +1,4 @@
 {
   "comment": "Grandfathered module boundary violations and circular imports in src/ and workers/. None may be added; after breaking a cycle, run: npm run check:boundaries -- --update-baseline. See scripts/check-boundaries.mjs.",
-  "entries": {
-    "cycle:api/circle-binding.js->auth/middleware.js->auth/dba-auth.js->auth/circle-binding.js": 1,
-    "cycle:auth/middleware.js->auth/utils.js": 1,
-    "cycle:durable-objects/dispute-messages.js->durable-objects/dispute-record.js": 1
-  }
+  "entries": {}
 }

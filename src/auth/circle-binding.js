@@ -1,8 +1,22 @@
 /** Every authentication method meets the same account-owned publishing barrier. */
-import { circleProfile, readCircle } from '../api/circle-binding.js';
+import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { dbaIssuer, dbaSpendLimitCents, dbaVerifier } from './dba.js';
 import { CIRCLE_SCOPES, circleDescriptor, circleJson, circleRefusal, circleRequired, providerBindingMatches } from '../utils/circle-binding.js';
 import { operationFromRequest, uploadOperationResource } from '../utils/upload-operation.js';
+
+/** Internal UserProfile call, never a client-selected account or URL. */
+export function circleProfile(env, userId, action = '', body) {
+  return userProfile(env, userId).circle(action, { method: body === undefined ? 'GET' : 'POST', body });
+}
+
+/** Read and validate an account's circle binding state from UserProfile. */
+export async function readCircle(env, userId) {
+  const response = await circleProfile(env, userId);
+  if (!response.ok) throw new Error('circle_state_unavailable');
+  const value = await response.json();
+  if (value.account_id !== userId || !Object.hasOwn(value, 'binding')) throw new Error('circle_state_unavailable');
+  return value;
+}
 
 const permits = new WeakMap();
 
