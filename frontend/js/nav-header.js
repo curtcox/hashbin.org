@@ -1,4 +1,8 @@
+import { reports } from './problem-reports.js';
+
+/** Draws the site's header, and starts recording for "Report a problem", which every page with a header has. */
 export function renderNavHeader() {
+  reports.start();
   const header = document.querySelector('header.nav-header');
   if (!header) return;
 

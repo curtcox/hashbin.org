@@ -6,6 +6,7 @@ import { MAX_UPLOAD_BYTES, MAX_MULTIPART_UPLOAD_BYTES, UPLOAD_PART_BYTES } from 
 import { getContentDomain } from './utils/content-domain.js';
 import { USER_SCOPES } from './auth/scopes.js';
 import { gitShaInfo } from './build-info.js';
+import { problemReports } from './problem-reports.js';
 import { sessionProvider } from './providers/sign-in/index.js';
 import { storageBindings } from './providers/storage/index.js';
 import { jsonResponse } from './api/conventions.js';
@@ -37,7 +38,10 @@ export function handleConfig(env) {
     topup_url: topupUrl(env),
     // The generated price list (PRINCIPLES.md §4.2.4)
     prices_url: '/v1/prices',
-    books_url: '/v1/books'
+    books_url: '/v1/books',
+    // Where "Report a problem" sends reports, or null for no button (docs/problem-reports.md)
+    build: gitShaInfo(env).sha.slice(0, 12),
+    problem_reports: problemReports(env)
   };
 
   return jsonResponse(config, 200, { 'Cache-Control': 'public, max-age=300' });

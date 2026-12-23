@@ -16,6 +16,7 @@ import {
 
 import { renderNavHeader } from './nav-header.js';
 import { renderBanner } from './banner.js';
+import { reports } from './problem-reports.js';
 import { escapeHtml } from './html.js';
 
 import { 
@@ -54,6 +55,8 @@ async function init() {
   const authInitialized = await initializeAuth();
   
   if (!authInitialized) {
+    // Often a content blocker, so it is recorded but brings no offer.
+    reports.step('regular sign-in unavailable');
     showToast('Regular sign-in is unavailable. You can still use devicebasedauth.org.', 'error');
   }
 
@@ -176,6 +179,7 @@ function createAuthenticatedHTML(user, providerIcon) {
 function setupUnauthenticatedHandlers() {
   const deviceButton = document.getElementById('device-sign-in-btn');
   deviceButton?.addEventListener('click', async () => {
+    reports.step('sign in with this browser');
     signingInDevice = true;
     deviceButton.disabled = true;
     const regularButton = document.getElementById('sign-in-btn');
@@ -183,15 +187,16 @@ function setupUnauthenticatedHandlers() {
     const status = document.getElementById('device-sign-in-status');
     status.textContent = 'Approve this browser at devicebasedauth.org. Link your account in Account Settings first.';
     try { await signInWithDevice(); }
-    catch (error) { status.textContent = error.message; signingInDevice = false; deviceButton.disabled = false; regularButton.disabled = false; }
+    catch (error) { status.textContent = error.message; signingInDevice = false; deviceButton.disabled = false; regularButton.disabled = false; reports.failed('sign in with this browser', error); }
   });
   const accountButton = document.getElementById('dba-account-sign-in-btn');
   accountButton?.addEventListener('click', async () => {
+    reports.step('sign in with devicebasedauth.org');
     accountButton.disabled = true;
     const status = document.getElementById('device-sign-in-status');
     status.textContent = 'Going to devicebasedauth.org…';
     try { await signInWithDba(); }
-    catch (error) { status.textContent = error.message; accountButton.disabled = false; }
+    catch (error) { status.textContent = error.message; accountButton.disabled = false; reports.failed('sign in with devicebasedauth.org', error); }
   });
   const signInBtn = document.getElementById('sign-in-btn');
   if (signInBtn) {
@@ -213,6 +218,7 @@ function setupAuthenticatedHandlers() {
  * Handle sign in button click
  */
 function handleSignIn() {
+  reports.step('sign in');
   signIn();
 }
 

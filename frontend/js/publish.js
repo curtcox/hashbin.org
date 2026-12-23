@@ -1,5 +1,8 @@
 import { initializeAuth, getAuthState, authFetch, signIn } from '/js/auth-loader.js';
+import { reports } from '/js/problem-reports.js';
 import { verifyCID } from '/sdk/hashbin.js';
+
+reports.start();
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -62,13 +65,15 @@ function show(data, type) {
   $('preview').textContent = new TextDecoder().decode(bytes.slice(0, 16384));
   $('review').disabled = false;
   busy = false;
+  reports.step('document received');
   status('Review the document, retention and price before approving.');
 }
 
 // A fault, not a choice or a limit the message explains: the app gets its text, because the app
 // has the bug report form and this page cannot be seen from there.
 let fault = '';
-function offerReport(error) {
+function offerReport(doing, error) {
+  reports.failed(doing, error);
   fault = error.expected ? '' : String(error.message || 'Unknown error').slice(0, 300);
   $('report').hidden = !fault;
 }
@@ -95,6 +100,7 @@ function finish(result) {
 $('cancel').addEventListener('click', () => finish({ error: 'access_denied' }));
 $('retention').addEventListener('input', () => { quote = null; $('approve').disabled = true; $('quote').textContent = 'Review the new price before approving.'; });
 $('review').addEventListener('click', async () => {
+  reports.step('review price');
   $('review').disabled = true;
   $('retention').disabled = true;
   $('report').hidden = true;
@@ -113,11 +119,12 @@ $('review').addEventListener('click', async () => {
     $('approve').textContent = `Approve this save ($${(data.cost_cents / 100).toFixed(2)})`;
     $('approve').disabled = data.balance_cents < data.cost_cents;
     status(data.balance_cents < data.cost_cents ? 'Add funds to your HashBin balance before saving.' : 'Approve to pay this exact price and publish these bytes.');
-  } catch (error) { status(error.message); offerReport(error); }
+  } catch (error) { status(error.message); offerReport('review price', error); }
   finally { $('review').disabled = false; $('retention').disabled = false; }
 });
 $('approve').addEventListener('click', async () => {
   if (!quote || busy) return;
+  reports.step('approve save');
   busy = true;
   $('approve').disabled = true;
   $('review').disabled = true;
@@ -129,13 +136,13 @@ $('approve').addEventListener('click', async () => {
     if (!response.ok) throw refused(response, result);
     if (!await verifyCID(result.cid, bytes)) throw new Error('Returned content ID mismatch');
     finish(result);
-  } catch (error) { status(error.message + '. Review the price again before retrying.'); offerReport(error); }
+  } catch (error) { status(error.message + '. Review the price again before retrying.'); offerReport('approve save', error); }
   finally { quote = null; busy = false; $('review').disabled = false; $('retention').disabled = false; $('cancel').disabled = false; }
 });
 
 try {
   const response = await fetch('/api/publish/app?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri }));
-  if (!response.ok) throw new Error('This app or redirect URI is not registered.');
+  if (!response.ok) throw Object.assign(new Error('This app or redirect URI is not registered.'), { expected: response.status < 500 });
   app = await response.json();
   $('app').textContent = `${app.app_name} (${redirectOrigin === 'null' ? redirectUri : redirectOrigin})`;
   $('warnings').textContent = app.origin_warnings.map(warning => `Shared origin: ${warning.origin}. ${warning.apps.length} other registered apps${warning.apps.length ? ' (' + warning.apps.map(other => other.app_name).join(', ') + ')' : ''}. Apps on this origin share storage.`).join(' ');
@@ -151,16 +158,16 @@ try {
       } catch { /* Preserve the fragment when session storage is unavailable. */ }
     } else {
       const stored = JSON.parse(sessionStorage.getItem(handoffKey) || 'null');
-      if (!stored || Date.now() - stored.createdAt > 10 * 60 * 1000) throw new Error('Publish handoff expired. Return to the app and retry.');
+      if (!stored || Date.now() - stored.createdAt > 10 * 60 * 1000) throw Object.assign(new Error('Publish handoff expired. Return to the app and retry.'), { expected: true });
       payload = stored.payload;
     }
     await accept(payload);
   } else {
     window.addEventListener('message', event => {
       if (event.source !== window.opener || event.origin !== redirectOrigin || event.data?.type !== 'hashbin:publish:request') return;
-      accept(event.data).catch(error => status(error.message));
+      accept(event.data).catch(error => { status(error.message); reports.failed('receive document', error); });
     });
-    if (!window.opener) throw new Error('Popup connection unavailable. Use redirect mode.');
+    if (!window.opener) throw Object.assign(new Error('Popup connection unavailable. Use redirect mode.'), { expected: true });
     window.opener.postMessage({ type: 'hashbin:publish:ready', state }, redirectOrigin);
   }
-} catch (error) { status(error.message); }
+} catch (error) { status(error.message); reports.failed('open save', error); }

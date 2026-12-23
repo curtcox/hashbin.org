@@ -233,6 +233,9 @@ anything else would change.
   session. `frontend/js/auth.js` initializes Clerk once; its `getSessionToken()` waits for it.
 - `frontend/js/dba-sdk.js` is pinned, minified third-party code; regenerate with
   `node scripts/vendor-dba-sdk.mjs`, never edit it. `src/browser-dba-sdk.test.js` checks its hash.
+- `frontend/js/subetha-reports.js` is SubEtha's report client, copied unmodified; `src/problem-reports.test.js`
+  checks its hash. What a report may hold is in [docs/problem-reports.md](docs/problem-reports.md): a new page or
+  API route needs its fixed words in `WORDS` (`frontend/js/problem-reports.js`), and a test says which are missing.
 
 ## Ecosystem principles
 

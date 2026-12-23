@@ -388,7 +388,7 @@ jobs:
           echo ""
           echo "=== Running wrangler deploy ==="
           # Capture output to extract workers.dev URL
-          DEPLOY_OUTPUT=$(npx wrangler deploy --outdir=.wrangler-output 2>&1)
+          DEPLOY_OUTPUT=$(npx wrangler deploy --outdir=.wrangler-output --var PROBLEM_REPORTS:"$PROBLEM_REPORTS" 2>&1)
           echo "$DEPLOY_OUTPUT"
 
           # Extract workers.dev URL from deploy output
@@ -416,6 +416,8 @@ jobs:
           echo "=== Deployment complete ==="
           ls -la .wrangler-output/ 2>/dev/null || true
         env:
+          # Optional: where "Report a problem" sends reports (docs/problem-reports.md). A fork doesn't inherit it.
+          PROBLEM_REPORTS: ${{ vars.HASHBIN_PROBLEM_REPORTS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 

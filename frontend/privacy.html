@@ -74,6 +74,11 @@
             <td>Kept with the dispute record; visible to the two sides and administrators</td>
           </tr>
           <tr>
+            <td><strong>Problem reports</strong>, only when you press "Report a problem" (or accept the offer after an error), read the whole report and press "Send report", signed in or not: HashBin's version, the kind of page, your browser, language and screen size, the last things you did by name ("upload", "approve save"), which requests failed and how, and the note you write. File names, content, CIDs, amounts, payment details, account IDs and sign-in keys are left out, unless you write them in the note.</td>
+            <td>To find and fix the problem</td>
+            <td>The number of days shown before you send it, never more than 90. To have one deleted sooner, give us its report number</td>
+          </tr>
+          <tr>
             <td><strong>IP addresses</strong></td>
             <td>Processed transiently for rate limiting and abuse prevention. Stored only as a one-way hash with reports.</td>
             <td>Not stored in identifiable form by us; see Cloudflare below</td>
@@ -97,6 +102,7 @@
       <ul>
         <li><strong>Cloudflare</strong> hosts the Service and stores content and data (Workers, Durable Objects, R2). Cloudflare processes request data, including IP addresses, to deliver and protect the Service.</li>
         <li><strong>Clerk</strong> provides sign-in and holds your email and linked sign-in accounts.</li>
+        <li><strong><a href="https://subetha.us/docs/problem-reports">SubEtha</a></strong> carries problem reports, encrypted in your browser so that it can't read them. It sees when one is sent, its size and your IP address.</li>
         <li><strong>tally</strong> (operated with devicebasedauth.org) keeps account balances; its card processor takes payments.</li>
       </ul>
       <p>These providers process data on our behalf under their own security and privacy terms. Data may be processed in the United States and other countries where they operate.</p>
@@ -104,7 +110,8 @@
       <h2>5. Cookies and local storage</h2>
       <p>
         We use only what's needed to keep you signed in: cookies and browser storage set by our
-        authentication provider. We don't use advertising or analytics cookies. Content served from
+        authentication provider. Sending a problem report also stores a random name for your browser, used only
+        to limit how many reports it can send. We don't use advertising or analytics cookies. Content served from
         256t.us never sets cookies.
       </p>
 

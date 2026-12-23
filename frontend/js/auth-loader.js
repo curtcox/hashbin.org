@@ -6,6 +6,7 @@
 let authModulePromise = null;
 let config = {};
 let initialization;
+import { getAppConfig } from './utils.js';
 import { restoreDevice, usingDevice, deviceAuthState, signInDevice as enrollDevice, forgetDevice, deviceHeaders, deviceFetch } from './device-auth.js';
 import { signInSessionToken, signInSessionState, endSignInSession, startDbaSignIn } from './dba-signin.js';
 
@@ -15,18 +16,9 @@ const usingSignInSession = () => Boolean(signInSessionToken());
 async function loadAuthModule() {
   if (!authModulePromise) {
     authModulePromise = (async () => {
-      let authMode = 'clerk';
-      try {
-        const response = await fetch('/api/config');
-        if (response.ok) {
-          config = await response.json();
-          authMode = config.authMode || (config.isLocalMode ? 'local' : 'clerk');
-        }
-      } catch (error) {
-        console.warn('Failed to detect auth mode, defaulting to Clerk.', error);
-      }
-
-      if (authMode === 'local') {
+      // One request a page: problem reports need the config too. When it fails, sign-in is Clerk's.
+      config = await getAppConfig();
+      if ((config.authMode || (config.isLocalMode ? 'local' : 'clerk')) === 'local') {
         return import('./local-auth.js');
       }
 

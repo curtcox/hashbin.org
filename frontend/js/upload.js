@@ -3,6 +3,7 @@
  * Each unique CID uses the existing single-file API and is charged once.
  */
 import { generate256tHash, formatFileSize, isInlineContent } from './hash256t.js';
+import { reports } from './problem-reports.js';
 import { authenticatedFetch } from './utils.js';
 
 // Keep in sync with MAX_UPLOAD_BYTES in src/utils/upload-limits.js.
@@ -125,6 +126,7 @@ async function addFiles(selected) {
       }
     } catch (error) {
       entry.content = { status: 'invalid', message: `Failed to calculate hash: ${error.message}` };
+      reports.failed('prepare file', error);
     }
     renderFiles();
   }
@@ -278,6 +280,7 @@ async function handleUpload(event) {
   const months = getRetentionMonths();
   const controller = new AbortController();
   uploadAbortController = controller;
+  reports.step('upload', { files: pending.length });
   setBusy(true);
   renderFiles();
   document.getElementById('upload-progress').style.display = 'block';
@@ -301,7 +304,7 @@ async function handleUpload(event) {
           method: 'POST', body: formData, signal: controller.signal
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || data.error || 'Upload failed');
+        if (!response.ok) throw Object.assign(new Error(data.message || data.error || 'Upload failed'), { expected: response.status < 500 });
         content.result = data;
         content.status = 'uploaded';
         if (currentBalance !== null) {
@@ -313,6 +316,7 @@ async function handleUpload(event) {
         content.message = controller.signal.aborted
           ? 'Stopped. This file may have reached the server; check its content page before retrying.'
           : `Upload failed: ${error.message}`;
+        if (!controller.signal.aborted) reports.failed('upload file', error);
       }
       renderFiles();
     }
@@ -336,6 +340,7 @@ async function handleUpload(event) {
 }
 
 function handleCancel() {
+  reports.step('stop upload');
   uploadAbortController?.abort();
   document.getElementById('cancel-upload').disabled = true;
   document.getElementById('upload-progress-text').textContent = 'Stopping uploads...';

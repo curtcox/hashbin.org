@@ -51,6 +51,7 @@ workers_dev = true
 # DBA_MODERATION_KEY (optional: devicebasedauth.org API key of HashBin's own account with scope models:invoke; screens disputed text content with OpenAI moderation through DBA at 10 µ$ each, and asks a Claude model to decide disputes (tier 2, docs/dispute-decisions.md), paid from that account's balance or link; needs DBA's operator payer or a Claude link)
 # Optional plain vars for dispute decisions: DISPUTE_AUTOMATION=off (owner decides everything), DISPUTE_REVIEW_MODEL (default claude-haiku-5-5), DISPUTE_REVIEW_PAYER (link|balance|linked; DBA's default when unset), DISPUTE_REVIEW_DAILY_LIMIT (default 50)
 # DBA_API_KEY (optional: devicebasedauth.org API key of the hashbin.org audience owner, for online checks of gated DBA grants; billed per decision)
+# PROBLEM_REPORTS (optional plain var, from the repository variable HASHBIN_PROBLEM_REPORTS: turns on "Report a problem", docs/problem-reports.md; never set it in this file, because a fork would send its users' reports here)
 # CLOUDFLARE_ACCOUNT_ID (account ID, also needed at runtime by cost monitoring)
 # GIT_SHA (automatically set by CI to the full deployed commit)
 # COST_SAFETY_ALLOWANCE_ONLY=true (optional variable on this Worker; manual brake)

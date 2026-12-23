@@ -7,6 +7,7 @@
 import { requireAuth } from '/js/auth-gate.js';
 import { authenticatedFetch } from '/js/utils.js';
 import { renderNavHeader } from '/js/nav-header.js';
+import { reports } from '/js/problem-reports.js';
 import { finishDbaSignIn, signInPending } from '/js/dba-signin.js';
 
 const status = document.getElementById('dba-callback-status');
@@ -27,6 +28,7 @@ if (signInPending()) {
     window.location.replace(created ? '/account?welcome=dba' : '/account');
   } catch (error) {
     status.textContent = error.message;
+    reports.failed('finish sign-in', error);
   }
 } else if (await requireAuth()) {
   try {
@@ -42,5 +44,6 @@ if (signInPending()) {
     window.location.replace('/account?dba=linked#dba');
   } catch (error) {
     status.textContent = error.message;
+    reports.failed('link account', error);
   }
 }
