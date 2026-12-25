@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-export const CHUNK_BYTES = 20 * 1024 * 1024;
+const CHUNK_BYTES = 20 * 1024 * 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** Split only verified locked VM files; browser URLs and full-file hashes stay unchanged. */

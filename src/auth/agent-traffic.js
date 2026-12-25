@@ -15,7 +15,7 @@
 /** Agents that sign with Web Bot Auth, by their Signature-Agent origin. */
 import { jsonNoStore } from '../api/conventions.js';
 
-export const KNOWN_AGENTS = Object.freeze({
+const KNOWN_AGENTS = Object.freeze({
   'https://chatgpt.com': 'ChatGPT agent',
   'https://agent.bot.goog': 'Google agent'
 });

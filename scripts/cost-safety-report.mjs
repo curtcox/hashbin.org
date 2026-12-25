@@ -5,7 +5,7 @@ import { costPeriodBounds } from '../src/utils/cost-period.js';
 import { COST_USAGE_UNITS, priceCostUsage, validCostUsage } from '../src/utils/cost-measurements.js';
 
 // An hba_ admin key with admin:costs
-export function adminCredentialHeaders(adminKey) {
+function adminCredentialHeaders(adminKey) {
   return { Authorization: `ApiKey ${adminKey}` };
 }
 

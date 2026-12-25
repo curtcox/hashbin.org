@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const ZERO_SHA = /^0+$/;
 
 /** Return a copy of `object` with keys sorted lexicographically. */
-export function sortKeys(object) {
+function sortKeys(object) {
   return Object.fromEntries(Object.entries(object).sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -94,7 +94,7 @@ function remoteDefaultSha(remote) {
 }
 
 /** Read the `entries` map from a baseline JSON file (returns `{}` if missing). */
-export function readBaselineFile(baselinePath) {
+function readBaselineFile(baselinePath) {
   try {
     return JSON.parse(readFileSync(baselinePath, 'utf8')).entries || {};
   } catch (error) {
@@ -104,7 +104,7 @@ export function readBaselineFile(baselinePath) {
 }
 
 /** Read a baseline file at a git commit SHA, or null if absent at that commit. */
-export function readBaselineAt(sha, baselinePath) {
+function readBaselineAt(sha, baselinePath) {
   try {
     const text = git(['show', `${sha}:${baselinePath}`], { stdio: ['ignore', 'pipe', 'ignore'] });
     return JSON.parse(text).entries || {};
@@ -114,7 +114,7 @@ export function readBaselineAt(sha, baselinePath) {
 }
 
 /** Write a baseline JSON file with sorted keys. */
-export function writeBaselineFile(baselinePath, comment, entries) {
+function writeBaselineFile(baselinePath, comment, entries) {
   const document = { comment, entries: sortKeys(entries) };
   writeFileSync(baselinePath, `${JSON.stringify(document, null, 2)}\n`);
 }

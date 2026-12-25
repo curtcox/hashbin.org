@@ -12,7 +12,7 @@
 import { createMeter, localMeter } from '../vendor/tally/index.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
 
-export const SERVICE = 'hashbin';
+const SERVICE = 'hashbin';
 const DEFAULT_ORIGIN = 'https://tally.devicebasedauth.org';
 
 /**
@@ -35,7 +35,7 @@ export function topupUrl(env) {
 }
 
 /** Where a signed-in user links devicebasedauth.org, which paying needs. */
-export const LINK_DBA_URL = '/dashboard/account#dba';
+const LINK_DBA_URL = '/dashboard/account#dba';
 
 /**
  * How hashbin reaches tally: the TALLY service binding when there is one, else HTTPS to an
@@ -56,7 +56,7 @@ export function tallyFetch(env) {
  * The meter for a UserProfile's storage. Without a way to reach tally and a key (a deployment
  * before TALLY_KEY is set) every renewal is refused as unavailable: paid work fails closed.
  */
-export function tallyMeter(env, storage) {
+function tallyMeter(env, storage) {
   const send = tallyFetch(env);
   const local = localMeter({ storage });
   if (!send || !env.TALLY_KEY) {
@@ -107,7 +107,7 @@ async function carryLocalBalance(owner, profile, account) {
 }
 
 /** The JSON body and status for a charge tally refused. `cents` may be a fraction of a cent. */
-export function refusal(env, result, cents) {
+function refusal(env, result, cents) {
   if (result.code === 'dba_link_required') {
     return { status: 402, body: { error: 'dba_link_required', message: 'Link devicebasedauth.org to pay on hashbin; your money is kept by tally, shared with the other sites', required_cents: cents, link_url: LINK_DBA_URL, topup_url: topupUrl(env) } };
   }
@@ -197,7 +197,7 @@ export async function settleForMove(owner) {
 }
 
 /** Wakes the profile's alarm in time to settle (the alarm calls `settleDue`). */
-export async function scheduleSettlement(owner, at) {
+async function scheduleSettlement(owner, at) {
   if (!Number.isFinite(at)) return;
   const pending = await owner.state.storage.getAlarm();
   if (pending === null || pending > at) await owner.state.storage.setAlarm(at);

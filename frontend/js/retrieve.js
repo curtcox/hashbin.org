@@ -10,7 +10,7 @@ import { escapeHtml } from './html.js';
 /**
  * Initialize retrieve page
  */
-export function initRetrievePage() {
+function initRetrievePage() {
   const form = document.getElementById('retrieve-form');
   const cidInput = document.getElementById('content-hash');
   const resultDiv = document.getElementById('retrieve-result');

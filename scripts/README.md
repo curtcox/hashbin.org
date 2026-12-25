@@ -27,6 +27,7 @@ comment says what it needs.
 | `cost-safety-model.js` | The pricing-floor model behind `docs/business/price-floor.org` and `src/services/funded-margin.test.js`. |
 | `purge-cloudflare-cache.sh` | Purges the hashbin.org Cloudflare cache (also a manual workflow). |
 | `check-file-sizes.mjs` | `npm run check:file-sizes`: per-type file size limits with a no-growth ratchet (`file-size-baseline.json`). `--update-baseline` locks in shrinks; `--pre-push` is run by `.githooks/pre-push`. Gates CI and unit tests. |
+| `check-duplication.mjs`, `check-boundaries.mjs`, `check-literals.mjs`, `check-dead-exports.mjs` | `npm run check:quality`: token clones, layer imports and cycles, repeated constants, and exports nothing imports. `ratchet.mjs` holds the shared baseline logic. |
 | `install-git-hooks.mjs` | Run by `npm install` (`prepare`): sets `core.hooksPath` to `.githooks` unless the clone already uses another hooks directory. |
 | `docs/generate-api-route-index.mjs` | Regenerates the route index in `docs/API.md` from `API_ROUTES`. `src/docs-api-routes.test.js` fails if it drifts. |
 | `docs/generate-textpad-docs.py` | Regenerates `frontend/docs/textpad*.html` from the `*.template.html` files beside it. |

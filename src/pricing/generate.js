@@ -5,11 +5,11 @@
 
 import { COST_POLICY, PRICE_FLOOR_COST_MULTIPLE } from '../utils/cost-policy.js';
 
-export const PRICE_TABLE_VERSION = 1;
+const PRICE_TABLE_VERSION = 1;
 // PRINCIPLES.md §4.2.2: no SKU should keep more than this share of its kept revenue.
-export const CEILING_MARGIN = 0.5;
-export const OPERATOR = 'hashbin.org';
-export const PLATFORM = 'Cloudflare Workers Paid (Workers, Durable Objects, R2), tally';
+const CEILING_MARGIN = 0.5;
+const OPERATOR = 'hashbin.org';
+const PLATFORM = 'Cloudflare Workers Paid (Workers, Durable Objects, R2), tally';
 
 /** Margin on kept revenue (PRINCIPLES.md §4.2): (price × k − cost) / (price × k). */
 export function marginOf(priceMicrodollars, costMicrodollars, kept = COST_POLICY.revenueKept) {

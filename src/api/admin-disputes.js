@@ -291,8 +291,8 @@ export async function handleGetAdminActions(request, env) {
 }
 
 // Repeat-infringer policy defaults; keep in sync with frontend/dmca.html section 5
-export const REPEAT_INFRINGER_THRESHOLD = 3;
-export const REPEAT_INFRINGER_WINDOW_DAYS = 365;
+const REPEAT_INFRINGER_THRESHOLD = 3;
+const REPEAT_INFRINGER_WINDOW_DAYS = 365;
 
 /**
  * Uploaders at or over the repeat-infringer threshold

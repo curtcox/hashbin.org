@@ -16,10 +16,10 @@ import { DAY_MS as DAY } from '../utils/units.js';
 export const JOINED = 'joined-alias:';
 const PREFIX = 'personal-alias:';
 const GRACE = 30 * DAY;
-export const MAX_HISTORY = 20;
-export const MAX_MEMBERS = 20;
-export const MAX_INVITES = 10;
-export const MAX_JOINED = 100;
+const MAX_HISTORY = 20;
+const MAX_MEMBERS = 20;
+const MAX_INVITES = 10;
+const MAX_JOINED = 100;
 
 const fail = (error, status, extra = {}) => answer({ error, ...extra }, status,
   error === 'change_limit' ? { 'Retry-After': String(Math.ceil((DAY - Date.now() % DAY) / 1000)) } : {});
@@ -57,7 +57,7 @@ export function repoint(alias, { cid, expected, by = null, now }) {
 }
 
 /** One alias as its owner or a member sees it. Account IDs and code hashes never leave. */
-export function aliasView(alias, viewer = null, name = alias.name) {
+function aliasView(alias, viewer = null, name = alias.name) {
   const members = alias.members || [], now = Date.now();
   return {
     name, cid: alias.cid, role: viewer ? 'member' : 'owner', shared: members.length > 0,

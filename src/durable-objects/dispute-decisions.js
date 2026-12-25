@@ -6,7 +6,7 @@
  * the admin API and close the dispute, so they never reach here.
  */
 
-export const DECISIONS = ['uphold', 'deny', 'escalate'];
+const DECISIONS = ['uphold', 'deny', 'escalate'];
 export const APPEAL_WINDOW_DAYS = 7;
 export const OWNER_TIER = 3;
 /** Statuses of a dispute decided below the owner and waiting out its appeal window. */

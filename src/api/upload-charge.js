@@ -2,7 +2,7 @@
  * Upload steps that survive a momentary Cloudflare fault ("internal error; reference = …"): the
  * ones safe to repeat are repeated, and an upload that still fails gives its charge back.
  */
-import { centsToMicrodollars } from '../utils/pricing.js';
+import { centsToMicrodollars } from '../utils/money.js';
 import { undoDebit } from './content.js';
 
 const DELAYS_MS = [100, 400];

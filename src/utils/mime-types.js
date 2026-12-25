@@ -103,27 +103,3 @@ export function getMimeType(extension) {
   
   return MIME_TYPES[ext] || DEFAULT_MIME_TYPE;
 }
-
-/**
- * Extract extension from filename or URL
- * @param {string} filename - Filename or URL
- * @returns {string|null} Extension without dot, or null if none
- */
-export function extractExtension(filename) {
-  if (!filename) {
-    return null;
-  }
-  
-  const match = filename.match(/\.([^.]+)$/);
-  return match ? match[1].toLowerCase() : null;
-}
-
-/**
- * Get MIME type from filename
- * @param {string} filename - Filename or URL
- * @returns {string} MIME type
- */
-export function getMimeTypeFromFilename(filename) {
-  const extension = extractExtension(filename);
-  return getMimeType(extension);
-}

@@ -40,7 +40,7 @@ export function formatTransactionAmount(amountCents, type) {
  * @param {string} isoDate ISO 8601 date string
  * @returns {string} Formatted date "YYYY-MM-DD HH:MM:SS UTC"
  */
-export function formatDate(isoDate) {
+function formatDate(isoDate) {
   const date = new Date(isoDate);
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -57,7 +57,7 @@ export function formatDate(isoDate) {
  * @param {number} mtbrMs Minimum time between requests in milliseconds
  * @returns {string} Formatted string like "100ms (10 req/s)"
  */
-export function formatMTBR(mtbrMs) {
+function formatMTBR(mtbrMs) {
   if (!mtbrMs) return 'N/A';
   
   // Calculate requests per second or per minute
@@ -80,7 +80,7 @@ export function formatMTBR(mtbrMs) {
  * @param {number} durationSeconds Duration in seconds
  * @returns {string} Formatted date range
  */
-export function formatDateRange(startDate, durationSeconds) {
+function formatDateRange(startDate, durationSeconds) {
   if (!startDate || !durationSeconds) return 'N/A';
   
   const start = new Date(startDate);
@@ -94,7 +94,7 @@ export function formatDateRange(startDate, durationSeconds) {
  * @param {number} bytes Bytes
  * @returns {string} Formatted size (e.g., "1 GB", "512 MB")
  */
-export function formatBytes(bytes) {
+function formatBytes(bytes) {
   if (!bytes) return 'N/A';
   
   const gb = bytes / (1024 * 1024 * 1024);
@@ -111,7 +111,7 @@ export function formatBytes(bytes) {
  * @param {number} months Number of months
  * @returns {string} Formatted retention period
  */
-export function formatRetentionMonths(months) {
+function formatRetentionMonths(months) {
   if (!months) return '-';
   
   if (months === 1) {

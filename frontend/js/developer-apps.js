@@ -41,7 +41,7 @@ export async function fetchApps() {
  * @param {{onChange: () => void}} options Called after an edit or delete succeeds
  */
 /** Which credential registered an app (B25), in words. */
-export function registeredByLabel(by) {
+function registeredByLabel(by) {
   if (by.kind === 'api_key') return `API key ${by.id}`;
   if (by.kind === 'oauth_grant') return `an app you connected (grant ${by.id})`;
   return `a ${by.kind} credential`;

@@ -9,7 +9,7 @@
 import { dbaIssuer, dbaOidcClient } from '../../auth/dba.js';
 import { base64UrlDecodeBytes as unb64u, base64UrlEncodeBytes as b64u, deriveAesGcmKey } from '../../utils/crypto.js';
 
-export const TICKET_SECONDS = 600;
+const TICKET_SECONDS = 600;
 const ACCOUNT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const encoder = new TextEncoder();
 
@@ -19,7 +19,7 @@ async function ticketKey(env) {
 }
 
 /** Seals the OIDC state into a ticket only this server can open. */
-export async function sealTicket(env, state) {
+async function sealTicket(env, state) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const plain = encoder.encode(JSON.stringify({ ...state, exp: Math.floor(Date.now() / 1000) + TICKET_SECONDS }));
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await ticketKey(env), plain));
@@ -27,7 +27,7 @@ export async function sealTicket(env, state) {
 }
 
 /** Opens a ticket, or null when it is forged, damaged or expired. */
-export async function openTicket(env, ticket) {
+async function openTicket(env, ticket) {
   try {
     const [iv, sealed] = String(ticket).split('.');
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) }, await ticketKey(env), unb64u(sealed));

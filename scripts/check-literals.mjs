@@ -14,7 +14,7 @@ import * as espree from 'espree';
 import { glob } from 'tinyglobby';
 import { runRatchetCli } from './ratchet.mjs';
 
-export const BASELINE_PATH = 'scripts/literals-baseline.json';
+const BASELINE_PATH = 'scripts/literals-baseline.json';
 const UPDATE_HINT = 'npm run check:literals -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
 const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];

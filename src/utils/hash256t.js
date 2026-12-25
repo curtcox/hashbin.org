@@ -175,21 +175,6 @@ export function validate256tCID(cid) {
 }
 
 /**
- * Verify content matches CID
- * @param {ArrayBuffer|Uint8Array} content - Content to verify
- * @param {string} cid - Expected CID
- * @returns {Promise<boolean>} True if content matches CID
- */
-export async function verifyContent(content, cid) {
-  try {
-    const computedCID = await generate256tHash(content);
-    return computedCID === cid;
-  } catch (error) {
-    return false;
-  }
-}
-
-/**
  * Base64URL encode (no padding)
  * @param {Uint8Array} bytes - Bytes to encode
  * @returns {string} Base64URL encoded string

@@ -8,7 +8,8 @@ import { admitCircle } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { calculateRetentionCost, centsToMicrodollars, checkBalanceSufficient, generateInsufficientBalanceMessage } from '../utils/pricing.js';
+import { centsToMicrodollars } from '../utils/money.js';
+import { calculateRetentionCost, checkBalanceSufficient, generateInsufficientBalanceMessage } from '../utils/pricing.js';
 import { getContentSize, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { MAX_MULTIPART_UPLOAD_BYTES, UPLOAD_PART_BYTES } from '../utils/upload-limits.js';
 import { buildContentUrl } from '../utils/content-domain.js';
@@ -20,7 +21,7 @@ import { chargeUser } from '../services/billing.js';
 import { DAY_MS } from '../utils/units.js';
 
 /** How long an upload in parts may stay open; ContentMetadata's alarm discards it after. */
-export const UPLOAD_SESSION_MS = DAY_MS;
+const UPLOAD_SESSION_MS = DAY_MS;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 const fail = (status, error, extra = {}) => Response.json({ error, ...extra }, { status });

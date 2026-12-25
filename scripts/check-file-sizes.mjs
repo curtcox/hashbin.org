@@ -25,13 +25,13 @@ const ZERO_SHA = /^0+$/;
 const UPDATE_HINT = 'npm run check:file-sizes -- --update-baseline';
 
 /** Paths never checked. Released SDKs are immutable copies of frontend/sdk/hashbin.js, which is checked. */
-export const EXCLUDED = [/^frontend\/sdk\/v\d+\.\d+\.\d+\//];
+const EXCLUDED = [/^frontend\/sdk\/v\d+\.\d+\.\d+\//];
 
 /**
  * First matching rule wins. `paths` match the whole repository path, `names` the file name and
  * `extensions` the lowercase extension.
  */
-export const RULES = [
+const RULES = [
   // Apps load the browser SDK as one module pinned by an SRI hash, which would not cover files it
   // imported, so it stays a single file and gets more room than other source.
   { label: 'single-file browser SDK', limit: 64 * KIB, paths: ['frontend/sdk/hashbin.js'] },
@@ -44,7 +44,7 @@ export const RULES = [
   { label: 'raster image', limit: 256 * KIB, extensions: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico'] },
   { label: 'font', limit: 256 * KIB, extensions: ['.woff', '.woff2', '.ttf', '.otf'] },
 ];
-export const DEFAULT_RULE = { label: 'other', limit: 128 * KIB };
+const DEFAULT_RULE = { label: 'other', limit: 128 * KIB };
 
 /**
  * The rule that applies to a repository path, or null when the path is excluded.

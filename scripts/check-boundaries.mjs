@@ -15,7 +15,7 @@ import madge from 'madge';
 import { glob } from 'tinyglobby';
 import { runRatchetCli } from './ratchet.mjs';
 
-export const BASELINE_PATH = 'scripts/boundaries-baseline.json';
+const BASELINE_PATH = 'scripts/boundaries-baseline.json';
 const UPDATE_HINT = 'npm run check:boundaries -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
 const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
@@ -35,7 +35,7 @@ export function layerOf(path) {
  * Declarative module import rules. Every relative or package import in src/ and workers/
  * is checked against these rules.
  */
-export const BOUNDARY_RULES = [
+const BOUNDARY_RULES = [
   {
     id: 'clerk-provider-only',
     test: (from, specifier) => specifier === '@clerk/backend' && !from.startsWith('src/providers/sign-in/'),
@@ -83,7 +83,7 @@ function resolveRelative(from, specifier) {
  * @param {string} source - Module source text
  * @returns {string[]}
  */
-export function extractImports(source) {
+function extractImports(source) {
   let ast;
   try {
     ast = espree.parse(source, { ecmaVersion: 2022, sourceType: 'module' });

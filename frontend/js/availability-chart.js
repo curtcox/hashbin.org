@@ -7,7 +7,7 @@ import { fetchJson, percent } from '/js/availability.js';
 const HOURS = 48, WIDTH = 640, HEIGHT = 160, GAP = 2;
 
 /** Last HOURS hours, oldest first, with empty hours filled in as zero. */
-export function lastHours(series, now = new Date()) {
+function lastHours(series, now = new Date()) {
   const byHour = new Map(series.map(row => [row.at, row]));
   return Array.from({ length: HOURS }, (_, i) => {
     const at = new Date(now.getTime() - (HOURS - 1 - i) * 3600000).toISOString().slice(0, 13);

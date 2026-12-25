@@ -9,7 +9,7 @@
 
 import { backupIndex } from '../durable-objects/clients/backup-index.js';
 
-export const BACKUP_PATH = '/__backup';
+const BACKUP_PATH = '/__backup';
 export const RESTORE_PATH = '/__restore';
 
 // Storage key that marks an object as registered with the BackupIndex (never backed up)

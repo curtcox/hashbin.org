@@ -3,7 +3,7 @@
 import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance, identifiedDownloadPriceUc, FUNDED_LEASE_COST_DOLLARS, MIN_LEASE_CHARGE_UC } from '../src/utils/cost-policy.js';
 import { calculateRetentionCost } from '../src/utils/pricing.js';
 
-export function modelFile(sizeBytes, months = 1) {
+function modelFile(sizeBytes, months = 1) {
   const cents = calculateRetentionCost(sizeBytes, months);
   const file = { availability_version: 2, r2_meta_version: 2, size_bytes: sizeBytes, retention_months: months, retention_payments: [{ amount_cents: cents }] };
   const allowance = downloadAllowance(file);
@@ -27,7 +27,7 @@ export function modelIdentifiedDownload(sizeBytes, requestsPerLease = 250) {
  * one is a DO request of its own. At most one of each per isolate, per file, per minute.
  * @param {number} isolates edge isolates seeing refusals for one file in a minute
  */
-export function modelAvailabilityReports(isolates = 1) {
+function modelAvailabilityReports(isolates = 1) {
   const report = (P.doPerMillion + P.doRowsWrittenPerMillion + 2 * P.doRowsReadPerMillion) / 1e6;
   return { servedPerRequest: 0, refusalReport: report, perFileHour: isolates * 60 * report };
 }

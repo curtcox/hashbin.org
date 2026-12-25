@@ -20,7 +20,7 @@ const GITHUB_URL_PATTERN = /github\.com\/([^/]+)\/([^/]+)\/(?:refs\/heads\/)?([^
  * @param {string} cid - CID to verify
  * @returns {Promise<{success: boolean, error?: string, size_bytes?: number}>}
  */
-export async function scanSingleCID(baseUrl, cid) {
+async function scanSingleCID(baseUrl, cid) {
   try {
     // Construct URL
     const url = `${baseUrl}/${cid}`;
@@ -107,7 +107,7 @@ export async function scanSingleCID(baseUrl, cid) {
  * @param {string} githubToken - GitHub service token for API access
  * @returns {Promise<{success: boolean, cids: string[], error?: string}>}
  */
-export async function scanGitHubRepository(repoUrl, githubToken) {
+async function scanGitHubRepository(repoUrl, githubToken) {
   try {
     // Parse the GitHub raw URL to get API URL
     // Uses GITHUB_URL_PATTERN to extract owner, repo, branch, and path components
@@ -187,7 +187,7 @@ async function verifyPotentialCIDs(baseUrl, potentialCIDs) {
  * @param {string} baseUrl - Base URL of the directory
  * @returns {Promise<{success: boolean, cids: string[], error?: string}>}
  */
-export async function scanWebDirectory(baseUrl) {
+async function scanWebDirectory(baseUrl) {
   try {
     // Fetch directory listing page
     const response = await fetch(baseUrl);

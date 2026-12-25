@@ -56,7 +56,7 @@ export async function disputedText(env, cid, contentType) {
 }
 
 /** DBA's moderation answer for `text`, as the triage kept on the dispute. */
-export async function screenText(env, text, now = Date.now()) {
+async function screenText(env, text, now = Date.now()) {
   const issuer = dbaIssuer(env);
   const screened_at = new Date(now).toISOString();
   let response;

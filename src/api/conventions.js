@@ -7,7 +7,7 @@ import { MICRO_PER_CENT, centsToMicrodollars } from '../utils/money.js';
 
 const COST_FIELDS = ['charged_cents', 'cost_cents', 'price_cents'];
 const BALANCE_FIELDS = ['new_balance_cents', 'balance_after_cents', 'balance_cents'];
-export const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
+const DEPOSIT_URL = 'https://hashbin.org/deposit.html';
 export const EXPOSED_HEADERS = 'X-Cost-Microdollars, X-Balance-Microdollars';
 
 const toHeaderObject = headers => headers instanceof Headers ? Object.fromEntries(headers) : headers;

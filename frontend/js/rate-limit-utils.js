@@ -197,7 +197,7 @@ export function formatTimeUntil(nextAvailableAt) {
 /**
  * MTBR presets for slider (in milliseconds)
  */
-export const MTBR_PRESETS = [
+const MTBR_PRESETS = [
   { value: 100, label: '100ms' },
   { value: 1000, label: '1s' },
   { value: 10000, label: '10s' },

@@ -2,7 +2,7 @@
 // their PaymentRecord as `paid:<cid>` rows when a charge for a CID is recorded. Donations moved to
 // tally, and funded downloads are indexed in UserProfile (funded-content.js).
 
-export const ROLE_BY_TYPE = { upload_payment: 'upload', cid_extension: 'extension', rate_limit_purchase: 'bandwidth' };
+const ROLE_BY_TYPE = { upload_payment: 'upload', cid_extension: 'extension', rate_limit_purchase: 'bandwidth' };
 const PAGE = 128;
 
 function merged(row, role, at) {

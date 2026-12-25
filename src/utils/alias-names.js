@@ -25,7 +25,7 @@ function foldedInlineCid(name) {
   return allowed.toLowerCase().includes(name.at(-1));
 }
 
-export const RESERVED_ALIAS_NAMES = new Set([
+const RESERVED_ALIAS_NAMES = new Set([
   'api', 'admin', 'www', 'hashbin', '256t', 'help', 'support', 'login', 'logout',
   'oauth', 'security', 'abuse', 'dmca', 'dashboard', 'account', 'billing', 'status'
 ]);

@@ -25,9 +25,9 @@ export const CLAIM_TYPE_LABELS = {
 
 // Reports under the TAKE IT DOWN Act: private, never expire, decided within 48 hours
 export const NCII_CLAIM_TYPE = 'ncii';
-export const NCII_SIGNATURE_MAX = 200;
+const NCII_SIGNATURE_MAX = 200;
 
-export const STATUS_LABELS = {
+const STATUS_LABELS = {
   open: 'Open',
   under_review: 'Under review',
   upheld: 'Upheld (open to appeal)',

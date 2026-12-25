@@ -223,7 +223,7 @@ export async function handleListDisputes(request, env) {
  * GET /api/disputes/{dispute_id}
  * Get details of a specific dispute
  */
-export async function handleGetDispute(request, env, disputeId, userId = null) {
+export async function handleGetDispute(_request, _env, _disputeId) {
   try {
     // Parse CID from dispute_id if it follows pattern dispute:cid
     // For now, we'll need to find the dispute by scanning or using a different approach

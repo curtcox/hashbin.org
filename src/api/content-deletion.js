@@ -210,7 +210,6 @@ export async function handleAdminDeleteContent(request, env, cid) {
     // Parse request body
     const data = await request.json();
     const reason = data.reason || 'Admin action';
-    const disputeId = data.dispute_id || null;
 
     // Create a modified request with reason in body
     const modifiedRequest = new Request(request.url, {

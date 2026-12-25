@@ -1,7 +1,7 @@
 import { webOrigin } from '../auth/shared-origins.js';
 
 export const DEFAULT_RUN = Object.freeze({ status: 'off', allow_local: false, daily_request_cap: 20000 });
-export const APP_ID = /^app_([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$/;
+const APP_ID = /^app_([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$/;
 
 export function appLabel(appId) {
   if (!APP_ID.test(appId || '')) throw new Error('A UUID clientId is required for hosted mode.');

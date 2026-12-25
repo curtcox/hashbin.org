@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { apiRoutes } from '../../src/api-routes.js';
 
 export const API_DOC = fileURLToPath(new URL('../../docs/API.md', import.meta.url));
-export const BEGIN = '<!-- BEGIN GENERATED ROUTE INDEX: node scripts/docs/generate-api-route-index.mjs -->';
-export const END = '<!-- END GENERATED ROUTE INDEX -->';
+const BEGIN = '<!-- BEGIN GENERATED ROUTE INDEX: node scripts/docs/generate-api-route-index.mjs -->';
+const END = '<!-- END GENERATED ROUTE INDEX -->';
 
 const ACCESS_LABELS = { public: 'public', session: 'account session', 'admin-session': 'admin session' };
 

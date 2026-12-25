@@ -31,7 +31,7 @@ function shuffleArray(array) {
  * @param {Object} stats - Supplier statistics
  * @returns {string} 'proxy' or 'redirect'
  */
-export function decideProxyOrRedirect(stats) {
+function decideProxyOrRedirect(stats) {
   // Warmup period: first N requests must be proxied
   if (stats.total_requests < WARMUP_REQUEST_COUNT) {
     return 'proxy';
@@ -61,7 +61,7 @@ export function decideProxyOrRedirect(stats) {
  * @param {Object} request - Original request (for Range header)
  * @returns {Promise<{success: boolean, content?: ArrayBuffer, headers?: Object, error?: string}>}
  */
-export async function fetchFromAlternate(supplierUrl, cid, request) {
+async function fetchFromAlternate(supplierUrl, cid, request) {
   try {
     const startTime = Date.now();
     

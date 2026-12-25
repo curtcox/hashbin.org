@@ -14,7 +14,7 @@
 
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_BASE_URL = 'https://hashbin.org';
+const DEFAULT_BASE_URL = 'https://hashbin.org';
 
 const USAGE = 'Usage: HASHBIN_API_KEY=hbk_... node scripts/register-app.mjs --name <app name> --redirect <https URL> [--redirect …] [--logo <url>] [--website <url>]';
 

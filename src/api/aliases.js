@@ -7,7 +7,7 @@ import { jsonPrivate as json } from './conventions.js';
 import { ensureUserProfile } from '../services/billing.js';
 import { aliasRecord } from '../durable-objects/clients/alias-record.js';
 
-export const ensureAliasProfile = ensureUserProfile;
+const ensureAliasProfile = ensureUserProfile;
 
 /** Forward authorized personal-alias requests; identity and spender come from auth only. */
 export async function handleUserAliases(request, env) {

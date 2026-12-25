@@ -301,6 +301,3 @@ export class SupplierRegistry extends BackedUpDurableObject {
     };
   }
 }
-
-// Configuration constants (export for testing)
-export const ROLLING_WINDOW_SIZE = 100;

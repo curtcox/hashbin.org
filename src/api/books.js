@@ -20,7 +20,7 @@ const round = value => Math.round(value * 100) / 100;
  * @param {object} env - Worker bindings (PLATFORM_STATS, INFRASTRUCTURE_COST)
  * @returns {Promise<object>} the `hashbin-books/1` document
  */
-export async function buildBooks(env) {
+async function buildBooks(env) {
   const [revenue, costs] = await Promise.all([
     platformStats(env).getMonthlyRevenue({ months: MONTHS }).then(r => r.json()),
     infrastructureCost(env).getMonthly({ months: MONTHS + 1 }).then(r => r.json()),

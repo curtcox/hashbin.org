@@ -125,7 +125,7 @@ function generateLengthPrefix(size) {
  * @param {string} prefix - 8-character length prefix
  * @returns {number} Content size in bytes
  */
-export function decodeLengthPrefix(prefix) {
+function decodeLengthPrefix(prefix) {
   if (prefix.length !== 8) {
     throw new Error('Length prefix must be exactly 8 characters');
   }

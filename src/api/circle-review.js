@@ -4,13 +4,13 @@ import { circleProfile, readCircle } from './circle-binding.js';
 import { circleProvider } from '../services/circle-provider.js';
 import { circleJson, circleRefusal, circleResource, providerBindingMatches } from '../utils/circle-binding.js';
 
-export function circleAttachmentView(saved, id, env) {
+function circleAttachmentView(saved, id, env) {
   const binding = saved.binding?.id === id ? saved.binding : null, draft = saved.draft?.id === id ? saved.draft : null;
   return { version: 1, account_id: saved.account_id, local: env.ENVIRONMENT === 'local', resource: circleResource(binding || draft), binding, draft };
 }
 
 /** The pending change must release this attachment, not an unrelated member or service. */
-export function verifiedRelease(result) {
+function verifiedRelease(result) {
   const r = result.release;
   if (r === null) return null;
   const integer = n => Number.isSafeInteger(n) && n > 0;

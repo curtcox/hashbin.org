@@ -24,7 +24,7 @@ let quoteRequest = 0;
  * @param {number} months - Months to add
  * @returns {Date} New expiration
  */
-export function addMonths(isoDate, months) {
+function addMonths(isoDate, months) {
   const date = new Date(isoDate);
   const day = date.getDate();
   date.setMonth(date.getMonth() + months);

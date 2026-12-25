@@ -5,42 +5,7 @@
  */
 
 import { getAuthState, initializeAuth } from './auth-loader.js';
-import { redirectWithReturn, getReturnUrl } from './utils.js';
-import { escapeHtml } from './html.js';
-
-/**
- * Wait for Clerk to be fully initialized
- * Handles the async nature of Clerk SDK loading
- * @param {number} timeout - Maximum time to wait in ms (default: 10000)
- * @returns {Promise<boolean>} True if Clerk initialized, false if timeout
- */
-export async function waitForClerkInit(timeout = 10000) {
-  const startTime = Date.now();
-
-  // Wait for window.Clerk to exist
-  while (!window.Clerk && Date.now() - startTime < timeout) {
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-
-  if (!window.Clerk) {
-    console.warn('Clerk SDK not loaded within timeout');
-    return false;
-  }
-
-  // Check if Clerk is already loaded, or wait for it to load
-  if (window.Clerk.loaded) {
-    return true;
-  }
-
-  // Wait for Clerk to finish loading
-  try {
-    await window.Clerk.load();
-    return true;
-  } catch (error) {
-    console.error('Failed to load Clerk:', error);
-    return false;
-  }
-}
+import { redirectWithReturn } from './utils.js';
 
 /**
  * Check if user is authenticated and redirect if not
@@ -101,33 +66,5 @@ function hideAuthGateLoading() {
   const overlay = document.getElementById('auth-gate-loading');
   if (overlay) {
     overlay.remove();
-  }
-}
-
-/**
- * Show session expired message
- * @param {string} message Custom message
- */
-export function showSessionExpired(message = 'Your session has expired. Please sign in again.') {
-  const main = document.querySelector('main');
-  if (main) {
-    main.innerHTML = `
-      <div class="session-expired">
-        <h2>Session Expired</h2>
-        <p>${escapeHtml(message)}</p>
-        <a href="/" class="btn btn-primary">Sign In</a>
-      </div>
-    `;
-  }
-}
-
-/**
- * Handle return URL after authentication
- * If there's a return URL in the query params, redirect to it
- */
-export function handleReturnUrl() {
-  const returnUrl = getReturnUrl();
-  if (returnUrl) {
-    window.location.href = returnUrl;
   }
 }

@@ -115,15 +115,6 @@ export function redirectWithReturn(destination, returnUrl = null) {
 }
 
 /**
- * Get return URL from query params
- * @returns {string|null} Return URL or null
- */
-export function getReturnUrl() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('return');
-}
-
-/**
  * Debounce function
  * @param {Function} func Function to debounce
  * @param {number} wait Wait time in ms

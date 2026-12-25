@@ -12,10 +12,10 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
 import { DAY_MS } from '../utils/units.js';
 
-export const R2_CLEANUP_DELAY_MS = DAY_MS;
+const R2_CLEANUP_DELAY_MS = DAY_MS;
 // Each item costs ~2 subrequests (R2 batch delete + metadata update); stay well
 // under the per-invocation limit alongside the other cron tasks. Leftovers run tomorrow.
-export const R2_CLEANUP_BATCH = 200;
+const R2_CLEANUP_BATCH = 200;
 
 /**
  * @param {Object} env - Environment bindings

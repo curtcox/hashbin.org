@@ -14,7 +14,7 @@ import { DAY_SECONDS } from '../utils/units.js';
 import { microdollarsToCents } from '../utils/money.js';
 import { chargeUser } from './billing.js';
 
-export const BROKER_AUDIENCE = 'devicebasedauth.org';
+const BROKER_AUDIENCE = 'devicebasedauth.org';
 export const RENEW_WITHIN_S = 7 * DAY_SECONDS;
 const MODELS_ACTION = 'dba:models:invoke';
 const JSON_LIMIT = 32 * 1024;
@@ -68,7 +68,7 @@ export async function newIdentity() {
 
 const keys = async secret => ({ privateKey: await importJwk(secret.private_jwk, 'sign'), publicJwk: publicJwk(secret.private_jwk) });
 
-export const accessGrants = access => [{ actions: [MODELS_ACTION], resources: [access.resource], limits: { spend_usd_per_month: access.budget_usd_per_month } }];
+const accessGrants = access => [{ actions: [MODELS_ACTION], resources: [access.resource], limits: { spend_usd_per_month: access.budget_usd_per_month } }];
 
 /**
  * The enrollment request: only the user's linked DBA account can approve it. DBA does not take

@@ -44,7 +44,7 @@ async function checkTag(input, signature, secret, purpose) {
 const KEY_PURPOSES = { hbk: 'api-key', hba: 'admin-key' };
 const keyPattern = prefix => new RegExp(`^${prefix}_([A-Za-z0-9_-]{1,1024})\\.([A-Za-z0-9_-]{43})\\.([A-Za-z0-9_-]{22})$`);
 export const API_KEY_PATTERN = keyPattern('hbk');
-export const ADMIN_KEY_PATTERN = keyPattern('hba');
+
 export async function generateApiKey(userId, keyId, secret, prefix = 'hbk') {
   const route = encode({ u: userId, k: keyId });
   const random = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))

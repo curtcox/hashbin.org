@@ -9,7 +9,7 @@ import { applicationRegistry } from '../durable-objects/clients/application-regi
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export async function getPublishApp(env, clientId, redirectUri) {
+async function getPublishApp(env, clientId, redirectUri) {
   const response = await applicationRegistry(env).getApp(clientId);
   if (!response.ok) return null;
   const app = await response.json();

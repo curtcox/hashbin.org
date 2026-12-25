@@ -25,7 +25,7 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 import { chargeUser } from '../services/billing.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
-export const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
+const PROVENANCE_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.provenance;
 const MAX_STATEMENT_CHARS = 8192;
 
 export class ProvenanceError extends Error {
@@ -47,7 +47,7 @@ async function metadataOf(env, cid) {
 const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
 
 /** SHA-256 of the stored bytes; streamed through DigestStream on Workers (uploads reach 90 MB). */
-export async function contentSha256(env, cid) {
+async function contentSha256(env, cid) {
   if (isInlineContent(cid)) return hex(await crypto.subtle.digest('SHA-256', extractInlineContent(cid)));
   const object = await contentStore(env).get(cid);
   if (!object) throw new ProvenanceError(404, 'content_not_found', 'The content is not stored');

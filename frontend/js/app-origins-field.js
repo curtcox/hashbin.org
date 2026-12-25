@@ -6,7 +6,7 @@
  */
 
 /** Whether `value` is an origin such as https://example.github.io, written exactly. */
-export function isExactHttpsOrigin(value) {
+function isExactHttpsOrigin(value) {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.origin === value;
@@ -16,7 +16,7 @@ export function isExactHttpsOrigin(value) {
 }
 
 /** Origins from text, one per line or separated by spaces or commas; duplicates dropped. */
-export function parseOrigins(text) {
+function parseOrigins(text) {
   return [...new Set(String(text || '').split(/[\s,]+/).map(entry => entry.trim().replace(/\/$/, '')).filter(Boolean))];
 }
 

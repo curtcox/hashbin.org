@@ -18,7 +18,7 @@ import { applicationRegistry } from '../durable-objects/clients/application-regi
 
 
 /** The credential a delegated request came through, recorded on the app it registers. */
-export function registeringCredential(user) {
+function registeringCredential(user) {
   if (user?.authMethod === 'apikey') return { kind: 'api_key', id: user.keyId };
   if (user?.authMethod === 'oauth') return { kind: 'oauth_grant', id: user.oauth?.grantId, app_id: user.oauth?.appId };
   if (user?.authMethod === 'dba') return { kind: 'dba', id: user.dba?.credentialId };
@@ -29,7 +29,7 @@ export function registeringCredential(user) {
  * Redirect URIs whose web origin is not one of `origins` (native app schemes have none, so
  * they are never allowed through a delegated credential).
  */
-export function originsNotAllowed(redirectUris, origins) {
+function originsNotAllowed(redirectUris, origins) {
   return redirectUris.filter(uri => !origins.includes(webOrigin(uri)));
 }
 

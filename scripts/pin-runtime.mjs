@@ -8,7 +8,7 @@ import { publishFile, DEFAULT_BASE_URL, DEFAULT_CLIENT_ID, mimeTypeFor, keychain
 import { computeCID } from '../frontend/sdk/hashbin.js';
 import { calculateRetentionCost } from '../src/utils/pricing.js';
 
-export const PIN_RETENTION_MONTHS = 120;
+const PIN_RETENTION_MONTHS = 120;
 
 // Core files require operator-provided upstream SHA-256 hashes. Package hashes
 // may instead come from a separately obtained Pyodide lock file (--lock).

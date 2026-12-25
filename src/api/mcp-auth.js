@@ -13,7 +13,7 @@ import { DBA_ACTIONS, dbaIssuer } from '../auth/dba.js';
 
 const PRODUCTION_ORIGIN = 'https://hashbin.org';
 export const MCP_PATH = '/mcp';
-export const MCP_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_PATH}`;
+const MCP_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_PATH}`;
 // What /mcp's balance tool needs; the challenge asks for no more than that.
 const MCP_CHALLENGE_SCOPE = 'balance:read';
 
@@ -23,7 +23,7 @@ function siteOrigin(env, request) {
 }
 
 /** The URL of /mcp's protected resource metadata. */
-export function mcpMetadataUrl(env, request) {
+function mcpMetadataUrl(env, request) {
   return `${siteOrigin(env, request)}${MCP_METADATA_PATH}`;
 }
 
@@ -31,7 +31,7 @@ export function mcpMetadataUrl(env, request) {
  * /mcp's protected resource metadata. scopes_supported lists the hashbin actions DBA grants a
  * connector (every user scope but sign-in), then HashBin's own OAuth scope names.
  */
-export function mcpResourceMetadata(env, request) {
+function mcpResourceMetadata(env, request) {
   const origin = siteOrigin(env, request);
   const dba = dbaIssuer(env);
   return {

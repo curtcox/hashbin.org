@@ -18,7 +18,7 @@ const GIB_IN_GB = 1024 ** 3 / 1e9;
 const ONE_CENT_FILE = { size_bytes: 65, retention_months: 1, retention_payments: [{ amount_cents: 1 }], r2_meta_version: 2 };
 
 /** Cost, in µ$, of one action made of these Cloudflare operations. */
-export function operationsCost({ worker = 0, cpuMs = 0, doRequests = 0, rowsRead = 0, rowsWritten = 0, r2A = 0, r2B = 0 }) {
+function operationsCost({ worker = 0, cpuMs = 0, doRequests = 0, rowsRead = 0, rowsWritten = 0, r2A = 0, r2B = 0 }) {
   return worker * P.workerPerMillion + cpuMs * P.workerCpuPerMillionMs + doRequests * P.doPerMillion +
     rowsRead * P.doRowsReadPerMillion + rowsWritten * P.doRowsWrittenPerMillion +
     r2A * P.r2ClassAPerMillion + r2B * P.r2ClassBPerMillion;

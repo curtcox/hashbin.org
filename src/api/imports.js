@@ -32,7 +32,7 @@ const PURPOSE = 'hashbin import sources v1';
 const MAX_IMPORT_BYTES = 10 * MIB;
 
 /** What each vendor's credential may do: one read action, on resources of these shapes. */
-export const IMPORT_VENDORS = Object.freeze({
+const IMPORT_VENDORS = Object.freeze({
   github: { audience: 'github.com', action: 'github:contents:read', resource: /^(?:repo:\d{1,20}|path:[^\s\0]{1,255}|ref:[^\s\0]{1,200})$/, required: 'repo:', example: 'repo:<repository id>' },
   microsoft: { audience: 'graph.microsoft.com', action: 'ms:files:read', resource: /^drive:[A-Za-z0-9!._-]{1,200}(?:\/path:[^\s\0]{1,255})?$/, required: 'drive:', example: 'drive:<drive id>' },
   google: { audience: 'googleapis.com', action: 'google:drive:read', resource: /^file:[A-Za-z0-9_-]{10,200}$/, required: 'file:', example: 'file:<file id>' }

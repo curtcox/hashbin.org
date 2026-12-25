@@ -25,7 +25,7 @@ export async function handleMoneyMoved(_request, env) {
 /**
  * POST /api/payments/calculate: the cost of keeping `size_bytes` for `retention_months`.
  */
-export async function handleCalculateRetention(request, env) {
+export async function handleCalculateRetention(request) {
   try {
     const data = await request.json();
     const size_bytes = data.size_bytes;

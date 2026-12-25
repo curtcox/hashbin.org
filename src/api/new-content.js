@@ -5,7 +5,7 @@
  */
 import { recordContentUpload, recordPayment } from '../utils/platform-stats.js';
 import { undoDebit } from './content.js';
-import { centsToMicrodollars } from '../utils/pricing.js';
+import { centsToMicrodollars } from '../utils/money.js';
 import { repeated } from './upload-charge.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 import { expirationIndex } from '../durable-objects/clients/expiration-index.js';

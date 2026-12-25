@@ -1,7 +1,7 @@
 /** Authenticated operator calls only to the configured, pinned DBA issuer. */
 import { dbaIssuer } from '../auth/dba.js';
 
-export class CircleProviderError extends Error {
+class CircleProviderError extends Error {
   constructor(code, status = 503) { super(code); this.code = code; this.status = status; }
 }
 

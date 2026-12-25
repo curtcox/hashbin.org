@@ -25,7 +25,7 @@ import { SETUP_PRICE_MICRODOLLARS, call, charge, guarded, requireActiveImport, r
 import { readDbaWebhookBody } from './dba-events.js';
 import { jsonNoStore as json } from './conventions.js';
 
-export const MAX_SYNCS = 20;
+const MAX_SYNCS = 20;
 const SYNC_ID = /^syn_[a-z0-9]{16}$/;
 const MAX_EVENT_BYTES = 4096;
 const SHA = /^[0-9a-f]{40}$/;

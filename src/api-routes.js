@@ -205,7 +205,7 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/disputes/appeal', access: PUBLIC, handler: handleReporterAppeal },
   { method: 'POST', path: '/api/disputes/messages', access: PUBLIC, handler: handleReporterMessages },
   { method: 'GET', path: '/api/account/dispute-messages', access: SESSION, handler: handleDisputeNotices },
-  { method: 'GET', path: /^\/api\/disputes\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetDispute(request, env, m[1], request.user?.userId || null) },
+  { method: 'GET', path: /^\/api\/disputes\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetDispute(request, env, m[1]) },
 
   // Suppliers
   { method: 'POST', path: '/api/suppliers', access: 'suppliers:write', handler: handleCreateSupplier },

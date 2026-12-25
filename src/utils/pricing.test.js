@@ -6,11 +6,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateRetentionMicrodollars,
-  centsToMicrodollars,
   calculateRetentionCost,
   checkBalanceSufficient,
   formatCents,
 } from './pricing.js';
+import { centsToMicrodollars } from './money.js';
 
 describe('Pricing Calculator - P0 Tests', () => {
   // PRICE-19: Inline content (≤64 bytes) returns cost of 0

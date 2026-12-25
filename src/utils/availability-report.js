@@ -23,18 +23,6 @@ export function countsEmpty(counts) {
 }
 
 /**
- * Adds counts into a total, in place, and returns it. Missing fields count as zero.
- * @param {object} total counts shaped like emptyCounts()
- * @param {object} counts counts to add
- */
-export function addCounts(total, counts) {
-  for (const [group, keys] of Object.entries(REPORT_FIELDS)) {
-    for (const key of keys) total[group][key] = (total[group]?.[key] || 0) + (counts?.[group]?.[key] || 0);
-  }
-  return total;
-}
-
-/**
  * Normalizes a report, or returns null if any field is invalid.
  * @param {unknown} report { id, served, limited, unavailable }
  * @returns {{ id: string, served: object, limited: object, unavailable: object } | null}

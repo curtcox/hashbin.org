@@ -106,7 +106,7 @@ export function insufficientScopeResponse(scope) {
   return jsonError(403, 'insufficient_scope', `This credential is missing the ${scope} scope`);
 }
 
-export function sessionRequiredResponse() {
+function sessionRequiredResponse() {
   return jsonError(403, 'session_required', 'Sign in to HashBin to use this endpoint; keys and app tokens cannot');
 }
 

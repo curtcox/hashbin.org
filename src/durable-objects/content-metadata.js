@@ -9,7 +9,6 @@ import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } f
 import { contentStore } from '../providers/storage/index.js';
 import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
 import { jsonResponse } from '../api/conventions.js';
-import { MINIMUM_MTBR_MS } from '../utils/rate-limit-pricing.js';
 import { DAY_MS } from '../utils/units.js';
 
 // Rate limiting constants

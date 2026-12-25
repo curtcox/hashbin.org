@@ -10,7 +10,7 @@ export function readDownloadCaps(prefix) {
   }));
   return caps;
 }
-export function fillDownloadCaps(prefix, caps) {
+function fillDownloadCaps(prefix, caps) {
   document.getElementById(`${prefix}-enabled`).checked = Boolean(caps);
   for (const window of ['daily', 'monthly']) document.getElementById(`${prefix}-${window}`).value = caps ? (caps[`${window}_cap_cents`] / 100).toFixed(2) : '';
 }

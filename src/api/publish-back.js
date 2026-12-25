@@ -28,7 +28,7 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 import { MIB } from '../utils/units.js';
 
 // Generated price in µ$ (src/pricing/skus.js).
-export const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
+const PUBLISH_BACK_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.publish_back;
 const MAX_BYTES = 10 * MIB;
 
 const bad = message => { throw new StepError(400, 'invalid_target', message); };
@@ -84,7 +84,7 @@ async function contentOf(env, cid, userId) {
  * A Drive multipart upload: the JSON metadata part, then the content. The boundary never occurs in
  * the content, so devicebasedauth.org's strict parse and Drive read the same two parts.
  */
-export function multipartUpload(metadata, bytes, contentType) {
+function multipartUpload(metadata, bytes, contentType) {
   const latin = new TextDecoder('windows-1252').decode(bytes);
   let boundary;
   do boundary = `hashbin_${[...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')}`; while (latin.includes(boundary));

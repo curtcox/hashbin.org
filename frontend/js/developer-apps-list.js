@@ -16,7 +16,7 @@ export const SAFETY_FILTERS = {
 
 export const SANDBOX_FILTERS = { active: 'Active', off: 'Off', suspended: 'Suspended' };
 
-export const SORT_KEYS = ['name', 'sandbox', 'safety', 'created', 'updated'];
+const SORT_KEYS = ['name', 'sandbox', 'safety', 'created', 'updated'];
 
 export const DEFAULT_LIST_STATE = Object.freeze({ q: '', sandbox: '', safety: '', sort: 'updated', dir: 'desc' });
 

@@ -24,7 +24,7 @@ async function graphql(env, query, variables) {
 
 // Discover the current account schema before selecting billable fields. Never
 // substitute CPU percentiles for total CPU or silently treat unavailable usage as 0.
-export async function verifyAnalyticsSchema(env) {
+async function verifyAnalyticsSchema(env) {
   const types = {
     workers: ['AccountWorkersInvocationsAdaptiveSum', ['requests', 'cpuTimeUs']],
     periodic: ['AccountDurableObjectsPeriodicGroupsSum', ['duration', 'rowsRead', 'rowsWritten']],
@@ -38,7 +38,7 @@ export async function verifyAnalyticsSchema(env) {
   }
 }
 
-export const USAGE_QUERY = `query Costs($account: string!, $start: Time!, $end: Time!, $scripts: [string!]) {
+const USAGE_QUERY = `query Costs($account: string!, $start: Time!, $end: Time!, $scripts: [string!]) {
   viewer { accounts(filter: {accountTag: $account}) {
     workers: workersInvocationsAdaptive(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end, scriptName_in: $scripts}) {
       sum { requests cpuTimeUs }
@@ -102,7 +102,7 @@ export function measureUsage(account, fractionOfMonth) {
 
 export function priceUsage(account, fractionOfMonth) { return priceCostUsage(measureUsage(account, fractionOfMonth)); }
 
-export async function collectMonthMeasurement(env, now, period = now.toISOString().slice(0, 7)) {
+async function collectMonthMeasurement(env, now, period = now.toISOString().slice(0, 7)) {
   const { start, end: next } = costPeriodBounds(period);
   if (start > now) throw new Error('Future cost period');
   const through = Math.min(now.getTime(), next.getTime());
@@ -142,8 +142,8 @@ async function queryDownloadRows(env, now, aggregate = false) {
   if (!Array.isArray(result.data)) throw new Error('Download analytics unavailable');
   return result.data;
 }
-export function queryTopDownloads(env, now) { return queryDownloadRows(env, now); }
-export function queryFundedDownloads(env, now) { return queryDownloadRows(env, now, true); }
+function queryTopDownloads(env, now) { return queryDownloadRows(env, now); }
+function queryFundedDownloads(env, now) { return queryDownloadRows(env, now, true); }
 
 export function fundedMarginExceeded(row) {
   const fields = ['downloads', 'price_dollars', 'lease_cost_dollars'];
@@ -159,7 +159,7 @@ export function fundedMarginExceeded(row) {
   return downloads * DOWNLOAD_COST_DOLLARS + leases > price * 0.5;
 }
 
-export async function createCostAlert(env, type, message, metadata = {}, severity = 'warning') {
+async function createCostAlert(env, type, message, metadata = {}, severity = 'warning') {
   const response = await alertStore(env).create({ type, severity, title: 'Cost safety', message, metadata });
   if (!response.ok) throw new Error('Cost alert could not be stored');
 }

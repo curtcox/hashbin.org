@@ -23,7 +23,7 @@ const MAX_MESSAGE_BYTES = MIB;
  * `_meta` key true is quoted, never run. Only tools with `dryRun` answer it (marked `dry_run` in
  * the catalog); any other tool refuses it, so a quote can never become a real call.
  */
-export const DRY_RUN_META = 'org.devicebasedauth/dry_run';
+const DRY_RUN_META = 'org.devicebasedauth/dry_run';
 
 export const MCP_TOOLS = [
   { name: 'balance', title: 'Balance', description: 'Read your Hashbin balance in cents and integer micro-dollars. Requires balance:read.', inputSchema: object(), annotations: read, scope: 'balance:read', thirdParty: [], call: (a, invoke) => invoke('GET', '/api/balance') },

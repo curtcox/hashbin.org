@@ -18,8 +18,7 @@ import {
   formatDuration,
   getRemainingRetention,
   sliderToMTBR,
-  mtbrToSlider,
-  MTBR_PRESETS
+  mtbrToSlider
 } from './rate-limit-utils.js';
 
 // State

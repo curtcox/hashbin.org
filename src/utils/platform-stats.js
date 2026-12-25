@@ -10,7 +10,7 @@ import { platformStats } from '../durable-objects/clients/platform-stats.js';
  * @param {string} counter - Counter name
  * @param {number} value - Value to increment by (default: 1)
  */
-export async function incrementPlatformStat(env, counter, value = 1) {
+async function incrementPlatformStat(env, counter, value = 1) {
   try {
     await platformStats(env).increment({ counter, value });
   } catch (error) {
@@ -38,23 +38,6 @@ export async function recordContentDownload(env) {
 }
 
 /**
- * Record deposit in platform stats
- */
-export async function recordDeposit(env, amountCents) {
-  await Promise.all([
-    incrementPlatformStat(env, 'total_deposits', 1),
-    incrementPlatformStat(env, 'total_deposits_cents', amountCents)
-  ]);
-}
-
-/**
- * Record user creation in platform stats
- */
-export async function recordUserCreation(env) {
-  await incrementPlatformStat(env, 'total_users', 1);
-}
-
-/**
  * Record payment in platform stats
  */
 export async function recordPayment(env, type, amountCents) {
@@ -73,18 +56,4 @@ export async function recordPayment(env, type, amountCents) {
       incrementPlatformStat(env, 'total_revenue_cents', amountCents)
     ]);
   }
-}
-
-/**
- * Record API key creation in platform stats
- */
-export async function recordApiKeyCreation(env) {
-  await incrementPlatformStat(env, 'total_api_keys', 1);
-}
-
-/**
- * Record dispute in platform stats
- */
-export async function recordDispute(env) {
-  await incrementPlatformStat(env, 'total_disputes', 1);
 }

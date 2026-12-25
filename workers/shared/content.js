@@ -1,7 +1,7 @@
 import { INLINE_CONTENT_THRESHOLD } from '../../src/utils/hash256t.js';
 
 export const CID_PATTERN = /^([A-Za-z0-9_-]{8,94})(?:\.([a-zA-Z0-9]+))?$/;
-export function base64UrlDecode(str) {
+function base64UrlDecode(str) {
   const padding = (4 - (str.length % 4)) % 4;
   const base64 = str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(padding);
   const binary = atob(base64);

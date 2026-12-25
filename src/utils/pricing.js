@@ -5,15 +5,13 @@
 
 import { COST_POLICY } from './cost-policy.js';
 import { INLINE_CONTENT_THRESHOLD } from './hash256t.js';
-import { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents } from './money.js';
-
-export { MICRO_PER_CENT, centsToMicrodollars, microdollarsToCents };
+import { MICRO_PER_CENT, microdollarsToCents } from './money.js';
 
 // Storage: $0.03 per GB (10^9 bytes) per month, charged in whole µ$ with a one-cent minimum per
 // upload or extension. Owner decision 2026-12-14: keep the advertised prices, charge in µ$
 // (done/micro_storage.md). src/pricing/skus.js reports the same rate per GiB.
-export const STORAGE_MICRODOLLARS_PER_GB_MONTH = 30_000;
-export const STORAGE_MINIMUM_MICRODOLLARS = MICRO_PER_CENT;
+const STORAGE_MICRODOLLARS_PER_GB_MONTH = 30_000;
+const STORAGE_MINIMUM_MICRODOLLARS = MICRO_PER_CENT;
 export const BASE_RATE_PER_GB_PER_MONTH = STORAGE_MICRODOLLARS_PER_GB_MONTH / 1e6;
 
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
@@ -60,15 +58,6 @@ export function calculateRetentionCost(sizeBytes, retentionMonths) {
 }
 
 /**
- * Calculate minimum retention cost (30 days)
- * @param {number} sizeBytes - Content size in bytes
- * @returns {number} Minimum cost in cents
- */
-export function calculateMinimumRetentionCost(sizeBytes) {
-  return calculateRetentionCost(sizeBytes, MINIMUM_RETENTION_MONTHS);
-}
-
-/**
  * Format cents as dollar string
  * @param {number} cents - Amount in cents
  * @returns {string} Formatted dollar amount (e.g., "$1.50")
@@ -78,23 +67,6 @@ export function formatCents(cents) {
   // µ$ prices make cents fractional: show them to the µ$ (at most six decimals), never rounded away.
   if (Number.isInteger(cents)) return `$${dollars.toFixed(2)}`;
   return `$${dollars.toFixed(6).replace(/0+$/, '')}`;
-}
-
-/**
- * Calculate new expiration date
- * @param {string} currentExpiration - Current expiration ISO date string
- * @param {number} monthsToAdd - Months to add
- * @returns {string} New expiration ISO date string
- */
-export function calculateNewExpiration(currentExpiration, monthsToAdd) {
-  const date = new Date(Math.max(Date.now(), new Date(currentExpiration).getTime()));
-  const currentDay = date.getDate();
-  date.setMonth(date.getMonth() + monthsToAdd);
-  // If the day changed due to month length differences, set to last day of that month
-  if (date.getDate() !== currentDay) {
-    date.setDate(0); // Sets to last day of previous month
-  }
-  return date.toISOString();
 }
 
 /**

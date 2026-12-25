@@ -14,8 +14,8 @@ import * as espree from 'espree';
 import { glob } from 'tinyglobby';
 import { runRatchetCli } from './ratchet.mjs';
 
-export const BASELINE_PATH = 'scripts/duplication-baseline.json';
-export const MIN_TOKENS = 50;
+const BASELINE_PATH = 'scripts/duplication-baseline.json';
+const MIN_TOKENS = 50;
 const UPDATE_HINT = 'npm run check:duplication -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
 const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
@@ -26,7 +26,7 @@ const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.
  * @param {string} source - JavaScript source text
  * @returns {{ tokens: object[], keys: string[] }}
  */
-export function tokenizeLogic(source) {
+function tokenizeLogic(source) {
   const tokens = espree.tokenize(source, { ecmaVersion: 2022, loc: true });
   let start = 0;
   while (start < tokens.length && tokens[start].type === 'Keyword' && tokens[start].value === 'import') {

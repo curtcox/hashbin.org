@@ -78,7 +78,7 @@ export async function assertAiHostPreserved(assets,fetchSource=globalThis.fetch)
 }
 
 /** Stage a new version; preserve every existing version when assembling a later deployment. */
-export async function stageAiHostDeployment({kit, previousKit, slidesKit, output=join(root,'build-reports','ai-host'), published=true}={}) {
+async function stageAiHostDeployment({kit, previousKit, slidesKit, output=join(root,'build-reports','ai-host'), published=true}={}) {
   if(!kit||!previousKit||!slidesKit)throw new Error('Exact current, previous and Slidev Fragment Kit checkouts are required.');
   kit=resolve(kit);output=resolve(output);
   const current=JSON.parse(await readFile(join(kit,'package.json'),'utf8'));

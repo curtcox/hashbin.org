@@ -13,9 +13,9 @@
 // They block the content at once, never expire, and must be decided within 48 hours.
 export const NCII_CLAIM_TYPE = 'ncii';
 
-export const MESSAGE_MAX_CHARS = 2000;
+const MESSAGE_MAX_CHARS = 2000;
 export const MESSAGES_PER_PARTY = 20;
-export const PARTIES = ['uploader', 'reporter'];
+const PARTIES = ['uploader', 'reporter'];
 
 /** Why `dispute` can have no thread, or null when it can. */
 export function threadUnavailable(dispute) {

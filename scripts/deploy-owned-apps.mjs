@@ -121,7 +121,7 @@ export function hostedHeaders(slug, html = '') {
 }
 
 /** Stage one approved app with an explicit public-asset allowlist; never upload a repo root. */
-export async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
+async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
   const app = slug === 'pages-preview' ? { repo: 'pages' } : OWNED_APPS[slug];
   const origin = ownedAppOrigin(slug);
   const source = resolve(sources, app.repo, ...(slug === 'apptron' ? ['dist'] : slug === 'gripeline' ? ['site', '_site', 'editor'] : slug === 'slides' ? ['online', 'dist'] : []));

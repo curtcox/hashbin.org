@@ -10,7 +10,7 @@ import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 import { DAY_MS, MINUTE_MS } from '../utils/units.js';
 
 const CONSENT = 'site-events';
-export const SITE_EVENT_OUTBOX = 'evout:';
+const SITE_EVENT_OUTBOX = 'evout:';
 /** Owner-approved 2026-11-30: HashBin's smallest ledger unit, well above the worst-case cost. */
 // The generated price in µ$ (src/pricing/skus.js).
 export const SITE_EVENT_PRICE_MICRODOLLARS = PRICE_MICRODOLLARS.site_event;

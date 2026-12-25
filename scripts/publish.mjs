@@ -32,9 +32,9 @@ import { basename, extname } from 'node:path';
 export const DEFAULT_CLIENT_ID = 'app_1932999d-125c-4cf6-bf56-806d6df1fa3a';
 export const DEFAULT_BASE_URL = 'https://hashbin.org';
 export const REDIRECT_PORT = 8765;
-export const redirectUri = (port = REDIRECT_PORT) => `http://127.0.0.1:${port}/callback`;
+const redirectUri = (port = REDIRECT_PORT) => `http://127.0.0.1:${port}/callback`;
 export const REDIRECT_URI = redirectUri();
-export const SCOPES = 'content:write balance:read';
+const SCOPES = 'content:write balance:read';
 const AUTHORIZE_TIMEOUT_MS = 5 * 60 * 1000;
 
 const MIME_TYPES = {
@@ -120,7 +120,7 @@ export function keychainRead(service, account) {
   return result.stdout.trim() || null;
 }
 
-export function keychainDelete(service, account) {
+function keychainDelete(service, account) {
   spawnSync('security', ['delete-generic-password', '-s', service, '-a', account], { encoding: 'utf8' });
 }
 
@@ -157,7 +157,7 @@ export async function getAccessToken({ baseUrl, clientId, fetchImpl = fetch, key
 }
 
 /** Larger files than this go up in parts (the server's single-request limit, 90 MB). */
-export const SINGLE_UPLOAD_BYTES = 90 * 1024 * 1024;
+const SINGLE_UPLOAD_BYTES = 90 * 1024 * 1024;
 
 /** The file's 256t CID, hashed as a stream: 6-byte size prefix, then SHA-512 (both base64url). */
 export async function cidOfFile(file, size) {
@@ -224,7 +224,7 @@ export async function publishFile({ baseUrl, clientId, file, type, fetchImpl = f
   return data;
 }
 
-export async function getBalance({ baseUrl, clientId, fetchImpl = fetch, keychain }) {
+async function getBalance({ baseUrl, clientId, fetchImpl = fetch, keychain }) {
   const accessToken = await getAccessToken({ baseUrl, clientId, fetchImpl, keychain });
   const response = await fetchImpl(new URL('/api/balance', baseUrl).toString(), {
     headers: { authorization: `Bearer ${accessToken}` },
@@ -291,7 +291,7 @@ export async function authorize({ baseUrl, clientId, spendingLimit, maxRetention
   return { scope: tokens.scope };
 }
 
-export async function forget({ baseUrl, clientId, fetchImpl = fetch, keychain }) {
+async function forget({ baseUrl, clientId, fetchImpl = fetch, keychain }) {
   const service = keychainService(baseUrl);
   const refreshToken = keychain.read(service, clientId);
   if (refreshToken) {

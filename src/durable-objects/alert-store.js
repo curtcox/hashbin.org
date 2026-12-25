@@ -79,7 +79,7 @@ export class AlertStore extends BackedUpDurableObject {
 
     // Check for duplicate unresolved alerts of the same type
     const alerts = await this.state.storage.list({ prefix: 'alert_' });
-    for (const [key, alert] of alerts) {
+    for (const alert of alerts.values()) {
       if (alert.type === type && !alert.resolved_at) {
         // Check if this is within cooldown period (1 hour)
         const hoursSinceCreation = (Date.now() - new Date(alert.created_at).getTime()) / (1000 * 60 * 60);

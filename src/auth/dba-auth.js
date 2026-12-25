@@ -21,7 +21,7 @@
  * session; the linked account and the grant's spend cap apply as for any DBA credential.
  */
 
-import { ACCESS_LEVELS, ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION, splitAccess } from './scopes.js';
+import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION, splitAccess } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { authorizeAccountCircle } from './circle-binding.js';
@@ -35,7 +35,7 @@ import { dbaRevocations } from '../durable-objects/clients/dba-revocations.js';
 import { HOUR_SECONDS, SECOND_MS } from '../utils/units.js';
 
 /** The one path that takes DBA connector tokens. */
-export const CONNECTOR_PATH = '/mcp';
+const CONNECTOR_PATH = '/mcp';
 // A connector token lives an hour (spec/credential.md §6d); anything longer is not DBA's.
 const CONNECTOR_MAX_SECONDS = HOUR_SECONDS;
 
@@ -58,7 +58,7 @@ const DBA_ERROR_CODES = {
 const unavailable = message => ({ valid: false, error: 'AUTH_DBA_UNAVAILABLE', message });
 
 /** The key a revoked status entry is known by (spec/events.md §3: the status entry is the revoked thing). */
-export function dbaStatusKey(status) {
+function dbaStatusKey(status) {
   return status && typeof status.uri === 'string' && Number.isSafeInteger(status.idx) ? `${status.uri}#${status.idx}` : null;
 }
 
@@ -71,7 +71,7 @@ let pushed = null;
  * Status entries DBA has told us are revoked. The status lists stay authoritative, so when
  * the object cannot be read this answers an empty set (and does not cache it).
  */
-export async function pushedDbaRevocations(env) {
+async function pushedDbaRevocations(env) {
   if (!env?.DBA_REVOCATIONS) return new Set();
   if (pushed && pushed.binding === env.DBA_REVOCATIONS && pushed.until > Date.now()) return pushed.keys;
   try {

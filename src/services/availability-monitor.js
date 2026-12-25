@@ -6,8 +6,8 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 
 const API = 'https://api.cloudflare.com/client/v4';
 // At 1% sampling, 10,000 requests give about 100 samples: a sampling error near 10%.
-export const MIN_SAMPLED_REQUESTS = 10000;
-export const MAX_DIVERGENCE = 0.2;
+const MIN_SAMPLED_REQUESTS = 10000;
+const MAX_DIVERGENCE = 0.2;
 const COUNTED_STATUSES = "'200','429','404','451','503'";
 
 /** Format a Date as a Cloudflare Analytics Engine SQL UTC timestamp (`YYYY-MM-DD HH:MM:SS`). */

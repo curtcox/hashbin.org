@@ -28,19 +28,19 @@ import { disputeIndex } from '../durable-objects/clients/dispute-index.js';
 import { alertStore } from '../durable-objects/clients/alert-store.js';
 import { adminActionLog } from '../durable-objects/clients/admin-action-log.js';
 
-export const RULE_CONFIDENCE = 0.8;
-export const OWNER_VALUE_CENTS = 5000;
-export const DEFAULT_DAILY_REVIEWS = 50;
+const RULE_CONFIDENCE = 0.8;
+const OWNER_VALUE_CENTS = 5000;
+const DEFAULT_DAILY_REVIEWS = 50;
 /** Claims only a person may deny. */
-export const NO_AUTOMATED_DENIAL = ['copyright', NCII_CLAIM_TYPE];
-export const AUTOMATION_ACTOR = 'dispute-automation';
+const NO_AUTOMATED_DENIAL = ['copyright', NCII_CLAIM_TYPE];
+const AUTOMATION_ACTOR = 'dispute-automation';
 
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-export const automationOn = env => env.DISPUTE_AUTOMATION !== 'off';
+const automationOn = env => env.DISPUTE_AUTOMATION !== 'off';
 
 /** What the uploader has paid to keep the content, in cents. */
-export function contentValueCents(metadata) {
+function contentValueCents(metadata) {
   return (metadata?.retention_payments || []).reduce((sum, p) => sum + (Number(p.amount_cents) || 0), 0);
 }
 

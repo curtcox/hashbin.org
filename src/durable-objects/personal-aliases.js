@@ -43,7 +43,7 @@ function windowCount(window, now) {
 }
 
 /** Set the earliest alarm without postponing download accounting or other maintenance. */
-export async function scheduleAliasAlarm(owner, at) {
+async function scheduleAliasAlarm(owner, at) {
   const pending = await owner.state.storage.getAlarm();
   if (pending === null || pending > at) await owner.state.storage.setAlarm(at);
 }
@@ -257,7 +257,7 @@ export const SWEEP_PAGE = 256;
  * @returns {Promise<{removed: string[], next: number, state: object|null|undefined}>} state is
  *   undefined when nothing needs writing, null to clear a finished pass
  */
-export async function sweepReceipts(storage, now) {
+async function sweepReceipts(storage, now) {
   const stored = await storage.get(SWEEP);
   const pass = stored ? { ...stored } : { prefix: 0, after: null, next: Infinity, pages: 0 };
   const removed = [];

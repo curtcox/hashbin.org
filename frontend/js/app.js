@@ -22,10 +22,6 @@ import { escapeHtml } from './html.js';
 import { 
   authenticatedFetch, 
   formatBalance, 
-  showElement, 
-  hideElement, 
-  setLoading,
-  createSpinner,
   showToast,
   handleApiError
 } from './utils.js';
@@ -277,7 +273,7 @@ async function updateBalance() {
  * Get current authentication state
  * @returns {Object|null} Current auth state or null
  */
-export function getCurrentAuthState() {
+function getCurrentAuthState() {
   return currentAuthState;
 }
 
@@ -285,7 +281,7 @@ export function getCurrentAuthState() {
  * Get cached balance
  * @returns {Object|null} Cached balance data or null
  */
-export function getCachedBalance() {
+function getCachedBalance() {
   return balanceCache;
 }
 
