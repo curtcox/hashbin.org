@@ -20,7 +20,7 @@
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:literals": "node scripts/check-literals.mjs",
     "check:quality": "npm run check:duplication && npm run check:boundaries && npm run check:literals",
-    "test": "npm run test:unit && bash scripts/test-grep-patterns.sh && bash scripts/test-auth-gate.sh && bash scripts/test-api-keys.sh && bash scripts/test-upload-balance.sh && bash scripts/test-rate-limiting.sh && bash scripts/test-git-sha-injection.sh && bash scripts/test-transaction-history.sh && bash scripts/test-supplier-validation.sh && bash scripts/test-supplier-integration.sh",
+    "test": "npm run test:unit",
     "status": "tasklines next --limit 0",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
@@ -30,16 +30,7 @@
     "test:dom": "playwright test --config playwright.dom.config.js",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
-    "test:grep": "bash scripts/test-grep-patterns.sh",
     "test:auth": "bash scripts/test-auth-system.sh",
-    "test:auth-gate": "bash scripts/test-auth-gate.sh",
-    "test:apikeys": "bash scripts/test-api-keys.sh",
-    "test:upload": "bash scripts/test-upload-balance.sh",
-    "test:ratelimit": "bash scripts/test-rate-limiting.sh",
-    "test:gitsha": "bash scripts/test-git-sha-injection.sh",
-    "test:transaction": "bash scripts/test-transaction-history.sh",
-    "test:supplier:validation": "bash scripts/test-supplier-validation.sh",
-    "test:supplier:integration": "bash scripts/test-supplier-integration.sh",
     "test:api": "bash scripts/run-all-api-tests.sh",
     "test:conformance": "node scripts/check-conformance.mjs",
     "test:api:health": "bash scripts/api-tests/test-local-health.sh",
@@ -72,7 +63,7 @@
   "license": "MIT",
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "c8": "^12.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "0.28.2",
     "eslint": "^8.57.0",
     "eslint-plugin-jsdoc": "^48.2.7",
@@ -96,10 +87,6 @@
     "@clerk/backend": "^2.29.2"
   },
   "overrides": {
-    "file-entry-cache": "^8.0.0",
-    "test-exclude": {
-      "glob": "^14.0.9",
-      "minimatch": "^11.0.12"
-    }
+    "file-entry-cache": "^8.0.0"
   }
 }

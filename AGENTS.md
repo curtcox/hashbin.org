@@ -73,7 +73,6 @@ Node 22+. Run `npm install` first.
 | `npm run test:funded:local` | Funded-download acceptance in two isolated local Workers | nothing |
 | `npm run test:api` | Local API suites in `scripts/api-tests/` | `dev:local` running |
 | `npm run test:conformance` | Protocol vectors in `spec/vectors/` against the local server | `dev:local` running |
-| `npm test` | Unit tests plus legacy grep-based shell checks | `dev:local` running for the supplier checks |
 | `npm run verify:production` | Strict production post-deploy checks for all three origins | deployed site; optional `EXPECTED_GIT_SHA` |
 | `npm run status` | Tasks that can be worked on now (`tasklines next --limit 0`) | nothing |
 

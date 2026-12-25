@@ -76,7 +76,7 @@ instead only when you want real Clerk and Stripe test keys in `.dev.vars`.
 - `npm run test:unit` - Unit tests (Vitest; no server needed)
 - `npm run lint` - ESLint for `src/`, `workers/`, `scripts/`, `frontend/js/` and `frontend/sdk/`
 - `npm run check:file-sizes` - Per-type file size limits (also run by the pre-push hook and CI)
-- `npm test` - Unit tests plus the shell checks (some need `npm run dev:local` running)
+- `npm test` - Unit tests (the same as `npm run test:unit`)
 - `npm run status` - Tasks in `TASKS.md` that can be worked on now
 - `npm run verify:production` - Strict post-deploy checks for all three production origins
 
@@ -218,7 +218,6 @@ Quick summary:
 | `npm run test:hosted` | Hosted sandbox tests in Chromium/WebKit | Playwright browsers |
 | `npm run test:dom` | Opaque DOM sandbox and verified offline tests in Chromium/WebKit | Playwright browsers |
 | `npm run test:funded:local` | Native funded-download acceptance in two isolated local Workers | nothing |
-| `npm test` | Unit tests plus legacy grep-based shell checks | `npm run dev:local` for the supplier checks |
 | `npm run test:api` | Local API suites (`scripts/api-tests/`) | `npm run dev:local` |
 
 Deployment CI gates on the runtime dependency audit, lint, file sizes, unit, local API, browser,

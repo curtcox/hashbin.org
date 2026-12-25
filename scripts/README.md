@@ -49,13 +49,6 @@ needs a running Worker or a browser.
 | `test-auth-system.sh` | `npm run test:auth`: sign-in, API keys and middleware against a local server | `npm run dev:local` |
 | `test-local-mode.sh` | Local sign-in and payments ([local development](../docs/local-development.md)) | `npm run dev:local` |
 | `test-admin-endpoints.sh`, `test-system-management.sh` | Admin endpoints, scheduled jobs, alerts and export limits | a server and `ADMIN_KEY` |
-| `test-reporter.sh` | Runs the suites and writes the GitHub Actions summary (deploy workflow) | nothing |
-
-The remaining `test-*.sh` scripts (`test-grep-patterns`, `test-auth-gate`,
-`test-api-keys`, `test-upload-balance`, `test-rate-limiting`,
-`test-git-sha-injection`, `test-transaction-history`, `test-supplier-*`) are older grep-based
-structural checks. `npm test` runs them after the unit tests; the supplier checks need
-`npm run dev:local`. Each has a `test:*` alias. Prefer a Vitest test for new checks.
 
 ## Build report
 
@@ -66,7 +59,7 @@ script, writing under `build-reports/` (gitignored):
 
 | Directory | Report |
 |-----------|--------|
-| `coverage/` | Unit-test coverage (c8); warns under 80% lines or 70% branches |
+| `coverage/` | Unit-test coverage (Vitest's V8 provider); warns under 80% lines or 70% branches |
 | `unit-tests/` | Vitest results |
 | `api-tests/` (`collect-api-test-results.sh`, `generate-api-test-report.sh`) | Local API suite results |
 | `security/` | `npm audit` and ESLint security findings |

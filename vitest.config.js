@@ -28,10 +28,13 @@ export default defineConfig({
       'build-reports/**', // Generated app bundles may contain their own Playwright suites
       '.claude/**', // Agent worktrees hold other checkouts of this repository
     ],
+    // Only with --coverage (scripts/coverage/collect-coverage.sh); there is no target to meet.
     coverage: {
-      enabled: false, // No coverage targets per decision in plan
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      include: ['src/**/*.js', 'workers/**/*.js'],
+      exclude: ['**/*.test.js', 'src/vendor/**'],
+      reporter: ['html', 'json-summary'],
+      reportsDirectory: 'build-reports/coverage/raw',
     },
   },
 });

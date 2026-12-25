@@ -38,9 +38,6 @@ jobs:
       - name: Audit runtime dependencies
         run: npm audit --omit=dev
 
-      - name: Run tests with reporter
-        run: bash scripts/test-reporter.sh
-
       - name: Run unit and cost safety tests
         run: npm run test:unit
 

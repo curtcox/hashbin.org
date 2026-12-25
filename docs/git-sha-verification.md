@@ -32,7 +32,7 @@ is running on `hashbin.org`.
   EXPECTED_GIT_SHA=$(git rev-parse origin/main) npm run verify:production
   ```
 
-`npm run test:gitsha` runs `scripts/test-git-sha-injection.sh`, which checks the HTML injection
+`scripts/inject-git-sha.test.js` (part of `npm run test:unit`) checks the HTML injection
 script (with and without a doctype, replacing an old comment, never duplicating it).
 
 ## Troubleshooting

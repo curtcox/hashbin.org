@@ -93,8 +93,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
 
       - name: Run unit tests
-        if: steps.server_check.outputs.server_ready == 'true'
-        run: bash scripts/unit-tests/collect-unit-test-results.sh
+        run: node scripts/unit-tests/collect-unit-test-results.mjs
         continue-on-error: true
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
