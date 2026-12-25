@@ -244,9 +244,10 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Fees add up on the UserProfile, which each debit writes anyway, and are reported through its outbox from one cent, so no price changes (checked against src/pricing) and no owner decision was needed. Under a cent per account can be waiting at any time. Shown as action_fees in /api/admin/stats/financial.
   B36-B42 are done. New checks: dead exports, lint at zero warnings, duplication over scripts and pages, Durable Object migrations against exported classes.
 - [ ] Tech debt round 3: complex functions, dead endpoints and outdated tools ^debt3 who:claude needs:js,tests
-  - [/] Ratchet function complexity in check:quality ^B43 who:claude needs:js
+  - [x] Ratchet function complexity in check:quality ^B43 who:claude needs:js done:2026-12-25
     51 functions are over a cyclomatic complexity of 25, the worst at 155; only the build report looks, and nothing stops it growing. Grandfather them in scripts/complexity-baseline.json, which only moves down.
-  - [ ] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js
+    scripts/check-complexity.mjs runs in check:quality, lint, the pre-push hook and CI at a limit of 25; 52 functions are grandfathered in scripts/complexity-baseline.json
+  - [/] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js
     UserProfile.handleRequest is 242 lines at complexity 155; ContentMetadata, ApplicationRegistry, InfrastructureCost and others do the same.
   - [ ] Split the other functions over complexity 50 ^B45 who:claude needs:js
     After B44: AliasRecord.perform (106), handleDownloadBudget (91), handlePersonalAliases (89), handleUploadContent (79), moveAccount (52), recordSnapshot (51).

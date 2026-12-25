@@ -47,7 +47,7 @@ jobs:
       - name: Check file sizes against limits and the ratchet baseline
         run: npm run check:file-sizes
 
-      - name: Check code duplication, module boundaries and repeated literals
+      - name: Check duplication, module boundaries, repeated literals, complexity and dead exports
         run: npm run check:quality
 
       - name: Install hosted-sandbox test browsers
