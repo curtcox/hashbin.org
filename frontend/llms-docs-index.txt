@@ -81,7 +81,6 @@
 - hashbin:op/get_api_admin_stats: GET /api/admin/stats https://hashbin.org/docs/api/operations.html#get_api_admin_stats
 - hashbin:op/get_api_admin_stats_content: GET /api/admin/stats/content https://hashbin.org/docs/api/operations.html#get_api_admin_stats_content
 - hashbin:op/get_api_admin_stats_financial: GET /api/admin/stats/financial https://hashbin.org/docs/api/operations.html#get_api_admin_stats_financial
-- hashbin:op/get_api_admin_stats_users: GET /api/admin/stats/users https://hashbin.org/docs/api/operations.html#get_api_admin_stats_users
 - hashbin:op/get_api_aliases_name: GET /api/aliases/{name} https://hashbin.org/docs/api/operations.html#get_api_aliases_name
 - hashbin:op/get_api_aliases_name_disputes: GET /api/aliases/{name}/disputes https://hashbin.org/docs/api/operations.html#get_api_aliases_name_disputes
 - hashbin:op/get_api_aliases_name_offers: GET /api/aliases/{name}/offers https://hashbin.org/docs/api/operations.html#get_api_aliases_name_offers
@@ -125,8 +124,8 @@
 - hashbin:op/get_api_suppliers_supplier_id: GET /api/suppliers/{supplier_id} https://hashbin.org/docs/api/operations.html#get_api_suppliers_supplier_id
 - hashbin:op/get_api_user_aliases: GET /api/user/aliases https://hashbin.org/docs/api/operations.html#get_api_user_aliases
 - hashbin:op/get_api_user_aliases_personal_name: GET /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations.html#get_api_user_aliases_personal_name
-- hashbin:op/get_api_user_availability: GET /api/user/availability https://hashbin.org/docs/api/operations-2.html#get_api_user_availability
-- hashbin:op/get_api_user_uploads: GET /api/user/uploads https://hashbin.org/docs/api/operations-2.html#get_api_user_uploads
+- hashbin:op/get_api_user_availability: GET /api/user/availability https://hashbin.org/docs/api/operations.html#get_api_user_availability
+- hashbin:op/get_api_user_uploads: GET /api/user/uploads https://hashbin.org/docs/api/operations.html#get_api_user_uploads
 - hashbin:op/get_auth_dba_callback: GET /auth/dba/callback https://hashbin.org/docs/api/operations-2.html#get_auth_dba_callback
 - hashbin:op/get_health: GET /health https://hashbin.org/docs/api/operations-2.html#get_health
 - hashbin:op/get_oauth_authorize: GET /oauth/authorize https://hashbin.org/docs/api/operations-2.html#get_oauth_authorize
@@ -213,8 +212,8 @@
 - hashbin:op/post_api_living: POST /api/living https://hashbin.org/docs/api/operations-2.html#post_api_living
 - hashbin:op/post_api_living_living_id_run: POST /api/living/{living_id}/run https://hashbin.org/docs/api/operations-2.html#post_api_living_living_id_run
 - hashbin:op/post_api_payments_calculate: POST /api/payments/calculate https://hashbin.org/docs/api/operations-2.html#post_api_payments_calculate
-- hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-3.html#post_api_publish
-- hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-3.html#post_api_steps_finish
+- hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-2.html#post_api_publish
+- hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-2.html#post_api_steps_finish
 - hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-3.html#post_api_suppliers
 - hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-3.html#post_api_suppliers_supplier_id_scan
 - hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-3.html#post_api_uploads

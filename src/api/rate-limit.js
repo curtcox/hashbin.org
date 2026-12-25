@@ -11,6 +11,7 @@ import {
   formatCents 
 } from '../utils/rate-limit-pricing.js';
 import { jsonResponse, unauthorizedResponse } from './conventions.js';
+import { recordPayment } from '../utils/platform-stats.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { chargeUser } from '../services/billing.js';
@@ -171,6 +172,7 @@ export async function handlePurchaseRateLimit(request, env) {
       max_requests: pricing.maxRequests,
       max_bytes: pricing.maxBytes
     });
+    await recordPayment(env, 'rate_limit_purchase', pricing.priceCents);
 
     return jsonResponse({
         purchase_id: recordId,

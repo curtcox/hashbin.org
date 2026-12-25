@@ -126,7 +126,7 @@ Backfill failures alert independently while current monitoring continues.
 
 InfrastructureCost replaces cumulative MTD snapshots transactionally, rather
 than counting them twice, and retains hourly reports for 93 days. PlatformStats
-tracks monthly earned revenue and hourly deposit/upload counts. Historical
+tracks monthly earned revenue and hourly upload counts. Historical
 revenue is not guessed/backfilled; the first partial month is conservative.
 History includes completed-month reports with `closed_month: true`, `period`,
 `usage_end` (the billing cutoff), and `recorded_at` (observation time). Current

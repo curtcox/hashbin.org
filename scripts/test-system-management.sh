@@ -129,50 +129,17 @@ else
   log_fail "Expected 200, got $HTTP_CODE"
 fi
 
-# Test 6: Export different types
-log_info "Waiting 61 seconds for rate limit to reset..."
-sleep 61
-
-log_test "Export transactions"
+# Test 6: Only the audit log can be exported
+log_test "Export of an unknown type"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \
   "$BASE_URL/api/admin/export?type=transactions")
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 
-if [ "$HTTP_CODE" = "200" ]; then
-  log_pass "Export transactions endpoint works"
+if [ "$HTTP_CODE" = "400" ]; then
+  log_pass "Export of an unknown type is refused"
 else
-  log_fail "Expected 200, got $HTTP_CODE"
-fi
-
-log_info "Waiting 61 seconds for rate limit to reset..."
-sleep 61
-
-log_test "Export users"
-RESPONSE=$(curl -s -w "\n%{http_code}" \
-  -H "Authorization: ApiKey $ADMIN_KEY" \
-  "$BASE_URL/api/admin/export?type=users")
-HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
-
-if [ "$HTTP_CODE" = "200" ]; then
-  log_pass "Export users endpoint works"
-else
-  log_fail "Expected 200, got $HTTP_CODE"
-fi
-
-log_info "Waiting 61 seconds for rate limit to reset..."
-sleep 61
-
-log_test "Export content"
-RESPONSE=$(curl -s -w "\n%{http_code}" \
-  -H "Authorization: ApiKey $ADMIN_KEY" \
-  "$BASE_URL/api/admin/export?type=content")
-HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
-
-if [ "$HTTP_CODE" = "200" ]; then
-  log_pass "Export content endpoint works"
-else
-  log_fail "Expected 200, got $HTTP_CODE"
+  log_fail "Expected 400, got $HTTP_CODE"
 fi
 
 # Test 7: Audit log captures admin actions

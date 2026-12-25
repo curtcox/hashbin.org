@@ -26,7 +26,7 @@ import { handleAccountExport } from './api/account-export.js';
 import { handleBooks } from './api/books.js';
 import { handlePrices } from './pricing/handler.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier } from './api/suppliers.js';
-import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetUserStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
+import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
 import { handleCreateDispute, handleListDisputes, handleGetDispute } from './api/disputes.js';
 import { handleReporterAppeal } from './api/dispute-appeals.js';
@@ -228,7 +228,6 @@ const API_ROUTES = [
   { method: 'GET', path: '/api/admin/stats', access: 'admin:stats', handler: handleGetStats },
   { method: 'GET', path: '/api/admin/stats/financial', access: 'admin:stats', handler: handleGetFinancialStats },
   { method: 'GET', path: '/api/admin/stats/content', access: 'admin:stats', handler: handleGetContentStats },
-  { method: 'GET', path: '/api/admin/stats/users', access: 'admin:stats', handler: handleGetUserStats },
   { method: 'GET', path: '/api/admin/health', access: 'admin:stats', handler: handleGetAdminHealth },
   { method: 'POST', path: '/api/admin/alerts/test', access: 'admin:stats', handler: handleTestAlertWebhook },
   { method: 'GET', path: '/api/admin/alerts', access: 'admin:stats', handler: handleGetAlerts },

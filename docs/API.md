@@ -411,7 +411,6 @@ sections after this one describe the main routes in detail.
 | GET | `/api/admin/stats` | `admin:stats` |
 | GET | `/api/admin/stats/financial` | `admin:stats` |
 | GET | `/api/admin/stats/content` | `admin:stats` |
-| GET | `/api/admin/stats/users` | `admin:stats` |
 | GET | `/api/admin/health` | `admin:stats` |
 | POST | `/api/admin/alerts/test` | `admin:stats` |
 | GET | `/api/admin/alerts` | `admin:stats` |

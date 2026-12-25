@@ -1,59 +1,30 @@
 /**
- * Platform Statistics Helper
- * Utility functions for incrementing platform statistics
+ * Records platform statistics. A failure here is logged and never fails the request it counts.
  */
 import { platformStats } from '../durable-objects/clients/platform-stats.js';
 
-/**
- * Increment a platform statistics counter
- * @param {object} env - Environment bindings
- * @param {string} counter - Counter name
- * @param {number} value - Value to increment by (default: 1)
- */
-async function incrementPlatformStat(env, counter, value = 1) {
+async function record(name, send) {
   try {
-    await platformStats(env).increment({ counter, value });
+    const response = await send();
+    if (!response.ok) throw new Error(`status ${response.status}`);
   } catch (error) {
-    // Don't fail the request if stat increment fails
-    console.error(`Failed to increment stat ${counter}:`, error);
+    console.error(`Failed to record ${name}:`, error);
   }
 }
 
-/**
- * Record content upload in platform stats
- */
-export async function recordContentUpload(env, sizeBytes, isInline = false) {
-  await Promise.all([
-    incrementPlatformStat(env, 'total_uploads', 1),
-    incrementPlatformStat(env, 'total_uploads_bytes', sizeBytes),
-    isInline ? incrementPlatformStat(env, 'inline_content_count', 1) : Promise.resolve()
-  ]);
-}
+/** Count one new file. */
+export const recordContentUpload = (env, sizeBytes, inline = false) =>
+  record('upload', () => platformStats(env).recordUpload({ size_bytes: sizeBytes, inline }));
+
+/** Count one download this Worker served (256t.us serves production's and does not report them). */
+export const recordContentDownload = env => record('download', () => platformStats(env).recordDownload());
 
 /**
- * Record content download in platform stats
- */
-export async function recordContentDownload(env) {
-  await incrementPlatformStat(env, 'total_downloads', 1);
-}
-
-/**
- * Record payment in platform stats
+ * Count one balance charge as revenue, for the statistics, cost monitor and published books.
+ * @param {object} env Worker environment
+ * @param {'upload_payment'|'cid_extension'|'rate_limit_purchase'} type What was bought
+ * @param {number} amountCents The charge, in cents; nothing is recorded for a free one
  */
 export async function recordPayment(env, type, amountCents) {
-  const typeCounters = {
-    'upload_payment': ['upload_payment_count', 'upload_payment_total'],
-    'cid_extension': ['extension_count', 'extension_total'],
-    'donation_received': ['donation_count', 'donation_total'],
-    'rate_limit_purchase': ['rate_limit_purchases', 'rate_limit_revenue_cents']
-  };
-
-  const counters = typeCounters[type];
-  if (counters) {
-    await Promise.all([
-      incrementPlatformStat(env, counters[0], 1),
-      incrementPlatformStat(env, counters[1], amountCents),
-      incrementPlatformStat(env, 'total_revenue_cents', amountCents)
-    ]);
-  }
+  if (amountCents > 0) await record(type, () => platformStats(env).recordPayment({ type, amount_cents: amountCents }));
 }

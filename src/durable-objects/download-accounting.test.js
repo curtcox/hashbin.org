@@ -18,7 +18,7 @@ it('records net leased revenue once, alongside concurrent ordinary revenue, at m
   const event = { id: 'lease', user_id: 'user', sequence: 1, period, revenue_cents: 0.0004 };
   await Promise.all([
     stats.fetch(post('/download-revenue', event)), stats.fetch(post('/download-revenue', event)),
-    stats.fetch(post('/increment', { counter: 'total_revenue_cents', value: 1 }))
+    stats.fetch(post('/payment', { type: 'upload_payment', amount_cents: 1 }))
   ]);
   await stats.fetch(post('/download-revenue', { id: 'return', user_id: 'user', sequence: 2, period, revenue_cents: -0.0004 }));
   expect(await backing.storage.get(`revenue:${period}`)).toBe(1);

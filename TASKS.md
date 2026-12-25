@@ -228,9 +228,10 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Nine shell checks and test-reporter.sh are gone; new Vitest tests cover suppliers, git SHA injection and signed-in pages, which found that IPv6 loopback and private supplier addresses were accepted (fixed). npm test is the unit suite. The build report's unit-test page now covers every Vitest test, and coverage uses Vitest's V8 provider: c8 reported 0%, it is 84% of lines.
   - [x] Remove dead exports and flag new ones in check:quality ^B37 who:claude needs:js done:2026-12-25
     check:dead-exports (scripts/check-dead-exports.mjs) runs in check:quality, lint, the pre-push hook and CI, with no baseline: 166 exports nothing imports were un-exported, and the 18 of them nothing used at all were deleted
-  - [ ] Lint at zero warnings, and fail on new ones ^B38 who:claude needs:js
-  - [/] Admin statistics report only counters something writes ^B39 who:claude needs:js
+  - [/] Lint at zero warnings, and fail on new ones ^B38 who:claude needs:js
+  - [x] Admin statistics report only counters something writes ^B39 who:claude needs:js done:2026-12-25
     total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
+    The admin API reports only uploads, downloads and revenue by type; the user, deposit, dispute and key counters, /api/admin/stats/users, the placeholder exports, the no-op nightly snapshot and the deposit alert are gone. Extensions and bandwidth purchases were missing from revenue and /v1/books and are now counted; the one-export-a-minute limit never applied and now does. 17 new tests.
   - [ ] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js
   - [x] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js done:2026-12-25
     Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing

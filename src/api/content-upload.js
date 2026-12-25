@@ -18,6 +18,7 @@ import { debitUpload, orRefund, repeated } from './upload-charge.js';
 import { runAutoSteps } from './publish-steps.js';
 import { contentStore } from '../providers/storage/index.js';
 import { insufficientBalanceResponse, jsonResponse } from './conventions.js';
+import { recordPayment } from '../utils/platform-stats.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
@@ -240,6 +241,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
           cid: hash_256t,
           retention_months: minRetention
         });
+        await recordPayment(env, 'cid_extension', extensionCost);
       }
 
       // Add to user's upload history

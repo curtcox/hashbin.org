@@ -50,66 +50,61 @@ admin key with that scope. The examples use an admin key in `$ADMIN_KEY`.
 
 #### GET /api/admin/stats
 
-Get aggregate platform statistics across all categories.
+Counters of what has been uploaded, downloaded and earned. Deposits and balances are tally's, and
+there are no user counts here.
 
 **Response:**
 ```json
 {
-  "timestamp": "2026-01-21T12:00:00Z",
+  "timestamp": "2026-12-25T12:00:00.000Z",
   "period": "all_time",
   "content": {
+    "uploads_last_hour": 3,
+    "avg_uploads_per_hour": 1.5,
     "total_files": 12500,
     "total_size_bytes": 5368709120,
     "inline_content_count": 850,
-    "active_files": 11200,
-    "total_downloads": 45000
-  },
-  "users": {
-    "total_accounts": 1250,
-    "active_accounts": 980,
-    "deleted_accounts": 15
+    "total_downloads": 0
   },
   "financial": {
-    "total_revenue_cents": 1500000,
-    "total_deposits_cents": 1600000,
-    "platform_balance_cents": 150000
+    "total_revenue_cents": 1500000
   }
 }
 ```
 
+- `total_files` and `total_size_bytes` count every new file ever uploaded, including those since
+  expired or deleted.
+- `total_downloads` counts downloads this Worker served, which it does only in local development.
+  256t.us serves production downloads and does not report them, so it stays 0 there.
+
 #### GET /api/admin/stats/financial
 
-Detailed financial metrics and breakdowns.
+Revenue by type.
 
 **Response:**
 ```json
 {
-  "timestamp": "2026-01-21T12:00:00Z",
+  "timestamp": "2026-12-25T12:00:00.000Z",
   "summary": {
-    "total_revenue_cents": 1500000,
-    "total_deposits_cents": 1600000,
-    "net_revenue_cents": 1500000
+    "total_revenue_cents": 1500000
   },
   "breakdown_by_type": {
     "upload_payment": { "count": 5200, "total_cents": 1200000 },
     "cid_extension": { "count": 350, "total_cents": 150000 },
-    "donation_received": { "count": 120, "total_cents": 100000 }
-  },
-  "deposits": {
-    "count": 640,
-    "total_cents": 1600000,
-    "average_cents": 2500
+    "rate_limit_purchase": { "count": 40, "total_cents": 50000 },
+    "funded_downloads": { "total_cents": 40000 },
+    "aliases": { "total_cents": 60000 }
   }
 }
 ```
 
+Extensions and bandwidth purchases (`rate_limit_purchase`) are counted from 2026-12-25; earlier
+ones are not in any total. The small per-action fees (Publish steps, imports, living documents,
+provenance, dispute messages, summaries and site events) are not counted yet: task `^B42`.
+
 #### GET /api/admin/stats/content
 
-Content-specific statistics.
-
-#### GET /api/admin/stats/users
-
-User-specific statistics.
+The `content` counters above, without the hourly upload rates.
 
 ### Health Monitoring
 
@@ -127,7 +122,7 @@ Extended health check with response time metrics.
     "durable_objects": "operational",
     "r2": "operational",
     "clerk": "configured",
-    "stripe": "configured"
+    "tally": "configured"
   },
   "response_times": {
     "worker_ms": 1,
@@ -227,10 +222,10 @@ View audit log entries with filtering.
 
 #### GET /api/admin/export
 
-Export platform data in CSV format.
+Export the audit log in CSV format.
 
 **Query Parameters:**
-- `type` - Export type (required): `audit`, `transactions`, `users`, `content`
+- `type` - Export type (required): `audit`
 - `limit` - Max records to export (default: 1000)
 - `offset` - Offset for pagination (default: 0)
 
@@ -241,7 +236,7 @@ CSV file download with appropriate headers.
 
 ## Alert Notifications
 
-New alerts (stale or failed backups, repeat infringers, unusual deposit/upload rates) are pushed
+New alerts (stale or failed backups, repeat infringers, unusual upload rates) are pushed
 to `ALERT_WEBHOOK_URL` when that secret is set (GitHub secret of the same name; CI publishes
 it). The JSON body has `text` (Slack), `content` (Discord), and the full `alert`, so a Slack or
 Discord incoming-webhook URL works as is; any other endpoint receives the same JSON. Duplicate
@@ -460,8 +455,8 @@ ADMIN_KEY="hba_..." \
 
 ### Empty statistics
 
-Statistics count from zero when the PlatformStats object is first used; the scheduled
-`computePlatformSnapshot` job (`src/scheduled-jobs.js`) adds periodic snapshots.
+Statistics count from zero when the PlatformStats object is first used, and only what is recorded
+after that. A failed recording is logged (`Failed to record …`) and never fails the request.
 
 ### Alerts not appearing
 

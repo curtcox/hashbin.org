@@ -28,8 +28,6 @@ import { contentStore } from './providers/storage/index.js';
 
 // Anomaly detection thresholds
 const ANOMALY_DETECTION = {
-  DEPOSIT_VELOCITY_MULTIPLIER: 5,    // Alert if deposits > 5x normal rate
-  DEPOSIT_VELOCITY_ABSOLUTE: 20,     // Alert if deposits > 20 per hour
   UPLOAD_VELOCITY_MULTIPLIER: 5,     // Alert if uploads > 5x normal rate
   UPLOAD_VELOCITY_ABSOLUTE: 100      // Alert if uploads > 100 per hour
 };
@@ -45,7 +43,7 @@ export const scheduledJobs = {
       try { await job(); } catch (error) { console.error('Hourly safety job failed:', error); }
     }
     if (now.getUTCHours() !== 2) return;
-    for (const job of [this.processExpiredContent, this.computePlatformSnapshot, this.cleanupAuditLog,
+    for (const job of [this.processExpiredContent, this.cleanupAuditLog,
       this.processExpiredDisputes, this.cleanupR2PendingDeletion, this.startBackupSnapshot, runAppSafetyChecks]) {
       try { await job.call(this, env); } catch (error) { console.error('Nightly job failed:', error); }
     }
@@ -119,21 +117,6 @@ export const scheduledJobs = {
   },
 
   /**
-   * Compute platform statistics snapshot
-   */
-  async computePlatformSnapshot(env) {
-    try {
-      console.log('Computing platform statistics snapshot...');
-      
-      await platformStats(env).snapshot();
-      
-      console.log('Platform statistics snapshot computed');
-    } catch (error) {
-      console.error('Error computing platform snapshot:', error);
-    }
-  },
-
-  /**
    * Clean up old audit log entries (older than 1 year)
    */
   async cleanupAuditLog(env) {
@@ -164,29 +147,7 @@ export const scheduledJobs = {
       
       // Check for anomalies and create alerts
       
-      // 1. Check for high error rate (>5% in last 6 hours)
-      // This would need error tracking to be implemented
-      // Placeholder for now
-      
-      // 2. Check for unusual deposit velocity
-      const depositRate = stats.financial?.deposits_last_hour || 0;
-      const normalDepositRate = stats.financial?.avg_deposits_per_hour || 10;
-      if (depositRate > normalDepositRate * ANOMALY_DETECTION.DEPOSIT_VELOCITY_MULTIPLIER || 
-          depositRate > ANOMALY_DETECTION.DEPOSIT_VELOCITY_ABSOLUTE) {
-        await alerts.create({
-          type: 'unusual_deposit_velocity',
-          severity: 'warning',
-          title: 'Unusual Deposit Activity Detected',
-          message: `Deposit rate (${depositRate}/hour) exceeds normal rate (${normalDepositRate}/hour)`,
-          metadata: {
-            current_rate: depositRate,
-            normal_rate: normalDepositRate,
-            threshold: normalDepositRate * ANOMALY_DETECTION.DEPOSIT_VELOCITY_MULTIPLIER
-          }
-        });
-      }
-      
-      // 3. Check for unusual upload velocity
+      // 1. Check for unusual upload velocity
       const uploadRate = stats.content?.uploads_last_hour || 0;
       const normalUploadRate = stats.content?.avg_uploads_per_hour || 50;
       if (uploadRate > normalUploadRate * ANOMALY_DETECTION.UPLOAD_VELOCITY_MULTIPLIER || 
@@ -204,7 +165,7 @@ export const scheduledJobs = {
         });
       }
       
-      // 4. Accounts at the repeat-infringer threshold (DMCA policy) need an admin decision
+      // 2. Accounts at the repeat-infringer threshold (DMCA policy) need an admin decision
       const { infringers = [] } = await getRepeatInfringers(env);
       if (infringers.length > 0) {
         await alerts.create({

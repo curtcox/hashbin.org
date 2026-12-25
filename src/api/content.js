@@ -16,6 +16,7 @@ import { contentMetadata } from '../durable-objects/clients/content-metadata.js'
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 import { expirationIndex } from '../durable-objects/clients/expiration-index.js';
 import { chargeUser } from '../services/billing.js';
+import { recordPayment } from '../utils/platform-stats.js';
 
 export async function undoDebit(profile, amount, spender) {
   if (!amount) return;
@@ -236,6 +237,7 @@ export async function handleExtendContent(request, env, cid) {
         balance_after_cents: debitData.balance_after_cents
       });
     }
+    await recordPayment(env, 'cid_extension', cost_cents);
 
     return jsonResponse({
         cid: cid,

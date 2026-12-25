@@ -53,7 +53,7 @@ export async function recordNewContent(env, upload, userProfileStub, contentMeta
 
   await step('stats', async () => {
     await recordContentUpload(env, size_bytes, inline);
-    if (!inline && cost_cents > 0) await recordPayment(env, 'upload_payment', cost_cents);
+    if (!inline) await recordPayment(env, 'upload_payment', cost_cents);
   });
 
   if (!inline && metadata.expires_at) {

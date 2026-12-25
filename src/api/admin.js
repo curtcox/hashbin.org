@@ -107,31 +107,6 @@ export async function handleGetContentStats(request, env) {
 }
 
 /**
- * Get user statistics
- * GET /api/admin/stats/users
- */
-export async function handleGetUserStats(request, env) {
-
-  try {
-    const response = await platformStats(env).getStats({ type: 'users' });
-    const stats = await response.json();
-
-    await logAuditEntry(env, {
-      actor_type: 'admin',
-      actor_id: 'admin',
-      action: 'view_user_stats',
-      resource_type: 'platform_stats',
-      resource_id: 'global'
-    });
-
-    return jsonResponse(stats);
-  } catch (error) {
-    console.error('Error getting user stats:', error);
-    return jsonResponse({ error: 'Failed to retrieve user statistics' }, 500);
-  }
-}
-
-/**
  * Get extended health check with metrics
  * GET /api/admin/health
  */
@@ -290,8 +265,8 @@ export async function handleGetAuditLog(request, env) {
 }
 
 /**
- * Export platform data
- * GET /api/admin/export?type=transactions|users|content|audit
+ * Export the audit log as CSV, at most once a minute
+ * GET /api/admin/export?type=audit
  */
 export async function handleExportData(request, env) {
 
@@ -301,29 +276,19 @@ export async function handleExportData(request, env) {
     const limit = parseInt(url.searchParams.get('limit') || '1000');
     const offset = parseInt(url.searchParams.get('offset') || '0');
 
-    if (!exportType || !['transactions', 'users', 'content', 'audit'].includes(exportType)) {
-      return jsonResponse({ error: 'Invalid export type. Must be: transactions, users, content, or audit' }, 400);
+    if (exportType !== 'audit') {
+      return jsonResponse({ error: 'Invalid export type. Must be: audit' }, 400);
     }
 
-    // Rate limiting: Check last export time (1 export per minute)
-    const rateLimitCheck = await checkExportRateLimit(env);
-    if (rateLimitCheck.limited) {
-      return jsonResponse({ 
+    const slot = await (await platformStats(env).claimExportSlot()).json();
+    if (slot.limited) {
+      return jsonResponse({
           error: 'Rate limit exceeded. Maximum 1 export per minute.',
-          retry_after_seconds: rateLimitCheck.retryAfter
-        }, 429, { 'Retry-After': String(rateLimitCheck.retryAfter) });
+          retry_after_seconds: slot.retry_after_seconds
+        }, 429, { 'Retry-After': String(slot.retry_after_seconds) });
     }
 
-    let csvData;
-    if (exportType === 'audit') {
-      csvData = await exportAuditLog(env, limit, offset);
-    } else if (exportType === 'transactions') {
-      csvData = await exportTransactions(env, limit, offset);
-    } else if (exportType === 'users') {
-      csvData = await exportUsers(env, limit, offset);
-    } else if (exportType === 'content') {
-      csvData = await exportContent(env, limit, offset);
-    }
+    const csvData = await exportAuditLog(env, limit, offset);
 
     await logAuditEntry(env, {
       actor_type: 'admin',
@@ -348,47 +313,6 @@ export async function handleExportData(request, env) {
 }
 
 /**
- * Helper: Check export rate limit (1 per minute)
- */
-async function checkExportRateLimit(env) {
-  try {
-    const statsClient = platformStats(env);
-    const response = await statsClient.getStats({ type: 'all' });
-    const stats = await response.json();
-    
-    const lastExportAt = stats.last_export_at;
-    const now = Date.now();
-    
-    if (lastExportAt) {
-      const timeSinceLastExport = now - new Date(lastExportAt).getTime();
-      const oneMinuteMs = 60 * 1000;
-      
-      if (timeSinceLastExport < oneMinuteMs) {
-        return {
-          limited: true,
-          retryAfter: Math.ceil((oneMinuteMs - timeSinceLastExport) / 1000)
-        };
-      }
-    }
-    
-    // Update last export time
-    await statsClient.set({
-      key: 'last_export_at',
-      value: new Date().toISOString()
-    });
-    
-    return { limited: false, retryAfter: 0 };
-  } catch (error) {
-    console.error('Error checking export rate limit:', error);
-    // On error, allow the export
-    return { limited: false, retryAfter: 0 };
-  }
-}
-
-/**
- * Helper: Export audit log to CSV
- */
-/**
  * Helper: Export audit log to CSV
  */
 async function exportAuditLog(env, limit, offset) {
@@ -401,43 +325,6 @@ async function exportAuditLog(env, limit, offset) {
     csv += `"${entry.id}","${entry.timestamp}","${entry.actor_type}","${entry.actor_id}","${entry.action}","${entry.resource_type || ''}","${entry.resource_id || ''}","${entry.ip_address || ''}"\n`;
   }
 
-  return csv;
-}
-
-/**
- * Helper: Export transactions to CSV
- * Note: This is a placeholder implementation
- * In a full implementation, this would iterate through PaymentRecord DOs
- */
-async function exportTransactions(_env, _limit, _offset) {
-  // This would need to iterate through all payment records
-  // For now, return headers only with a note in the filename
-  const csv = 'id,type,amount_cents,user_id,created_at,status\n';
-  return csv;
-}
-
-/**
- * Helper: Export users to CSV (no PII)
- * Note: This is a placeholder implementation
- * In a full implementation, this would iterate through UserProfile DOs
- */
-async function exportUsers(_env, _limit, _offset) {
-  // This would need to iterate through all user profiles
-  // For now, return headers only
-  // PII (email, name) is excluded from export
-  const csv = 'user_id,created_at,balance_cents,total_deposited_cents,total_spent_cents\n';
-  return csv;
-}
-
-/**
- * Helper: Export content to CSV
- * Note: This is a placeholder implementation
- * In a full implementation, this would iterate through ContentMetadata DOs
- */
-async function exportContent(_env, _limit, _offset) {
-  // This would need to iterate through all content metadata
-  // For now, return headers only
-  const csv = 'hash,size_bytes,created_at,expires_at,download_count,owner_user_id\n';
   return csv;
 }
 
@@ -530,7 +417,7 @@ export async function handleGetProfitability(request, env) {
     // Calculate profitability metrics
     const totalCosts = costData.costs.total;
     const revenueResponse = period === 'all_time' ? null : await statsClient.getRevenue({ period });
-    const totalRevenue = (period === 'all_time' ? statsData.summary.net_revenue_cents : (await revenueResponse.json()).revenue_cents) * COST_POLICY.revenueKept;
+    const totalRevenue = (period === 'all_time' ? statsData.summary.total_revenue_cents : (await revenueResponse.json()).revenue_cents) * COST_POLICY.revenueKept;
     const profit = totalRevenue - totalCosts;
     const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
 

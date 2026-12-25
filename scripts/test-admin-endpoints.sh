@@ -132,22 +132,7 @@ else
   echo "Response: $BODY"
 fi
 
-# Test 7: Get user statistics
-log_test "GET /api/admin/stats/users"
-RESPONSE=$(curl -s -w "\n%{http_code}" \
-  -H "Authorization: ApiKey $ADMIN_KEY" \
-  "$BASE_URL/api/admin/stats/users")
-HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
-BODY=$(echo "$RESPONSE" | sed '$d')
-
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "total_accounts"; then
-  log_pass "User stats endpoint works"
-else
-  log_fail "User stats failed"
-  echo "Response: $BODY"
-fi
-
-# Test 8: Get admin health check
+# Test 7: Get admin health check
 log_test "GET /api/admin/health"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \
@@ -163,7 +148,7 @@ else
   echo "Response: $BODY"
 fi
 
-# Test 9: Get alerts
+# Test 8: Get alerts
 log_test "GET /api/admin/alerts"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \
@@ -178,7 +163,7 @@ else
   echo "Response: $BODY"
 fi
 
-# Test 10: Get audit log
+# Test 9: Get audit log
 log_test "GET /api/admin/audit-log"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \
@@ -194,7 +179,7 @@ else
   echo "Response: $BODY"
 fi
 
-# Test 11: Export data - invalid type
+# Test 10: Export data - invalid type
 log_test "GET /api/admin/export?type=invalid"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \
@@ -207,7 +192,7 @@ else
   log_fail "Expected 400, got $HTTP_CODE"
 fi
 
-# Test 12: Export data - valid type
+# Test 11: Export data - valid type
 log_test "GET /api/admin/export?type=audit"
 RESPONSE=$(curl -s -w "\n%{http_code}" \
   -H "Authorization: ApiKey $ADMIN_KEY" \

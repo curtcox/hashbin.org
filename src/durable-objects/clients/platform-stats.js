@@ -11,9 +11,10 @@ export function platformStats(env, name = 'global') {
   const target = stub(env.PLATFORM_STATS, name);
   return {
     getStats: query => doGet(target, withQuery('/stats', query)),
-    increment: data => doPost(target, '/increment', data),
-    set: data => doPost(target, '/set', data),
-    snapshot: data => doPost(target, '/snapshot', data),
+    recordUpload: data => doPost(target, '/upload', data),
+    recordDownload: () => doPost(target, '/download'),
+    recordPayment: data => doPost(target, '/payment', data),
+    claimExportSlot: () => doPost(target, '/export-slot'),
     getRevenue: query => doGet(target, withQuery('/revenue', query)),
     getMonthlyRevenue: query => doGet(target, withQuery('/revenue/monthly', query)),
     recordDownloadRevenue: (data, options) => doPost(target, '/download-revenue', data, options),
