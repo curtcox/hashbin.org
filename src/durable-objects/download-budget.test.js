@@ -101,6 +101,16 @@ describe('funded download accounting', () => {
     expect(b.float_uc).toBe(1000000 - MIN); expect((await f.balance())).toBe(9);
     expect(f.events().some(e => e.transaction?.type === 'download_refund')).toBe(true);
   });
+  it('refunds the month\'s float once when the first requests of a month are refused', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-01-31T23:59:59Z'));
+    const f = profileFixture(); await enabled(f, caps(10, 10), caps(10, 10));
+    const first = await (await lease(f, { price_uc: 2000000, requests: 1 })).json();
+    await f.call('return', { identity, lease_id: first.lease_id, unused_uc: first.lease_uc });
+    vi.setSystemTime(new Date('2026-02-01T00:00:01Z'));
+    for (let i = 0; i < 3; i++) expect((await f.call('budget', { account: 'nonsense' }, 'PUT')).status).toBe(400);
+    expect(await f.balance()).toBe(9);
+    expect(f.read().download_budget.float_uc).toBe(1000000 - MIN);
+  });
   it('applies a grant spending limit (migrated from dollars) alongside other spending and download caps', async () => {
     const f = profileFixture({ oauth_grants: [{ grant_id: 'grant', app_id: 'app', scopes: ['downloads:spend'], spending_limit: 0.01, spending_used: 0.009, spending_reset: '2099-01-01' }] });
     await enabled(f);

@@ -35,6 +35,45 @@ function trailingHourlyAverage(history, period, through) {
   return hours ? total / hours : null;
 }
 
+const SNAPSHOT_SERVICES = ['workers', 'r2_operations', 'r2_storage', 'durable_objects'];
+const refuseSnapshot = error => Response.json({ error }, { status: 400 });
+
+/** Whether a snapshot's date, revenue (or why it is unavailable), usage and costs can be used. */
+function validSnapshot(data, at) {
+  const revenueKnown = Number.isFinite(data.revenue_cents) && data.revenue_cents >= 0;
+  const revenueUnavailable = data.revenue_cents === null && typeof data.revenue_error === 'string' &&
+    data.revenue_error.length > 0 && data.revenue_error.length <= 500;
+  return Number.isFinite(at.getTime()) && (revenueKnown || revenueUnavailable) &&
+    (data.usage === undefined || data.usage === null || validCostUsage(data.usage)) &&
+    SNAPSHOT_SERVICES.every(key => Number.isFinite(data.costs?.[key]) && data.costs[key] >= 0);
+}
+
+/** The month a snapshot covers and how much of it: all of a closed month, or this one until now. */
+function snapshotWindow(data, at) {
+  const currentPeriod = at.toISOString().slice(0, 7);
+  const period = data.period ?? currentPeriod;
+  let bounds;
+  try { bounds = costPeriodBounds(period); }
+  catch { return { error: 'Invalid cost period' }; }
+  const { start, end } = bounds, closedMonth = period < currentPeriod;
+  const usageEnd = new Date(data.usage_end ?? at);
+  const expectedEnd = closedMonth ? end : at;
+  if (period > currentPeriod || usageEnd.getTime() !== expectedEnd.getTime() || usageEnd < start || usageEnd > end || usageEnd > at) {
+    return { error: 'Invalid cost usage window' };
+  }
+  return { period, closedMonth, start, end, usageEnd };
+}
+
+/** What the owner is told about a snapshot; `revenue` is null when it is unavailable. */
+function costAlerts({ revenue, total, projected, hourlyCost, average, thresholds }) {
+  const alerts = [];
+  if (revenue === null) alerts.push({ type: 'cost_revenue_unavailable', message: 'Revenue is unavailable; cost projection and brake checks remain active' });
+  else if (total > revenue * P.revenueKept + P.fixedMonthlyCents) alerts.push({ type: 'cost_exceeds_revenue', message: 'Month-to-date costs exceed kept revenue plus the fixed budget' });
+  if (projected > thresholds.alert) alerts.push({ type: 'cost_projection', message: `Projected monthly costs $${(projected / 100).toFixed(2)} exceed the alert threshold` });
+  if (hourlyCost > 0 && average !== null && hourlyCost > average * 10) alerts.push({ type: 'hourly_cost_spike', message: 'Hourly costs exceed ten times the trailing daily average' });
+  if (projected > thresholds.brake) alerts.push({ type: 'cost_brake', message: 'Automatic brake enabled; only included download allowances may be served' });
+  return alerts;
+}
 
 const INFRASTRUCTURE_COST_ROUTES = [
   ['POST', '/snapshot', withBody((costs, data) => costs.state.blockConcurrencyWhile(() => costs.recordSnapshot(data)))],
@@ -109,69 +148,48 @@ export class InfrastructureCost extends BackedUpDurableObject {
 
   async recordSnapshot(data) {
     const at = new Date(data.recorded_at);
-    const services = ['workers', 'r2_operations', 'r2_storage', 'durable_objects'];
-    const revenueKnown = Number.isFinite(data.revenue_cents) && data.revenue_cents >= 0;
-    const revenueUnavailable = data.revenue_cents === null && typeof data.revenue_error === 'string' &&
-      data.revenue_error.length > 0 && data.revenue_error.length <= 500;
-    if (!Number.isFinite(at.getTime()) || (!revenueKnown && !revenueUnavailable) ||
-      (data.usage !== undefined && data.usage !== null && !validCostUsage(data.usage)) ||
-      services.some(key => !Number.isFinite(data.costs?.[key]) || data.costs[key] < 0)) {
-      return Response.json({ error: 'Invalid cost snapshot' }, { status: 400 });
-    }
-    const currentPeriod = at.toISOString().slice(0, 7);
-    const period = data.period ?? currentPeriod;
-    let bounds;
-    try { bounds = costPeriodBounds(period); }
-    catch { return Response.json({ error: 'Invalid cost period' }, { status: 400 }); }
-    const { start, end } = bounds;
-    const closedMonth = period < currentPeriod;
-    const usageEnd = new Date(data.usage_end ?? at);
-    if (period > currentPeriod || !Number.isFinite(usageEnd.getTime()) || usageEnd < start || usageEnd > end || usageEnd > at ||
-      (closedMonth && usageEnd.getTime() !== end.getTime()) || (!closedMonth && usageEnd.getTime() !== at.getTime())) {
-      return Response.json({ error: 'Invalid cost usage window' }, { status: 400 });
-    }
+    if (!validSnapshot(data, at)) return refuseSnapshot('Invalid cost snapshot');
+    const { error, period, closedMonth, start, end, usageEnd } = snapshotWindow(data, at);
+    if (error) return refuseSnapshot(error);
     const previous = await this.state.storage.get(`snapshot:${period}`);
     if (previous && new Date(previous.recorded_at) >= at) return Response.json(previous);
-    const elapsed = Math.max(1, usageEnd - start);
-    const costs = Object.fromEntries(services.map(key => [key, data.costs[key]]));
+    const thresholds = this.projectionThresholds();
+    if (!thresholds) return refuseSnapshot('Invalid cost safety thresholds');
+    const costs = Object.fromEntries(SNAPSHOT_SERVICES.map(key => [key, data.costs[key]]));
     const total = Object.values(costs).reduce((a, b) => a + b, 0);
-    const projected = total / elapsed * (end - start);
-    const alertThreshold = Number(this.env.COST_SAFETY_ALERT_CENTS || P.projectionAlertCents);
-    const brakeThreshold = Number(this.env.COST_SAFETY_BRAKE_CENTS || P.projectionBrakeCents);
-    if (!Number.isFinite(alertThreshold) || alertThreshold <= 0 || !Number.isFinite(brakeThreshold) || brakeThreshold < alertThreshold) {
-      return Response.json({ error: 'Invalid cost safety thresholds' }, { status: 400 });
-    }
-    const alerts = [];
-    if (!revenueKnown) alerts.push({ type: 'cost_revenue_unavailable', message: 'Revenue is unavailable; cost projection and brake checks remain active' });
-    if (revenueKnown && total > data.revenue_cents * P.revenueKept + P.fixedMonthlyCents) {
-      alerts.push({ type: 'cost_exceeds_revenue', message: 'Month-to-date costs exceed kept revenue plus the fixed budget' });
-    }
-    if (projected > alertThreshold) alerts.push({ type: 'cost_projection', message: `Projected monthly costs $${(projected / 100).toFixed(2)} exceed the alert threshold` });
+    const projected = total / Math.max(1, usageEnd - start) * (end - start);
     const history = (await this.state.storage.get('safety:history')) || [];
-    let hourlyCost = null;
-    if (previous) {
-      const hours = (usageEnd - new Date(previous.usage_end || previous.recorded_at)) / 3600000;
-      if (hours > 0) hourlyCost = Math.max(0, total - previous.costs_cents) / hours;
-    }
+    const hours = previous ? (usageEnd - new Date(previous.usage_end || previous.recorded_at)) / 3600000 : 0;
+    const hourlyCost = hours > 0 ? Math.max(0, total - previous.costs_cents) / hours : null;
     const average = trailingHourlyAverage(history, period, usageEnd.getTime());
-    if (hourlyCost > 0 && average !== null && hourlyCost > average * 10) alerts.push({ type: 'hourly_cost_spike', message: 'Hourly costs exceed ten times the trailing daily average' });
-    let brake = Boolean(await this.state.storage.get('safety:brake'));
-    if (projected > brakeThreshold) {
-      brake = true;
-      alerts.push({ type: 'cost_brake', message: 'Automatic brake enabled; only included download allowances may be served' });
-    }
+    const revenueKnown = data.revenue_cents !== null;
+    const alerts = costAlerts({ revenue: data.revenue_cents, total, projected, hourlyCost, average, thresholds });
+    const brake = projected > thresholds.brake || Boolean(await this.state.storage.get('safety:brake'));
     const report = { period, recorded_at: at.toISOString(), usage_end: usageEnd.toISOString(), closed_month: closedMonth,
       costs, costs_cents: total,
       usage: data.usage || null, usage_units: data.usage ? COST_USAGE_UNITS : null,
-      revenue_cents: revenueKnown ? data.revenue_cents : null, revenue_kept_cents: revenueKnown ? data.revenue_cents * P.revenueKept : null,
+      revenue_cents: data.revenue_cents, revenue_kept_cents: revenueKnown ? data.revenue_cents * P.revenueKept : null,
       revenue_known: revenueKnown, revenue_error: revenueKnown ? null : data.revenue_error,
       projected_cents: projected, hourly_cost_cents: hourlyCost, trailing_hourly_average_cents: average,
       top_files: data.top_files || [], top_files_error: data.top_files_error || null,
       brake, alerts, source: 'cloudflare_analytics', conservative: true };
+    await this.saveSnapshot(report, previous, history);
+    return Response.json(report);
+  }
+
+  /** Projected monthly costs that raise an alert and apply the brake, in cents; null if misconfigured. */
+  projectionThresholds() {
+    const alert = Number(this.env.COST_SAFETY_ALERT_CENTS || P.projectionAlertCents);
+    const brake = Number(this.env.COST_SAFETY_BRAKE_CENTS || P.projectionBrakeCents);
+    return Number.isFinite(alert) && alert > 0 && Number.isFinite(brake) && brake >= alert ? { alert, brake } : null;
+  }
+
+  async saveSnapshot(report, previous, history) {
+    const { period, costs, closed_month: closedMonth } = report;
     // Cumulative MTD snapshots replace the previous value, never add it twice.
     // The storage transaction also prevents partial aggregate updates on retries.
     await this.state.storage.transaction(async storage => {
-      for (const service of services) {
+      for (const service of SNAPSHOT_SERVICES) {
         const delta = costs[service] - (previous?.costs?.[service] || 0);
         for (const key of [`total:${service}`, 'total:all_services', `period:${period}:${service}`, `period:${period}:all_services`]) {
           await storage.put(key, ((await storage.get(key)) || 0) + delta);
@@ -180,19 +198,18 @@ export class InfrastructureCost extends BackedUpDurableObject {
       const periods = (await storage.get('periods')) || [];
       if (!periods.includes(period)) await storage.put('periods', [...periods, period].sort());
       await storage.put(`snapshot:${period}`, report);
-      await storage.put('safety:brake', brake);
+      await storage.put('safety:brake', report.brake);
       if (!closedMonth) {
         await storage.put('safety:latest', report);
         await storage.put('safety:history', [...history, { period, recorded_at: report.recorded_at,
           usage_start: previous?.usage_end || previous?.recorded_at || null, usage_end: report.usage_end,
-          hourly_cost_cents: hourlyCost }].slice(-48));
+          hourly_cost_cents: report.hourly_cost_cents }].slice(-48));
       }
       await storage.put(`analytics:${report.recorded_at.slice(0, 13)}${closedMonth ? `:${period}` : ''}`, report);
-      const cutoff = new Date(at.getTime() - 93 * 86400000).toISOString().slice(0, 13);
+      const cutoff = new Date(Date.parse(report.recorded_at) - 93 * 86400000).toISOString().slice(0, 13);
       const expired = await storage.list({ prefix: 'analytics:', end: `analytics:${cutoff}`, limit: 48 });
       if (expired.size) await storage.delete([...expired.keys()]);
     });
-    return Response.json(report);
   }
 
   /**

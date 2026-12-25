@@ -79,7 +79,9 @@ test('a save that fails here can go back to the app as an error it can report', 
   await expect(popup.locator('#report')).toBeHidden();
   await popup.locator('#approve').click();
   await expect(popup.locator('#status')).toContainText(fault);
-  await popup.locator('#report-error').click();
+  await expect(popup.locator('#report-error')).toBeVisible();
+  // The click closes the popup, which can fail a Playwright click still in progress, so let the page make it.
+  await popup.locator('#report-error').evaluate(button => { setTimeout(() => button.click()); });
   await expect(page.locator('#result')).toHaveText(`HashBin save failed: ${fault}`);
 });
 

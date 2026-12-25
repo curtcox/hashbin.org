@@ -1,7 +1,5 @@
-import { normalizeAliasName, isReservedAlias, validateAliasCid } from '../utils/alias-names.js';
-import { GLOBAL_ALIAS_YEARLY_CENTS, ALIAS_SALE_FEE_RATE, ALIAS_SALE_MINIMUM_FEE_CENTS, aliasSaleFee } from '../utils/pricing.js';
-import { retentionWithinCap } from '../utils/cost-policy.js';
-import { storedSpender } from '../utils/credential-spend.js';
+import { normalizeAliasName, isReservedAlias } from '../utils/alias-names.js';
+import { AliasChange, aliasError as error, publicRecord } from './alias-change.js';
 import { handleBackupRequest, registerForBackup } from '../utils/backup.js';
 import { userProfile } from './clients/user-profile.js';
 import { paymentRecord } from './clients/payment-record.js';
@@ -16,22 +14,13 @@ async function putEntriesBatched(txn, entries) {
   for (let i = 0; i < pairs.length; i += 128) await txn.put(Object.fromEntries(pairs.slice(i, i + 128)));
 }
 
-const error = (code, status = 400) => Object.assign(new Error(code), { status });
+const eventEntries = (prefix, events) => Object.fromEntries(events.map(item => [`${prefix}${String(item.sequence).padStart(16, '0')}`, item]));
 
-function publicRecord(record, name) {
-  const status = record?.suspended ? 'suspended' : record?.owner_id
-    ? Date.parse(record.paid_through) <= Date.now() ? 'expired' : 'owned' : isReservedAlias(name) ? 'reserved' : 'free';
-  return { name, status, cid: record?.cid || null, paid_through: record?.paid_through || null,
-    listing_price_cents: status === 'owned' ? record.listing_price_cents || null : null,
-    history: record?.history || [], yearly_price_cents: GLOBAL_ALIAS_YEARLY_CENTS,
-    sale_fee_rate: ALIAS_SALE_FEE_RATE, minimum_sale_fee_cents: ALIAS_SALE_MINIMUM_FEE_CENTS };
-}
-
-/** One serialized authority per global name; pending debits and all effects are durable. */
 /** Not renewing (or its renewal failing), and not yet warned for this paid period. */
 const atRisk = record => record.owner_id && !record.suspended && (!record.auto_renew || record.renewal_retry_at) && record.expiring_noted !== record.paid_through;
 const expiringDue = (record, now) => atRisk(record) && Date.parse(record.paid_through) > now && Date.parse(record.paid_through) - 7 * DAY <= now;
 
+/** One serialized authority per global name; pending debits and all effects are durable. */
 export class AliasRecord {
   constructor(state, env) { this.state = state; this.env = env; this.queue = Promise.resolve(); this.backupRegistered = false; }
 
@@ -101,51 +90,48 @@ export class AliasRecord {
     return response.json();
   }
 
-  event(record, events, body) {
-    record.sequence = (record.sequence || 0) + 1;
-    events.push({ id: crypto.randomUUID(), name: record.name, generation: record.generation,
-      sequence: record.sequence, period: new Date().toISOString().slice(0, 7), created_at: Date.now(), ...body });
-  }
-
-  index(record, events, userId, remove = false, kind = 'global', value = undefined) {
-    this.event(record, events, { kind: 'index', user_id: userId, body: { name: record.name, kind, remove,
-      value: remove ? undefined : value || { ...publicRecord(record, record.name), auto_renew: record.auto_renew,
-        incoming_offers: (record.offers || []).length } } });
-  }
-
-  returnOffer(record, events, offer) {
-    this.event(record, events, { kind: 'credit', user_id: offer.buyer_id, amount_cents: offer.amount_cents,
-      spender: offer.spender, spend_reset: offer.spend_reset, transaction: { type: 'alias_offer_return', amount_cents: offer.amount_cents,
-        alias_names: [record.name], price_cents: offer.amount_cents } });
-    this.index(record, events, offer.buyer_id, true, 'offer');
-  }
-
-  history(record, entry) {
-    record.history = [...(record.history || []), { time: new Date().toISOString(), ...entry }].slice(-100);
-  }
-
-  async perform(action, data) {
-    const storage = this.state.storage, now = Date.now(), name = data.name;
-    const current = await storage.get('alias');
-    if (!current && ['delete-user', 'move-owner'].includes(action) && data.admin) return Response.json({ updated: true });
-    if (action === 'settle' && data.admin) {
-      await this.flushOutbox();
-      if ((await storage.list({ prefix: OUTBOX, limit: 1 })).size) throw error('accounting_pending', 503);
-      return Response.json({ settled: true });
+  /** Answer an action that only reads, or null when it is a change. */
+  async read(action, data, current) {
+    const { name } = data;
+    if (action === 'info') {
+      const mine = Boolean(current?.owner_id && data.user_id === current.owner_id);
+      return Response.json({ ...publicRecord(current, name), is_owner: mine, ...(mine ? { auto_renew: current.auto_renew } : {}) });
     }
-    if (action === 'info' || action === 'resolve') {
-      const info = publicRecord(current, name);
-      if (action === 'info') return Response.json({ ...info, is_owner: Boolean(data.user_id && data.user_id === current?.owner_id),
-        ...(current?.owner_id && data.user_id === current.owner_id ? { auto_renew: current.auto_renew } : {}) });
-      const status = info.status === 'owned' ? 200 : info.status === 'expired' ? 410 : info.status === 'suspended' ? 451 : 404;
-      return Response.json(status === 200 ? { cid: current.cid, source: 'global', paid_through: current.paid_through } :
-        { error: status === 410 ? 'alias_expired' : status === 451 ? 'alias_suspended' : 'alias_not_found' }, { status });
+    if (action === 'resolve') {
+      const { status } = publicRecord(current, name);
+      if (status === 'owned') return Response.json({ cid: current.cid, source: 'global', paid_through: current.paid_through });
+      if (status === 'expired') return Response.json({ error: 'alias_expired' }, { status: 410 });
+      if (status === 'suspended') return Response.json({ error: 'alias_suspended' }, { status: 451 });
+      return Response.json({ error: 'alias_not_found' }, { status: 404 });
     }
     if (action === 'offers-list') {
       if (current?.owner_id !== data.user_id) throw error('not_owner', 403);
       // Buyers' account IDs are never disclosed, including to the seller.
       return Response.json({ offers: (current.offers || []).map(({ buyer_id: _buyer, spender: _spender, ...offer }) => offer) });
     }
+    return null;
+  }
+
+  async settle() {
+    await this.flushOutbox();
+    if ((await this.state.storage.list({ prefix: OUTBOX, limit: 1 })).size) throw error('accounting_pending', 503);
+    return Response.json({ settled: true });
+  }
+
+  async requireMayChange(data, current) {
+    if (!data.user_id && !data.admin) throw error('Unauthorized', 401);
+    if (!data.admin) await this.profile(data.user_id, '/aliases/can-act', {});
+    if (current?.release_pending) throw error('alias_releasing', 409);
+    if (isReservedAlias(data.name) && !data.admin && !current?.owner_id) throw error('reserved_name', 403);
+  }
+
+  async perform(action, data) {
+    const storage = this.state.storage, now = Date.now(), name = data.name;
+    const current = await storage.get('alias');
+    if (!current && ['delete-user', 'move-owner'].includes(action) && data.admin) return Response.json({ updated: true });
+    if (action === 'settle' && data.admin) return this.settle();
+    const answer = await this.read(action, data, current);
+    if (answer) return answer;
     const requestId = data.request_id || crypto.randomUUID();
     if (typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(requestId)) throw error('invalid_request_id');
     const receiptKey = `receipt:${requestId}`;
@@ -155,163 +141,19 @@ export class AliasRecord {
       if (prior.fingerprint !== fingerprint) throw error('request_id_conflict', 409);
       return Response.json(prior.result, { status: prior.status });
     }
-    if (!data.user_id && !data.admin) throw error('Unauthorized', 401);
-    if (!data.admin) await this.profile(data.user_id, '/aliases/can-act', {});
-    if (current?.release_pending) throw error('alias_releasing', 409);
-    if (isReservedAlias(name) && !data.admin && !current?.owner_id) throw error('reserved_name', 403);
+    await this.requireMayChange(data, current);
     const record = structuredClone(current || { name, generation: crypto.randomUUID(), sequence: 0, history: [], offers: [] });
-    const events = [];
-    let debit, transaction, result, status = 200, ownerIndexed = false;
-    const owner = () => { if (!record.owner_id || record.owner_id !== data.user_id) throw error('not_owner', 403); };
-    const active = () => {
-      if (record.suspended) throw error('alias_suspended', 451);
-      if (!record.owner_id) throw error('alias_not_found', 404);
-      if (Date.parse(record.paid_through) <= now) throw error('alias_expired', 410);
-    };
-    const allowedCid = cid => {
-      if (data.caveats?.cids && !data.caveats.cids.includes(cid)) throw error('caveat_violation', 403);
-    };
-    const buyTerm = claim => {
-      const years = data.years ?? 1;
-      if (!Number.isSafeInteger(years) || years < 1 || years > 10) throw error('invalid_years');
-      if (data.caveats?.max_retention_months && years * 12 > data.caveats.max_retention_months) throw error('caveat_violation', 403);
-      if (!retentionWithinCap(claim ? null : record.paid_through, years * 12)) throw error('retention_limit');
-      const end = new Date(Math.max(now, claim ? now : Date.parse(record.paid_through)));
-      end.setUTCFullYear(end.getUTCFullYear() + years);
-      record.paid_through = end.toISOString(); record.renewal_years = years; record.renewal_spender = storedSpender(data.spender);
-      delete record.renewal_retry_at;
-      debit = { user_id: data.user_id, amount_cents: years * GLOBAL_ALIAS_YEARLY_CENTS, spender: data.spender,
-        context: { cid: record.cid, retention_months: years * 12 } };
-      transaction = { type: claim ? 'alias_registration' : 'alias_renewal', alias_names: [name], alias_months: years * 12 };
-      this.event(record, events, { kind: 'revenue', revenue_cents: debit.amount_cents });
-    };
-    const sell = (buyer, amount, accepted) => {
-      const seller = record.owner_id, fee = aliasSaleFee(amount);
-      if (buyer === seller) throw error('self_purchase');
-      const returns = (record.offers || []).filter(offer => offer.id !== accepted?.id);
-      if (accepted) {
-        this.index(record, events, buyer, true, 'offer');
-        this.event(record, events, { kind: 'transaction', user_id: buyer, transaction: { type: 'alias_purchase', amount_cents: 0,
-          alias_names: [name], price_cents: amount, from_offer: true } });
-      }
-      this.event(record, events, { kind: 'credit', user_id: seller, amount_cents: amount - fee,
-        transaction: { type: 'alias_sale', amount_cents: amount - fee, price_cents: amount, fee_cents: fee, alias_names: [name] } });
-      this.event(record, events, { kind: 'revenue', revenue_cents: fee });
-      this.index(record, events, seller, true);
-      record.owner_id = buyer; record.listing_price_cents = null; record.offers = [];
-      record.auto_renew = false; record.renewal_spender = null;
-      this.history(record, { type: 'ownership', price_cents: amount });
-      this.index(record, events, buyer); ownerIndexed = true;
-      for (const offer of returns) this.returnOffer(record, events, offer);
-    };
-
-    if (action === 'claim') {
-      if (record.owner_id) throw error('name_taken', 409);
-      if (!validateAliasCid(data.cid)) throw error('invalid_cid');
-      allowedCid(data.cid);
-      record.owner_id = data.user_id; record.cid = data.cid; record.auto_renew = false;
-      buyTerm(true); this.history(record, { type: 'ownership', price_cents: debit.amount_cents });
-      this.history(record, { type: 'value', cid: data.cid }); status = 201;
-    } else if (action === 'renew') {
-      owner(); if (record.suspended) throw error('alias_suspended', 451);
-      allowedCid(record.cid); buyTerm(false);
-    } else if (action === 'value') {
-      owner(); active(); allowedCid(record.cid); allowedCid(data.cid);
-      if (!validateAliasCid(data.cid)) throw error('invalid_cid');
-      record.cid = data.cid; this.history(record, { type: 'value', cid: data.cid });
-    } else if (action === 'settings') {
-      owner(); active(); allowedCid(record.cid);
-      if (typeof data.auto_renew !== 'boolean') throw error('invalid_auto_renew');
-      record.auto_renew = data.auto_renew;
-      if (data.auto_renew) record.renewal_spender = storedSpender(data.spender);
-    } else if (action === 'listing' || action === 'unlist') {
-      owner(); active(); allowedCid(record.cid);
-      if (action === 'listing' && (!Number.isSafeInteger(data.price_cents) || data.price_cents < 100 || data.price_cents > 100000000)) throw error('invalid_price');
-      record.listing_price_cents = action === 'listing' ? data.price_cents : null;
-    } else if (action === 'buy') {
-      active(); allowedCid(record.cid);
-      if (!record.listing_price_cents || data.price_cents !== record.listing_price_cents) throw error('price_changed', 409);
-      debit = { user_id: data.user_id, amount_cents: data.price_cents, spender: data.spender, context: { cid: record.cid } };
-      transaction = { type: 'alias_purchase', price_cents: data.price_cents, alias_names: [name] };
-      sell(data.user_id, data.price_cents);
-    } else if (action === 'offer') {
-      active(); allowedCid(record.cid);
-      if (record.owner_id === data.user_id) throw error('self_purchase');
-      if ((record.offers || []).some(o => o.buyer_id === data.user_id)) throw error('offer_exists', 409);
-      if (record.offers.length >= 100) throw error('offer_limit', 409);
-      const days = data.expires_in_days ?? 7;
-      if (!Number.isSafeInteger(days) || days < 1 || days > 30) throw error('invalid_offer_expiry');
-      if (!Number.isSafeInteger(data.amount_cents) || data.amount_cents < 100 || data.amount_cents > 100000000) throw error('invalid_price');
-      const offer = { id: crypto.randomUUID(), buyer_id: data.user_id, amount_cents: data.amount_cents,
-        expires_at: Math.min(now + days * DAY, Date.parse(record.paid_through)), spender: data.spender || null };
-      record.offers.push(offer);
-      debit = { user_id: data.user_id, amount_cents: offer.amount_cents, spender: data.spender, context: { cid: record.cid } };
-      transaction = { type: 'alias_offer_hold', alias_names: [name], price_cents: offer.amount_cents };
-      this.index(record, events, data.user_id, false, 'offer', { id: offer.id, amount_cents: offer.amount_cents, expires_at: offer.expires_at });
-      result = { offer_id: offer.id }; status = 201;
-    } else if (['withdraw', 'accept', 'decline'].includes(action)) {
-      const offer = record.offers.find(o => o.id === data.offer_id);
-      if (!offer) throw error('offer_not_found', 404);
-      if (action === 'withdraw') { if (offer.buyer_id !== data.user_id) throw error('not_owner', 403); }
-      else { owner(); active(); }
-      allowedCid(record.cid);
-      if (action === 'accept') sell(offer.buyer_id, offer.amount_cents, offer);
-      else {
-        this.returnOffer(record, events, offer);
-        record.offers = record.offers.filter(o => o.id !== offer.id);
-      }
-    } else if (['suspend', 'restore', 'reclaim', 'assign', 'move-owner', 'delete-user'].includes(action)) {
-      if (!data.admin) throw error('not_admin', 403);
-      if (action === 'suspend' || action === 'reclaim') {
-        for (const offer of record.offers) this.returnOffer(record, events, offer);
-        record.offers = []; record.listing_price_cents = null;
-        record.suspended = true;
-        if (action === 'reclaim') {
-          if (record.owner_id) this.index(record, events, record.owner_id, true);
-          delete record.owner_id; delete record.cid; delete record.paid_through; record.history = [];
-        }
-      } else if (action === 'restore') record.suspended = false;
-      else if (action === 'assign') {
-        if (!isReservedAlias(name)) throw error('reserved_assignment_only');
-        if (typeof data.owner_id !== 'string' || !data.owner_id || data.owner_id.length > 256 || !validateAliasCid(data.cid)) throw error('invalid_assignment');
-        if (record.owner_id && record.owner_id !== data.owner_id) this.index(record, events, record.owner_id, true);
-        for (const offer of record.offers) this.returnOffer(record, events, offer);
-        record.offers = []; record.listing_price_cents = null; record.owner_id = data.owner_id;
-        record.cid = data.cid; record.suspended = false; record.auto_renew = false;
-        record.paid_through = new Date(now + 365 * DAY).toISOString(); record.renewal_years = 1; record.renewal_spender = null;
-        this.history(record, { type: 'ownership', price_cents: 0 }); this.history(record, { type: 'value', cid: data.cid });
-      } else if (action === 'move-owner') {
-        if (record.owner_id === data.from) { record.owner_id = data.to; record.auto_renew = false; record.renewal_spender = null; this.index(record, events, data.from, true); }
-        for (const offer of record.offers) if (offer.buyer_id === data.from) {
-          this.index(record, events, data.from, true, 'offer'); offer.buyer_id = data.to; offer.spender = null;
-          this.index(record, events, data.to, false, 'offer', { id: offer.id, amount_cents: offer.amount_cents, expires_at: offer.expires_at });
-        }
-      } else if (action === 'delete-user') {
-        if (record.owner_id === data.target_user_id) {
-          for (const offer of record.offers) this.returnOffer(record, events, offer);
-          this.index(record, events, record.owner_id, true);
-          record.offers = []; delete record.owner_id; record.release_pending = true;
-        } else {
-          for (const offer of record.offers.filter(o => o.buyer_id === data.target_user_id)) this.returnOffer(record, events, offer);
-          record.offers = record.offers.filter(o => o.buyer_id !== data.target_user_id);
-        }
-      }
-    } else throw error('Not found', 404);
-
-    if (record.owner_id && !ownerIndexed) this.index(record, events, record.owner_id);
-    result = { ...publicRecord(record, name), ...result, auto_renew: record.auto_renew || false,
+    const change = new AliasChange(record, { data, now });
+    change.apply(action);
+    const { debit, transaction, status, events } = change;
+    const result = { ...publicRecord(record, name), ...change.result, auto_renew: record.auto_renew || false,
       ...(debit ? { charged_cents: debit.amount_cents } : {}) };
     const operation = { record, debit, transaction, receiptKey, fingerprint, result, status, created_at: now,
       money_id: `alias:${name}:${requestId}`, change_user: ['value', 'settings', 'listing', 'unlist'].includes(action) ? data.user_id : null,
       alias_index: debit ? { name, kind: action === 'offer' ? 'offer' : 'global' } : null };
     // Recoverable intent must be on disk before any other object's balance changes.
     await storage.setAlarm(now + 1000);
-    const prepared = { name, pending: operation };
-    for (const item of events) prepared[`${PENDING_EVENTS}${String(item.sequence).padStart(16, '0')}`] = item;
-    await storage.transaction(async txn => {
-      const pairs = Object.entries(prepared);
-      for (let i = 0; i < pairs.length; i += 128) await txn.put(Object.fromEntries(pairs.slice(i, i + 128)));
-    });
+    await storage.transaction(txn => putEntriesBatched(txn, { name, pending: operation, ...eventEntries(PENDING_EVENTS, events) }));
     await this.finishPending(true);
     return Response.json(result, { status, headers: { 'Cache-Control': 'private, no-store' } });
   }
@@ -345,19 +187,18 @@ export class AliasRecord {
       throw cause;
     }
     const staged = await storage.list({ prefix: PENDING_EVENTS });
-    const record = pending.record, events = [...staged.values()];
+    const record = pending.record, change = new AliasChange(record, { events: [...staged.values()] });
     if (pending.debit) {
       if (pending.transaction.type === 'alias_offer_hold') {
         const offer = record.offers.find(o => o.buyer_id === pending.debit.user_id);
         if (offer) offer.spend_reset = balance.spend_reset;
       }
-      this.event(record, events, { kind: 'ack', user_id: pending.debit.user_id, request_id: pending.money_id });
-      this.event(record, events, { kind: 'transaction', user_id: pending.debit.user_id,
+      change.event({ kind: 'ack', user_id: pending.debit.user_id, request_id: pending.money_id });
+      change.event({ kind: 'transaction', user_id: pending.debit.user_id,
         transaction: { ...pending.transaction, ...balance, amount_cents: pending.debit.amount_cents } });
     }
     const entries = { alias: record, [pending.receiptKey]: { fingerprint: pending.fingerprint,
-      result: pending.result, status: pending.status, until: pending.created_at + 31 * DAY } };
-    for (const item of events) entries[`${OUTBOX}${String(item.sequence).padStart(16, '0')}`] = item;
+      result: pending.result, status: pending.status, until: pending.created_at + 31 * DAY }, ...eventEntries(OUTBOX, change.events) };
     await storage.transaction(async txn => {
       await putEntriesBatched(txn, entries);
       await txn.delete('pending');
@@ -413,28 +254,23 @@ export class AliasRecord {
     const record = await storage.get('alias');
     if (!record) return;
     await this.registerBackup(record);
-    const events = [];
+    const change = new AliasChange(record), { events } = change;
     const expired = Date.parse(record.paid_through) <= now;
-    const expiredOffers = record.offers.filter(o => expired || record.suspended || o.expires_at <= now);
-    for (const offer of expiredOffers) this.returnOffer(record, events, offer);
-    record.offers = record.offers.filter(o => !expiredOffers.includes(o));
+    change.returnOffers(offer => expired || record.suspended || offer.expires_at <= now);
     if (expired) record.listing_price_cents = null;
     const renewalDue = record.owner_id && !record.suspended && record.auto_renew &&
       Math.max(Date.parse(record.paid_through) - 7 * DAY, record.renewal_retry_at || 0) <= now &&
       Date.parse(record.paid_through) + GRACE > now;
     if (record.owner_id && now >= Date.parse(record.paid_through) + GRACE) {
-      this.index(record, events, record.owner_id, true);
+      change.index(record.owner_id, true);
       delete record.owner_id;
       if (record.suspended) { delete record.cid; delete record.paid_through; record.history = []; }
       else record.release_pending = true;
-    } else if (events.length && record.owner_id) this.index(record, events, record.owner_id);
-    const entries = { alias: record };
-    for (const item of events) entries[`${OUTBOX}${String(item.sequence).padStart(16, '0')}`] = item;
+    } else if (events.length && record.owner_id) change.index(record.owner_id);
     // No storage write for ordinary reads of an unchanged record.
     if (events.length || (expired && !record.lapsed) || record.renewal_retry_at) {
       if (expired) record.lapsed = true;
-      entries.alias = record;
-      await storage.transaction(txn => putEntriesBatched(txn, entries));
+      await storage.transaction(txn => putEntriesBatched(txn, { alias: record, ...eventEntries(OUTBOX, events) }));
     }
     for (const [key, receipt] of await storage.list({ prefix: 'receipt:' })) if (receipt.until <= now) await storage.delete(key);
     // Site events (DBA B11 J7): the owner's profile decides (consent, 1¢) once per paid period.

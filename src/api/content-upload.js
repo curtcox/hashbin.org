@@ -23,6 +23,151 @@ import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { contentMetadata } from '../durable-objects/clients/content-metadata.js';
 import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 
+const missingContent = () => jsonResponse({ error: 'Missing content', message: 'Content file is required' }, 400);
+
+/** The bytes sent, raw or as a form's `content` file: `{ response }` when there are none, or too many. */
+async function readBody(request, auth) {
+  // Reject oversized uploads before buffering the body. Multipart bodies carry a
+  // little framing overhead, which the post-parse check below allows for.
+  const declaredLength = parseInt(request.headers.get('content-length') || '', 10);
+  const { max_upload_bytes: allowedBytes } = auth.user.caveats || {};
+  if (Number.isFinite(declaredLength)) {
+    if (declaredLength > MAX_UPLOAD_BYTES + 64 * 1024) return { response: uploadTooLargeResponse(declaredLength) };
+    if (allowedBytes && declaredLength > allowedBytes + 64 * 1024) return { response: checkCaveats(auth, { bytes: declaredLength }) };
+  }
+
+  const requestContentType = request.headers.get('content-type') || '';
+  const contentType = requestContentType.split(';')[0] || 'application/octet-stream';
+  let body;
+  if (requestContentType.includes('multipart/form-data')) {
+    const formData = await request.formData();
+    const file = formData.get('content');
+    if (!file) return { response: missingContent() };
+    if (file.size > MAX_UPLOAD_BYTES) return { response: uploadTooLargeResponse(file.size) };
+    body = { contentData: await file.arrayBuffer(), size_bytes: file.size, contentType: file.type || contentType,
+      formRetention: formData.get('retention_months') };
+  } else {
+    const contentData = await request.arrayBuffer();
+    if (contentData.byteLength > MAX_UPLOAD_BYTES) return { response: uploadTooLargeResponse(contentData.byteLength) };
+    body = { contentData, size_bytes: contentData.byteLength, contentType };
+  }
+  return body.size_bytes ? body : { response: missingContent() };
+}
+
+/** Months to keep the upload: what was asked, or for an app the account's default held to its cap. */
+function requestedRetention(url, auth, isOAuthPublish, formRetention) {
+  const months = Number((isOAuthPublish ? auth.user.profile?.default_retention_months : formRetention || url.searchParams.get('retention_months')) || '1');
+  if (!Number.isInteger(months) || months < 1 || months > COST_POLICY.maxRetentionMonths) {
+    return { response: jsonResponse({ error: 'Invalid retention', message: 'Retention must be 1–120 whole months' }, 400) };
+  }
+  const cap = isOAuthPublish && auth.user.caveats?.max_retention_months;
+  return { retention_months: cap ? Math.min(months, cap) : months };
+}
+
+/** Refuses a cost over the request's own max_cost_cents, or an unreadable one. */
+function overMaxCost(url, cost_cents) {
+  const raw = url.searchParams.get('max_cost_cents');
+  if (raw === null) return null;
+  const maxCost = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(maxCost)) {
+    return Response.json({ error: 'invalid_max_cost', message: 'max_cost_cents must be a non-negative integer' }, { status: 400 });
+  }
+  return cost_cents > maxCost ? Response.json({ error: 'max_cost_exceeded', ...priceFields(cost_cents), max_cost_cents: maxCost }, { status: 409 }) : null;
+}
+
+/** Debits the upload's cost, if it has one: `{ debit }`, or the refusal as `{ response }`. */
+async function takePayment({ profile, balance_cents, cost_cents, spender }) {
+  if (!cost_cents) return { debit: { balance_after_cents: balance_cents, balance_before_cents: balance_cents } };
+  const response = await debitUpload(profile, cost_cents, spender);
+  return response.ok ? { debit: await response.json() } : { response: jsonResponse(await response.json(), response.status) };
+}
+
+function uploadReply(upload, debit, expires_at, status, extra = {}) {
+  const { env, request, cid, size_bytes, cost_cents } = upload;
+  return jsonResponse({ cid, size_bytes, expires_at, cost_cents,
+    new_balance_cents: Math.floor(debit.balance_after_cents), balance_microdollars: debit.balance_after_microdollars,
+    url: buildContentUrl(env, cid, null, request), ...extra }, status);
+}
+
+/** The bytes are already stored: pay to keep them longer. */
+async function extendExisting(upload, existing) {
+  const { env, cid, size_bytes, retention_months, cost_cents, user_id, spender, profile, metadata } = upload;
+  if (!retentionWithinCap(existing.expires_at, retention_months)) {
+    return Response.json({ error: 'retention_cap', message: 'Prepaid retention cannot exceed 10 years' }, { status: 400 });
+  }
+  const { debit, response } = await takePayment(upload);
+  if (response) return response;
+
+  const transaction_id = crypto.randomUUID();
+  const extendResponse = await metadata.extendRetention({ months_to_add: retention_months, amount_cents: cost_cents,
+    amount_microdollars: centsToMicrodollars(cost_cents), payer_id: user_id, payment_id: transaction_id });
+  if (!extendResponse.ok) {
+    if (extendResponse.status < 500) await undoDebit(profile, cost_cents, spender);
+    return extendResponse;
+  }
+  const extended = await extendResponse.json();
+
+  if (cost_cents) {
+    await paymentRecord(env, user_id).recordTransaction({ transaction_id, type: 'cid_extension', user_id,
+      amount_cents: -cost_cents, amount_microdollars: -centsToMicrodollars(cost_cents),
+      balance_before_cents: debit.balance_before_cents, balance_after_cents: debit.balance_after_cents, cid, retention_months });
+    await recordPayment(env, 'cid_extension', cost_cents);
+  }
+  await profile.addUpload({ content_hash: cid, app_id: upload.app_id, grant_id: upload.grant_id, size_bytes,
+    payment_id: transaction_id, alias: upload.alias });
+
+  return uploadReply(upload, debit, extended.expires_at || existing.expires_at, 200, {
+    message: `Retention extended for ${retention_months} month(s). You can add more at /content/${cid}`
+  });
+}
+
+/** Pay for new bytes, store them (inline content is in its CID) and record them. */
+async function storeNew(upload, contentData) {
+  const { env, cid, size_bytes, retention_months, cost_cents, content_type, user_id, spender, inline, app_id, grant_id, alias, profile, metadata } = upload;
+  const { debit, response } = await takePayment(upload);
+  if (response) return response;
+  if (!inline) {
+    await orRefund(() => contentStore(env).put(cid, contentData, { httpMetadata: { contentType: content_type } }), profile, cost_cents, spender);
+  }
+  const recorded = await recordNewContent(env, { cid, size_bytes, retention_months, cost_cents, content_type, user_id, spender,
+    debit, inline, app_id, grant_id, alias }, profile, metadata);
+  if (recorded.response) return recorded.response;
+
+  // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
+  // the answer: they call a model, and the upload does not wait for them.
+  upload.later?.(runAutoSteps(env, user_id, cid, { content_type, size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
+  return uploadReply(upload, debit, recorded.metadata.expires_at, 201);
+}
+
+/** Checks an upload against everything that needs no account state: `{ response }` refuses it. */
+async function checkedUpload(request, auth, publishContext, expectedCid) {
+  const url = new URL(request.url);
+  if (expectedCid !== null && (!validate256tCID(expectedCid) || (request.headers.get('content-type') || '').includes('multipart/form-data'))) {
+    return { response: Response.json({ error: 'invalid_bound_upload', message: 'Use a valid CID and the exact raw file bytes' }, { status: 400 }) };
+  }
+  const isOAuthPublish = auth.user.authMethod === 'oauth' && !publishContext?.boundOperation;
+  const body = await readBody(request, auth);
+  if (body.response) return body;
+  const { contentData, size_bytes, contentType: content_type } = body;
+  const retention = requestedRetention(url, auth, isOAuthPublish, body.formRetention);
+  if (retention.response) return retention;
+  const { retention_months } = retention;
+  const denied = checkCaveats(auth, { bytes: size_bytes, retention_months, content_type });
+  if (denied) return { response: denied };
+
+  const cid = await generate256tHash(contentData);
+  // Check before price, balance, content lookup, debit or storage. An online approval
+  // may already be consumed, but substituted bytes can never become a paid effect.
+  if (expectedCid !== null && cid !== expectedCid) {
+    return { response: Response.json({ error: 'cid_mismatch', message: 'Upload bytes do not match the requested CID' }, { status: 400 }) };
+  }
+  // Inline content (≤64 bytes) is free
+  const inline = isInlineContent(cid);
+  const cost_cents = inline ? 0 : calculateRetentionCost(size_bytes, retention_months);
+  const response = overMaxCost(url, cost_cents);
+  return response ? { response } : { contentData, details: { cid, size_bytes, content_type, retention_months, inline, cost_cents } };
+}
+
 /**
  * POST /api/content
  * Upload content with payment from balance
@@ -30,291 +175,39 @@ import { paymentRecord } from '../durable-objects/clients/payment-record.js';
 export async function handleUploadContent(request, env, publishContext = null, expectedCid = null) {
   // Only the internal publish handler supplies this context, after verifying the original
   // request and its approval. Its proof is bound to /api/publish, not this rewritten URL.
-  const authResult = publishContext?.verifiedAuth ?? await authenticate(request, env);
-  
-  if (!authResult.authenticated) {
-    return jsonResponse({
-        error: 'Unauthorized',
-        message: 'Authentication required'
-      }, 401);
-  }
+  const auth = publishContext?.verifiedAuth ?? await authenticate(request, env);
+  if (!auth.authenticated) return jsonResponse({ error: 'Unauthorized', message: 'Authentication required' }, 401);
 
   try {
-    const url = new URL(request.url);
-    const requestContentType = request.headers.get('content-type') || '';
-    if (expectedCid !== null && (!validate256tCID(expectedCid) || requestContentType.includes('multipart/form-data'))) {
-      return Response.json({ error: 'invalid_bound_upload', message: 'Use a valid CID and the exact raw file bytes' }, { status: 400 });
-    }
-    const isOAuthPublish = authResult.user.authMethod === 'oauth' && !publishContext?.boundOperation;
-    const caveats = authResult.user.caveats || {};
-    const spender = spenderOf(authResult);
+    const { details, contentData, response } = await checkedUpload(request, auth, publishContext, expectedCid);
+    if (response) return response;
+    const { cid, size_bytes, retention_months, inline } = details;
+    const refused = await admitCircle(request, env, auth, 'content:write', uploadOperationResource(operationFromRequest(request))) ||
+      await publishContext?.beforeMutation?.();
+    if (refused) return refused;
 
-    let retention_months = isOAuthPublish
-      ? Number(authResult.user.profile?.default_retention_months || '1')
-      : Number(url.searchParams.get('retention_months') || '1');
-    let contentData;
-    let size_bytes;
-    let contentType = requestContentType.split(';')[0] || 'application/octet-stream';
-
-    // Reject oversized uploads before buffering the body. Multipart bodies carry a
-    // little framing overhead, which the post-parse check below allows for.
-    const declaredLength = parseInt(request.headers.get('content-length') || '', 10);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES + 64 * 1024) {
-      return uploadTooLargeResponse(declaredLength);
-    }
-    if (caveats.max_upload_bytes && Number.isFinite(declaredLength) && declaredLength > caveats.max_upload_bytes + 64 * 1024) {
-      return checkCaveats(authResult, { bytes: declaredLength });
-    }
-
-    if (requestContentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      const file = formData.get('content');
-      if (!isOAuthPublish) {
-        retention_months = Number(formData.get('retention_months') || retention_months.toString());
-      }
-
-      if (!file) {
-        return jsonResponse({
-            error: 'Missing content',
-            message: 'Content file is required'
-          }, 400);
-      }
-
-      size_bytes = file.size;
-      if (size_bytes > MAX_UPLOAD_BYTES) {
-        return uploadTooLargeResponse(size_bytes);
-      }
-      contentData = await file.arrayBuffer();
-      contentType = file.type || contentType;
-    } else {
-      contentData = await request.arrayBuffer();
-      size_bytes = contentData.byteLength;
-      if (size_bytes > MAX_UPLOAD_BYTES) {
-        return uploadTooLargeResponse(size_bytes);
-      }
-    }
-
-    if (!contentData || size_bytes === 0) {
-      return jsonResponse({
-          error: 'Missing content',
-          message: 'Content file is required'
-        }, 400);
-    }
-
-    if (!Number.isInteger(retention_months) || retention_months < 1 || retention_months > COST_POLICY.maxRetentionMonths) {
-      return jsonResponse({
-          error: 'Invalid retention',
-          message: 'Retention must be 1–120 whole months'
-        }, 400);
-    }
-
-    // Apps publish with the account's default retention, held to their retention cap
-    if (isOAuthPublish && caveats.max_retention_months) {
-      retention_months = Math.min(retention_months, caveats.max_retention_months);
-    }
-    const caveatDenied = checkCaveats(authResult, { bytes: size_bytes, retention_months, content_type: contentType });
-    if (caveatDenied) return caveatDenied;
-
-    const userId = authResult.user.userId;
-
-    // Calculate actual 256t hash
-    const hash_256t = await generate256tHash(contentData);
-    // Check before price, balance, content lookup, debit or storage. An online approval
-    // may already be consumed, but substituted bytes can never become a paid effect.
-    if (expectedCid !== null && hash_256t !== expectedCid) {
-      return Response.json({ error: 'cid_mismatch', message: 'Upload bytes do not match the requested CID' }, { status: 400 });
-    }
-    
-    // Check if this is inline content (≤64 bytes)
-    const isInline = isInlineContent(hash_256t);
-    
-    const rawMaxCost = url.searchParams.get('max_cost_cents');
-    const maxCost = rawMaxCost === null ? null : Number(rawMaxCost);
-    if (rawMaxCost !== null && (!/^\d+$/.test(rawMaxCost) || !Number.isSafeInteger(maxCost))) {
-      return Response.json({ error: 'invalid_max_cost', message: 'max_cost_cents must be a non-negative integer' }, { status: 400 });
-    }
-
-    // Calculate cost (inline content is free)
-    const cost_cents = isInline ? 0 : calculateRetentionCost(size_bytes, retention_months);
-    if (maxCost !== null && cost_cents > maxCost) {
-      return Response.json({ error: 'max_cost_exceeded', ...priceFields(cost_cents), max_cost_cents: maxCost }, { status: 409 });
-    }
-    const circleDenied = await admitCircle(request, env, authResult, 'content:write', uploadOperationResource(operationFromRequest(request)));
-    if (circleDenied) return circleDenied;
-    if (publishContext?.beforeMutation) {
-      const stopped = await publishContext.beforeMutation();
-      if (stopped) return stopped;
-    }
-    const userProfileStub = userProfile(env, userId);
-    if (isInline) {
-      const limited = await userProfileStub.recordInlineUpload();
+    const user_id = auth.user.userId, profile = userProfile(env, user_id);
+    if (inline) {
+      const limited = await profile.recordInlineUpload();
       if (!limited.ok) return limited;
     }
-
-    // Check balance (skip for inline content which is free)
-    const balanceResponse = await repeated(() => userProfileStub.getBalance());
-    const balanceData = await balanceResponse.json();
-    const balance_cents = exactBalanceCents(balanceData);
-
-    // Check if balance is sufficient (inline content doesn't need balance)
-    if (!isInline) {
+    const balance_cents = exactBalanceCents(await (await repeated(() => profile.getBalance())).json());
+    if (!inline) {
       const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, retention_months);
-      
       if (!balanceCheck.sufficient) {
         return insufficientBalanceResponse(balance_cents, balanceCheck, generateInsufficientBalanceMessage(balance_cents, balanceCheck.required));
       }
     }
 
-    // Check if content already exists
-    const contentMetadataStub = contentMetadata(env, hash_256t);
-
-    const existsResponse = await repeated(() => contentMetadataStub.checkExists());
-    const existsData = await existsResponse.json();
-
+    const metadata = contentMetadata(env, cid);
+    const existing = await (await repeated(() => metadata.checkExists())).json();
     // Deleted content stays deleted (it may have been taken down); don't charge for it
-    if (existsData.deleted) {
-      return contentDeletedResponse();
-    }
-
-    if (existsData.exists && !retentionWithinCap(existsData.expires_at, retention_months)) {
-      return Response.json({ error: 'retention_cap', message: 'Prepaid retention cannot exceed 10 years' }, { status: 400 });
-    }
-    if (existsData.exists) {
-      // Content already exists - extend retention by minimum 30 days
-      const minRetention = Math.max(retention_months, 1);
-      const extensionCost = isInline ? 0 : calculateRetentionCost(size_bytes, minRetention);
-
-      // Check balance for extension (skip for inline content)
-      if (!isInline) {
-        const extensionCheck = checkBalanceSufficient(balance_cents, size_bytes, minRetention);
-        if (!extensionCheck.sufficient) {
-          return jsonResponse({
-              error: 'insufficient_balance',
-              message: generateInsufficientBalanceMessage(balance_cents, extensionCheck.required),
-              required_cents: extensionCheck.required,
-              balance_cents: balance_cents,
-              shortfall_cents: extensionCheck.shortfall,
-              deposit_url: '/balance/deposit'
-            }, 400);
-        }
-      }
-
-      // Debit balance for extension (only if not inline content)
-      let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
-      
-      if (!isInline && extensionCost > 0) {
-        const debitResponse = await debitUpload(userProfileStub, extensionCost, spender);
-
-        if (!debitResponse.ok) {
-          const error = await debitResponse.json();
-          return jsonResponse(error, debitResponse.status);
-        }
-
-        debitData = await debitResponse.json();
-      }
-
-      // Extend retention
-      const transactionId = crypto.randomUUID();
-      const extendResponse = await contentMetadataStub.extendRetention({
-        months_to_add: minRetention,
-        amount_cents: extensionCost,
-        amount_microdollars: centsToMicrodollars(extensionCost),
-        payer_id: userId,
-        payment_id: transactionId
-      });
-      if (!extendResponse.ok) {
-        if (extendResponse.status < 500) await undoDebit(userProfileStub, extensionCost, spender);
-        return extendResponse;
-      }
-      const extendData = await extendResponse.json();
-
-      // Record transaction (only if cost > 0)
-      if (!isInline && extensionCost > 0) {
-        await paymentRecord(env, userId).recordTransaction({
-          transaction_id: transactionId,
-          type: 'cid_extension',
-          user_id: userId,
-          amount_cents: -extensionCost,
-          amount_microdollars: -centsToMicrodollars(extensionCost),
-          balance_before_cents: debitData.balance_before_cents,
-          balance_after_cents: debitData.balance_after_cents,
-          cid: hash_256t,
-          retention_months: minRetention
-        });
-        await recordPayment(env, 'cid_extension', extensionCost);
-      }
-
-      // Add to user's upload history
-      await userProfileStub.addUpload({
-        content_hash: hash_256t,
-        app_id: authResult.user.oauth?.appId || publishContext?.appId || null,
-        grant_id: authResult.user.oauth?.grantId || null,
-        size_bytes: size_bytes,
-        payment_id: transactionId,
-        alias: publishContext?.alias
-      });
-
-      return jsonResponse({
-          cid: hash_256t,
-          size_bytes: size_bytes,
-          expires_at: extendData.expires_at || existsData.expires_at,
-          cost_cents: extensionCost,
-          new_balance_cents: Math.floor(debitData.balance_after_cents),
-        balance_microdollars: debitData.balance_after_microdollars,
-          url: buildContentUrl(env, hash_256t, null, request),
-          message: `Retention extended for ${minRetention} month(s). You can add more at /content/${hash_256t}`
-        });
-    }
-
-    // Debit balance (only if not inline content)
-    let debitData = { balance_after_cents: balance_cents, balance_before_cents: balance_cents };
-    
-    if (!isInline && cost_cents > 0) {
-      const debitResponse = await debitUpload(userProfileStub, cost_cents, spender);
-
-      if (!debitResponse.ok) {
-        const error = await debitResponse.json();
-        return jsonResponse(error, debitResponse.status);
-      }
-
-      debitData = await debitResponse.json();
-    }
-
-    // Store content in R2 (only if not inline content)
-    if (!isInline) {
-      await orRefund(() => contentStore(env).put(hash_256t, contentData, {
-        httpMetadata: {
-          contentType: contentType || 'application/octet-stream'
-        }
-      }), userProfileStub, cost_cents, spender);
-    }
-    // For inline content, no R2 storage needed - content is in the CID itself
-
-    const recorded = await recordNewContent(env, { cid: hash_256t, size_bytes, retention_months, cost_cents,
-      content_type: contentType, user_id: userId, spender, debit: debitData, inline: isInline,
-      app_id: authResult.user.oauth?.appId || publishContext?.appId, grant_id: authResult.user.oauth?.grantId,
-      alias: publishContext?.alias }, userProfileStub, contentMetadataStub);
-    if (recorded.response) return recorded.response;
-    const { metadata } = recorded;
-
-    // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
-    // the answer: they call a model, and the upload does not wait for them.
-    const later = publishContext?.waitUntil || request.waitUntil;
-    if (later && !publishContext?.boundOperation) later(runAutoSteps(env, userId, hash_256t, { content_type: contentType || 'application/octet-stream', size_bytes }).catch(error => console.warn('auto publish steps failed', error?.message)));
-
-    return jsonResponse({
-        cid: hash_256t,
-        size_bytes: size_bytes,
-        expires_at: metadata.expires_at,
-        cost_cents: cost_cents,
-        new_balance_cents: Math.floor(debitData.balance_after_cents),
-        balance_microdollars: debitData.balance_after_microdollars,
-        url: buildContentUrl(env, hash_256t, null, request)
-      }, 201);
+    if (existing.deleted) return contentDeletedResponse();
+    const later = publishContext?.boundOperation ? null : publishContext?.waitUntil || request.waitUntil;
+    const upload = { ...details, env, request, user_id, spender: spenderOf(auth), profile, metadata, balance_cents, later,
+      app_id: auth.user.oauth?.appId || publishContext?.appId || null, grant_id: auth.user.oauth?.grantId || null, alias: publishContext?.alias };
+    return existing.exists ? await extendExisting(upload, existing) : await storeNew(upload, contentData);
   } catch (error) {
-    return jsonResponse({
-        error: 'Upload failed',
-        message: error.message
-      }, 500);
+    return jsonResponse({ error: 'Upload failed', message: error.message }, 500);
   }
 }

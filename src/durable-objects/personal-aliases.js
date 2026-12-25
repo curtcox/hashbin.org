@@ -65,120 +65,159 @@ function charge(profile, entries, amount, names, months, automatic = false, paid
   entries.profile = profile;
 }
 
+const PRIVATE = { headers: { 'Cache-Control': 'private, no-store' } };
+const live = (rows, now) => [...rows.values()].filter(alias => Date.parse(alias.paid_through) + GRACE > now);
+
+async function listAliases(storage, now) {
+  const count = windowCount(await storage.get('alias-changes'), now);
+  return Response.json({ personal: live(await aliases(storage), now).map(publicAlias),
+    global: [...(await storage.list({ prefix: 'global-alias:' })).values()],
+    joined: await joinedAliases(storage),
+    offers: [...(await storage.list({ prefix: 'alias-offer:' })).values()], changes_left: Math.max(0, COST_POLICY.aliasChangesPerDay - count),
+    monthly_price_cents: PERSONAL_ALIAS_MONTHLY_CENTS, max_months: COST_POLICY.maxRetentionMonths,
+    max_aliases: COST_POLICY.personalAliasesPerAccount }, PRIVATE);
+}
+
+// The content Worker supplies a cryptographically verified identity. Recheck
+// revocation and CID caveats here before exposing this account's private map.
+async function resolveMap(storage, profile, identity, now) {
+  const scopes = ['aliases:read', 'downloads:spend'];
+  if (!downloadIdentityValid(profile, identity, now, undefined, scopes)) return fail('invalid_identity', 401);
+  const rows = await aliases(storage);
+  const personal = [...rows.values()].filter(a => Date.parse(a.paid_through) > now &&
+    downloadIdentityValid(profile, identity, now, a.cid, scopes));
+  return Response.json({ personal: personal.map(a => ({ name: a.name, cid: a.cid, paid_through: a.paid_through })) }, PRIVATE);
+}
+
+/** Which change a /aliases/personal request asks for, and the name in its path; null if there is none. */
+function requestedChange(pathname, method) {
+  const match = pathname.match(/^\/aliases\/personal(?:\/([^/]+)(\/renew)?)?$/);
+  if (!match) return null;
+  const [, name, renew] = match;
+  if (!name) return method === 'POST' ? { kind: 'create' } : null;
+  if (renew) return method === 'POST' ? { kind: 'renew', name } : null;
+  const kind = { PUT: 'repoint', PATCH: 'settings', DELETE: 'delete' }[method];
+  return kind ? { kind, name } : null;
+}
+
+/** Why a term cannot be bought, or null. */
+async function termRefusal(storage, { kind, name, alias, data, months, now }) {
+  if (kind === 'create') {
+    if (alias || await storage.get(JOINED + name)) return fail('name_taken', 409);
+    if (!validateAliasCid(data.cid)) return fail('invalid_cid');
+    if (live(await aliases(storage), now).length >= COST_POLICY.personalAliasesPerAccount) return fail('alias_limit', 409);
+  } else if (!alias) return fail('alias_not_found', 404);
+  return retentionWithinCap(alias?.paid_through, months, new Date(now)) ? null : fail('retention_limit');
+}
+
+/** The credential paying for a purchase, or a refusal when it is unknown or has no room for `amount`. */
+function payingSpender(owner, profile, reference, amount, now) {
+  if (!reference) return { spender: null };
+  const spender = findSpender(profile, reference);
+  if (!spender) return { response: fail('invalid_credential', 403) };
+  rollSpend(spender, new Date(now), owner.nextMonthlyReset(new Date(now)));
+  return amount > spendRoomCents(spender) ? { response: fail('spending_limit_exceeded', 403) } : { spender };
+}
+
+/**
+ * Buy the first term of an alias, or another. Adds the charge to `entries`; answers the alias and
+ * its receipt, or a `response` when it is refused or was already bought by the same request.
+ */
+async function buyTerm(owner, profile, change, entries) {
+  const { kind, name, data, now } = change, storage = owner.state.storage;
+  const months = data.months ?? 12;
+  if (!Number.isSafeInteger(months) || months < 1 || months > COST_POLICY.maxRetentionMonths) return { response: fail('invalid_months') };
+  if (data.request_id !== undefined && (typeof data.request_id !== 'string' || !/^[A-Za-z0-9:_-]{1,100}$/.test(data.request_id))) return { response: fail('invalid_request_id') };
+  const receiptKey = `${RECEIPTS}${data.request_id || crypto.randomUUID()}`;
+  const fingerprint = JSON.stringify([kind, name, months, data.cid || null, data.spender || null]);
+  const prior = await storage.get(receiptKey);
+  if (prior && prior.until > now) return { response: prior.fingerprint === fingerprint ? Response.json(prior.result, PRIVATE) : fail('request_id_conflict', 409) };
+  const refused = await termRefusal(storage, { ...change, months });
+  if (refused) return { response: refused };
+  const purchases = windowCount(await storage.get('alias-purchases'), now);
+  if (purchases >= COST_POLICY.aliasChangesPerDay) return { response: fail('change_limit', 429) };
+  const amount = months * PERSONAL_ALIAS_MONTHLY_CENTS;
+  const { spender, response } = payingSpender(owner, profile, data.spender, amount, now);
+  if (response) return { response };
+  const paid = await spend(owner, profile, amount);
+  if (!paid.ok) return { response: Response.json(paid.body, { status: paid.status }) };
+  entries['alias-purchases'] = { day: Math.floor(now / DAY), count: purchases + 1 };
+  if (spender) recordSpend(spender, amount);
+  charge(profile, entries, amount, [name], months, false, paid);
+  const alias = { ...(change.alias || { name, cid: data.cid, auto_renew: false, created_at: new Date(now).toISOString() }),
+    paid_through: advance(Math.max(now, Date.parse(change.alias?.paid_through) || now), months),
+    renewal_months: months, renewal_spender: storedSpender(data.spender) };
+  delete alias.renewal_retry_at;
+  return { alias, receipt: { key: receiptKey, fingerprint }, charged: { charged_cents: amount } };
+}
+
+/** Edit an alias in place without charging: a response if that already settles the request. */
+function editAlias({ kind, alias, data, now }) {
+  if (!alias) return fail('alias_not_found', 404);
+  if (kind === 'repoint') {
+    if (Date.parse(alias.paid_through) <= now) return fail('alias_expired', 410);
+    if (!validateAliasCid(data.cid) || (data.expected_cid !== undefined && !validateAliasCid(data.expected_cid))) return fail('invalid_cid');
+    const { unchanged, conflict } = repoint(alias, { cid: data.cid, expected: data.expected_cid, now });
+    if (conflict) return conflict;
+    if (unchanged) return Response.json({ alias: publicAlias(alias) }, PRIVATE);
+  }
+  if (kind === 'settings') {
+    if (typeof data.auto_renew !== 'boolean') return fail('invalid_auto_renew');
+    // Session permission to enable auto-renew is explicit; delegated purchases
+    // remain tied to the key/grant that originally paid for this term.
+    alias.auto_renew = data.auto_renew;
+    if (data.auto_renew) alias.renewal_spender = storedSpender(data.spender);
+  }
+  return null;
+}
+
+async function changeAlias(owner, profile, change) {
+  const { kind, name, now } = change, storage = owner.state.storage, key = `${PREFIX}${name}`;
+  const stored = await storage.get(key);
+  if (stored && Date.parse(stored.paid_through) + GRACE > now) change.alias = stored;
+  const entries = {}, buying = kind === 'create' || kind === 'renew';
+  const bought = buying ? await buyTerm(owner, profile, change, entries) : { alias: change.alias, response: editAlias(change) };
+  if (bought.response) return bought.response;
+  const { alias, receipt } = bought;
+  // Settings count too: otherwise an unlimited free PATCH loop bypasses A16.
+  if (kind !== 'renew') {
+    const count = windowCount(await storage.get('alias-changes'), now);
+    if (count >= COST_POLICY.aliasChangesPerDay) return fail('change_limit', 429);
+    entries['alias-changes'] = { day: Math.floor(now / DAY), count: count + 1 };
+  }
+  const result = kind === 'delete' ? { deleted: true, name } : { alias: publicAlias(alias), ...bought.charged };
+  if (receipt) entries[receipt.key] = { until: now + 31 * DAY, fingerprint: receipt.fingerprint, result };
+  alias.updated_at = new Date(now).toISOString();
+  if (kind !== 'delete') entries[key] = alias;
+  // Schedule first: a crash before committing can cause harmless extra work,
+  // while a committed payment must never lose its accounting/expiry alarm.
+  if (buying) await scheduleAliasAlarm(owner, now + 1000);
+  else if (kind === 'settings' && alias.auto_renew) await scheduleAliasAlarm(owner,
+    Math.max(now + 1000, Date.parse(alias.paid_through) - RENEW_BEFORE, alias.renewal_retry_at || 0));
+  await storage.transaction(async txn => {
+    if (kind === 'delete') await txn.delete(key);
+    await txn.put(entries);
+  });
+  return Response.json(result, { status: kind === 'create' ? 201 : 200, ...PRIVATE });
+}
+
 /** Personal alias changes run inside UserProfile's serialized request/alarm queue. */
 export async function handlePersonalAliases(owner, request) {
   const storage = owner.state.storage, now = Date.now();
   const profile = await storage.get('profile');
   if (!profile || profile.deleted_at) return fail('Profile not found', 404);
-  const url = new URL(request.url), method = request.method;
+  const { pathname } = new URL(request.url), { method } = request;
   if (profile.aliases_closing && method !== 'GET') return fail('account_closed', 403);
   const data = method === 'GET' || method === 'DELETE' ? {} : await request.json();
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('invalid_request');
-  if (url.pathname === '/aliases' && method === 'GET') {
-    const rows = await aliases(storage);
-    const count = windowCount(await storage.get('alias-changes'), now);
-    return Response.json({ personal: [...rows.values()].filter(a => Date.parse(a.paid_through) + GRACE > now).map(publicAlias),
-      global: [...(await storage.list({ prefix: 'global-alias:' })).values()],
-      joined: await joinedAliases(storage),
-      offers: [...(await storage.list({ prefix: 'alias-offer:' })).values()], changes_left: Math.max(0, COST_POLICY.aliasChangesPerDay - count),
-      monthly_price_cents: PERSONAL_ALIAS_MONTHLY_CENTS, max_months: COST_POLICY.maxRetentionMonths,
-      max_aliases: COST_POLICY.personalAliasesPerAccount }, { headers: { 'Cache-Control': 'private, no-store' } });
-  }
-  // The content Worker supplies a cryptographically verified identity. Recheck
-  // revocation and CID caveats here before exposing this account's private map.
-  if (url.pathname === '/aliases/resolve-map' && method === 'POST') {
-    const scopes = ['aliases:read', 'downloads:spend'];
-    if (!downloadIdentityValid(profile, data.identity, now, undefined, scopes)) return fail('invalid_identity', 401);
-    const rows = await aliases(storage);
-    const personal = [...rows.values()].filter(a => Date.parse(a.paid_through) > now &&
-      downloadIdentityValid(profile, data.identity, now, a.cid, scopes));
-    return Response.json({ personal: personal.map(a => ({ name: a.name, cid: a.cid, paid_through: a.paid_through })) }, { headers: { 'Cache-Control': 'private, no-store' } });
-  }
-  const match = url.pathname.match(/^\/aliases\/personal(?:\/([^/]+)(\/renew)?)?$/);
-  if (!match) return fail('Not found', 404);
-  const create = !match[1] && method === 'POST';
-  const renew = Boolean(match[2]) && method === 'POST';
-  if (!(create || renew || (match[1] && !match[2] && ['PUT', 'PATCH', 'DELETE'].includes(method)))) return fail('Not found', 404);
-  const name = normalizeAliasName(create ? data.name : match[1]);
+  if (pathname === '/aliases' && method === 'GET') return listAliases(storage, now);
+  if (pathname === '/aliases/resolve-map' && method === 'POST') return resolveMap(storage, profile, data.identity, now);
+  const change = requestedChange(pathname, method);
+  if (!change) return fail('Not found', 404);
+  const name = normalizeAliasName(change.kind === 'create' ? data.name : change.name);
   if (!name) return fail('invalid_name');
   if (isReservedAlias(name)) return fail('reserved_name', 403);
-  const key = `${PREFIX}${name}`;
-  let alias = await storage.get(key);
-  if (alias && Date.parse(alias.paid_through) + GRACE <= now) alias = null;
-  const entries = {};
-  let receiptKey, fingerprint;
-  if (create || renew) {
-    const months = data.months ?? 12;
-    if (!Number.isSafeInteger(months) || months < 1 || months > COST_POLICY.maxRetentionMonths) return fail('invalid_months');
-    if (data.request_id !== undefined && (typeof data.request_id !== 'string' || !/^[A-Za-z0-9:_-]{1,100}$/.test(data.request_id))) return fail('invalid_request_id');
-    receiptKey = `${RECEIPTS}${data.request_id || crypto.randomUUID()}`;
-    fingerprint = JSON.stringify([create ? 'create' : 'renew', name, months, data.cid || null, data.spender || null]);
-    const prior = await storage.get(receiptKey);
-    if (prior && prior.until > now) return prior.fingerprint === fingerprint
-      ? Response.json(prior.result, { headers: { 'Cache-Control': 'private, no-store' } }) : fail('request_id_conflict', 409);
-    if (create && (alias || await storage.get(JOINED + name))) return fail('name_taken', 409);
-    if (renew && !alias) return fail('alias_not_found', 404);
-    if (create && !validateAliasCid(data.cid)) return fail('invalid_cid');
-    if (create) {
-      const rows = await aliases(storage);
-      if ([...rows.values()].filter(a => Date.parse(a.paid_through) + GRACE > now).length >= COST_POLICY.personalAliasesPerAccount) return fail('alias_limit', 409);
-    }
-    if (!retentionWithinCap(alias?.paid_through, months, new Date(now))) return fail('retention_limit');
-    const purchases = windowCount(await storage.get('alias-purchases'), now);
-    if (purchases >= COST_POLICY.aliasChangesPerDay) return fail('change_limit', 429);
-    const amount = months * PERSONAL_ALIAS_MONTHLY_CENTS;
-    const spender = data.spender ? findSpender(profile, data.spender) : null;
-    if (data.spender && !spender) return fail('invalid_credential', 403);
-    if (spender) {
-      rollSpend(spender, new Date(now), owner.nextMonthlyReset(new Date(now)));
-      if (amount > spendRoomCents(spender)) return fail('spending_limit_exceeded', 403);
-    }
-    const paid = await spend(owner, profile, amount);
-    if (!paid.ok) return Response.json(paid.body, { status: paid.status });
-    entries['alias-purchases'] = { day: Math.floor(now / DAY), count: purchases + 1 };
-    if (spender) recordSpend(spender, amount);
-    charge(profile, entries, amount, [name], months, false, paid);
-    alias = { ...(alias || { name, cid: data.cid, auto_renew: false, created_at: new Date(now).toISOString() }),
-      paid_through: advance(Math.max(now, Date.parse(alias?.paid_through) || now), months),
-      renewal_months: months, renewal_spender: storedSpender(data.spender) };
-    delete alias.renewal_retry_at;
-  } else {
-    if (!alias) return fail('alias_not_found', 404);
-    if (method === 'PUT') {
-      if (Date.parse(alias.paid_through) <= now) return fail('alias_expired', 410);
-      if (!validateAliasCid(data.cid) || (data.expected_cid !== undefined && !validateAliasCid(data.expected_cid))) return fail('invalid_cid');
-      const { unchanged, conflict } = repoint(alias, { cid: data.cid, expected: data.expected_cid, now });
-      if (conflict) return conflict;
-      if (unchanged) return Response.json({ alias: publicAlias(alias) }, { headers: { 'Cache-Control': 'private, no-store' } });
-    }
-    if (method === 'PATCH') {
-      if (typeof data.auto_renew !== 'boolean') return fail('invalid_auto_renew');
-      // Session permission to enable auto-renew is explicit; delegated purchases
-      // remain tied to the key/grant that originally paid for this term.
-      alias.auto_renew = data.auto_renew;
-      if (data.auto_renew) alias.renewal_spender = storedSpender(data.spender);
-    }
-  }
-  // Settings count too: otherwise an unlimited free PATCH loop bypasses A16.
-  if (!renew) {
-    const count = windowCount(await storage.get('alias-changes'), now);
-    if (count >= COST_POLICY.aliasChangesPerDay) return fail('change_limit', 429);
-    entries['alias-changes'] = { day: Math.floor(now / DAY), count: count + 1 };
-  }
-  const result = method === 'DELETE' ? { deleted: true, name } : { alias: publicAlias(alias), ...(create || renew ? { charged_cents: (data.months ?? 12) * PERSONAL_ALIAS_MONTHLY_CENTS } : {}) };
-  if (receiptKey) entries[receiptKey] = { until: now + 31 * DAY, fingerprint, result };
-  alias.updated_at = new Date(now).toISOString();
-  if (method !== 'DELETE') entries[key] = alias;
-  // Schedule first: a crash before committing can cause harmless extra work,
-  // while a committed payment must never lose its accounting/expiry alarm.
-  if (create || renew) await scheduleAliasAlarm(owner, now + 1000);
-  else if (method === 'PATCH' && alias.auto_renew) await scheduleAliasAlarm(owner,
-    Math.max(now + 1000, Date.parse(alias.paid_through) - RENEW_BEFORE, alias.renewal_retry_at || 0));
-  await storage.transaction(async txn => {
-    if (method === 'DELETE') await txn.delete(key);
-    await txn.put(entries);
-  });
-  return Response.json(result, { status: create ? 201 : 200, headers: { 'Cache-Control': 'private, no-store' } });
+  return changeAlias(owner, profile, { kind: change.kind, name, data, now });
 }
 
 function publicAlias(alias) {
@@ -186,6 +225,18 @@ function publicAlias(alias) {
     // Members' account IDs, invitations and versions: GET …/personal/{name} shows what may be seen.
     members, invites: _invites, history: _history, changed_by: _by, ...value } = alias;
   return { ...value, shared: Boolean(members?.length) };
+}
+
+/** Whether the credential that paid for an alias (if one did) may still pay `amount` to renew it. */
+async function renewalPayer(owner, profile, alias, amount, now) {
+  const checked = await checkStoredDbaSpender(owner.env, profile, alias.renewal_spender);
+  if (!alias.renewal_spender) return { allowed: true, spender: null };
+  const spender = checked ? findSpender(profile, alias.renewal_spender) : null;
+  if (!spender) return { allowed: false, spender: null };
+  rollSpend(spender, new Date(now), owner.nextMonthlyReset(new Date(now)));
+  const { cids, max_retention_months: maxMonths } = spender.caveats || {};
+  return { spender, allowed: Boolean(spender.scopes?.includes('aliases:purchase')) && (!cids || cids.includes(alias.cid)) &&
+    (!maxMonths || alias.renewal_months <= maxMonths) && spendRoomCents(spender) >= amount };
 }
 
 /** Renew due aliases in one debit and transaction; delete after the 30-day grace. */
@@ -205,14 +256,8 @@ export async function maintainPersonalAliases(owner) {
     const due = Math.max(expiry - RENEW_BEFORE, alias.renewal_retry_at || 0);
     if (alias.auto_renew && due <= now) {
       const amount = alias.renewal_months * PERSONAL_ALIAS_MONTHLY_CENTS;
-      const checked = await checkStoredDbaSpender(owner.env, profile, alias.renewal_spender);
-      const spender = checked && alias.renewal_spender ? findSpender(profile, alias.renewal_spender) : null;
-      if (spender) rollSpend(spender, new Date(now), owner.nextMonthlyReset(new Date(now)));
-      if ((!alias.renewal_spender || (spender && spender.scopes?.includes('aliases:purchase') &&
-        (!spender.caveats?.cids || spender.caveats.cids.includes(alias.cid)) &&
-        (!spender.caveats?.max_retention_months || alias.renewal_months <= spender.caveats.max_retention_months))) &&
-        !closed && (!spender || spendRoomCents(spender) >= amount) &&
-        retentionWithinCap(alias.paid_through, alias.renewal_months, new Date(now)) &&
+      const { allowed, spender } = await renewalPayer(owner, profile, alias, amount, now);
+      if (allowed && !closed && retentionWithinCap(alias.paid_through, alias.renewal_months, new Date(now)) &&
         (lastPaid = await spend(owner, profile, amount)).ok) {
         alias.paid_through = advance(Math.max(now, expiry), alias.renewal_months);
         if (spender) recordSpend(spender, amount);

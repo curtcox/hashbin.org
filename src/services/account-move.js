@@ -100,6 +100,93 @@ async function reassign(env, binding, name, key, field, from, to, dryRun) {
   return true;
 }
 
+const ALIAS_PREFIXES = ['global-alias:', 'alias-offer:'];
+const startsWithAny = (key, prefixes) => prefixes.some(prefix => key.startsWith(prefix));
+const without = (entries, prefixes) => Object.fromEntries(Object.entries(entries).filter(([key]) => !startsWithAny(key, prefixes)));
+
+/** Names of the global aliases a profile owns or has offered for. */
+function aliasNames(entries) {
+  return new Set(Object.entries(entries).filter(([key]) => startsWithAny(key, ALIAS_PREFIXES)).map(([, value]) => value.name));
+}
+
+/** Throws when either account is in a state that a move would lose or duplicate. */
+async function requireMovable(env, { from, to, old, oldEntries, current, newEntries }) {
+  if (current?.migrated_from !== from && !isFresh(current, await readEntries(env, 'PAYMENT_RECORDS', to), newEntries)) {
+    throw new Error(`${to} already has account data; move only into an account that has just signed in`);
+  }
+  if (old.download_outbox?.length || old.download_outbox_pending || Object.keys(oldEntries).some(key => key.startsWith(OUTBOX_PREFIX))) {
+    throw new Error(`${from} has download accounting still being delivered; try again in a few minutes`);
+  }
+}
+
+/** Stop alias changes and credits to the old account, and answer its entries once they have settled. */
+async function freezeAliases(env, from, to) {
+  const frozen = await userProfile(env, from).closeAliases();
+  if (!frozen.ok) throw new Error('Could not freeze alias changes for account move');
+  const names = aliasNames(await readEntries(env, 'USER_PROFILES', from));
+  for (const name of env.ALIAS_RECORDS ? names : []) {
+    const settled = await aliasRecord(env, name).settle({ name, admin: true });
+    if (!settled.ok) throw new Error(`Alias ${name} has accounting pending; retry the move`);
+  }
+  const barrier = await userProfile(env, from).moveAliases({ to });
+  if (!barrier.ok) throw new Error('Could not freeze alias credits for account move');
+  return readEntries(env, 'USER_PROFILES', from);
+}
+
+/** Copy the profile and payment records to the new ID. */
+async function copyAccount(env, move, report) {
+  const { from, to, dryRun, now, oldEntries, current } = move, old = oldEntries.profile;
+  const active = items => (items || []).filter(item => !item.revoked_at).length;
+  report.revoked = { api_keys: active(old.api_keys), oauth_grants: active(old.oauth_grants), admin_keys: active(old.admin_keys) };
+  report.balance_cents = old.balance_cents || 0;
+  report.profile = 'copied';
+  const payments = await readEntries(env, 'PAYMENT_RECORDS', from);
+  const hasPayments = Object.keys(payments).length > 0;
+  report.payment_records = hasPayments ? 'copied' : 'none';
+  if (dryRun || current?.migrated_from === from) return;
+  // The move barrier settled the old meter first. Its lease and receipts stay behind.
+  await writeEntries(env, 'USER_PROFILES', to, { ...without(oldEntries, ['tally:a:', 'tally:s:']), profile: movedProfile(old, from, to, current, now) });
+  if (hasPayments) await writeEntries(env, 'PAYMENT_RECORDS', to, payments);
+}
+
+async function moveGlobalAliases(env, { from, to, dryRun, oldEntries }, report) {
+  const names = aliasNames(oldEntries);
+  report.aliases = names.size;
+  if (!dryRun) for (const name of names) {
+    const response = await aliasRecord(env, name).moveOwner({
+      name, admin: true, from, to, request_id: `move-${from}-${to}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100)
+    });
+    if (!response.ok) throw new Error(`Could not move alias ${name}`);
+  }
+}
+
+// Shared personal aliases name accounts on both sides: the owner in each member's pointer, and
+// each member in the owner's record (src/durable-objects/shared-aliases.js).
+async function moveSharedAliases(env, { from, to, dryRun, oldEntries }, report) {
+  const tell = async (user, operation, body) => {
+    const response = await userProfile(env, user).sharedAlias(operation, body);
+    if (!response.ok && response.status !== 404) throw new Error(`Could not move shared aliases of ${user}`);
+  };
+  const stored = prefix => Object.entries(oldEntries).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value);
+  const members = new Set(stored('personal-alias:').flatMap(alias => (alias.members || []).map(member => member.user_id)));
+  const joined = stored('joined-alias:');
+  report.shared_aliases = members.size + joined.length;
+  if (dryRun) return;
+  for (const member of members) await tell(member, 'owner-moved', { from, to });
+  for (const { owner, owner_name: name } of joined) await tell(owner, 'member-moved', { name, from, to });
+}
+
+/** Re-point uploads, suppliers and apps. Each step is idempotent, so a resumed move simply repeats it. */
+async function moveOwnership(env, { from, to, dryRun, oldEntries }, report) {
+  for (const upload of uploadsFromEntries(oldEntries)) {
+    if (upload.content_hash && await reassign(env, 'CONTENT_METADATA', upload.content_hash, 'content', 'uploader_id', from, to, dryRun)) report.uploads++;
+  }
+  for (const supplierId of oldEntries.profile.supplier_ids || []) {
+    if (await reassign(env, 'SUPPLIER_REGISTRY', supplierId, 'supplier', 'owner_user_id', from, to, dryRun)) report.suppliers++;
+  }
+  report.apps = Number(await reassign(env, 'APPLICATION_REGISTRY', 'global', 'apps', 'owner_user_id', from, to, dryRun)) || 0;
+}
+
 /**
  * Move account `from` to user ID `to`. With dryRun, nothing is written and the
  * report says what would change. Throws with a message when the move is refused.
@@ -113,7 +200,7 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
     uploads: 0, suppliers: 0, apps: 0, revoked: {} };
 
   let oldEntries = await readEntries(env, 'USER_PROFILES', from);
-  let old = oldEntries.profile;
+  const old = oldEntries.profile;
   if (!old) throw new Error(`No profile for ${from}`);
   const resuming = old.migrated_to === to;
   if (old.migrated_to && !resuming) throw new Error(`${from} was already moved to ${old.migrated_to}`);
@@ -124,86 +211,25 @@ export async function moveAccount(env, { from, to, dryRun = false }) {
   if (circleRequired(old.circle_binding) || circleRequired(current?.circle_binding)) throw new Error('Circle protection must finish its announced release before moving either account');
 
   if (!resuming) {
-    if (current?.migrated_from !== from && !isFresh(current, await readEntries(env, 'PAYMENT_RECORDS', to), newEntries)) {
-      throw new Error(`${to} already has account data; move only into an account that has just signed in`);
-    }
-    if (old.download_outbox?.length || old.download_outbox_pending || Object.keys(oldEntries).some(key => key.startsWith(OUTBOX_PREFIX))) {
-      throw new Error(`${from} has download accounting still being delivered; try again in a few minutes`);
-    }
-
-    if (!dryRun && !old.alias_move_to) {
-      const frozen = await userProfile(env, from).closeAliases();
-      if (!frozen.ok) throw new Error('Could not freeze alias changes for account move');
-      oldEntries = await readEntries(env, 'USER_PROFILES', from);
-      const aliasNamesToSettle = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
-      for (const name of env.ALIAS_RECORDS ? aliasNamesToSettle : []) {
-        const settled = await aliasRecord(env, name).settle({ name, admin: true });
-        if (!settled.ok) throw new Error(`Alias ${name} has accounting pending; retry the move`);
-      }
-      const barrier = await userProfile(env, from).moveAliases({ to });
-      if (!barrier.ok) throw new Error('Could not freeze alias credits for account move');
-      oldEntries = await readEntries(env, 'USER_PROFILES', from);
-      old = oldEntries.profile;
-    }
-    if (old.alias_move_to && old.alias_move_to !== to) throw new Error(`${from} has an unfinished move to ${old.alias_move_to}`);
-    const profile = movedProfile(old, from, to, current, now);
-    report.revoked = {
-      api_keys: (old.api_keys || []).filter(key => !key.revoked_at).length,
-      oauth_grants: (old.oauth_grants || []).filter(grant => !grant.revoked_at).length,
-      admin_keys: (old.admin_keys || []).filter(key => !key.revoked_at).length
-    };
-    report.balance_cents = old.balance_cents || 0;
-    report.profile = 'copied';
-
-    const payments = await readEntries(env, 'PAYMENT_RECORDS', from);
-    report.payment_records = Object.keys(payments).length ? 'copied' : 'none';
-
-    if (!dryRun && current?.migrated_from !== from) {
-      // The move barrier settled the old meter first. Its lease and receipts stay behind.
-      const moved = Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('tally:a:') && !key.startsWith('tally:s:')));
-      await writeEntries(env, 'USER_PROFILES', to, { ...moved, profile });
-      if (Object.keys(payments).length) await writeEntries(env, 'PAYMENT_RECORDS', to, payments);
-    }
+    await requireMovable(env, { from, to, old, oldEntries, current, newEntries });
+    if (!dryRun && !old.alias_move_to) oldEntries = await freezeAliases(env, from, to);
+    const { alias_move_to: movingTo } = oldEntries.profile;
+    if (movingTo && movingTo !== to) throw new Error(`${from} has an unfinished move to ${movingTo}`);
+    await copyAccount(env, { from, to, dryRun, now, oldEntries, current }, report);
   }
 
-  const aliasNames = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('global-alias:') || key.startsWith('alias-offer:')).map(([, value]) => value.name));
-  report.aliases = aliasNames.size;
-  if (!dryRun) for (const name of aliasNames) {
-    const response = await aliasRecord(env, name).moveOwner({
-      name, admin: true, from, to, request_id: `move-${from}-${to}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100)
-    });
-    if (!response.ok) throw new Error(`Could not move alias ${name}`);
-  }
-
-  // Shared personal aliases name accounts on both sides: the owner in each member's pointer, and
-  // each member in the owner's record (src/durable-objects/shared-aliases.js).
-  const shared = async (user, operation, body) => {
-    const response = await userProfile(env, user).sharedAlias(operation, body);
-    if (!response.ok && response.status !== 404) throw new Error(`Could not move shared aliases of ${user}`);
-  };
-  const members = new Set(Object.entries(oldEntries).filter(([key]) => key.startsWith('personal-alias:')).flatMap(([, alias]) => (alias.members || []).map(member => member.user_id)));
-  const joined = Object.entries(oldEntries).filter(([key]) => key.startsWith('joined-alias:')).map(([, pointer]) => pointer);
-  report.shared_aliases = members.size + joined.length;
-  if (!dryRun) {
-    for (const member of members) await shared(member, 'owner-moved', { from, to });
-    for (const { owner, owner_name: name } of joined) await shared(owner, 'member-moved', { name, from, to });
-  }
-
-  // Ownership; each step is idempotent, so a resumed move simply repeats it
-  for (const upload of uploadsFromEntries(oldEntries)) {
-    if (upload.content_hash && await reassign(env, 'CONTENT_METADATA', upload.content_hash, 'content', 'uploader_id', from, to, dryRun)) report.uploads++;
-  }
-  for (const supplierId of old.supplier_ids || []) {
-    if (await reassign(env, 'SUPPLIER_REGISTRY', supplierId, 'supplier', 'owner_user_id', from, to, dryRun)) report.suppliers++;
-  }
-  report.apps = Number(await reassign(env, 'APPLICATION_REGISTRY', 'global', 'apps', 'owner_user_id', from, to, dryRun)) || 0;
+  const move = { from, to, dryRun, oldEntries };
+  await moveGlobalAliases(env, move, report);
+  await moveSharedAliases(env, move, report);
+  await moveOwnership(env, move, report);
 
   // Retire the old profile last, so an interrupted move can be resumed
   if (!dryRun && !resuming) {
+    const moved = oldEntries.profile;
     await writeEntries(env, 'USER_PROFILES', from, {
-      ...Object.fromEntries(Object.entries(oldEntries).filter(([key]) => !key.startsWith('personal-alias:') && !key.startsWith('joined-alias:') && !key.startsWith('global-alias:') && !key.startsWith('alias-offer:'))),
-      profile: { ...movedProfile(old, from, to, null, now), user_id: from, balance_cents: 0,
-        moved_balance_cents: old.balance_cents || 0, migrated_from: undefined, migrated_to: to, deleted_at: now }
+      ...without(oldEntries, ['personal-alias:', 'joined-alias:', ...ALIAS_PREFIXES]),
+      profile: { ...movedProfile(moved, from, to, null, now), user_id: from, balance_cents: 0,
+        moved_balance_cents: moved.balance_cents || 0, migrated_from: undefined, migrated_to: to, deleted_at: now }
     });
   }
   report.resumed = resuming;

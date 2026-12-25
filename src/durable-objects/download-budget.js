@@ -78,132 +78,197 @@ async function saveDownloadBudget(owner, profile, now, writes) {
   await owner.state.storage.put(entries);
 }
 
+const refuse = (error, status = 400) => Response.json({ error }, { status });
+
+/** One request against a profile's download budget. `reply` saves the profile, then answers. */
+class BudgetRequest {
+  constructor(owner, profile, data, now) {
+    Object.assign(this, { owner, profile, data, now, budget: downloadBudget(profile, now), writes: new Map(), debited: 0 });
+  }
+
+  async reply(body, status = 200) {
+    try { await saveDownloadBudget(this.owner, this.profile, this.now, this.writes); }
+    catch (error) {
+      // The charge reached the meter before this save failed: give it back, so nothing is spent.
+      if (this.debited) await give(this.owner, this.profile, this.debited, null, 'download_spend undone');
+      throw error;
+    }
+    return Response.json(body, { status });
+  }
+
+  /** Refusals are saved too: the month's refund may already have been paid when one is given. */
+  refuse(error, status = 400) { return this.reply({ error }, status); }
+}
+
+async function showBudget(call) {
+  const { budget: b } = call;
+  return call.reply({ account: b.account, keys: b.keys, spend: b.spend, float_uc: b.float_uc, balance_cents: (await funds(call.owner, call.profile)).balance_cents });
+}
+
+function setBudget(call) {
+  if (!validDownloadCaps(call.data.account)) return call.refuse('Invalid caps');
+  call.budget.account = call.data.account;
+  return showBudget(call);
+}
+
+function setKeyBudget(call) {
+  const { profile, data, budget } = call;
+  const collection = data.kind === 'oauth' ? profile.oauth_grants : data.kind === 'dba' ? profile.dba_credentials : profile.api_keys;
+  if (!collection?.some(k => (k.key_id || k.grant_id || k.credential_id) === data.key_id && !k.revoked_at)) return call.refuse('Key or grant not found', 404);
+  if (!validDownloadCaps(data.caps)) return call.refuse('Invalid caps');
+  if (data.caps === null) delete budget.keys[data.key_id]; else budget.keys[data.key_id] = data.caps;
+  return call.reply({ caps: data.caps });
+}
+
+function listSessions(call) {
+  return call.reply({ sessions: Object.entries(call.budget.sessions).map(([session_id, s]) => ({ session_id, ...s })) });
+}
+
+function openSession(call) {
+  const { sessions } = call.budget, now = call.now.getTime();
+  for (const [id, s] of Object.entries(sessions)) {
+    if (s.revoked_at || s.expires_at <= now || (!s.active && s.handshake_expires_at <= now)) delete sessions[id];
+  }
+  if (Object.keys(sessions).length >= 100) return call.refuse('Revoke an existing session first');
+  const sid = crypto.randomUUID();
+  sessions[sid] = { created_at: call.now.toISOString(), revoked_at: null, active: false, expires_at: now + 30 * 86400000, handshake_expires_at: now + 60000 };
+  return call.reply({ sid });
+}
+
+function revokeSession(call) {
+  const { sessions } = call.budget;
+  if (!Object.hasOwn(sessions, call.data.sid)) return call.refuse('Session not found', 404);
+  sessions[call.data.sid].revoked_at = call.now.toISOString();
+  return call.reply({ revoked: true });
+}
+
+function activateSession(call) {
+  const { sessions } = call.budget;
+  const s = Object.hasOwn(sessions, call.data.sid) ? sessions[call.data.sid] : null;
+  if (!s || s.revoked_at || s.active || s.handshake_expires_at <= call.now.getTime()) return call.refuse('Invalid handshake', 401);
+  s.active = true;
+  return call.reply({ expires_at: s.expires_at });
+}
+
+/** The answer that refuses a lease before any money is looked at, or null. */
+async function leaseRefusal(call) {
+  const { owner, profile, data, now } = call;
+  // A returned remainder is independent of eligibility for a replacement.
+  // Commit it even when revocation or the hard stop rejects that replacement.
+  if (owner.env.COST_SAFETY_HARD_STOP === 'true') return call.reply({ funded: false, reason: 'hard_stop' }, 503);
+  // A DBA credential may have been revoked at DBA since it signed this URL
+  if (data.identity?.kind === 'dba' && !await checkStoredDbaSpender(owner.env, profile, { kind: 'dba', id: data.identity.k })) {
+    return call.reply({ funded: false, reason: 'dba_unavailable' }, 503);
+  }
+  if (!downloadIdentityValid(profile, data.identity, now.getTime(), typeof data.cid === 'string' ? data.cid : undefined)) return call.reply({ funded: false, reason: 'invalid_identity' }, 401);
+  if (!Number.isSafeInteger(data.price_uc) || data.price_uc < IDENTIFIED_DOWNLOAD_UC || !Number.isInteger(data.requests) || data.requests < 1 || data.requests > 250 ||
+    typeof data.request_id !== 'string' || !data.request_id.length || data.request_id.length > 100) return call.reply({ error: 'Invalid lease' }, 400);
+  return null;
+}
+
+/** The answer to a request whose lease was already made (a retry must not debit twice), or null. */
+async function priorLease(call) {
+  const { owner, data, budget, writes, now } = call;
+  const prior = await readDownloadLease(owner.state.storage, budget, writes, data.request_id, now.getTime());
+  if (!prior) return null;
+  if (prior.identity !== identityKey(data.identity) ||
+    (prior.price_uc !== undefined && (prior.price_uc !== data.price_uc || prior.requests !== data.requests))) {
+    return call.reply({ error: 'Lease request mismatch' }, 400);
+  }
+  if (prior.returned_at) return call.reply({ funded: false, reason: 'returned' });
+  return call.reply({ ...prior, lease_id: data.request_id, funded: true });
+}
+
+/** What the identity may still spend, under its balance, download caps and credential limit. */
+async function leaseRoom(call, usage, credential) {
+  const { owner, profile, budget: b, now, data: { identity } } = call;
+  let room = (await funds(owner, profile)).balance_cents * UC + b.float_uc;
+  // Keys and grants need their own download caps; a DBA credential has them only if set
+  // (its grant's spend cap and the account caps bound it either way).
+  const ownCaps = identity.k && (identity.kind !== 'dba' || b.keys[identity.k]);
+  for (const [caps, used] of [[b.account, b.spend.account], ...(ownCaps ? [[b.keys[identity.k], usage]] : [])]) {
+    room = Math.min(room, caps ? caps.daily_cap_cents * UC - used.day_uc : 0, caps ? caps.monthly_cap_cents * UC - used.month_uc : 0);
+  }
+  // The key or grant's own monthly spending limit applies on top of download caps
+  if (credential) {
+    rollSpend(credential, now, owner.nextMonthlyReset(now));
+    const credentialRoom = spendRoomCents(credential);
+    if (credentialRoom !== Infinity) room = Math.min(room, Math.floor(credentialRoom * UC + 0.0001));
+  }
+  return room;
+}
+
+/** Record a lease's charge against the account, the identity and its credential. */
+function countLeaseCharge(call, charge, usage, credential) {
+  const { owner, profile, budget: b } = call;
+  b.float_uc -= charge;
+  for (const used of [b.spend.account, usage].filter(Boolean)) { used.day_uc += charge; used.month_uc += charge; }
+  if (!credential) return;
+  const before = credential.spend_used_cents || 0;
+  recordSpend(credential, charge / UC);
+  const limit = credential.caveats?.monthly_spend_limit_cents;
+  if (credential.grant_id && limit && before < limit * 0.8 && credential.spend_used_cents >= limit * 0.8) {
+    owner.securityEvent(profile, 'grant_spend_80_percent', credential.grant_id);
+  }
+}
+
+/** Fund a lease of downloads, or with `checkOnly` say whether one would be funded. */
+async function lease(call, checkOnly = false) {
+  const answered = await leaseRefusal(call) || await priorLease(call);
+  if (answered) return answered;
+  const { owner, profile, budget: b, data, now } = call, { identity, price_uc: price, requests } = data;
+  const usage = identity.k ? (b.spend.keys[identity.k] ||= { day_uc: 0, month_uc: 0 }) : null;
+  const credential = DELEGATED.has(identity.kind) && findSpender(profile, { kind: identity.kind, id: identity.k }, now);
+  const room = await leaseRoom(call, usage, credential);
+  const amount = Math.floor(Math.min(room, price * requests) / price) * price;
+  // The lease's request budget stays `amount`; what it charges is at least the minimum lease charge.
+  const charge = Math.max(amount, MIN_LEASE_CHARGE_UC);
+  if (amount < price || charge > room) return call.reply({ funded: false, reason: 'exhausted' });
+  if (checkOnly) return call.reply({ funded: true, expires_at: now.getTime() + 60000 });
+  const debit = Math.max(0, Math.ceil((charge - b.float_uc) / UC));
+  if (debit && !await moneyMovement(owner, profile, debit, 'download_spend')) return call.reply({ funded: false, reason: 'exhausted' });
+  if (debit) { b.float_uc += debit * UC; call.debited = debit; }
+  countLeaseCharge(call, charge, usage, credential);
+  // Keep old leases long enough for delayed returns; evicted isolates remain spent.
+  for (const [id, l] of Object.entries(b.leases)) if (l.expires_at < now.getTime() - 86400000) delete b.leases[id];
+  const expires_at = Math.min(now.getTime() + 60000, Date.parse(`${b.spend.day}T00:00:00Z`) + 86400000,
+    identity.exp ? identity.exp * 1000 : Infinity);
+  call.writes.set(data.request_id, { identity: identityKey(identity), kind: identity.kind, k: identity.k, spend_reset: credential?.spend_reset,
+    price_uc: price, requests, lease_uc: amount, charge_uc: charge, min_uc: MIN_LEASE_CHARGE_UC,
+    expires_at, day: b.spend.day, month: b.spend.month });
+  outbox(profile, { revenue_cents: charge / UC });
+  return call.reply({ funded: true, lease_id: data.request_id, lease_uc: amount, expires_at });
+}
+
+const BUDGET_ROUTES = new Map([
+  ['GET /download/budget', showBudget],
+  ['PUT /download/budget', setBudget],
+  ['PUT /download/key-budget', setKeyBudget],
+  ['GET /download/sessions', listSessions],
+  ['POST /download/sessions', openSession],
+  ['DELETE /download/sessions', revokeSession],
+  ['POST /download/session/activate', activateSession],
+  ['POST /download/return', call => call.reply({ returned: true })],
+  ['POST /download/lease', call => lease(call)],
+  ['POST /download/check', call => lease(call, true)],
+]);
+
 export async function handleDownloadBudget(owner, request) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   if (path === '/download/funded-content' && method === 'GET') return Response.json({ items: await listFundedContent(owner.state.storage, url.searchParams.get('cid')) });
   const profile = await owner.state.storage.get('profile');
-  if (!profile || profile.deleted_at) return Response.json({ error: 'Profile not found' }, { status: 404 });
+  if (!profile || profile.deleted_at) return refuse('Profile not found', 404);
+  const route = BUDGET_ROUTES.get(`${method} ${path}`);
+  if (!route) return refuse('Not found', 404);
   const now = new Date();
-  const b = downloadBudget(profile, now);
-  const writes = new Map();
-  const data = ['POST', 'PUT', 'DELETE'].includes(method) ? await request.json() : {};
+  const data = method === 'GET' ? {} : await request.json();
+  const call = new BudgetRequest(owner, profile, data, now);
   // Returns from the previous UTC window must be reconciled before rolling it over.
   if (path === '/download/lease' || path === '/download/return') {
-    await returnLease(owner, profile, b, data.identity, data, writes, now);
+    await returnLease(owner, profile, call.budget, data.identity, data, call.writes, now);
     // Which files the returned lease served (S23); a failure never refuses the lease.
     try { await recordFundedContent(owner.state.storage, data.cids, now); } catch (error) { console.warn('Funded content index skipped', error.message); }
   }
-  await rollover(owner, profile, b, now);
-  let debited = 0;
-  const reply = async (body, status = 200) => {
-    try { await saveDownloadBudget(owner, profile, now, writes); }
-    catch (error) {
-      // The charge reached the meter before this save failed: give it back, so nothing is spent.
-      if (debited) await give(owner, profile, debited, null, 'download_spend undone');
-      throw error;
-    }
-    return Response.json(body, { status });
-  };
-  let result;
-  if (path === '/download/budget' && ['GET', 'PUT'].includes(method)) {
-    if (method === 'PUT') {
-      if (!validDownloadCaps(data.account)) return Response.json({ error: 'Invalid caps' }, { status: 400 });
-      b.account = data.account;
-    }
-    result = { account: b.account, keys: b.keys, spend: b.spend, float_uc: b.float_uc, balance_cents: (await funds(owner, profile)).balance_cents };
-  } else if (path === '/download/key-budget' && method === 'PUT') {
-    const collection = data.kind === 'oauth' ? profile.oauth_grants : data.kind === 'dba' ? profile.dba_credentials : profile.api_keys;
-    if (!collection?.some(k => (k.key_id || k.grant_id || k.credential_id) === data.key_id && !k.revoked_at)) return Response.json({ error: 'Key or grant not found' }, { status: 404 });
-    if (!validDownloadCaps(data.caps)) return Response.json({ error: 'Invalid caps' }, { status: 400 });
-    if (data.caps === null) delete b.keys[data.key_id]; else b.keys[data.key_id] = data.caps;
-    result = { caps: data.caps };
-  } else if (path === '/download/sessions' && method === 'GET') {
-    result = { sessions: Object.entries(b.sessions).map(([session_id, s]) => ({ session_id, ...s })) };
-  } else if (path === '/download/sessions' && method === 'POST') {
-    for (const [id, s] of Object.entries(b.sessions)) {
-      if (s.revoked_at || s.expires_at <= now.getTime() || (!s.active && s.handshake_expires_at <= now.getTime())) delete b.sessions[id];
-    }
-    if (Object.keys(b.sessions).length >= 100) return Response.json({ error: 'Revoke an existing session first' }, { status: 400 });
-    const sid = crypto.randomUUID();
-    b.sessions[sid] = { created_at: now.toISOString(), revoked_at: null, active: false, expires_at: now.getTime() + 30 * 86400000, handshake_expires_at: now.getTime() + 60000 };
-    result = { sid };
-  } else if (path === '/download/sessions' && method === 'DELETE') {
-    if (!Object.hasOwn(b.sessions, data.sid)) return Response.json({ error: 'Session not found' }, { status: 404 });
-    b.sessions[data.sid].revoked_at = now.toISOString(); result = { revoked: true };
-  } else if (path === '/download/session/activate' && method === 'POST') {
-    const s = Object.hasOwn(b.sessions, data.sid) ? b.sessions[data.sid] : null;
-    if (!s || s.revoked_at || s.active || s.handshake_expires_at <= now.getTime()) return Response.json({ error: 'Invalid handshake' }, { status: 401 });
-    s.active = true; result = { expires_at: s.expires_at };
-  } else if (path === '/download/return' && method === 'POST') {
-    result = { returned: true };
-  } else if ((path === '/download/lease' || path === '/download/check') && method === 'POST') {
-    // A returned remainder is independent of eligibility for a replacement.
-    // Commit it even when revocation or the hard stop rejects that replacement.
-    if (owner.env.COST_SAFETY_HARD_STOP === 'true') return reply({ funded: false, reason: 'hard_stop' }, 503);
-    // A DBA credential may have been revoked at DBA since it signed this URL
-    if (data.identity?.kind === 'dba' && !await checkStoredDbaSpender(owner.env, profile, { kind: 'dba', id: data.identity.k })) {
-      return reply({ funded: false, reason: 'dba_unavailable' }, 503);
-    }
-    if (!downloadIdentityValid(profile, data.identity, now.getTime(), typeof data.cid === 'string' ? data.cid : undefined)) return reply({ funded: false, reason: 'invalid_identity' }, 401);
-    const identity = data.identity, price = data.price_uc;
-    if (!Number.isSafeInteger(price) || price < IDENTIFIED_DOWNLOAD_UC || !Number.isInteger(data.requests) || data.requests < 1 || data.requests > 250 ||
-      typeof data.request_id !== 'string' || !data.request_id.length || data.request_id.length > 100) return reply({ error: 'Invalid lease' }, 400);
-    // Retrying a request after a lost DO response must not debit twice.
-    const prior = await readDownloadLease(owner.state.storage, b, writes, data.request_id, now.getTime());
-    if (prior) {
-      if (prior.identity !== identityKey(identity) ||
-        (prior.price_uc !== undefined && (prior.price_uc !== price || prior.requests !== data.requests))) {
-        return reply({ error: 'Lease request mismatch' }, 400);
-      }
-      if (prior.returned_at) return reply({ funded: false, reason: 'returned' });
-      return reply({ ...prior, lease_id: data.request_id, funded: true });
-    }
-    const usage = identity.k ? (b.spend.keys[identity.k] ||= { day_uc: 0, month_uc: 0 }) : null;
-    let room = (await funds(owner, profile)).balance_cents * UC + b.float_uc;
-    // Keys and grants need their own download caps; a DBA credential has them only if set
-    // (its grant's spend cap and the account caps bound it either way).
-    const ownCaps = identity.k && (identity.kind !== 'dba' || b.keys[identity.k]);
-    for (const [caps, used] of [[b.account, b.spend.account], ...(ownCaps ? [[b.keys[identity.k], usage]] : [])]) {
-      room = Math.min(room, caps ? caps.daily_cap_cents * UC - used.day_uc : 0, caps ? caps.monthly_cap_cents * UC - used.month_uc : 0);
-    }
-    // The key or grant's own monthly spending limit applies on top of download caps
-    const credential = DELEGATED.has(identity.kind) && findSpender(profile, { kind: identity.kind, id: identity.k }, now);
-    if (credential) {
-      rollSpend(credential, now, owner.nextMonthlyReset(now));
-      const credentialRoom = spendRoomCents(credential);
-      if (credentialRoom !== Infinity) room = Math.min(room, Math.floor(credentialRoom * UC + 0.0001));
-    }
-    const amount = Math.floor(Math.min(room, price * data.requests) / price) * price;
-    // The lease's request budget stays `amount`; what it charges is at least the minimum lease charge.
-    const charge = Math.max(amount, MIN_LEASE_CHARGE_UC);
-    if (amount < price || charge > room) result = { funded: false, reason: 'exhausted' };
-    else if (path === '/download/check') result = { funded: true, expires_at: now.getTime() + 60000 };
-    else {
-      const debit = Math.max(0, Math.ceil((charge - b.float_uc) / UC));
-      if (debit && !await moneyMovement(owner, profile, debit, 'download_spend')) return reply({ funded: false, reason: 'exhausted' });
-      if (debit) { b.float_uc += debit * UC; debited = debit; }
-      b.float_uc -= charge;
-      b.spend.account.day_uc += charge; b.spend.account.month_uc += charge;
-      if (usage) { usage.day_uc += charge; usage.month_uc += charge; }
-      if (credential) {
-        const before = credential.spend_used_cents || 0;
-        recordSpend(credential, charge / UC);
-        const limit = credential.caveats?.monthly_spend_limit_cents;
-        if (credential.grant_id && limit && before < limit * 0.8 && credential.spend_used_cents >= limit * 0.8) {
-          owner.securityEvent(profile, 'grant_spend_80_percent', credential.grant_id);
-        }
-      }
-      // Keep old leases long enough for delayed returns; evicted isolates remain spent.
-      for (const [id, l] of Object.entries(b.leases)) if (l.expires_at < now.getTime() - 86400000) delete b.leases[id];
-      const expires_at = Math.min(now.getTime() + 60000, Date.parse(`${b.spend.day}T00:00:00Z`) + 86400000,
-        data.identity.exp ? data.identity.exp * 1000 : Infinity);
-      const lease = { identity: identityKey(identity), kind: identity.kind, k: identity.k, spend_reset: credential?.spend_reset,
-        price_uc: price, requests: data.requests, lease_uc: amount, charge_uc: charge, min_uc: MIN_LEASE_CHARGE_UC,
-        expires_at, day: b.spend.day, month: b.spend.month };
-      writes.set(data.request_id, lease);
-      outbox(profile, { revenue_cents: charge / UC });
-      result = { funded: true, lease_id: data.request_id, lease_uc: amount, expires_at };
-    }
-  } else return Response.json({ error: 'Not found' }, { status: 404 });
-  return reply(result);
+  await rollover(owner, profile, call.budget, now);
+  return route(call);
 }
