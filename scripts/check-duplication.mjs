@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Token-level copy-paste detector over src/ and workers/ with a no-growth ratchet baseline.
+ * Token-level copy-paste detector over src/, workers/, frontend/js/, scripts/ and spec/ with a no-growth ratchet baseline.
  *
  *   node scripts/check-duplication.mjs                    check for new or growing clones
  *   node scripts/check-duplication.mjs --update-baseline  tighten baseline after removing clones
@@ -8,17 +8,17 @@
  *   node scripts/check-duplication.mjs --pre-push <remote> <url> < refs
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import * as espree from 'espree';
-import { glob } from 'tinyglobby';
-import { runRatchetCli } from './ratchet.mjs';
+import { readSources, runRatchet } from './ratchet.mjs';
 
 const BASELINE_PATH = 'scripts/duplication-baseline.json';
 const MIN_TOKENS = 50;
 const UPDATE_HINT = 'npm run check:duplication -- --update-baseline';
-const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
-const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
+const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js', 'frontend/js/**/*.js', 'scripts/**/*.{js,mjs}', 'spec/**/*.mjs'];
+// Tests, third-party code, and copies: domain-migration.js is written from scripts/owned-apps/migration.js,
+// and diagram-oauth.js is kept in step with curtcox/modl.
+const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js', 'frontend/js/dba-sdk.js',
+  'frontend/js/subetha-reports.js', 'frontend/js/domain-migration.js', 'scripts/reports/pages/diagram-oauth.js'];
 
 /**
  * Tokenize a JS module and strip leading `import` statements so repeated import blocks
@@ -27,7 +27,9 @@ const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.
  * @returns {{ tokens: object[], keys: string[] }}
  */
 function tokenizeLogic(source) {
-  const tokens = espree.tokenize(source, { ecmaVersion: 2022, loc: true });
+  // Espree reads neither `#!` lines nor import attributes.
+  const readable = source.replace(/^#!.*/, '').replace(/^(import .*) with \{.*\};$/gm, '$1;');
+  const tokens = espree.tokenize(readable, { ecmaVersion: 2022, loc: true });
   let start = 0;
   while (start < tokens.length && tokens[start].type === 'Keyword' && tokens[start].value === 'import') {
     while (start < tokens.length && tokens[start].value !== ';') start++;
@@ -53,8 +55,9 @@ export function findDuplication(files, minTokens = MIN_TOKENS) {
   for (const file of files) {
     try {
       tokenized.push({ path: file.path, ...tokenizeLogic(file.source) });
-    } catch {
-      // Skip files ESLint/espree cannot parse (e.g., JSON import attributes in src/app-safety.js).
+    } catch (error) {
+      // A file skipped quietly would never be checked.
+      throw new Error(`${file.path}: ${error.message}`, { cause: error });
     }
   }
 
@@ -123,23 +126,14 @@ export function findDuplication(files, minTokens = MIN_TOKENS) {
   return { counts, details };
 }
 
-async function collectRepoDuplication() {
-  const paths = (await glob(SOURCE_GLOBS, { ignore: IGNORED })).sort();
-  const files = paths.map(path => ({ path, source: readFileSync(path, 'utf8') }));
-  return findDuplication(files);
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  process.exitCode = await runRatchetCli({
-    argv: process.argv.slice(2),
-    baselinePath: BASELINE_PATH,
-    comment: `Grandfathered token clones (>= ${MIN_TOKENS} tokens) in src/ and workers/. Clones may not grow; after deduplicating, run: ${UPDATE_HINT}. See scripts/check-duplication.mjs.`,
-    updateHint: UPDATE_HINT,
-    collect: collectRepoDuplication,
-    describeKey: (key, details) => {
-      const info = details.get(key);
-      return info ? `${key} (${info.tokens} tokens across ${info.locations.join(', ')})` : key;
-    },
-    label: 'code duplication',
-  });
-}
+await runRatchet(import.meta.url, {
+  baselinePath: BASELINE_PATH,
+  comment: `Grandfathered token clones (>= ${MIN_TOKENS} tokens) in src/, workers/, frontend/js/, scripts/ and spec/. Clones may not grow; after deduplicating, run: ${UPDATE_HINT}. See scripts/check-duplication.mjs.`,
+  updateHint: UPDATE_HINT,
+  collect: async () => findDuplication(await readSources(SOURCE_GLOBS, IGNORED)),
+  describeKey: (key, details) => {
+    const info = details.get(key);
+    return info ? `${key} (${info.tokens} tokens across ${info.locations.join(', ')})` : key;
+  },
+  label: 'code duplication',
+});

@@ -8,12 +8,10 @@
  *
  * An import from a test counts as a use. There is no baseline: none were left when it was adopted.
  */
-import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import * as espree from 'espree';
 import { glob } from 'tinyglobby';
-import { runRatchetCli } from './ratchet.mjs';
+import { readSources, runRatchet } from './ratchet.mjs';
 
 const CHECKED = ['src/**/*.js', 'workers/**/*.js', 'scripts/**/*.{js,mjs}', 'frontend/js/**/*.js'];
 const IMPORTERS = [...CHECKED, 'frontend/**/*.{js,html}', 'tests/**/*.{js,mjs}', 'test-utils/**/*.js', 'spec/**/*.mjs', '*.{js,mjs}'];
@@ -113,18 +111,15 @@ export function findDeadExports(files) {
 
 async function collectDeadExports() {
   const checked = new Set((await glob(CHECKED, { ignore: IGNORED })).filter(path => !TEST_FILE.test(path) && !ENTRY_POINTS.has(path)));
-  const paths = (await glob(IMPORTERS, { ignore: IGNORED })).sort();
-  return findDeadExports(paths.map(path => ({ path, source: readFileSync(path, 'utf8'), checked: checked.has(path) })));
+  const files = await readSources(IMPORTERS, IGNORED);
+  return findDeadExports(files.map(file => ({ ...file, checked: checked.has(file.path) })));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  process.exitCode = await runRatchetCli({
-    argv: process.argv.slice(2),
-    baselinePath: 'scripts/dead-exports-baseline.json',
-    comment: 'Exports nothing imports. See scripts/check-dead-exports.mjs.',
-    updateHint: 'npm run check:dead-exports -- --update-baseline',
-    collect: collectDeadExports,
-    describeKey: (key, details) => details.get(key) || key,
-    label: 'dead export',
-  });
-}
+await runRatchet(import.meta.url, {
+  baselinePath: 'scripts/dead-exports-baseline.json',
+  comment: 'Exports nothing imports. See scripts/check-dead-exports.mjs.',
+  updateHint: 'npm run check:dead-exports -- --update-baseline',
+  collect: collectDeadExports,
+  describeKey: (key, details) => details.get(key) || key,
+  label: 'dead export',
+});

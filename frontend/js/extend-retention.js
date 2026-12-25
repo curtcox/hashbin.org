@@ -4,7 +4,7 @@
  */
 
 import { authenticatedFetch, formatBalance } from './utils.js';
-import { validate256tCID } from './hash256t.js';
+import { cidFromPage } from './upload-page.js';
 
 const card = document.getElementById('extend-card');
 const form = document.getElementById('extend-form');
@@ -30,14 +30,6 @@ function addMonths(isoDate, months) {
   date.setMonth(date.getMonth() + months);
   if (date.getDate() !== day) date.setDate(0);
   return date;
-}
-
-function cidFromPage() {
-  const fromQuery = new URLSearchParams(window.location.search).get('cid');
-  if (fromQuery && validate256tCID(fromQuery)) return fromQuery;
-  const parts = window.location.pathname.split('/').filter(Boolean);
-  const candidate = parts[0] === 'dashboard' && parts[1] === 'uploads' ? parts[2] : null;
-  return candidate && !candidate.endsWith('.html') && validate256tCID(candidate) ? candidate : null;
 }
 
 function showMessage(text, type) {

@@ -8,11 +8,8 @@
  *   node scripts/check-literals.mjs --write-baseline   grandfather existing repeated constants (adoption only)
  *   node scripts/check-literals.mjs --pre-push <remote> <url> < refs
  */
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import * as espree from 'espree';
-import { glob } from 'tinyglobby';
-import { runRatchetCli } from './ratchet.mjs';
+import { readSources, runRatchet } from './ratchet.mjs';
 
 const BASELINE_PATH = 'scripts/literals-baseline.json';
 const UPDATE_HINT = 'npm run check:literals -- --update-baseline';
@@ -126,20 +123,11 @@ export function findRepeatedLiterals(files) {
   return { counts, details };
 }
 
-async function collectRepoLiterals() {
-  const paths = (await glob(SOURCE_GLOBS, { ignore: IGNORED })).sort();
-  const files = paths.map(path => ({ path, source: readFileSync(path, 'utf8') }));
-  return findRepeatedLiterals(files);
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  process.exitCode = await runRatchetCli({
-    argv: process.argv.slice(2),
-    baselinePath: BASELINE_PATH,
-    comment: `Grandfathered repeated numeric/unit constants in src/ and workers/. None may be added or copied further; after deduplicating, run: ${UPDATE_HINT}. See scripts/check-literals.mjs.`,
-    updateHint: UPDATE_HINT,
-    collect: collectRepoLiterals,
-    describeKey: (key, details) => details.get(key) || key,
-    label: 'repeated literal',
-  });
-}
+await runRatchet(import.meta.url, {
+  baselinePath: BASELINE_PATH,
+  comment: `Grandfathered repeated numeric/unit constants in src/ and workers/. None may be added or copied further; after deduplicating, run: ${UPDATE_HINT}. See scripts/check-literals.mjs.`,
+  updateHint: UPDATE_HINT,
+  collect: async () => findRepeatedLiterals(await readSources(SOURCE_GLOBS, IGNORED)),
+  describeKey: (key, details) => details.get(key) || key,
+  label: 'repeated literal',
+});

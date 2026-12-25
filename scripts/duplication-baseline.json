@@ -1,4 +1,4 @@
 {
-  "comment": "Grandfathered token clones (>= 50 tokens) in src/ and workers/. Clones may not grow; after deduplicating, run: npm run check:duplication -- --update-baseline. See scripts/check-duplication.mjs.",
+  "comment": "Grandfathered token clones (>= 50 tokens) in src/, workers/, frontend/js/, scripts/ and spec/. Clones may not grow; after deduplicating, run: npm run check:duplication -- --update-baseline. See scripts/check-duplication.mjs.",
   "entries": {}
 }

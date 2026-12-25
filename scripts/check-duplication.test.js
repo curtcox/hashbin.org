@@ -42,4 +42,14 @@ describe('scripts/check-duplication', () => {
     ], 30);
     expect(result.counts).toEqual({});
   });
+
+  it('reads scripts with a #! line and imports with attributes, and names a file it cannot read', () => {
+    const body = 'export const total = items => items.map(item => item.price * item.count).reduce((sum, price) => sum + price, 0);';
+    const { details } = findDuplication([
+      { path: 'scripts/a.mjs', source: `#!/usr/bin/env node\n${body}` },
+      { path: 'src/b.js', source: `import data from './b.json' with { type: 'json' };\n${body}` },
+    ], 30);
+    expect([...details.values()].map(clone => clone.locations)).toEqual([['scripts/a.mjs:2-2', 'src/b.js:2-2']]);
+    expect(() => findDuplication([{ path: 'src/bad.js', source: "const open = '" }])).toThrow('src/bad.js');
+  });
 });

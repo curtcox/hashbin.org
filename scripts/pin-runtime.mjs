@@ -2,8 +2,8 @@
 import { readFile, writeFile, mkdtemp, rm, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { runMain } from './cli.mjs';
 import { publishFile, DEFAULT_BASE_URL, DEFAULT_CLIENT_ID, mimeTypeFor, keychainRead, keychainStore } from './publish.mjs';
 import { computeCID } from '../frontend/sdk/hashbin.js';
 import { calculateRetentionCost } from '../src/utils/pricing.js';
@@ -88,4 +88,4 @@ async function main() {
   const hashes = expectedHashes(await read(options.hashes), await read(options.lock));
   console.log(JSON.stringify(await pinRuntime({ name, version, prefix, files, hashes, dryRun: options.dryRun === true }), null, 2));
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+await runMain(import.meta.url, main);

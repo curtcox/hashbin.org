@@ -4,7 +4,8 @@
  * per message. Messages are private to the two of them and the site's owner.
  */
 import { authenticatedFetch } from './utils.js';
-import { escapeHtml, formatDisputeDate } from './disputes.js';
+import { formatDisputeDate } from './disputes.js';
+import { escapeHtml } from './html.js';
 
 const ERRORS = {
   INVALID_APPEAL_TOKEN: 'That token does not match this report.',

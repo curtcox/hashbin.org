@@ -128,6 +128,16 @@ async function showThread(card, disputeId) {
   card.querySelector('.admin-thread').innerHTML = items ? `<ol>${items}</ol>` : '<p class="form-text">No messages.</p>';
 }
 
+async function updateDispute(cid, body) {
+  const response = await adminFetch(`/api/admin/disputes/${encodeURIComponent(cid)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    showError(`Update failed: ${data.error || response.status}`);
+    return;
+  }
+  await load();
+}
+
 async function resolve(cid, status, reason, claimType) {
   const aliasAction = status === 'reclaim' ? 'reclaim' : 'suspend';
   if (status === 'reclaim') status = 'closed_deleted';
@@ -142,16 +152,7 @@ async function resolve(cid, status, reason, claimType) {
   }
   if (!window.confirm(`Really ${verb}?${warning}`)) return;
 
-  const response = await adminFetch(`/api/admin/disputes/${encodeURIComponent(cid)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status, alias_action: aliasAction, resolution_reason: reason || undefined })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    showError(`Update failed: ${data.error || response.status}`);
-    return;
-  }
-  await load();
+  await updateDispute(cid, { status, alias_action: aliasAction, resolution_reason: reason || undefined });
 }
 
 // Counter-notice steps on copyright disputes; the content stays blocked
@@ -171,13 +172,7 @@ async function recordStep(cid, step) {
     return;
   }
 
-  const response = await adminFetch(`/api/admin/disputes/${encodeURIComponent(cid)}`, { method: 'PATCH', body: JSON.stringify(body) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    showError(`Update failed: ${data.error || response.status}`);
-    return;
-  }
-  await load();
+  await updateDispute(cid, body);
 }
 
 async function loadInfringers() {

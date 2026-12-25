@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runMain } from './cli.mjs';
 import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 import { splitRuntimeAssets } from './owned-apps/apptron-assets.mjs';
 
@@ -225,4 +226,4 @@ async function main() {
     }
   }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+await runMain(import.meta.url, main);

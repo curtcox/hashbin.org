@@ -3,6 +3,8 @@
  * Helper functions for rate limit display and pricing
  */
 
+const plural = (count, unit) => `${count} ${unit}${count > 1 ? 's' : ''}`;
+
 /**
  * Format MTBR (minimum time between requests) to human-readable text
  * @param {number} mtbrMs MTBR in milliseconds
@@ -184,13 +186,13 @@ export function formatTimeUntil(nextAvailableAt) {
   const days = Math.floor(hours / 24);
 
   if (days > 0) {
-    return `${days} day${days > 1 ? 's' : ''}`;
+    return plural(days, 'day');
   } else if (hours > 0) {
-    return `${hours} hour${hours > 1 ? 's' : ''}`;
+    return plural(hours, 'hour');
   } else if (minutes > 0) {
-    return `${minutes} minute${minutes > 1 ? 's' : ''}`;
+    return plural(minutes, 'minute');
   } else {
-    return `${seconds} second${seconds > 1 ? 's' : ''}`;
+    return plural(seconds, 'second');
   }
 }
 
@@ -206,18 +208,17 @@ const MTBR_PRESETS = [
   { value: 86400000, label: '1day' }
 ];
 
+// The slider's 0-100 positions cover the presets on a logarithmic scale
+const SLIDER_START = Math.log(MTBR_PRESETS[0].value);
+const SLIDER_STEP = (Math.log(MTBR_PRESETS.at(-1).value) - SLIDER_START) / 100;
+
 /**
  * Convert slider position (0-100) to MTBR value (logarithmic scale)
  * @param {number} position Slider position (0-100)
  * @returns {number} MTBR in milliseconds
  */
 export function sliderToMTBR(position) {
-  // Logarithmic scale between presets
-  const minLog = Math.log(MTBR_PRESETS[0].value);
-  const maxLog = Math.log(MTBR_PRESETS[MTBR_PRESETS.length - 1].value);
-  const scale = (maxLog - minLog) / 100;
-  
-  const logValue = minLog + (position * scale);
+  const logValue = SLIDER_START + (position * SLIDER_STEP);
   const mtbr = Math.round(Math.exp(logValue));
   
   // Ensure minimum
@@ -230,12 +231,8 @@ export function sliderToMTBR(position) {
  * @returns {number} Slider position (0-100)
  */
 export function mtbrToSlider(mtbr) {
-  const minLog = Math.log(MTBR_PRESETS[0].value);
-  const maxLog = Math.log(MTBR_PRESETS[MTBR_PRESETS.length - 1].value);
-  const scale = (maxLog - minLog) / 100;
-  
   const logValue = Math.log(Math.max(mtbr, 100));
-  const position = (logValue - minLog) / scale;
+  const position = (logValue - SLIDER_START) / SLIDER_STEP;
   
   return Math.max(0, Math.min(100, position));
 }
@@ -252,18 +249,18 @@ export function formatDuration(seconds) {
 
   if (days > 0) {
     if (hours > 0) {
-      return `${days} day${days > 1 ? 's' : ''}, ${hours} hour${hours > 1 ? 's' : ''}`;
+      return `${plural(days, 'day')}, ${plural(hours, 'hour')}`;
     }
-    return `${days} day${days > 1 ? 's' : ''}`;
+    return plural(days, 'day');
   } else if (hours > 0) {
     if (minutes > 0) {
-      return `${hours} hour${hours > 1 ? 's' : ''}, ${minutes} minute${minutes > 1 ? 's' : ''}`;
+      return `${plural(hours, 'hour')}, ${plural(minutes, 'minute')}`;
     }
-    return `${hours} hour${hours > 1 ? 's' : ''}`;
+    return plural(hours, 'hour');
   } else if (minutes > 0) {
-    return `${minutes} minute${minutes > 1 ? 's' : ''}`;
+    return plural(minutes, 'minute');
   } else {
-    return `${seconds} second${seconds > 1 ? 's' : ''}`;
+    return plural(seconds, 'second');
   }
 }
 

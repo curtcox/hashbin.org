@@ -5,6 +5,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { glob } from 'tinyglobby';
+import { isMain } from './cli.mjs';
 
 const ZERO_SHA = /^0+$/;
 
@@ -72,8 +74,9 @@ export function findRatchetLoosening(before, after) {
     .map(([key, value]) => ({ key, before: before[key], after: value }));
 }
 
-function git(args, options = {}) {
-  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
+/** Run git and return its output. */
+export function git(args, options = {}) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options });
 }
 
 function exists(sha) {
@@ -91,6 +94,35 @@ function remoteDefaultSha(remote) {
   } catch {
     return '';
   }
+}
+
+/**
+ * The refs a push updates, from the lines git gives a pre-push hook (deleted refs are left out).
+ * @param {string} remote - Remote name
+ * @param {string} input - The hook's standard input
+ * @returns {{ localRef: string, localSha: string, base: string, baselineBase: string }[]} `base` is the commit the remote
+ *   has ('' for a new branch); `baselineBase` falls back to the remote's default branch, where a new one will be merged
+ */
+export function pushedRefs(remote, input) {
+  const refs = [];
+  for (const line of input.split('\n')) {
+    const [localRef, localSha, , remoteSha] = line.trim().split(/\s+/);
+    if (!localSha || ZERO_SHA.test(localSha)) continue;
+    const base = remoteSha && !ZERO_SHA.test(remoteSha) && exists(remoteSha) ? remoteSha : '';
+    refs.push({ localRef, localSha, base, baselineBase: base || remoteDefaultSha(remote) });
+  }
+  return refs;
+}
+
+/**
+ * Read the source files a check covers.
+ * @param {string[]} globs
+ * @param {string[]} ignore
+ * @returns {Promise<{ path: string, source: string }[]>} Sorted by path
+ */
+export async function readSources(globs, ignore) {
+  const paths = (await glob(globs, { ignore })).sort();
+  return paths.map(path => ({ path, source: readFileSync(path, 'utf8') }));
 }
 
 /** Read the `entries` map from a baseline JSON file (returns `{}` if missing). */
@@ -120,12 +152,18 @@ function writeBaselineFile(baselinePath, comment, entries) {
 }
 
 /**
- * Run a standard ratcheted check CLI (`--update-baseline`, `--write-baseline`, `--pre-push`, or default tree check).
+ * Run a check's command line (`--update-baseline`, `--write-baseline`, `--pre-push`, or the default tree check)
+ * when its script is the program, and set the exit code.
+ * @param {string} moduleUrl - The check's `import.meta.url`
  * @param {object} config - Check configuration
- * @returns {Promise<number>} Exit code (0 on pass, 1 on failure, 2 on bad CLI usage)
  */
-export async function runRatchetCli(config) {
-  const { argv, baselinePath, comment, updateHint, collect, describeKey, label } = config;
+export async function runRatchet(moduleUrl, config) {
+  if (isMain(moduleUrl)) process.exitCode = await runCli(process.argv.slice(2), config);
+}
+
+/** @returns {Promise<number>} Exit code (0 on pass, 1 on failure, 2 on bad CLI usage) */
+async function runCli(argv, config) {
+  const { baselinePath, comment, updateHint, collect, describeKey, label } = config;
   const [mode, ...rest] = argv;
 
   const runCheck = async () => {
@@ -153,13 +191,8 @@ export async function runRatchetCli(config) {
 
   if (mode === '--pre-push') {
     const remote = rest[0] || 'origin';
-    const input = readFileSync(0, 'utf8');
     let loosenedAny = false;
-    for (const line of input.split('\n')) {
-      const [localRef, localSha, , remoteSha] = line.trim().split(/\s+/);
-      if (!localSha || ZERO_SHA.test(localSha)) continue;
-      const base = remoteSha && !ZERO_SHA.test(remoteSha) && exists(remoteSha) ? remoteSha : '';
-      const baselineBase = base || remoteDefaultSha(remote);
+    for (const { localRef, localSha, baselineBase } of pushedRefs(remote, readFileSync(0, 'utf8'))) {
       const tipBaseline = readBaselineAt(localSha, baselinePath) || {};
       const baseBaseline = (baselineBase && readBaselineAt(baselineBase, baselinePath)) || tipBaseline;
       const loosened = findRatchetLoosening(baseBaseline, tipBaseline);

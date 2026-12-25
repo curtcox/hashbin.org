@@ -3,20 +3,12 @@
  */
 
 import { authenticatedFetch } from './utils.js';
-import { validate256tCID } from './hash256t.js';
+import { cidFromPage } from './upload-page.js';
 
 const card = document.getElementById('delete-card');
 const form = document.getElementById('delete-form');
 const button = document.getElementById('delete-btn');
 const messageEl = document.getElementById('delete-message');
-
-function cidFromPage() {
-  const fromQuery = new URLSearchParams(window.location.search).get('cid');
-  if (fromQuery && validate256tCID(fromQuery)) return fromQuery;
-  const parts = window.location.pathname.split('/').filter(Boolean);
-  const candidate = parts[0] === 'dashboard' && parts[1] === 'uploads' ? parts[2] : null;
-  return candidate && !candidate.endsWith('.html') && validate256tCID(candidate) ? candidate : null;
-}
 
 function showMessage(text, type) {
   messageEl.textContent = text;

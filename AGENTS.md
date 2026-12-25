@@ -65,7 +65,7 @@ Node 22+. Run `npm install` first.
 | `npx vitest run src/api/oauth.test.js` | One test file | nothing |
 | `npm run lint` | ESLint over `src/`, `workers/`, `scripts/`, `frontend/js/`, `frontend/sdk/` plus `npm run check:quality`. Warnings fail it too, as does an unneeded `eslint-disable`. | nothing |
 | `npm run check:file-sizes` | File size limits per type, with a ratchet for files already over them. Also runs in the pre-push hook, unit tests and CI. | nothing |
-| `npm run check:quality` | Runs `check:duplication` (token clones ≥50 tokens), `check:boundaries` (layer imports + circular imports), `check:literals` (repeated numeric/unit constants), against their ratchet baselines (`scripts/*-baseline.json`), and `check:dead-exports` (exports nothing imports; no baseline). Also runs in `lint`, the pre-push hook and CI. | nothing |
+| `npm run check:quality` | Runs `check:duplication` (token clones ≥50 tokens, in `scripts/` and `frontend/js/` too), `check:boundaries` (layer imports + circular imports), `check:literals` (repeated numeric/unit constants), against their ratchet baselines (`scripts/*-baseline.json`), and `check:dead-exports` (exports nothing imports; no baseline). Also runs in `lint`, the pre-push hook and CI. | nothing |
 | `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk or Cloudflare account | `.dev.vars` from `.dev.vars.example` |
 | `npm run test:e2e` | Playwright browser tests | starts `dev:local` if needed |
 | `npm run test:dom` | Opaque DOM sandbox and verified offline tests (Chromium, WebKit) | `npx playwright install chromium webkit` |
@@ -148,7 +148,8 @@ there, and `POST /api/balance/dev-deposit` adds more
   baseline entries to make a check pass. `npm install` enables the pre-push hook in `.githooks/`, which also rejects big files
   committed and deleted again before the push.
 - **Quality ratchets (`npm run check:quality`):** `scripts/check-duplication.mjs`,
-  `scripts/check-boundaries.mjs`, and `scripts/check-literals.mjs` guard `src/` and `workers/`
+  `scripts/check-boundaries.mjs`, and `scripts/check-literals.mjs` guard `src/` and `workers/` (duplication
+  also `frontend/js/`, `scripts/` and `spec/`)
   with no-growth baselines (`scripts/{duplication,boundaries,literals}-baseline.json`). Baselines
   only ever move down: after removing a clone, cycle, or repeated constant, tighten the matching
   baseline with `npm run check:<name> -- --update-baseline`. Never raise or add baseline entries.

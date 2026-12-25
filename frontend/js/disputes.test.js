@@ -3,11 +3,11 @@ import {
   decisionText,
   describeDisputeError,
   disputeDeadlineText,
-  escapeHtml,
   isActiveStatus,
   truncateCid,
   validateDisputeForm
 } from './disputes.js';
+import { escapeHtml } from './html.js';
 
 const valid = {
   cid: 'AAAAAAAAabcdefgh',

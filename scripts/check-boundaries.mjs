@@ -8,12 +8,9 @@
  *   node scripts/check-boundaries.mjs --write-baseline   grandfather existing cycles (adoption only)
  *   node scripts/check-boundaries.mjs --pre-push <remote> <url> < refs
  */
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import * as espree from 'espree';
 import madge from 'madge';
-import { glob } from 'tinyglobby';
-import { runRatchetCli } from './ratchet.mjs';
+import { readSources, runRatchet } from './ratchet.mjs';
 
 const BASELINE_PATH = 'scripts/boundaries-baseline.json';
 const UPDATE_HINT = 'npm run check:boundaries -- --update-baseline';
@@ -128,9 +125,7 @@ export function canonicalCycleKey(cycle) {
 }
 
 async function collectRepoBoundaries() {
-  const paths = (await glob(SOURCE_GLOBS, { ignore: IGNORED })).sort();
-  const files = paths.map(path => ({ path, source: readFileSync(path, 'utf8') }));
-  const { counts, details } = checkLayerBoundaries(files);
+  const { counts, details } = checkLayerBoundaries(await readSources(SOURCE_GLOBS, IGNORED));
 
   const graph = await madge('src', {
     fileExtensions: ['js'],
@@ -144,14 +139,11 @@ async function collectRepoBoundaries() {
   return { counts, details };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  process.exitCode = await runRatchetCli({
-    argv: process.argv.slice(2),
-    baselinePath: BASELINE_PATH,
-    comment: `Grandfathered module boundary violations and circular imports in src/ and workers/. None may be added; after breaking a cycle, run: ${UPDATE_HINT}. See scripts/check-boundaries.mjs.`,
-    updateHint: UPDATE_HINT,
-    collect: collectRepoBoundaries,
-    describeKey: (key, details) => details.get(key) || key,
-    label: 'module boundary',
-  });
-}
+await runRatchet(import.meta.url, {
+  baselinePath: BASELINE_PATH,
+  comment: `Grandfathered module boundary violations and circular imports in src/ and workers/. None may be added; after breaking a cycle, run: ${UPDATE_HINT}. See scripts/check-boundaries.mjs.`,
+  updateHint: UPDATE_HINT,
+  collect: collectRepoBoundaries,
+  describeKey: (key, details) => details.get(key) || key,
+  label: 'module boundary',
+});

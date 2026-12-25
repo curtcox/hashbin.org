@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { runMain } from './cli.mjs';
 import { costPeriodBounds } from '../src/utils/cost-period.js';
 import { COST_USAGE_UNITS, priceCostUsage, validCostUsage } from '../src/utils/cost-measurements.js';
 
@@ -91,4 +91,4 @@ async function main() {
     await writeFile(options['--output'], output, { flag: 'wx', mode: 0o600 });
   } else process.stdout.write(output);
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+await runMain(import.meta.url, main);

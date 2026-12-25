@@ -10,12 +10,12 @@ import {
   claimTypeLabel,
   decisionText,
   disputeDeadlineText,
-  escapeHtml,
   formatDisputeDate,
   isActiveStatus,
   isHttpsUrl,
   statusLabel
 } from './disputes.js';
+import { escapeHtml } from './html.js';
 
 const cid = new URLSearchParams(window.location.search).get('cid') || '';
 const historyEl = document.getElementById('dispute-history');

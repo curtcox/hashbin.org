@@ -5,13 +5,16 @@ const el = id => document.getElementById(id);
 let state, editing = null;
 let pendingPurchase = null;
 
-async function api(path, method = 'GET', data) {
-  const response = await authenticatedFetch(`/api/user/aliases${path}`, { method,
+async function request(path, method, data) {
+  const response = await authenticatedFetch(path, { method,
     ...(data ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.message || result.error || 'Request failed');
   return result;
 }
+
+const api = (path, method = 'GET', data) => request(`/api/user/aliases${path}`, method, data);
+const globalApi = (name, action, method = 'POST', data) => request(`/api/aliases/${encodeURIComponent(name)}/${action}`, method, data);
 
 function node(tag, text, className) {
   const item = document.createElement(tag);
@@ -43,14 +46,6 @@ function edit(alias, mode) {
   el('alias-cancel').hidden = !alias;
   el('alias-warning').textContent = '';
   price();
-}
-
-async function globalApi(name, action, method = 'POST', data) {
-  const response = await authenticatedFetch(`/api/aliases/${encodeURIComponent(name)}/${action}`, { method,
-    ...(data ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Request failed');
-  return result;
 }
 
 function button(label, callback) {

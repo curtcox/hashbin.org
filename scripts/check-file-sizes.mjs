@@ -12,16 +12,15 @@
  * allowance only ever moves down. The pre-push hook also checks every blob in the pushed
  * commits, because a big file committed and later deleted still stays in history.
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, basename } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './cli.mjs';
+import { git, pushedRefs } from './ratchet.mjs';
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
 
 export const BASELINE_PATH = 'scripts/file-size-baseline.json';
-const ZERO_SHA = /^0+$/;
 const UPDATE_HINT = 'npm run check:file-sizes -- --update-baseline';
 
 /** Paths never checked. Released SDKs are immutable copies of frontend/sdk/hashbin.js, which is checked. */
@@ -155,10 +154,6 @@ function formatBytes(bytes) {
   return `${bytes} B`;
 }
 
-function git(args, options = {}) {
-  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * MIB, ...options });
-}
-
 function parseBaseline(text) {
   const parsed = JSON.parse(text);
   return parsed.files || {};
@@ -234,14 +229,6 @@ function runTreeCheck() {
   return 0;
 }
 
-function remoteDefaultSha(remote) {
-  try {
-    return git(['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/HEAD`], { stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return '';
-  }
-}
-
 function blobsInRange(localSha, remoteSha) {
   const range = remoteSha ? [localSha, `^${remoteSha}`] : [localSha, '--not', '--remotes'];
   const objects = git(['rev-list', '--objects', ...range]);
@@ -255,23 +242,9 @@ function blobsInRange(localSha, remoteSha) {
   return blobs;
 }
 
-function exists(sha) {
-  try {
-    git(['cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function runPrePush(remote, input) {
   let failed = false;
-  for (const line of input.split('\n')) {
-    const [localRef, localSha, , remoteSha] = line.trim().split(/\s+/);
-    if (!localSha || ZERO_SHA.test(localSha)) continue; // Deleting a remote ref.
-    const base = remoteSha && !ZERO_SHA.test(remoteSha) && exists(remoteSha) ? remoteSha : '';
-    // A new branch is compared with the remote's default branch, where it will be merged.
-    const baselineBase = base || remoteDefaultSha(remote);
+  for (const { localRef, localSha, base, baselineBase } of pushedRefs(remote, input)) {
     const tipBaseline = readBaselineAt(localSha) || {};
     // Without a baseline at the base, this push adopts the check; there is nothing to loosen.
     const baseBaseline = (baselineBase && readBaselineAt(baselineBase)) || tipBaseline;
@@ -319,6 +292,4 @@ function main(argv) {
   return runTreeCheck();
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  process.exitCode = main(process.argv.slice(2));
-}
+if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

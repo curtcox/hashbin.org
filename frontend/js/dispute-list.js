@@ -5,11 +5,11 @@
 import {
   claimTypeLabel,
   disputeDeadlineText,
-  escapeHtml,
   formatDisputeDate,
   statusLabel,
   truncateCid
 } from './disputes.js';
+import { escapeHtml } from './html.js';
 
 const PAGE_SIZE = 50;
 

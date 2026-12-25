@@ -233,7 +233,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [x] Admin statistics report only counters something writes ^B39 who:claude needs:js done:2026-12-25
     total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
     The admin API reports only uploads, downloads and revenue by type; the user, deposit, dispute and key counters, /api/admin/stats/users, the placeholder exports, the no-op nightly snapshot and the deposit alert are gone. Extensions and bandwidth purchases were missing from revenue and /v1/books and are now counted; the one-export-a-minute limit never applied and now does. 17 new tests.
-  - [/] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js
+  - [x] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js done:2026-12-25
+    The check now covers frontend/js, scripts and spec, and no longer skips files with a #! line or import attributes. All 21 clones it found are gone, not grandfathered: pages and Workers compute CIDs from one module (frontend/js/cid256t.js), and the check scripts share their command line. A new browser test hashes a file over 1 MiB in the Web Worker.
   - [x] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js done:2026-12-25
     Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
     Owner 2026-12-25 (asked in session): delete them
