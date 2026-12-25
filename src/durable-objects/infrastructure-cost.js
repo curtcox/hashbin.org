@@ -9,6 +9,7 @@ import { COST_POLICY as P } from '../utils/cost-policy.js';
 import { costPeriodBounds } from '../utils/cost-period.js';
 import { COST_USAGE_UNITS, validCostUsage } from '../utils/cost-measurements.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
 
 /**
  * Get current month period string in YYYY-MM format
@@ -35,86 +36,23 @@ function trailingHourlyAverage(history, period, through) {
 }
 
 
+const INFRASTRUCTURE_COST_ROUTES = [
+  ['POST', '/snapshot', withBody((costs, data) => costs.state.blockConcurrencyWhile(() => costs.recordSnapshot(data)))],
+  ['GET', '/snapshot', (costs, { query }) => costs.getSnapshot(query.get('period'))],
+  ['GET', '/safety', costs => costs.getSafety()],
+  ['POST', '/safety', withBody((costs, { brake }) => costs.setBrake(brake))],
+  ['POST', '/run/snapshot', withBody((costs, data) => costs.state.blockConcurrencyWhile(() => costs.recordRunSnapshot(data)))],
+  ['GET', '/history', (costs, { query }) => costs.getHistory(Math.min(1000, Math.max(1, Number(query.get('limit')) || 168)), query.get('before'))],
+  ['POST', '/record', withBody((costs, data) => costs.recordCost(data))],
+  ['GET', '/summary', (costs, { query }) => costs.getCostSummary(query.get('period') || 'all_time')],
+  ['GET', '/by-service', (costs, { query }) => costs.getCostsByService(query.get('period') || 'all_time')],
+  ['GET', '/monthly', (costs, { query }) => costs.getMonthlyBreakdown(parseInt(query.get('months') || '12'))],
+];
+
 export class InfrastructureCost extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      if (url.pathname === '/snapshot' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.recordSnapshot(data));
-      }
-      if (url.pathname === '/snapshot' && method === 'GET') {
-        const period = url.searchParams.get('period');
-        try { costPeriodBounds(period); }
-        catch { return Response.json({ error: 'Invalid cost period' }, { status: 400 }); }
-        return Response.json({ snapshot: (await this.state.storage.get(`snapshot:${period}`)) || null });
-      }
-      if (url.pathname === '/safety' && method === 'GET') {
-        const latest = await this.state.storage.get('safety:latest');
-        const run = await this.state.storage.get(`run:snapshot:${getCurrentMonthPeriod()}`);
-        return Response.json({ ...latest, brake: this.env.COST_SAFETY_ALLOWANCE_ONLY === 'true' || Boolean(await this.state.storage.get('safety:brake')),
-          run: run || null,
-          run_brake: this.env.ENVIRONMENT !== 'local' && Boolean(this.env.RUN_DOMAIN) &&
-            (!run || run.brake || Date.now() - Date.parse(run.recorded_at) > 2 * 3600000),
-          manual_brake: this.env.COST_SAFETY_ALLOWANCE_ONLY === 'true',
-          hard_stop: this.env.COST_SAFETY_HARD_STOP === 'true',
-          stale: !latest || Date.now() - new Date(latest.recorded_at).getTime() > 2 * 3600000 });
-      }
-      if (url.pathname === '/run/snapshot' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(async () => {
-          const at = Date.parse(data.recorded_at);
-          if (!Number.isFinite(at) || at > Date.now() + 60000 || !Number.isFinite(data.cost_cents) || data.cost_cents < 0 || !Number.isSafeInteger(data.requests) || data.requests < 0) return Response.json({ error: 'Invalid run snapshot' }, { status: 400 });
-          const period = new Date(at).toISOString().slice(0, 7);
-          const key = `run:snapshot:${period}`;
-          const old = await this.state.storage.get(key);
-          if (old && Date.parse(old.recorded_at) >= at) return Response.json(old);
-          const cost = Math.max(data.cost_cents, old?.cost_cents || 0);
-          const report = { ...data, period, cost_cents: cost, requests: Math.max(data.requests, old?.requests || 0), brake: cost >= P.runOriginMonthlyCapCents || old?.brake === true };
-          await this.state.storage.put(key, report);
-          return Response.json(report);
-        });
-      }
-      if (url.pathname === '/history' && method === 'GET') {
-        const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 168));
-        const before = url.searchParams.get('before');
-        const rows = await this.state.storage.list({ prefix: 'analytics:', reverse: true, limit,
-          ...(before ? { end: `analytics:${before}` } : {}) });
-        return Response.json({ snapshots: [...rows.values()], next_before: rows.size === limit ? [...rows.keys()].at(-1).slice(10) : null });
-      }
-      if (url.pathname === '/safety' && method === 'POST') {
-        const { brake } = await request.json();
-        if (typeof brake !== 'boolean') return Response.json({ error: 'brake must be boolean' }, { status: 400 });
-        await this.state.storage.put('safety:brake', brake);
-        return Response.json({ brake });
-      }
-      // Record costs
-      if (url.pathname === '/record' && method === 'POST') {
-        const data = await request.json();
-        return await this.recordCost(data);
-      }
-
-      // Get cost summary
-      if (url.pathname === '/summary' && method === 'GET') {
-        const period = url.searchParams.get('period') || 'all_time';
-        return await this.getCostSummary(period);
-      }
-
-      // Get detailed costs by service
-      if (url.pathname === '/by-service' && method === 'GET') {
-        const period = url.searchParams.get('period') || 'all_time';
-        return await this.getCostsByService(period);
-      }
-
-      // Get monthly breakdown
-      if (url.pathname === '/monthly' && method === 'GET') {
-        const months = parseInt(url.searchParams.get('months') || '12');
-        return await this.getMonthlyBreakdown(months);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(INFRASTRUCTURE_COST_ROUTES, this, request);
     } catch (error) {
       console.error('InfrastructureCost error:', error);
       return jsonResponse({
@@ -122,6 +60,51 @@ export class InfrastructureCost extends BackedUpDurableObject {
           message: error.message
         }, 500);
     }
+  }
+
+  async getSnapshot(period) {
+    try { costPeriodBounds(period); }
+    catch { return Response.json({ error: 'Invalid cost period' }, { status: 400 }); }
+    return Response.json({ snapshot: (await this.state.storage.get(`snapshot:${period}`)) || null });
+  }
+
+  async getSafety() {
+    const latest = await this.state.storage.get('safety:latest');
+    const run = await this.state.storage.get(`run:snapshot:${getCurrentMonthPeriod()}`);
+    const manualBrake = this.env.COST_SAFETY_ALLOWANCE_ONLY === 'true';
+    const old = recordedAt => Date.now() - new Date(recordedAt).getTime() > 2 * 3600000;
+    return Response.json({ ...latest, brake: manualBrake || Boolean(await this.state.storage.get('safety:brake')),
+      run: run || null,
+      run_brake: this.env.ENVIRONMENT !== 'local' && Boolean(this.env.RUN_DOMAIN) && (!run || run.brake || old(run.recorded_at)),
+      manual_brake: manualBrake,
+      hard_stop: this.env.COST_SAFETY_HARD_STOP === 'true',
+      stale: !latest || old(latest.recorded_at) });
+  }
+
+  async setBrake(brake) {
+    if (typeof brake !== 'boolean') return Response.json({ error: 'brake must be boolean' }, { status: 400 });
+    await this.state.storage.put('safety:brake', brake);
+    return Response.json({ brake });
+  }
+
+  async recordRunSnapshot(data) {
+    const at = Date.parse(data.recorded_at);
+    if (!Number.isFinite(at) || at > Date.now() + 60000 || !Number.isFinite(data.cost_cents) || data.cost_cents < 0 || !Number.isSafeInteger(data.requests) || data.requests < 0) return Response.json({ error: 'Invalid run snapshot' }, { status: 400 });
+    const period = new Date(at).toISOString().slice(0, 7);
+    const key = `run:snapshot:${period}`;
+    const old = await this.state.storage.get(key);
+    if (old && Date.parse(old.recorded_at) >= at) return Response.json(old);
+    const cost = Math.max(data.cost_cents, old?.cost_cents || 0);
+    const report = { ...data, period, cost_cents: cost, requests: Math.max(data.requests, old?.requests || 0), brake: cost >= P.runOriginMonthlyCapCents || old?.brake === true };
+    await this.state.storage.put(key, report);
+    return Response.json(report);
+  }
+
+  /** Hourly snapshots, newest first; `before` continues from a page's `next_before`. */
+  async getHistory(limit, before) {
+    const rows = await this.state.storage.list({ prefix: 'analytics:', reverse: true, limit,
+      ...(before ? { end: `analytics:${before}` } : {}) });
+    return Response.json({ snapshots: [...rows.values()], next_before: rows.size === limit ? [...rows.keys()].at(-1).slice(10) : null });
   }
 
   async recordSnapshot(data) {

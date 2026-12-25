@@ -247,11 +247,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [x] Ratchet function complexity in check:quality ^B43 who:claude needs:js done:2026-12-25
     51 functions are over a cyclomatic complexity of 25, the worst at 155; only the build report looks, and nothing stops it growing. Grandfather them in scripts/complexity-baseline.json, which only moves down.
     scripts/check-complexity.mjs runs in check:quality, lint, the pre-push hook and CI at a limit of 25; 52 functions are grandfathered in scripts/complexity-baseline.json
-  - [/] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js
+  - [x] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js done:2026-12-25
     UserProfile.handleRequest is 242 lines at complexity 155; ContentMetadata, ApplicationRegistry, InfrastructureCost and others do the same.
+    src/durable-objects/router.js: a route table and dispatch() for 12 classes; UserProfile's routes are in user-profile-routes.js. Six functions left the complexity baseline (52 to 46), and all 16 local API suites pass
   - [ ] Split the other functions over complexity 50 ^B45 who:claude needs:js
     After B44: AliasRecord.perform (106), handleDownloadBudget (91), handlePersonalAliases (89), handleUploadContent (79), moveAccount (52), recordSnapshot (51).
-  - [ ] Remove endpoints that can only answer 501 ^B46 who:claude needs:js
+  - [/] Remove endpoints that can only answer 501 ^B46 who:claude needs:js
     POST /api/auth/callback, POST /api/auth/link and GET /api/disputes/{id} were never implemented but are in the API docs, OpenAPI and MCP coverage.
   - [ ] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js
     eslint-plugin-node is abandoned: replace it with eslint-plugin-n or drop it. ESLint 8 also can't parse import attributes, so two files go unchecked.

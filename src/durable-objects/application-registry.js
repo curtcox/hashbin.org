@@ -3,6 +3,7 @@ import { BackedUpDurableObject } from './base.js';
 import { DEFAULT_RUN, runEmbedders, runOrigin } from '../utils/run-origin.js';
 import { jsonResponse } from '../api/conventions.js';
 import { adminActionLog } from './clients/admin-action-log.js';
+import { dispatch, withBody } from './router.js';
 
 const MAX_APP_NAME = 100;
 const MAX_REDIRECT_URIS = 10;
@@ -110,75 +111,51 @@ function safetySummary(result) {
   return { checked_at: result.checked_at, fix: count('warn'), consider: count('info'), unreadable: result.pages.filter(page => page.error).length };
 }
 
+const APP = /^\/apps\/([^/]*)/;
+const APP_RUN = /^\/apps\/([^/]+)\/run(?:\/(suspend|restore))?$/;
+const updateRun = withBody((registry, data, { params: [appId, action] }) => registry.serializeRun(() => registry.updateRun(appId, data, action)));
+
+const APPLICATION_REGISTRY_ROUTES = [
+  ['GET', /^\/run\/by-app\/([^/]+)$/, (registry, { params }) => registry.getRun(params[0])],
+  ['GET', /^\/apps\/([^/]+)\/run$/, (registry, { params, query }) => registry.getOwnedRun(params[0], query.get('owner_user_id'))],
+  ['PUT', APP_RUN, updateRun],
+  ['POST', APP_RUN, updateRun],
+  ['POST', '/run/usage', withBody((registry, data) => registry.serializeRun(() => registry.recordRunUsage(data)))],
+  ['POST', '/run/reserve', withBody((registry, data) => registry.serializeRun(() => registry.reserveRun(data)))],
+  ['POST', '/dpop/consume', withBody((registry, data) => registry.consumeProof(data))],
+  ['POST', '/apps', withBody((registry, data) => registry.serializeRun(() => registry.createApplication(data)))],
+  ['GET', '/apps', (registry, { query }) => registry.listApplications(query.get('owner_user_id'))],
+  ['GET', /^\/apps\/([^/]+)\/safety$/, (registry, { params, query }) => registry.getSafety(params[0], query.get('owner_user_id'))],
+  ['PUT', /^\/apps\/([^/]+)\/safety$/, withBody((registry, data, { params }) => registry.putSafety(params[0], data))],
+  ['GET', '/safety/due', (registry, { query }) => registry.dueSafety(Number(query.get('limit')) || 20)],
+  ['GET', APP, (registry, { params }) => registry.getApplication(params[0])],
+  ['PATCH', APP, withBody((registry, data, { params }) => registry.serializeRun(() => registry.updateApplication(params[0], data)))],
+  ['DELETE', APP, (registry, { params, query }) => registry.serializeRun(() => registry.deleteApplication(params[0], query.get('owner_user_id')))],
+  ['GET', '/origins/warnings', (registry, { query }) => registry.getOriginWarnings(query.getAll('origin'))],
+  ['GET', '/origins/check', (registry, { query }) => registry.checkOrigin(query.get('origin'))],
+];
+
 export class ApplicationRegistry extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const byRun = url.pathname.match(/^\/run\/by-app\/([^/]+)$/);
-    if (byRun && request.method === 'GET') return this.getRun(byRun[1]);
-    const run = url.pathname.match(/^\/apps\/([^/]+)\/run(?:\/(suspend|restore))?$/);
-    if (run && request.method === 'GET' && !run[2]) return this.getOwnedRun(run[1], url.searchParams.get('owner_user_id'));
-    if (run && ['PUT', 'POST'].includes(request.method)) {
-      const data = await request.json();
-      return this.serializeRun(() => this.updateRun(run[1], data, run[2]));
-    }
-    if (url.pathname === '/run/usage' && request.method === 'POST') {
-      const data = await request.json();
-      return this.serializeRun(() => this.recordRunUsage(data));
-    }
-    if (url.pathname === '/run/reserve' && request.method === 'POST') {
-      const data = await request.json();
-      return this.serializeRun(() => this.reserveRun(data));
-    }
-    if (url.pathname === '/dpop/consume' && request.method === 'POST') {
-      const consume = async () => {
-        const data = await request.json();
-        const seen = (await this.state.storage.get('dpop-proofs') || []).filter(entry => entry.expires_at > Date.now());
-        if (seen.some(entry => entry.jti === data.jti)) return new Response(null, { status: 409 });
-        seen.push(data);
-        await this.state.storage.put('dpop-proofs', seen);
-        await this.state.storage.setAlarm?.(Date.now() + 120000);
-        return new Response(null, { status: 204 });
-      };
-      return this.state.blockConcurrencyWhile ? this.state.blockConcurrencyWhile(consume) : consume();
-    }
+    return dispatch(APPLICATION_REGISTRY_ROUTES, this, request);
+  }
 
-    if (url.pathname === '/apps' && request.method === 'POST') {
-      const data = await request.json();
-      return this.serializeRun(() => this.createApplication(data));
-    }
+  /** Record a DPoP proof's ID; 409 when it was seen before. */
+  consumeProof(proof) {
+    const consume = async () => {
+      const seen = (await this.state.storage.get('dpop-proofs') || []).filter(entry => entry.expires_at > Date.now());
+      if (seen.some(entry => entry.jti === proof.jti)) return new Response(null, { status: 409 });
+      seen.push(proof);
+      await this.state.storage.put('dpop-proofs', seen);
+      await this.state.storage.setAlarm?.(Date.now() + 120000);
+      return new Response(null, { status: 204 });
+    };
+    return this.state.blockConcurrencyWhile ? this.state.blockConcurrencyWhile(consume) : consume();
+  }
 
-    if (url.pathname === '/apps' && request.method === 'GET') {
-      return this.listApplications(url.searchParams.get('owner_user_id'));
-    }
-
-    const safety = url.pathname.match(/^\/apps\/([^/]+)\/safety$/);
-    if (safety && request.method === 'GET') return this.getSafety(safety[1], url.searchParams.get('owner_user_id'));
-    if (safety && request.method === 'PUT') return this.putSafety(safety[1], await request.json());
-    if (url.pathname === '/safety/due' && request.method === 'GET') return this.dueSafety(Number(url.searchParams.get('limit')) || 20);
-
-    if (url.pathname.startsWith('/apps/') && request.method === 'GET') {
-      return this.getApplication(url.pathname.split('/')[2]);
-    }
-
-    if (url.pathname.startsWith('/apps/') && request.method === 'PATCH') {
-      const data = await request.json();
-      return this.serializeRun(() => this.updateApplication(url.pathname.split('/')[2], data));
-    }
-
-    if (url.pathname.startsWith('/apps/') && request.method === 'DELETE') {
-      return this.serializeRun(() => this.deleteApplication(url.pathname.split('/')[2], url.searchParams.get('owner_user_id')));
-    }
-
-    if (url.pathname === '/origins/warnings' && request.method === 'GET') {
-      const origins = url.searchParams.getAll('origin').filter(origin => /^https:\/\/[^/?#]+$/.test(origin)).slice(0, 20);
-      return Response.json({ warnings: originWarnings(origins, await this.loadApplications()) });
-    }
-
-    if (url.pathname === '/origins/check' && request.method === 'GET') {
-      return this.checkOrigin(url.searchParams.get('origin'));
-    }
-
-    return new Response('Not Found', { status: 404 });
+  async getOriginWarnings(requested) {
+    const origins = requested.filter(origin => /^https:\/\/[^/?#]+$/.test(origin)).slice(0, 20);
+    return Response.json({ warnings: originWarnings(origins, await this.loadApplications()) });
   }
 
   async alarm() { await this.state.storage.delete('dpop-proofs'); }

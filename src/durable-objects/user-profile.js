@@ -4,30 +4,24 @@
  */
 
 import { handleDownloadBudget, flushDownloadOutbox } from './download-budget.js';
-import { recordConsent, consentedTypes, stageContentPublished, deliverSiteEvents, stageAliasExpiring } from '../services/site-event-producer.js';
+import { stageContentPublished, deliverSiteEvents } from '../services/site-event-producer.js';
 import { pruneDownloadLeases } from './download-leases.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { handleBackupRequest, registerForBackup, RESTORE_PATH } from '../utils/backup.js';
 import { appendUpload, clearUploads, listUploads, migrateUploads, SORT_WINDOW } from './upload-history.js';
-import { handlePersonalAliases, maintainPersonalAliases, countAliasChange } from './personal-aliases.js';
-import { JOINED, handleSharedAliases } from './shared-aliases.js';
+import { maintainPersonalAliases } from './personal-aliases.js';
+import { JOINED } from './shared-aliases.js';
 import { keyMethods } from './user-profile-keys.js';
 import { oauthMethods } from './user-profile-oauth.js';
 import { balanceMethods } from './user-profile-balance.js';
-import { dbaMethods } from './user-profile-dba.js';
 import { stepsMethods } from './user-profile-steps.js';
 import { provenanceMethods } from './user-profile-provenance.js';
 import { importsMethods } from './user-profile-imports.js';
-import { signInMethods } from './user-profile-sign-in.js';
-import { handleCircleBinding } from './circle-binding.js';
 import { circleRequired, circleRefusal } from '../utils/circle-binding.js';
-import { handleUploadOperations } from './upload-operations.js';
-import { handleUploadSlots } from './upload-slots.js';
-import { handleDisputeNotices } from './user-profile-disputes.js';
-import { exportProfile } from './user-profile-export.js';
-import { devFund, funds, settleDue, settleForMove, tallyAccount } from './tally.js';
+import { devFund, funds, settleDue, tallyAccount } from './tally.js';
 import { jsonResponse } from '../api/conventions.js';
-import { userProfile } from './clients/user-profile.js';
+import { dispatch } from './router.js';
+import { USER_PROFILE_ROUTES } from './user-profile-routes.js';
 
 export class UserProfile {
   constructor(state, env) {
@@ -110,282 +104,29 @@ export class UserProfile {
   }
 
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      if (url.pathname === '/circle' || url.pathname.startsWith('/circle/')) return await handleCircleBinding(this, request);
-      if (url.pathname.startsWith('/upload-operations/') && method === 'POST') return await handleUploadOperations(this, request);
-      if (url.pathname.startsWith('/upload-slots') && method === 'POST') return await handleUploadSlots(this, request);
-      if (url.pathname === '/dispute-messages' || url.pathname.startsWith('/dispute-messages/')) return await handleDisputeNotices(this, request);
-      if (url.pathname.startsWith('/aliases/shared/') && method === 'POST') return await handleSharedAliases(this, request);
-      if ((url.pathname === '/aliases' || url.pathname.startsWith('/aliases/')) &&
-        !['/aliases/index', '/aliases/count-change', '/aliases/purchase-limit', '/aliases/close', '/aliases/can-act', '/aliases/move'].includes(url.pathname)) return await handlePersonalAliases(this, request);
-      if (url.pathname === '/aliases/move' && method === 'POST') {
-        const profile = await this.state.storage.get('profile');
-        const { to } = await request.json();
-        if (!profile || !profile.aliases_closing || !to || (profile.alias_move_to && profile.alias_move_to !== to)) return Response.json({ error: 'invalid_move' }, { status: 409 });
-        if (!await settleForMove(this)) return Response.json({ error: 'settlement_pending' }, { status: 503 });
-        profile.alias_move_to = to;
-        await this.state.storage.put('profile', profile);
-        return Response.json({ frozen: true });
-      }
-      if (url.pathname === '/aliases/can-act' && method === 'POST') {
-        const profile = await this.state.storage.get('profile');
-        return profile && !profile.deleted_at && !profile.aliases_closing ? Response.json({ allowed: true })
-          : Response.json({ error: 'account_closed' }, { status: 403 });
-      }
-      if (url.pathname === '/aliases/close' && method === 'POST') {
-        const profile = await this.state.storage.get('profile');
-        if (!profile) return Response.json({ closed: true });
-        if (circleRequired(profile.circle_binding)) return circleRefusal('circle_move_locked', 409);
-        profile.aliases_closing = true;
-        await this.state.storage.put('profile', profile);
-        return Response.json({ closed: true });
-      }
-      if (url.pathname.startsWith('/download/')) return await handleDownloadBudget(this, request);
-      if (url.pathname === '/site-events/consent' && method === 'POST') return Response.json(await recordConsent(this, await request.json()));
-      if (url.pathname === '/site-events/alias-expiring' && method === 'POST') { const { name, paid_through: paidThrough } = await request.json(); return Response.json({ staged: !!await stageAliasExpiring(this, { name, paid_through: paidThrough }) }); }
-      if (url.pathname === '/site-events/consent' && method === 'GET') return Response.json({ types: await consentedTypes(this) });
-      if (url.pathname.startsWith('/dba/')) return await this.handleDba(url.pathname, method, request);
-      if (url.pathname.startsWith('/sign-in/')) return await this.handleSignIn(url.pathname, method, request);
-      if (url.pathname.startsWith('/steps/')) return await this.handleSteps(url.pathname, method, request);
-      if (url.pathname.startsWith('/provenance/')) return await this.handleProvenance(url.pathname, method, request);
-      if (url.pathname.startsWith('/imports/')) return await this.handleImports(url.pathname, method, request);
-      if (url.pathname === '/inline-upload' && method === 'POST') {
-        return await this.state.blockConcurrencyWhile(async () => {
-          const hour = Math.floor(Date.now() / 3600000);
-          const previous = await this.state.storage.get('inline-upload-window');
-          const count = previous?.hour === hour ? previous.count : 0;
-          if (count >= COST_POLICY.inlineUploadsPerHour) {
-            return Response.json({ error: 'inline_upload_limit' }, { status: 429,
-              headers: { 'Retry-After': String(3600 - Math.floor(Date.now() / 1000) % 3600) } });
-          }
-          await this.state.storage.put('inline-upload-window', { hour, count: count + 1 });
-          return Response.json({ remaining: COST_POLICY.inlineUploadsPerHour - count - 1 });
-        });
-      }
-      // Route to appropriate handler
-      if (url.pathname === '/profile' && method === 'GET') {
-        return await this.getProfile();
-      }
-      if (url.pathname === '/export' && method === 'GET') {
-        const exported = await exportProfile(this.state.storage);
-        return exported ? Response.json(exported) : Response.json({ error: 'Profile not found' }, { status: 404 });
-      }
-
-      if (url.pathname === '/profile' && method === 'POST') {
-        const data = await request.json();
-        return await this.createProfile(data);
-      }
-
-      if (url.pathname === '/profile' && method === 'PUT') {
-        const data = await request.json();
-        return await this.updateProfile(data);
-      }
-
-      if (url.pathname === '/settings' && method === 'GET') {
-        return await this.getSettings();
-      }
-
-      if (url.pathname === '/settings' && method === 'PATCH') {
-        const data = await request.json();
-        return await this.updateSettings(data);
-      }
-
-      if (url.pathname === '/profile' && method === 'DELETE') {
-        return await this.deleteProfile();
-      }
-
-      if (url.pathname === '/apikeys' && method === 'POST') {
-        const data = await request.json();
-        return await this.createApiKey(data);
-      }
-
-      if (url.pathname === '/apikeys' && method === 'GET') {
-        return await this.listApiKeys();
-      }
-
-      if (url.pathname.startsWith('/apikeys/') && method === 'DELETE') {
-        const keyId = url.pathname.split('/')[2];
-        return await this.revokeApiKey(keyId);
-      }
-
-      if (url.pathname.startsWith('/apikeys/') && method === 'GET') {
-        const keyId = url.pathname.split('/')[2];
-        return await this.getApiKey(keyId);
-      }
-
-      if (url.pathname === '/uploads' && method === 'POST') {
-        const data = await request.json();
-        return await this.addUpload(data);
-      }
-
-      if (url.pathname === '/uploads' && method === 'GET') {
-        return await this.getUploads(url);
-      }
-
-      if (url.pathname.startsWith('/apikeys/') && url.pathname.endsWith('/use') && method === 'POST') {
-        const keyId = url.pathname.split('/')[2];
-        return await this.updateLastUsed(keyId);
-      }
-
-      if (url.pathname.startsWith('/apikeys/') && url.pathname.endsWith('/update') && method === 'PATCH') {
-        const keyId = url.pathname.split('/')[2];
-        return await this.updateApiKey(keyId, request);
-      }
-
-      if (url.pathname === '/balance' && method === 'GET') {
-        return await this.getBalance();
-      }
-
-      if (url.pathname === '/balance/deposit' && method === 'POST') {
-        const data = await request.json();
-        return await this.depositBalance(data);
-      }
-
-      if (url.pathname === '/balance/dev-fund' && method === 'POST' && this.env.ENVIRONMENT === 'local') {
-        return await this.devFundBalance(await request.json());
-      }
-
-      if (url.pathname === '/balance/debit' && method === 'POST') {
-        const data = await request.json();
-        return await this.debitBalance(data);
-      }
-      if (url.pathname === '/balance/receipt' && method === 'POST') {
-        const data = await request.json();
-        const key = `balance-receipt:${data.request_id}`;
-        let receipt = await this.state.storage.get(key);
-        if (!receipt && data.cancel_if_missing) {
-          receipt = { cancelled: true, until: Date.now() + 31 * 86400000 };
-          const alarm = await this.state.storage.getAlarm();
-          if (alarm === null || alarm > receipt.until) await this.state.storage.setAlarm(receipt.until);
-          await this.state.storage.put(key, receipt);
-        }
-        return Response.json(receipt || null);
-      }
-      if (url.pathname === '/balance/ack' && method === 'POST') {
-        const data = await request.json();
-        const moving = await this.state.storage.get('profile');
-        if (moving?.alias_move_to && !moving.migrated_to) return Response.json({ error: 'account_moving' }, { status: 503 });
-        if (moving?.migrated_to) {
-          const forwarded = await userProfile(this.env, moving.migrated_to).ackBalanceReceipt(data);
-          if (!forwarded.ok) return forwarded;
-        }
-        const key = `balance-receipt:${data.request_id}`;
-        const receipt = await this.state.storage.get(key);
-        if (!receipt) return Response.json({ acknowledged: true });
-        if (!receipt.consumed && receipt.requires_ack) {
-          const profile = await this.state.storage.get('profile');
-          if (profile) {
-            profile.alias_receipts_pending = Math.max(0, (profile.alias_receipts_pending || 0) - 1);
-            await this.state.storage.put({ profile, [key]: { ...receipt, consumed: true } });
-            return Response.json({ acknowledged: true });
-          }
-        }
-        await this.state.storage.put(key, { ...receipt, consumed: true });
-        return Response.json({ acknowledged: true });
-      }
-      if (url.pathname === '/aliases/index' && method === 'POST') {
-        const data = await request.json();
-        const key = `${data.kind === 'offer' ? 'alias-offer' : 'global-alias'}:${data.name}`;
-        if (data.remove) await this.state.storage.delete(key);
-        else await this.state.storage.put(key, { name: data.name, ...data.value });
-        return Response.json({ updated: true });
-      }
-      if (url.pathname === '/aliases/count-change' && method === 'POST') {
-        return await countAliasChange(this, await request.json());
-      }
-      if (url.pathname === '/aliases/purchase-limit' && method === 'POST') {
-        return await countAliasChange(this, await request.json(), true);
-      }
-
-      if (url.pathname === '/oauth/grants' && method === 'DELETE') return await this.revokeAllOAuthGrants();
-      if (url.pathname.startsWith('/oauth/activity/') && method === 'POST') return await this.useOAuthGrant(url.pathname.split('/')[3]);
-      if (url.pathname === '/oauth/grants' && method === 'GET') {
-        return await this.listOAuthGrants();
-      }
-
-      if (url.pathname === '/oauth/grants' && method === 'POST') {
-        const data = await request.json();
-        return await this.createOAuthGrant(data);
-      }
-
-      if (url.pathname.startsWith('/oauth/grants/') && method === 'PATCH') {
-        const grantId = url.pathname.split('/')[3];
-        return await this.narrowOAuthGrant(grantId, await request.json());
-      }
-
-      if (url.pathname === '/admin-keys' && method === 'POST') {
-        return await this.createAdminKey(await request.json());
-      }
-
-      if (url.pathname === '/admin-keys' && method === 'GET') {
-        return await this.listAdminKeys();
-      }
-
-      const adminKeyMatch = url.pathname.match(/^\/admin-keys\/([^/]+)(\/use)?$/);
-      if (adminKeyMatch && method === 'GET') {
-        return await this.getAdminKey(adminKeyMatch[1]);
-      }
-      if (adminKeyMatch && method === 'DELETE') {
-        return await this.revokeAdminKey(adminKeyMatch[1]);
-      }
-      if (adminKeyMatch?.[2] && method === 'POST') {
-        return await this.recordAdminKeyUse(adminKeyMatch[1]);
-      }
-
-      if (url.pathname === '/leaked-key' && method === 'POST') {
-        return await this.leakedKey(await request.json());
-      }
-
-      if (url.pathname === '/oauth/codes/redeem' && method === 'POST') {
-        return await this.redeemOAuthCode(await request.json());
-      }
-
-      if (url.pathname.startsWith('/oauth/grants/') && method === 'GET') {
-        const grantId = url.pathname.split('/')[3];
-        return await this.getOAuthGrant(grantId);
-      }
-
-      if (url.pathname.startsWith('/oauth/grants/') && method === 'DELETE') {
-        // A grant ID revokes that grant; an app ID revokes every grant the app holds
-        const id = url.pathname.split('/')[3];
-        return id.startsWith('grant_') ? await this.revokeOAuthGrantById(id) : await this.revokeOAuthGrantByApp(id);
-      }
-
-      if (url.pathname.startsWith('/oauth/grants-by-id/') && method === 'POST') {
-        const grantId = url.pathname.split('/')[3];
-        return await this.revokeOAuthGrantById(grantId);
-      }
-
-      if (url.pathname === '/oauth/refresh-tokens' && method === 'POST') {
-        const data = await request.json();
-        return await this.storeOAuthRefreshToken(data);
-      }
-
-      if (url.pathname === '/oauth/refresh-tokens/rotate' && method === 'POST') {
-        const data = await request.json();
-        return await this.rotateOAuthRefreshToken(data);
-      }
-
-      if (url.pathname === '/oauth/refresh-tokens/revoke' && method === 'POST') {
-        const data = await request.json();
-        return await this.revokeOAuthRefreshToken(data);
-      }
-
-      if (method === 'POST' && (url.pathname === '/suppliers/add' || url.pathname === '/suppliers/remove')) {
-        const data = await request.json();
-        return url.pathname === '/suppliers/add' ? await this.addSupplier(data) : await this.removeSupplier(data);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(USER_PROFILE_ROUTES, this, request);
     } catch (error) {
       return jsonResponse({
           error: 'Internal error',
           message: error.message
         }, 500);
     }
+  }
+
+  /** Count one inline upload against this hour's limit. */
+  countInlineUpload() {
+    return this.state.blockConcurrencyWhile(async () => {
+      const hour = Math.floor(Date.now() / 3600000);
+      const previous = await this.state.storage.get('inline-upload-window');
+      const count = previous?.hour === hour ? previous.count : 0;
+      if (count >= COST_POLICY.inlineUploadsPerHour) {
+        return Response.json({ error: 'inline_upload_limit' }, { status: 429,
+          headers: { 'Retry-After': String(3600 - Math.floor(Date.now() / 1000) % 3600) } });
+      }
+      await this.state.storage.put('inline-upload-window', { hour, count: count + 1 });
+      return Response.json({ remaining: COST_POLICY.inlineUploadsPerHour - count - 1 });
+    });
   }
 
   /**
@@ -633,4 +374,4 @@ export class UserProfile {
 }
 
 // Methods kept in sibling modules, installed so `this` and method names are unchanged.
-Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, dbaMethods, stepsMethods, provenanceMethods, importsMethods, signInMethods);
+Object.assign(UserProfile.prototype, keyMethods, oauthMethods, balanceMethods, stepsMethods, provenanceMethods, importsMethods);

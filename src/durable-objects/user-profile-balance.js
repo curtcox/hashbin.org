@@ -259,4 +259,36 @@ export const balanceMethods = {
     }
     await this.state.storage.put(entries);
   },
+
+  /** What a retried request finds; `cancel_if_missing` stops one that never arrived from charging later. */
+  async getBalanceReceipt(data) {
+    const key = `balance-receipt:${data.request_id}`;
+    let receipt = await this.state.storage.get(key);
+    if (!receipt && data.cancel_if_missing) {
+      receipt = { cancelled: true, until: Date.now() + 31 * 86400000 };
+      const alarm = await this.state.storage.getAlarm();
+      if (alarm === null || alarm > receipt.until) await this.state.storage.setAlarm(receipt.until);
+      await this.state.storage.put(key, receipt);
+    }
+    return Response.json(receipt || null);
+  },
+
+  async ackBalanceReceipt(data) {
+    const profile = await this.state.storage.get('profile');
+    if (profile?.alias_move_to && !profile.migrated_to) return Response.json({ error: 'account_moving' }, { status: 503 });
+    if (profile?.migrated_to) {
+      const forwarded = await userProfile(this.env, profile.migrated_to).ackBalanceReceipt(data);
+      if (!forwarded.ok) return forwarded;
+    }
+    const key = `balance-receipt:${data.request_id}`;
+    const receipt = await this.state.storage.get(key);
+    if (!receipt) return Response.json({ acknowledged: true });
+    const consumed = { [key]: { ...receipt, consumed: true } };
+    if (!receipt.consumed && receipt.requires_ack && profile) {
+      profile.alias_receipts_pending = Math.max(0, (profile.alias_receipts_pending || 0) - 1);
+      consumed.profile = profile;
+    }
+    await this.state.storage.put(consumed);
+    return Response.json({ acknowledged: true });
+  }
 };

@@ -113,7 +113,8 @@ there, and `POST /api/balance/dev-deposit` adds more
   (enforced by ESLint). A new Durable Object needs its class exported from `src/index.js`, a
   client module in `src/durable-objects/clients/`, a binding and a migration in `wrangler.toml`,
   and the same binding in `wrangler.local.toml` (`src/wrangler-bindings.test.js` checks the first
-  and last).
+  and last). It answers requests from a route table with `dispatch()`
+  (`src/durable-objects/router.js`), not a chain of `if`s.
 - **Billing and profile provisioning:** Use `chargeUser()` and `ensureUserProfile()` in
   `src/services/billing.js` for balance debits, deferred refunds/transaction records, and
   first-login (`profileExists === false`) profile creation. Never add a local copy.

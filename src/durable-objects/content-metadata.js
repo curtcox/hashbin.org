@@ -10,9 +10,38 @@ import { contentStore } from '../providers/storage/index.js';
 import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
 import { jsonResponse } from '../api/conventions.js';
 import { DAY_MS } from '../utils/units.js';
+import { ANY, dispatch, withBody } from './router.js';
 
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * DAY_MS; // 30 days in milliseconds
+
+const CONTENT_METADATA_ROUTES = [
+  // Availability counts ride the reservation (S23); an idle file reports on its own.
+  ['POST', '/download/reserve', (content, { request, query }) => content.reserveDownloads(request, query.get('funded') === 'true')],
+  ['POST', '/availability/report', (content, { request }) => content.reportAvailability(request)],
+  [ANY, /^\/upload-session/, (content, { request }) => content.state.blockConcurrencyWhile(() => handleUploadSession(content, request))],
+  ['GET', '/availability/stats', (content, { query }) => content.getAvailabilityStats(query.get('series'))],
+  ['POST', '/availability', withBody((content, { disputed }) => content.state.blockConcurrencyWhile(() => content.setDisputed(disputed)))],
+  ['POST', '/content', withBody((content, data) => content.state.blockConcurrencyWhile(() => content.createContent(data)))],
+  ['GET', '/content', content => content.getContent()],
+  // Hard delete, for expiration
+  ['DELETE', '/content', content => content.deleteContent()],
+  ['GET', '/exists', content => content.checkExists()],
+  ['POST', '/extend', withBody((content, data) => content.state.blockConcurrencyWhile(() => content.extendRetention(data)))],
+  ['POST', '/increment-download', content => content.incrementDownloadCount()],
+  ['POST', '/rate-limit/check', content => content.checkRateLimit()],
+  ['GET', '/rate-limit', content => content.getRateLimitStatus()],
+  ['POST', '/rate-limit/purchase', withBody((content, data) => content.purchaseRateLimit(data))],
+  // Alternate suppliers
+  ['GET', '/suppliers', content => content.getSuppliers()],
+  ['POST', '/suppliers/add', withBody((content, data) => content.addSupplier(data))],
+  ['POST', '/suppliers/remove', withBody((content, data) => content.removeSupplier(data))],
+  ['POST', '/soft-delete', withBody((content, data) => content.state.blockConcurrencyWhile(() => content.softDeleteContent(data)))],
+  ['POST', '/r2-deleted', content => content.markR2Deleted()],
+  // Contested content is served as HTTP 451
+  ['POST', '/contested', withBody((content, data) => content.state.blockConcurrencyWhile(() => content.markContested(data)))],
+  ['DELETE', '/contested', content => content.state.blockConcurrencyWhile(() => content.unmarkContested())],
+];
 
 export class ContentMetadata extends BackedUpDurableObject {
   backupBinding = 'CONTENT_METADATA';
@@ -26,136 +55,52 @@ export class ContentMetadata extends BackedUpDurableObject {
   }
 
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      if ((url.pathname === '/download/reserve' || url.pathname === '/availability/report') && method === 'POST') {
-        // Availability counts ride the reservation (S23); an idle file reports on its own.
-        const { report } = await request.json().catch(() => ({}));
-        return await this.state.blockConcurrencyWhile(async () => {
-          const content = await this.state.storage.get('content');
-          const budget = loadBudget(await this.state.storage.get('download-budget'));
-          const recorded = report ? recordAvailability(content, budget, report) : undefined;
-          const reply = url.pathname === '/availability/report' ? { body: {}, status: 200, granted: false }
-            : await reserveDownloads(this.env, content, budget, url.searchParams.get('funded') === 'true');
-          // One write carries both the lease and the counts.
-          if (reply.granted || recorded === 'recorded') await this.state.storage.put('download-budget', budget);
-          return Response.json({ ...reply.body, report_accepted: recorded && recorded !== 'invalid' }, { status: reply.status });
-        });
-      }
-      if (url.pathname.startsWith('/upload-session')) return await this.state.blockConcurrencyWhile(() => handleUploadSession(this, request));
-      if (url.pathname === '/availability/stats' && method === 'GET') {
-        const content = await this.state.storage.get('content');
-        if (!content) return Response.json({ error: 'Not found' }, { status: 404 });
-        return Response.json(availabilityStats(content, loadBudget(await this.state.storage.get('download-budget')), url.searchParams.get('series')));
-      }
-      if (url.pathname === '/availability' && method === 'POST') {
-        const { disputed } = await request.json();
-        return await this.state.blockConcurrencyWhile(async () => {
-          const content = await this.state.storage.get('content');
-          if (!content) return new Response('Not found', { status: 404 });
-          content.disputed = Boolean(disputed);
-          content.availability_version = 2;
-          await this.state.storage.put('content', content);
-          await this.publishMeta(content);
-          return Response.json({ success: true });
-        });
-      }
-      // Create or update content record
-      if (url.pathname === '/content' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.createContent(data));
-      }
-
-      // Get content metadata
-      if (url.pathname === '/content' && method === 'GET') {
-        return await this.getContent();
-      }
-
-      // Check if content exists
-      if (url.pathname === '/exists' && method === 'GET') {
-        return await this.checkExists();
-      }
-
-      // Extend content retention
-      if (url.pathname === '/extend' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.extendRetention(data));
-      }
-
-      // Increment download count
-      if (url.pathname === '/increment-download' && method === 'POST') {
-        return await this.incrementDownloadCount();
-      }
-
-      // Check and update rate limit
-      if (url.pathname === '/rate-limit/check' && method === 'POST') {
-        return await this.checkRateLimit();
-      }
-
-      // Get rate limit status
-      if (url.pathname === '/rate-limit' && method === 'GET') {
-        return await this.getRateLimitStatus();
-      }
-
-      // Purchase rate limit
-      if (url.pathname === '/rate-limit/purchase' && method === 'POST') {
-        const data = await request.json();
-        return await this.purchaseRateLimit(data);
-      }
-
-      // Get alternate suppliers
-      if (url.pathname === '/suppliers' && method === 'GET') {
-        return await this.getSuppliers();
-      }
-
-      // Add alternate supplier
-      if (url.pathname === '/suppliers/add' && method === 'POST') {
-        const data = await request.json();
-        return await this.addSupplier(data);
-      }
-
-      // Remove alternate supplier
-      if (url.pathname === '/suppliers/remove' && method === 'POST') {
-        const data = await request.json();
-        return await this.removeSupplier(data);
-      }
-
-      // Delete content metadata (hard delete for expiration)
-      if (url.pathname === '/content' && method === 'DELETE') {
-        return await this.deleteContent();
-      }
-
-      // Soft delete content
-      if (url.pathname === '/soft-delete' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.softDeleteContent(data));
-      }
-
-      // Mark R2 deletion complete
-      if (url.pathname === '/r2-deleted' && method === 'POST') {
-        return await this.markR2Deleted();
-      }
-
-      // Mark content as contested (HTTP 451)
-      if (url.pathname === '/contested' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.markContested(data));
-      }
-
-      // Unmark content as contested
-      if (url.pathname === '/contested' && method === 'DELETE') {
-        return await this.state.blockConcurrencyWhile(() => this.unmarkContested());
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(CONTENT_METADATA_ROUTES, this, request);
     } catch (error) {
       return jsonResponse({
           error: 'Internal error',
           message: error.message
         }, 500);
     }
+  }
+
+  /** Record the reservation's availability counts and lease downloads, in one write. */
+  async reserveDownloads(request, funded) {
+    return this.updateDownloadBudget(request, (content, budget) => reserveDownloads(this.env, content, budget, funded));
+  }
+
+  reportAvailability(request) {
+    return this.updateDownloadBudget(request, () => ({ body: {}, status: 200, granted: false }));
+  }
+
+  async updateDownloadBudget(request, reserve) {
+    const { report } = await request.json().catch(() => ({}));
+    return this.state.blockConcurrencyWhile(async () => {
+      const content = await this.state.storage.get('content');
+      const budget = loadBudget(await this.state.storage.get('download-budget'));
+      const recorded = report ? recordAvailability(content, budget, report) : undefined;
+      const reply = await reserve(content, budget);
+      // One write carries both the lease and the counts.
+      if (reply.granted || recorded === 'recorded') await this.state.storage.put('download-budget', budget);
+      return Response.json({ ...reply.body, report_accepted: recorded && recorded !== 'invalid' }, { status: reply.status });
+    });
+  }
+
+  async getAvailabilityStats(series) {
+    const content = await this.state.storage.get('content');
+    if (!content) return Response.json({ error: 'Not found' }, { status: 404 });
+    return Response.json(availabilityStats(content, loadBudget(await this.state.storage.get('download-budget')), series));
+  }
+
+  async setDisputed(disputed) {
+    const content = await this.state.storage.get('content');
+    if (!content) return new Response('Not found', { status: 404 });
+    content.disputed = Boolean(disputed);
+    content.availability_version = 2;
+    await this.state.storage.put('content', content);
+    await this.publishMeta(content);
+    return Response.json({ success: true });
   }
 
   async alarm() {
