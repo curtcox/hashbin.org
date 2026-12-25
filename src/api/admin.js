@@ -132,7 +132,7 @@ export async function handleGetAdminHealth(request, env) {
     try {
       await platformStats(env, 'health-check').getStats({ type: 'all' });
       health.services.durable_objects = 'operational';
-    } catch (error) {
+    } catch {
       health.services.durable_objects = 'degraded';
       health.status = 'degraded';
     }
@@ -143,7 +143,7 @@ export async function handleGetAdminHealth(request, env) {
     try {
       await contentStore(env).head('health-check');
       health.services.r2 = 'operational';
-    } catch (error) {
+    } catch {
       // Head operation returns null for missing objects, which is fine
       health.services.r2 = 'operational';
     }

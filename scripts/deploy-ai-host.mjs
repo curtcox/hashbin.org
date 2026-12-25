@@ -96,14 +96,14 @@ async function stageAiHostDeployment({kit, previousKit, slidesKit, output=join(r
     const config=JSON.parse(await readFile(join(root,'scripts',entry.config),'utf8'));
     validateAiHost(config,entry.id);
     // Exact reviewed release checkout; never execute a remotely supplied module.
-    // eslint-disable-next-line no-unsanitized/method, node/no-unsupported-features/es-syntax
+    // eslint-disable-next-line no-unsanitized/method
     const {verifyManifest,sync}=await import(pathToFileURL(join(source,'tools','vendor-sync.mjs')));
     const pin=await sync({source,target:join(output,'.verified-kit')});
     await verifyManifest(pin,{published});
     const destination=join(output,'public',entry.path);
     try {await access(destination);throw new Error('Version already staged; never overwrite an immutable AI host.');}catch(error){if(error.code!=='ENOENT')throw error;}
     await mkdir(dirname(destination),{recursive:true});
-    // eslint-disable-next-line no-unsanitized/method, node/no-unsupported-features/es-syntax
+    // eslint-disable-next-line no-unsanitized/method
     const {stageAiHost}=await import(pathToFileURL(join(pin,'tools','stage-ai-host.mjs')));
     await stageAiHost({config,output:destination});
     if(entry.fleet){

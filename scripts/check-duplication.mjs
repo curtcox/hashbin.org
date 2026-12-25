@@ -17,7 +17,7 @@ const UPDATE_HINT = 'npm run check:duplication -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js', 'frontend/js/**/*.js', 'scripts/**/*.{js,mjs}', 'spec/**/*.mjs'];
 // Tests, third-party code, and copies: domain-migration.js is written from scripts/owned-apps/migration.js,
 // and diagram-oauth.js is kept in step with curtcox/modl.
-const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js', 'frontend/js/dba-sdk.js',
+const IGNORED = ['**/*.test.js', 'src/vendor/**', 'frontend/js/dba-sdk.js',
   'frontend/js/subetha-reports.js', 'frontend/js/domain-migration.js', 'scripts/reports/pages/diagram-oauth.js'];
 
 /**
@@ -27,9 +27,8 @@ const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.
  * @returns {{ tokens: object[], keys: string[] }}
  */
 function tokenizeLogic(source) {
-  // Espree reads neither `#!` lines nor import attributes.
-  const readable = source.replace(/^#!.*/, '').replace(/^(import .*) with \{.*\};$/gm, '$1;');
-  const tokens = espree.tokenize(readable, { ecmaVersion: 2022, loc: true });
+  // The tokenizer, unlike the parser, doesn't read `#!` lines.
+  const tokens = espree.tokenize(source.replace(/^#!.*/, ''), { ecmaVersion: 'latest', loc: true });
   let start = 0;
   while (start < tokens.length && tokens[start].type === 'Keyword' && tokens[start].value === 'import') {
     while (start < tokens.length && tokens[start].value !== ';') start++;

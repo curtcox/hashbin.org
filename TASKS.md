@@ -250,13 +250,14 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [x] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js done:2026-12-25
     UserProfile.handleRequest is 242 lines at complexity 155; ContentMetadata, ApplicationRegistry, InfrastructureCost and others do the same.
     src/durable-objects/router.js: a route table and dispatch() for 12 classes; UserProfile's routes are in user-profile-routes.js. Six functions left the complexity baseline (52 to 46), and all 16 local API suites pass
-  - [ ] Split the other functions over complexity 50 ^B45 who:claude needs:js
+  - [/] Split the other functions over complexity 50 ^B45 who:claude needs:js
     After B44: AliasRecord.perform (106), handleDownloadBudget (91), handlePersonalAliases (89), handleUploadContent (79), moveAccount (52), recordSnapshot (51).
   - [x] Remove endpoints that can only answer 501 ^B46 who:claude needs:js done:2026-12-25
     POST /api/auth/callback, POST /api/auth/link and GET /api/disputes/{id} were never implemented but are in the API docs, OpenAPI and MCP coverage.
     The three routes, handlers, docs and shell checks are gone; the paths now answer the ordinary 404. Dispute details come from GET /api/content/{cid}/disputes
-  - [/] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js
+  - [x] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js done:2026-12-25
     eslint-plugin-node is abandoned: replace it with eslint-plugin-n or drop it. ESLint 8 also can't parse import attributes, so two files go unchecked.
+    ESLint 10 with flat config (eslint.config.mjs); complexity now counted by scripts/check-complexity.mjs itself, so upgrades cannot move the ratchet; run-origin and app-safety are linted now
   - [x] Local development runs the same Workers runtime behaviour as production ^B48 who:claude needs:js done:2026-12-25
     wrangler.local.toml has compatibility_date 2024-01-01 and production 2024-12-01, so local and CI acceptance miss nodejs_compat v2 among others. Add a test that they match.
     wrangler.local.toml has production's compatibility_date, and src/wrangler-bindings.test.js holds each Worker's local date and flags to its production ones. API, browser and funded suites pass on it

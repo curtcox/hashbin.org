@@ -253,7 +253,7 @@ export function validateSupplierForm(data) {
       if (url.protocol !== 'https:') {
         errors.push('Base URL must use HTTPS');
       }
-    } catch (e) {
+    } catch {
       errors.push('Base URL is not a valid URL');
     }
   }

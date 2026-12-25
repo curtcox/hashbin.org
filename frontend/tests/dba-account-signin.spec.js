@@ -68,6 +68,8 @@ test('sign out ends the session at the server', async ({ page }) => {
   await page.goto('/');
   await page.locator('#dba-account-sign-in-btn').click();
   await expect(page).toHaveURL(/\/account/);
+  // Before the page has let the user in, its sign-in gate could redirect ahead of the sign-out.
+  await expect(page.locator('#sign-in-methods input[name=dba_signin]')).toBeVisible();
   await page.evaluate(async () => (await import('/js/auth-loader.js')).signOut());
   await expect(page).toHaveURL(/\/$/);
   expect(seen.logout).toBe(1);

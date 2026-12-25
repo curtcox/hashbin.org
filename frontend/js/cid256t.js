@@ -169,7 +169,7 @@ export function validate256tCID(cid) {
     }
 
     return true;
-  } catch (error) {
+  } catch {
     return false;
   }
 }

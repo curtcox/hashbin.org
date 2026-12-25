@@ -337,7 +337,7 @@ export async function handleDeleteAccount(request, env) {
   let body;
   try {
     body = await request.json();
-  } catch (error) {
+  } catch {
     body = {};
   }
 

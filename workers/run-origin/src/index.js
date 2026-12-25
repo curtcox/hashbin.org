@@ -116,6 +116,17 @@ function framePolicy(embedders) {
   const origins = embedders.filter(value => { try { return new URL(value).origin === value && /^https?:/.test(value); } catch { return false; } });
   return `default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https:; img-src 'self' blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors ${origins.join(' ') || "'none'"}`;
 }
+/** The versioned sandbox frame, or the bootstrap script it loads. */
+function frame(url, config) {
+  const match = url.pathname.match(/^\/frame\/(v\d+\.\d+\.\d+)(\.js)?$/);
+  if (!match || !FRAME_VERSIONS.includes(match[1])) return reply(404, 'Not found');
+  if (match[2] && match[1] !== BOOTSTRAP_VERSION) return reply(302, '', { Location: `/frame/${BOOTSTRAP_VERSION}.js` });
+  if (match[2]) return reply(200, HOSTED_BOOTSTRAP, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': IMMUTABLE });
+  return reply(200, frameDocument(config.embedders), {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Vary: 'Host',
+    'Content-Security-Policy': framePolicy(config.embedders)
+  });
+}
 async function runtime(request, env, url, ctx, manifest) {
   if (request.headers.get('Sec-Fetch-Site') !== 'same-origin') return reply(403, 'Runtime files require a same-origin request');
   const match = url.pathname.match(/^\/r\/([^/]+)\/([^/]+)\/(.+)$/);
@@ -170,16 +181,7 @@ export function createRunWorker(manifest = pins) {
       if (!['GET', 'HEAD'].includes(request.method)) return reply(405, 'Method not allowed', { Allow: 'GET, HEAD' });
       if (url.pathname === '/health') response = reply(200, 'OK');
       else if (url.pathname.startsWith('/r/')) response = await runtime(request, env, url, ctx, manifest);
-      else {
-        const match = url.pathname.match(/^\/frame\/(v\d+\.\d+\.\d+)(\.js)?$/);
-        if (!match || !FRAME_VERSIONS.includes(match[1])) response = reply(404, 'Not found');
-        else if (match[2] && match[1] !== BOOTSTRAP_VERSION) response = reply(302, '', { Location: `/frame/${BOOTSTRAP_VERSION}.js` });
-        else if (match[2]) response = reply(200, HOSTED_BOOTSTRAP, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': IMMUTABLE });
-        else response = reply(200, frameDocument(config.embedders), {
-          'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Vary: 'Host',
-          'Content-Security-Policy': framePolicy(config.embedders)
-        });
-      }
+      else response = frame(url, config);
     } catch (error) {
       console.warn('Run origin:', error.message);
       response = reply(503, 'Hosted sandbox temporarily unavailable', { 'Retry-After': '60' });

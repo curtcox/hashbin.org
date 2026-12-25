@@ -109,7 +109,7 @@ async function readData(env, userId, data) {
 
 /** Ask the model for the new document. */
 async function write(env, steps, request) {
-  let response; let answer = null;
+  let response; let answer;
   try {
     response = await signedFetch(env, steps.secret, 'POST', `${dbaIssuer(env)}${brokerPath(steps.record.settings)}`, JSON.stringify(request), 60000);
     answer = await response.json().catch(() => null);

@@ -34,7 +34,7 @@ export async function handleLocalDevDeposit(request, env) {
   let body;
   try {
     body = await request.json();
-  } catch (error) {
+  } catch {
     return jsonResponse(
       {
         error: 'Invalid request',

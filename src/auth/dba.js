@@ -4,7 +4,7 @@
  * `Authorization: Bearer <access token>` (JWS typ "dba-access+jwt"), or, on /mcp only, as an
  * MCP client's connector token (`Bearer`, typ "at+jwt", svc "connector"; src/auth/dba-auth.js).
  *
- * Verification is offline with the vendored @devicebasedauth/verify: DBA's JWKS and status
+ * Verification is offline with the vendored `@devicebasedauth/verify`: DBA's JWKS and status
  * lists are fetched and cached in this isolate, so a revoked device stops working within the
  * status list's TTL (at most 5 minutes). A credential's `acct` must be linked to a HashBin
  * account (src/api/dba.js). See todo/dba_integration.md.

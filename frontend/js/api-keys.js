@@ -183,7 +183,7 @@ export function getKeyPrefix(key) {
 export async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
-  } catch (err) {
+  } catch {
     // Fallback for older browsers
     const textarea = document.createElement('textarea');
     textarea.value = text;

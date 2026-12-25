@@ -8,14 +8,14 @@
  *   node scripts/check-boundaries.mjs --write-baseline   grandfather existing cycles (adoption only)
  *   node scripts/check-boundaries.mjs --pre-push <remote> <url> < refs
  */
-import * as espree from 'espree';
 import madge from 'madge';
+import { parseModule } from './ast.mjs';
 import { readSources, runRatchet } from './ratchet.mjs';
 
 const BASELINE_PATH = 'scripts/boundaries-baseline.json';
 const UPDATE_HINT = 'npm run check:boundaries -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
-const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
+const IGNORED = ['**/*.test.js', 'src/vendor/**'];
 
 /** Classify a repository-relative file path into its architectural layer. */
 export function layerOf(path) {
@@ -78,17 +78,12 @@ function resolveRelative(from, specifier) {
 /**
  * Extract all static import/re-export specifiers from a JS module.
  * @param {string} source - Module source text
+ * @param {string} path - For a parse error
  * @returns {string[]}
  */
-function extractImports(source) {
-  let ast;
-  try {
-    ast = espree.parse(source, { ecmaVersion: 2022, sourceType: 'module' });
-  } catch {
-    return [];
-  }
+function extractImports(source, path) {
   const specs = [];
-  for (const node of ast.body) {
+  for (const node of parseModule(source, path).body) {
     if (node.source && typeof node.source.value === 'string') specs.push(node.source.value);
   }
   return specs;
@@ -103,7 +98,7 @@ export function checkLayerBoundaries(files) {
   const counts = {};
   const details = new Map();
   for (const { path, source } of files) {
-    for (const specifier of extractImports(source)) {
+    for (const specifier of extractImports(source, path)) {
       const target = resolveRelative(path, specifier);
       for (const rule of BOUNDARY_RULES) {
         if (rule.test(path, specifier, target)) {

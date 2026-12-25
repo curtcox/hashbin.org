@@ -55,7 +55,7 @@ export async function handleDeleteContent(request, env, cid) {
       if (body.reason) {
         reason = body.reason;
       }
-    } catch (e) {
+    } catch {
       // No body or invalid JSON - use default reason
     }
 

@@ -8,13 +8,13 @@
  *   node scripts/check-literals.mjs --write-baseline   grandfather existing repeated constants (adoption only)
  *   node scripts/check-literals.mjs --pre-push <remote> <url> < refs
  */
-import * as espree from 'espree';
+import { parseModule } from './ast.mjs';
 import { readSources, runRatchet } from './ratchet.mjs';
 
 const BASELINE_PATH = 'scripts/literals-baseline.json';
 const UPDATE_HINT = 'npm run check:literals -- --update-baseline';
 const SOURCE_GLOBS = ['src/**/*.js', 'workers/**/*.js'];
-const IGNORED = ['**/*.test.js', 'src/vendor/**', 'workers/run-origin/src/index.js'];
+const IGNORED = ['**/*.test.js', 'src/vendor/**'];
 
 const UPPER_CONST = /^[A-Z][A-Z0-9_]{2,}$/;
 const UNIT_FAMILIES = [
@@ -71,12 +71,7 @@ export function findRepeatedLiterals(files) {
   const byUnitValue = new Map();
 
   for (const { path, source } of files) {
-    let ast;
-    try {
-      ast = espree.parse(source, { ecmaVersion: 2022, sourceType: 'module' });
-    } catch {
-      continue;
-    }
+    const ast = parseModule(source, path);
     for (const node of ast.body) {
       const decl = node.type === 'ExportNamedDeclaration' ? node.declaration : node;
       if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue;

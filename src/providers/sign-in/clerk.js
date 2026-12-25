@@ -1,6 +1,6 @@
 /**
  * Clerk as a sign-in provider (src/providers/sign-in/index.js). This is the only module that
- * imports @clerk/backend or reads CLERK_SECRET_KEY; the rest of HashBin sees the interface below.
+ * imports `@clerk/backend` or reads CLERK_SECRET_KEY; the rest of HashBin sees the interface below.
  */
 import { createClerkClient, verifyToken } from '@clerk/backend';
 

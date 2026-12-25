@@ -58,7 +58,7 @@ export function appOriginsField(container, { initial = [], fetchWarnings }) {
     const previous = new Set([...warnings.querySelectorAll('input:checked')].map(box => box.value));
     warnings.replaceChildren();
     if (!origins.length) return;
-    let list = [];
+    let list;
     try {
       list = await fetchWarnings(origins);
     } catch {

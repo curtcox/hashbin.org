@@ -9,8 +9,8 @@
  * An import from a test counts as a use. There is no baseline: none were left when it was adopted.
  */
 import { posix } from 'node:path';
-import * as espree from 'espree';
 import { glob } from 'tinyglobby';
+import { parseModule, walk } from './ast.mjs';
 import { readSources, runRatchet } from './ratchet.mjs';
 
 const CHECKED = ['src/**/*.js', 'workers/**/*.js', 'scripts/**/*.{js,mjs}', 'frontend/js/**/*.js'];
@@ -22,24 +22,6 @@ const ENTRY_POINTS = new Set(['src/index.js', 'workers/256t-content/src/index.js
 const TEST_FILE = /\.(test|spec)\.m?js$/;
 const MODULE_SCRIPT = /<script\b[^>]*type="module"[^>]*>([\s\S]*?)<\/script>/g;
 const EVERYTHING = '*';
-
-/** Parse a module. espree 9 can't read `#!` lines or import attributes, which don't matter here. */
-function parse(source, path) {
-  try {
-    return espree.parse(source.replace(/^#!/, '//').replace(/\bwith\s*\{\s*type:\s*'json'\s*\}/g, ''), { ecmaVersion: 2022, sourceType: 'module' });
-  } catch (error) {
-    throw new Error(`${path}:${error.lineNumber}: ${error.message}`);
-  }
-}
-
-function walk(node, visit) {
-  if (!node || typeof node.type !== 'string') return;
-  visit(node);
-  for (const value of Object.values(node)) {
-    if (Array.isArray(value)) value.forEach(child => walk(child, visit));
-    else if (value && typeof value === 'object') walk(value, visit);
-  }
-}
 
 /** The repository path an import names: relative, or absolute from the site root (frontend/). */
 function resolve(from, specifier) {
@@ -94,7 +76,7 @@ export function findDeadExports(files) {
   for (const { path, source, checked } of files) {
     const scripts = path.endsWith('.html') ? [...source.matchAll(MODULE_SCRIPT)].map(match => match[1]) : [source];
     for (const script of scripts) {
-      const ast = parse(script, path);
+      const ast = parseModule(script, path);
       for (const [target, name] of importsOf(ast, path)) used.add(`${target}#${name}`);
       if (checked) exported.push(...exportsOf(ast).map(name => [path, name]));
     }

@@ -282,7 +282,7 @@ export class InfrastructureCost extends BackedUpDurableObject {
    * Get cost summary
    */
   async getCostSummary(period) {
-    let costs = {};
+    let costs;
 
     if (period === 'all_time') {
       // Get all-time totals

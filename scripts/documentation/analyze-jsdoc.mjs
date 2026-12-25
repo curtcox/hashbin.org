@@ -68,7 +68,7 @@ for (const file of sourceFiles) {
       comment: true,
       range: true,
     });
-  } catch (error) {
+  } catch {
     continue;
   }
 

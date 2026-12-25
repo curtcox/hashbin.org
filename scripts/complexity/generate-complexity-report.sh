@@ -14,15 +14,15 @@ if [ ! -f "$COMPLEXITY_JSON" ]; then
   echo "[]" > "$COMPLEXITY_JSON"
 fi
 
-COMPLEXITY_COUNT=$(jq '[.[] | .messages[] | select(.ruleId == "complexity" or .ruleId == "sonarjs/cognitive-complexity")] | length' "$COMPLEXITY_JSON" 2>/dev/null || echo "0")
+COMPLEXITY_COUNT=$(jq '[.[] | .messages[] | select(.ruleId == "complexity")] | length' "$COMPLEXITY_JSON" 2>/dev/null || echo "0")
 
 if [ -f "$SUMMARY_JSON" ]; then
   COMPLEXITY_COUNT=$(jq -r '.complexity_issues // 0' "$SUMMARY_JSON" 2>/dev/null || echo "$COMPLEXITY_COUNT")
 fi
 
 TABLE_FILE=$(mktemp)
-if [ "$(jq '[.[] | .messages[] | select(.ruleId == "complexity" or .ruleId == "sonarjs/cognitive-complexity")] | length' "$COMPLEXITY_JSON" 2>/dev/null || echo 0)" -gt 0 ]; then
-  jq -r '.[] | {filePath, messages: [.messages[] | select(.ruleId == "complexity" or .ruleId == "sonarjs/cognitive-complexity")]} | select(.messages | length > 0) | @base64' "$COMPLEXITY_JSON" | while read -r row; do
+if [ "$(jq '[.[] | .messages[] | select(.ruleId == "complexity")] | length' "$COMPLEXITY_JSON" 2>/dev/null || echo 0)" -gt 0 ]; then
+  jq -r '.[] | {filePath, messages: [.messages[] | select(.ruleId == "complexity")]} | select(.messages | length > 0) | @base64' "$COMPLEXITY_JSON" | while read -r row; do
     row_json=$(echo "$row" | base64 --decode)
     FILE_PATH=$(echo "$row_json" | jq -r '.filePath')
     FILE_PATH_REL=$(echo "$FILE_PATH" | sed 's|.*/hashbin.org/||')

@@ -220,7 +220,7 @@ async function validateApiKey(apiKey, env) {
       caveats: apiKeyData.caveats || {},
       profile
     };
-  } catch (error) {
+  } catch {
     return {
       valid: false,
       error: AUTH_ERROR_CODES.AUTH_INVALID_FORMAT,
@@ -464,7 +464,7 @@ async function authenticateUncached(request, env) {
         caveats: {},
         profile
       });
-    } catch (error) {
+    } catch {
       return authFailure(AUTH_ERROR_CODES.AUTH_INVALID_FORMAT);
     }
   }
@@ -548,7 +548,7 @@ async function authenticateUncached(request, env) {
             caveats: {},
             profile
           });
-        } catch (error) {
+        } catch {
           return authFailure(AUTH_ERROR_CODES.AUTH_INVALID_FORMAT);
         }
       }

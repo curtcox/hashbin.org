@@ -6,7 +6,8 @@ echo "Running complexity analysis..."
 mkdir -p build-reports/complexity
 
 npx eslint src \
-  --config scripts/complexity/eslint-complexity.cjs \
+  --no-config-lookup --no-inline-config --rule 'complexity: [warn, 10]' \
+  --ignore-pattern '**/*.test.js' --ignore-pattern src/vendor \
   --format json \
   --output-file build-reports/complexity/eslint-complexity.json \
   --no-error-on-unmatched-pattern \
@@ -18,7 +19,7 @@ fi
 
 cp build-reports/complexity/eslint-complexity.json build-reports/complexity/data.json
 
-COMPLEXITY_COUNT=$(jq '[.[] | .messages[] | select(.ruleId == "complexity" or .ruleId == "sonarjs/cognitive-complexity")] | length' build-reports/complexity/eslint-complexity.json 2>/dev/null || echo "0")
+COMPLEXITY_COUNT=$(jq '[.[] | .messages[] | select(.ruleId == "complexity")] | length' build-reports/complexity/eslint-complexity.json 2>/dev/null || echo "0")
 
 cat > build-reports/complexity/summary.json << EOF
 {

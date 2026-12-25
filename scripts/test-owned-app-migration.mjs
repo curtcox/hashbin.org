@@ -1,4 +1,3 @@
-/* eslint-env browser */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';

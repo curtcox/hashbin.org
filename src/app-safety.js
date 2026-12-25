@@ -73,6 +73,65 @@ const EDITOR_BUNDLE = /\bvar ACE_NAMESPACE\s*=/;
 // Interpreters for code that may come from users or links.
 const CODE_RUNTIME = /\bloadPyodide\s*\(|\bnew\s+WebR\s*\(/;
 
+function scriptSources(policy) {
+  return directive(policy, 'script-src') || directive(policy, 'default-src');
+}
+
+/** Whether these sources let an injected inline script run: a hash or nonce turns 'unsafe-inline' off. */
+function allowsInline(sources) {
+  return sources.includes("'unsafe-inline'") && !sources.some(source => /^'(nonce|sha(256|384|512))-/.test(source));
+}
+
+function policyFindings(policy, headers) {
+  if (!policy) return [finding('warn', 'csp-missing', 'No Content-Security-Policy. Keep scripts in files and restrict script-src to your site and pinned paths.')];
+  const findings = [];
+  const scriptSrc = scriptSources(policy) || [];
+  if (allowsInline(scriptSrc)) findings.push(finding('warn', 'csp-unsafe-inline', "script-src allows 'unsafe-inline', so injected inline scripts run."));
+  if (scriptSrc.includes("'unsafe-eval'")) findings.push(finding('info', 'csp-unsafe-eval', "script-src allows 'unsafe-eval'. Prefer 'wasm-unsafe-eval' if only WebAssembly needs it."));
+  if (scriptSrc.some(source => source === '*' || source === 'https:' || source === 'http:')) findings.push(finding('warn', 'csp-wildcard', 'script-src allows scripts from any host.'));
+  if (!directive(policy, 'object-src') && !directive(policy, 'default-src')) findings.push(finding('info', 'csp-object-src', "Add object-src 'none'."));
+  if (!headers['content-security-policy'] && /frame-ancestors/i.test(policy)) findings.push(finding('info', 'csp-meta-frame-ancestors', 'frame-ancestors has no effect in a meta tag; send it as a response header.'));
+  findings.push(finding('ok', 'csp-present', 'A Content-Security-Policy is present.'));
+  return findings;
+}
+
+function inlineScriptFindings(policy, html) {
+  const findings = [];
+  // A hash or nonce (or no 'unsafe-inline') already stops injected inline scripts.
+  const inlineSources = policy && scriptSources(policy);
+  const inlineAllowed = !inlineSources || allowsInline(inlineSources);
+  if (inlineAllowed && /<script\b(?![^>]*\bsrc\s*=)[^>]*>\s*\S/i.test(html)) findings.push(finding('info', 'inline-script', 'The page has inline scripts. Move them to files so the policy can forbid inline script.'));
+  return findings;
+}
+
+function sdkFindings(code) {
+  const findings = [];
+  const sdk = [...code.matchAll(/hashbin\.org\/sdk\/(v\d+\.\d+\.\d+\/)?hashbin\.js/g)].map(match => match[1]?.slice(0, -1) || 'latest');
+  const vendored = [...code.matchAll(/hashbin-sdk-(v\d+\.\d+\.\d+)\.m?js/g)].map(match => match[1]);
+  for (const version of new Set([...sdk, ...vendored])) {
+    if (version === 'latest') findings.push(finding('info', 'sdk-unpinned', 'The page imports the unversioned SDK, which updates automatically. Pin a release for apps that spend money.', '/docs/sdk#load'));
+    else if (version !== LATEST_SDK) findings.push(finding('info', 'sdk-outdated', `The page uses SDK ${version}; ${LATEST_SDK} is current. Upgrade deliberately to get its fixes.`, '/docs/sdk#load'));
+    else findings.push(finding('ok', 'sdk-current', `The page uses the current SDK release (${version}).`, '/docs/sdk#load'));
+  }
+  return findings;
+}
+
+/** Where untrusted code runs: same-origin workers and frames keep this origin's storage. */
+function isolationFindings({ url, html, scripts, code, policy, app, appId, runDomain }) {
+  const findings = [];
+  const usesSandbox = /createSandbox\s*\(/.test(code);
+  if (/allow-scripts[^"'>]*allow-same-origin|allow-same-origin[^"'>]*allow-scripts/.test(code)) findings.push(finding('warn', 'sandbox-same-origin', 'An iframe combines allow-scripts with allow-same-origin, which lets its content remove the sandbox.', `${NOTES}sn-2026-001`));
+  const appCode = [html, ...Object.values(scripts).filter(source => !EDITOR_BUNDLE.test(source))].join('\n');
+  if (CODE_RUNTIME.test(appCode) && !usesSandbox) findings.push(finding('info', 'worker-origin', 'The page runs an interpreter (Pyodide or webR) with its own origin, so code from users or links can read this origin\'s IndexedDB and Cache Storage. Run it with createSandbox() instead.', `${NOTES}sn-2026-001`));
+  else if (/new\s+(Shared)?Worker\s*\(/.test(appCode) && !usesSandbox) findings.push(finding('info', 'worker-origin', 'The page starts workers with its own origin. If they run code from users or links, run it with createSandbox() instead.', `${NOTES}sn-2026-001`));
+  const expected = appId && runDomain ? runOrigin(appId, runDomain) : null;
+  const hosted = usesSandbox && expected && (directive(policy || '', 'frame-src') || []).includes(expected);
+  if (hosted) findings.push(finding('ok', 'sandbox-hosted', 'The page allows the hosted sandbox origin and calls createSandbox(). Keep no secrets in shared run storage.', '/docs/sdk#hosted-sandbox'));
+  else if (usesSandbox) findings.push(finding('ok', 'sandbox', 'The page calls the SDK sandbox. Opaque mode is the default.', '/docs/sdk#sandbox'));
+  if (app?.run?.status === 'active' && !runEmbedders(app).includes(new URL(url).origin)) findings.push(finding('warn', 'run-embedder-mismatch', 'Hosted mode is enabled, but this page origin is not a registered embedder. Update the app redirect URIs or allow_local.', '/docs/sdk#hosted-sandbox'));
+  return findings;
+}
+
 /**
  * Analyse one page. `scripts` maps same-origin script URLs to their text, and `serviceWorker` is
  * the registered worker's text when one was found. `apps` is the registry, for shared origins.
@@ -88,41 +147,10 @@ export function analyzePage({ url, html, headers = {}, scripts = {}, serviceWork
   if (shared) findings.push(finding(usesAllowance || swUnverified ? 'warn' : 'info', 'shared-origin', `${shared.origin} is shared${shared.known_shared_host ? ' by every project on this host' : ` with ${shared.apps.length} other registered app(s)`}. Other apps there can read this app's storage and caches, so keep no HashBin credential here and isolate code you run.`, `${NOTES}sn-2026-003`));
 
   const policy = contentSecurityPolicy(html, headers);
-  if (!policy) findings.push(finding('warn', 'csp-missing', 'No Content-Security-Policy. Keep scripts in files and restrict script-src to your site and pinned paths.'));
-  else {
-    const scriptSrc = directive(policy, 'script-src') || directive(policy, 'default-src') || [];
-    if (scriptSrc.includes("'unsafe-inline'") && !scriptSrc.some(source => /^'(nonce|sha(256|384|512))-/.test(source))) findings.push(finding('warn', 'csp-unsafe-inline', "script-src allows 'unsafe-inline', so injected inline scripts run."));
-    if (scriptSrc.includes("'unsafe-eval'")) findings.push(finding('info', 'csp-unsafe-eval', "script-src allows 'unsafe-eval'. Prefer 'wasm-unsafe-eval' if only WebAssembly needs it."));
-    if (scriptSrc.some(source => source === '*' || source === 'https:' || source === 'http:')) findings.push(finding('warn', 'csp-wildcard', 'script-src allows scripts from any host.'));
-    if (!directive(policy, 'object-src') && !directive(policy, 'default-src')) findings.push(finding('info', 'csp-object-src', "Add object-src 'none'."));
-    if (!headers['content-security-policy'] && /frame-ancestors/i.test(policy)) findings.push(finding('info', 'csp-meta-frame-ancestors', 'frame-ancestors has no effect in a meta tag; send it as a response header.'));
-    findings.push(finding('ok', 'csp-present', 'A Content-Security-Policy is present.'));
-  }
-  // A hash or nonce (or no 'unsafe-inline') already stops injected inline scripts.
-  const inlineSources = policy && (directive(policy, 'script-src') || directive(policy, 'default-src'));
-  const inlineAllowed = !inlineSources || (inlineSources.includes("'unsafe-inline'") && !inlineSources.some(source => /^'(nonce|sha(256|384|512))-/.test(source)));
-  if (inlineAllowed && /<script\b(?![^>]*\bsrc\s*=)[^>]*>\s*\S/i.test(html)) findings.push(finding('info', 'inline-script', 'The page has inline scripts. Move them to files so the policy can forbid inline script.'));
-
-  const sdk = [...code.matchAll(/hashbin\.org\/sdk\/(v\d+\.\d+\.\d+\/)?hashbin\.js/g)].map(match => match[1]?.slice(0, -1) || 'latest');
-  const vendored = [...code.matchAll(/hashbin-sdk-(v\d+\.\d+\.\d+)\.m?js/g)].map(match => match[1]);
-  for (const version of new Set([...sdk, ...vendored])) {
-    if (version === 'latest') findings.push(finding('info', 'sdk-unpinned', 'The page imports the unversioned SDK, which updates automatically. Pin a release for apps that spend money.', '/docs/sdk#load'));
-    else if (version !== LATEST_SDK) findings.push(finding('info', 'sdk-outdated', `The page uses SDK ${version}; ${LATEST_SDK} is current. Upgrade deliberately to get its fixes.`, '/docs/sdk#load'));
-    else findings.push(finding('ok', 'sdk-current', `The page uses the current SDK release (${version}).`, '/docs/sdk#load'));
-  }
+  findings.push(...policyFindings(policy, headers), ...inlineScriptFindings(policy, html), ...sdkFindings(code));
   if (usesAllowance && shared) findings.push(finding('warn', 'allowance-on-shared-origin', 'The page appears to use an allowance (stored tokens) on a shared origin. Prefer per-save approval with publish().', `${NOTES}sn-2026-003`));
 
-  // Where untrusted code runs: same-origin workers and frames keep this origin's storage.
-  if (/allow-scripts[^"'>]*allow-same-origin|allow-same-origin[^"'>]*allow-scripts/.test(code)) findings.push(finding('warn', 'sandbox-same-origin', 'An iframe combines allow-scripts with allow-same-origin, which lets its content remove the sandbox.', `${NOTES}sn-2026-001`));
-  const appCode = [html, ...Object.values(scripts).filter(source => !EDITOR_BUNDLE.test(source))].join('\n');
-  if (CODE_RUNTIME.test(appCode) && !/createSandbox\s*\(/.test(code)) findings.push(finding('info', 'worker-origin', 'The page runs an interpreter (Pyodide or webR) with its own origin, so code from users or links can read this origin\'s IndexedDB and Cache Storage. Run it with createSandbox() instead.', `${NOTES}sn-2026-001`));
-  else if (/new\s+(Shared)?Worker\s*\(/.test(appCode) && !/createSandbox\s*\(/.test(code)) findings.push(finding('info', 'worker-origin', 'The page starts workers with its own origin. If they run code from users or links, run it with createSandbox() instead.', `${NOTES}sn-2026-001`));
-  const usesSandbox = /createSandbox\s*\(/.test(code);
-  const expected = appId && runDomain ? runOrigin(appId, runDomain) : null;
-  const hosted = usesSandbox && expected && (directive(policy || '', 'frame-src') || []).includes(expected);
-  if (hosted) findings.push(finding('ok', 'sandbox-hosted', 'The page allows the hosted sandbox origin and calls createSandbox(). Keep no secrets in shared run storage.', '/docs/sdk#hosted-sandbox'));
-  else if (usesSandbox) findings.push(finding('ok', 'sandbox', 'The page calls the SDK sandbox. Opaque mode is the default.', '/docs/sdk#sandbox'));
-  if (app?.run?.status === 'active' && !runEmbedders(app).includes(new URL(url).origin)) findings.push(finding('warn', 'run-embedder-mismatch', 'Hosted mode is enabled, but this page origin is not a registered embedder. Update the app redirect URIs or allow_local.', '/docs/sdk#hosted-sandbox'));
+  findings.push(...isolationFindings({ url, html, scripts, code, policy, app, appId, runDomain }));
 
   if (serviceWorker !== null) {
     if (!swUnverified) findings.push(finding('ok', 'sw-verified', 'The service worker verifies cached bytes.', '/docs/sdk#offline-cache'));

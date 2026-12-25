@@ -11,7 +11,7 @@ function loadStoredUser() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     return JSON.parse(raw);
-  } catch (error) {
+  } catch {
     return null;
   }
 }

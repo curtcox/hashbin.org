@@ -182,7 +182,7 @@ async function createGrant(env, userId, grantData) {
     try {
       await ensureUserProfile(env, userId, { force: true });
     } catch (error) {
-      throw new Error(`Failed to create oauth profile: ${error.details || error.message}`);
+      throw new Error(`Failed to create oauth profile: ${error.details || error.message}`, { cause: error });
     }
     response = await profile.createOAuthGrant(grantData);
   }

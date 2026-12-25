@@ -1,4 +1,3 @@
-/* eslint-env browser */
 const MAX_BYTES = 12 * 1024 * 1024;
 const KEYS = { gripeline: ['gripeline:draft', 'gripeline:draft:history'], pages: ['pagesonline:project'], python: ['pythononline:work'], gnuplot: ['gnuplotonline:document'], audio: ['audioonline:document'], upload: ['hashbin:ghpages:registered-app-client-id'], textpad: ['hashbin:textpad:migrated-text'] };
 

@@ -5,7 +5,10 @@
 import { authenticatedFetch, handleApiError, showToast } from '/js/utils.js';
 import { escapeHtml } from '/js/html.js';
 
-/** @param {string} rawValue One URI per line @returns {string[]} */
+/**
+ * @param {string} rawValue One URI per line
+ * @returns {string[]}
+ */
 export function parseRedirectUris(rawValue) {
   return rawValue
     .split('\n')

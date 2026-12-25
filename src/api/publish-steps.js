@@ -157,7 +157,7 @@ async function runSteps(env, auth, cid, { record, secret }, { steps, contentType
   const notes = { ...(previous?.notes || {}) }; const results = {};
   let dbaCost = 0;
   for (const kind of steps) {
-    let response; let answer = null;
+    let response; let answer;
     try {
       response = await signedFetch(env, secret, 'POST', `${dbaIssuer(env)}${FAMILIES[settings.provider].path}`, JSON.stringify(stepRequest(settings, kind, { bytes, contentType })));
       answer = await response.json().catch(() => null);

@@ -193,7 +193,7 @@ EOF
     if [ -f "build-reports/complexity/data.json" ]; then
       echo "High complexity functions:" >> "$OUTPUT"
       jq -r '.[] | .filePath as $file | .messages[] | 
-        select(.ruleId == "complexity" or .ruleId == "sonarjs/cognitive-complexity") |
+        select(.ruleId == "complexity") |
         "  \($file):\(.line) - \(.message)"' \
         build-reports/complexity/data.json 2>/dev/null | head -50 >> "$OUTPUT" || true
       echo "" >> "$OUTPUT"

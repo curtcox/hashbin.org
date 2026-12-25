@@ -15,12 +15,19 @@ describe('scripts/check-complexity', () => {
   it('keeps functions with the same name, or none, apart', () => {
     const source = `export default [a => { ${branches(4)} }, a => { ${branches(6)} }];`;
     expect(findComplexFunctions([{ path: 'src/a.js', source }], 4).counts)
-      .toEqual({ 'src/a.js#arrow function': 7, 'src/a.js#arrow function#2': 5 });
+      .toEqual({ 'src/a.js#anonymous': 7, 'src/a.js#anonymous#2': 5 });
   });
 
-  it('ignores inline directives and fails on a file it cannot parse', () => {
-    const source = `/* eslint-disable */ export function busy(a) { ${branches(4)} }`;
-    expect(findComplexFunctions([{ path: 'src/a.js', source }], 4).counts).toEqual({ 'src/a.js#busy': 5 });
+  it('counts branches, loops, cases and logical operators, but not nested functions', () => {
+    const source = `const busy = a => {
+      for (const b of a) while (b) if (b && a || b) switch (b) { case 1: break; case 2: break; default: }
+      a ??= a ? 1 : 2;
+      return () => (a ? 1 : 2);
+    };`;
+    expect(findComplexFunctions([{ path: 'src/a.js', source }], 4).counts).toEqual({ 'src/a.js#busy': 10 });
+  });
+
+  it('fails on a file it cannot parse', () => {
     expect(() => findComplexFunctions([{ path: 'src/b.js', source: 'const = 1;' }])).toThrow('src/b.js:1');
   });
 });

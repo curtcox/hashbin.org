@@ -48,12 +48,18 @@ export function safetyLabel(summary) {
   }
 }
 
-/** @param {object} app @returns {string} 'active', 'off' or 'suspended' */
+/**
+ * @param {object} app
+ * @returns {string} 'active', 'off' or 'suspended'
+ */
 export function sandboxStatus(app) {
   return app.run?.status || 'off';
 }
 
-/** @param {object} app @returns {string} ISO time of the last change, falling back to creation */
+/**
+ * @param {object} app
+ * @returns {string} ISO time of the last change, falling back to creation
+ */
 export function updatedAt(app) {
   return app.updated_at || app.created_at || '';
 }

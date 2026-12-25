@@ -21,7 +21,7 @@ export function validateSupplierURL(url) {
   let parsed;
   try {
     parsed = new URL(url);
-  } catch (error) {
+  } catch {
     return { valid: false, error: 'Malformed URL' };
   }
 
