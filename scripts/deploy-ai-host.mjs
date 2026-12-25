@@ -12,6 +12,9 @@ export const FLEET_HOST=Object.freeze({path:'fleet-v0.4.3',kitVersion:'0.4.3',al
 /** Slidev Online uses the Fragment Kit v0.4.4 client, so it gets its own immutable v0.4.4 entry. */
 export const SLIDES_HOST=Object.freeze({path:'slides-v0.4.4',kitVersion:'0.4.4',allowedOrigins:['https://slides.hashbin.page']});
 
+/** Notebook Online uses the Fragment Kit v0.12.1 client, so it gets its own immutable v0.12.1 entry. */
+export const NOTEBOOK_HOST=Object.freeze({path:'notebook-v0.12.1',kitVersion:'0.12.1',allowedOrigins:['https://notebook.hashbin.page']});
+
 const PYTHON_ORIGINS=Object.freeze(['https://python.hashbin.page']);
 
 /**
@@ -23,20 +26,21 @@ export const RETIRED_MODELS=Object.freeze(['openai:gpt-4.1-mini-2025-04-14','ope
 /**
  * Every immutable entry, in deployment order. `id` is what validateAiHost and
  * aiHostVersionHeaders take; `path` is the served directory. `kit` names the checkout
- * (current v0.4.3, previous v0.4.0, slides v0.4.4) whose exact bytes the entry serves.
+ * (current v0.4.3, previous v0.4.0, slides v0.4.4, notebook v0.12.1) whose exact bytes the entry serves.
  */
 export const AI_HOST_ENTRIES=Object.freeze([
   {id:'0.4.0',path:'v0.4.0',kit:'previous',config:'ai-host.config.json',allowedOrigins:PYTHON_ORIGINS,legacy:true},
   {id:AI_HOST.version,path:'v'+AI_HOST.version,kit:'current',config:'ai-host-r.config.json',allowedOrigins:AI_HOST.allowedOrigins,legacy:true},
   {id:FLEET_HOST.path,path:FLEET_HOST.path,kit:'current',config:'ai-host-fleet.config.json',allowedOrigins:FLEET_HOST.allowedOrigins,fleet:true,legacy:true},
   {id:SLIDES_HOST.path,path:SLIDES_HOST.path,kit:'slides',config:'ai-host-slides.config.json',allowedOrigins:SLIDES_HOST.allowedOrigins,legacy:true},
-  // Same kit bytes and origins as the four above, with OpenAI models that outlive 2027-01-14.
+  // The next four: same kit bytes and origins as the four above, with OpenAI models that outlive 2027-01-14.
   {id:'python-v0.4.0-2026-12',path:'python-v0.4.0-2026-12',kit:'previous',config:'ai-host-python-2026-12.config.json',allowedOrigins:PYTHON_ORIGINS},
   {id:'r-v0.4.3-2026-12',path:'r-v0.4.3-2026-12',kit:'current',config:'ai-host-r-2026-12.config.json',allowedOrigins:AI_HOST.allowedOrigins},
   {id:'fleet-v0.4.3-2026-12',path:'fleet-v0.4.3-2026-12',kit:'current',config:'ai-host-fleet-2026-12.config.json',allowedOrigins:FLEET_HOST.allowedOrigins,fleet:true},
   {id:'slides-v0.4.4-2026-12',path:'slides-v0.4.4-2026-12',kit:'slides',config:'ai-host-slides-2026-12.config.json',allowedOrigins:SLIDES_HOST.allowedOrigins},
+  {id:NOTEBOOK_HOST.path,path:NOTEBOOK_HOST.path,kit:'notebook',config:'ai-host-notebook.config.json',allowedOrigins:NOTEBOOK_HOST.allowedOrigins},
 ].map(entry=>Object.freeze(entry)));
-const KIT_VERSIONS=Object.freeze({previous:'0.4.0',current:AI_HOST.version,slides:SLIDES_HOST.kitVersion});
+const KIT_VERSIONS=Object.freeze({previous:'0.4.0',current:AI_HOST.version,slides:SLIDES_HOST.kitVersion,notebook:NOTEBOOK_HOST.kitVersion});
 const entryFor=id=>AI_HOST_ENTRIES.find(entry=>entry.id===id);
 
 /** Keep this credential origin separate from editors, previews, accounts and run origins. */
@@ -78,8 +82,8 @@ export async function assertAiHostPreserved(assets,fetchSource=globalThis.fetch)
 }
 
 /** Stage a new version; preserve every existing version when assembling a later deployment. */
-export async function stageAiHostDeployment({kit, previousKit, slidesKit, output=join(root,'build-reports','ai-host'), published=true}={}) {
-  if(!kit||!previousKit||!slidesKit)throw new Error('Exact current, previous and Slidev Fragment Kit checkouts are required.');
+export async function stageAiHostDeployment({kit, previousKit, slidesKit, notebookKit, output=join(root,'build-reports','ai-host'), published=true}={}) {
+  if(!kit||!previousKit||!slidesKit||!notebookKit)throw new Error('Exact current, previous, Slidev and Notebook Fragment Kit checkouts are required.');
   kit=resolve(kit);output=resolve(output);
   const current=JSON.parse(await readFile(join(kit,'package.json'),'utf8'));
   if(current.version!==AI_HOST.version)throw new Error('Current AI host requires the registered exact kit version.');
@@ -88,7 +92,7 @@ export async function stageAiHostDeployment({kit, previousKit, slidesKit, output
   const slides=JSON.parse(await readFile(join(resolve(slidesKit),'package.json'),'utf8'));
   if(slides.version!==SLIDES_HOST.kitVersion)throw new Error('Slidev AI host requires the registered exact kit version.');
   const headers=['/*\n  Strict-Transport-Security: max-age=31536000\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n'];
-  const sources={previous:resolve(previousKit),current:kit,slides:resolve(slidesKit)};
+  const sources={previous:resolve(previousKit),current:kit,slides:resolve(slidesKit),notebook:resolve(notebookKit)};
   for(const entry of AI_HOST_ENTRIES) {
     const source=sources[entry.kit];
     const pkg=JSON.parse(await readFile(join(source,'package.json'),'utf8'));
@@ -121,8 +125,8 @@ export async function stageAiHostDeployment({kit, previousKit, slidesKit, output
   await writeFile(join(output,'public','_headers'),headers.join('\n'));
   const assets=await assetInventory(join(output,'public'));
   const preservedAssets=published?await assertAiHostPreserved(assets):0;
-  await writeFile(join(output,'public','release.json'),JSON.stringify({origin:AI_HOST.origin,kitVersion:current.version,kitVersions:['0.4.0',current.version,SLIDES_HOST.kitVersion],hostEntries:AI_HOST_ENTRIES.map(entry=>entry.path),publishedPinVerified:published,preservedAssets,assets},null,2)+'\n');
+  await writeFile(join(output,'public','release.json'),JSON.stringify({origin:AI_HOST.origin,kitVersion:current.version,kitVersions:['0.4.0',current.version,SLIDES_HOST.kitVersion,NOTEBOOK_HOST.kitVersion],hostEntries:AI_HOST_ENTRIES.map(entry=>entry.path),publishedPinVerified:published,preservedAssets,assets},null,2)+'\n');
   await writeFile(join(output,'wrangler.json'),JSON.stringify({name:'hashbin-ai-host',compatibility_date:'2026-11-08',workers_dev:false,preview_urls:false,routes:[{pattern:'ai.hashbin.page',custom_domain:true}],assets:{directory:'./public',not_found_handling:'none'}},null,2)+'\n');
   return output;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))stageAiHostDeployment({kit:process.argv[2],previousKit:process.argv[3],slidesKit:process.argv[4]}).then(console.log).catch(error=>{console.error(error.message);process.exitCode=1;});
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))stageAiHostDeployment({kit:process.argv[2],previousKit:process.argv[3],slidesKit:process.argv[4],notebookKit:process.argv[5]}).then(console.log).catch(error=>{console.error(error.message);process.exitCode=1;});

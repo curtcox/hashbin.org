@@ -20,6 +20,7 @@ CSP allows framing only by the editors listed for it.
 | `/r-v0.4.3-2026-12/host.html` | 0.4.3 | `r.hashbin.page` | `scripts/ai-host-r-2026-12.config.json` |
 | `/fleet-v0.4.3-2026-12/host.html` | 0.4.3 | the nine fleet editors above | `scripts/ai-host-fleet-2026-12.config.json` |
 | `/slides-v0.4.4-2026-12/host.html` | 0.4.4 | `slides.hashbin.page` | `scripts/ai-host-slides-2026-12.config.json` |
+| `/notebook-v0.12.1/host.html` | 0.12.1 | `notebook.hashbin.page` | `scripts/ai-host-notebook.config.json` |
 
 The entries are listed in `AI_HOST_ENTRIES` in `scripts/deploy-ai-host.mjs`.
 
@@ -40,9 +41,9 @@ entries serve the same kit bytes and origins with these models instead:
 
 OpenAI publishes no dated snapshot for either model, so they are listed with `pinned: false`
 and editors show them as unpinned. Both are reasoning models whose default effort is not
-`none`, and kits up to v0.8.1 send no `reasoning_effort`, so reasoning tokens count against
+`none`, and kits up to v0.12.1 send no `reasoning_effort`, so reasoning tokens count against
 `maxTokens`: a request with a very small `maxTokens` can come back empty with finish reason
-`length`. `validateAiHost` refuses any new entry that pins a retired model (`RETIRED_MODELS`).
+`length`. The Notebook entry is newer and lists only `gpt-6-luna`. `validateAiHost` refuses any new entry that pins a retired model (`RETIRED_MODELS`).
 Editors move by pointing their host deployment at the new path and listing the new model refs;
 nothing moves them automatically.
 
@@ -68,9 +69,9 @@ Dispatch `.github/workflows/deploy-ai-host.yml` only with the owner's approval; 
 `ai-host-production` environment should have the owner as a required reviewer. It does not
 deploy the main site. The workflow:
 
-1. Checks out the exact kit tags for every entry (v0.4.0, v0.4.3, v0.4.4) and runs the
+1. Checks out the exact kit tags for every entry (v0.4.0, v0.4.3, v0.4.4, v0.12.1) and runs the
    host unit tests.
-2. Runs `node scripts/deploy-ai-host.mjs kit previous-kit slides-kit`, which verifies each
+2. Runs `node scripts/deploy-ai-host.mjs kit previous-kit slides-kit notebook-kit`, which verifies each
    published kit manifest, stages every entry, scopes each CSP to its own directory, writes
    `release.json` and the Wrangler config to `build-reports/ai-host/`, and checks that every
    previously published versioned byte is unchanged. It refuses to overwrite a staged version.
