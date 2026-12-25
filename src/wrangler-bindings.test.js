@@ -36,3 +36,11 @@ describe('Durable Object bindings', () => {
     expect(boundClasses('wrangler.local.toml')).toEqual(boundClasses('wrangler.toml'));
   });
 });
+
+describe('Workers runtime', () => {
+  const runtimeOf = config => readFileSync(new URL(`../${config}`, import.meta.url), 'utf8').match(/^compatibility_(date|flags) = .*$/gm);
+
+  it.each(['', 'workers/256t-content/', 'workers/run-origin/'])('%swrangler.local.toml runs the behaviour production does', dir => {
+    expect(runtimeOf(`${dir}wrangler.local.toml`)).toEqual(runtimeOf(`${dir}wrangler.toml`));
+  });
+});

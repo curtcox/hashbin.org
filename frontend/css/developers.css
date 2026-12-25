@@ -190,11 +190,6 @@
   color: var(--color-text-light);
 }
 
-.developers-app-list {
-  display: grid;
-  gap: 1rem;
-}
-
 .developers-app-card {
   padding: 1rem;
   border: 1px solid var(--color-border);

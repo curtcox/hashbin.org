@@ -56,13 +56,6 @@
 }
 
 /* CID Display */
-.cid-box {
-  padding: 1rem;
-  background: var(--color-bg-secondary);
-  border-radius: 4px;
-  border-left: 4px solid var(--color-primary);
-}
-
 .cid-value {
   font-family: 'Courier New', monospace;
   font-size: 0.9rem;

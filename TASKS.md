@@ -255,12 +255,14 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [x] Remove endpoints that can only answer 501 ^B46 who:claude needs:js done:2026-12-25
     POST /api/auth/callback, POST /api/auth/link and GET /api/disputes/{id} were never implemented but are in the API docs, OpenAPI and MCP coverage.
     The three routes, handlers, docs and shell checks are gone; the paths now answer the ordinary 404. Dispute details come from GET /api/content/{cid}/disputes
-  - [ ] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js
+  - [/] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js
     eslint-plugin-node is abandoned: replace it with eslint-plugin-n or drop it. ESLint 8 also can't parse import attributes, so two files go unchecked.
-  - [ ] Local development runs the same Workers runtime behaviour as production ^B48 who:claude needs:js
+  - [x] Local development runs the same Workers runtime behaviour as production ^B48 who:claude needs:js done:2026-12-25
     wrangler.local.toml has compatibility_date 2024-01-01 and production 2024-12-01, so local and CI acceptance miss nodejs_compat v2 among others. Add a test that they match.
-  - [/] Remove CSS nothing uses ^B49 who:claude needs:js
+    wrangler.local.toml has production's compatibility_date, and src/wrangler-bindings.test.js holds each Worker's local date and flags to its production ones. API, browser and funded suites pass on it
+  - [x] Remove CSS nothing uses ^B49 who:claude needs:js done:2026-12-25
     About 31 class selectors in frontend/css match nothing in the pages or scripts.
+    17 selectors removed from six files; classes built from a value (file-, status-, developers-badge-, spinner-) are in use and stay
 
 ## Ecosystem principles
 
