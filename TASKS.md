@@ -263,3 +263,8 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Owner 2026-12-16 (asked in session): Amazon SES, as DBA uses
   - [ ] Verify hashbin.org in Amazon SES and store its sending key ^B1-ses needs:ops,secrets who:curt #external
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
+- [ ] Price uploads like the other 256t services and remove the 1¢ minimum ^upload-price needs:js,docs who:claude
+  Owner 2026-12-25 (asked in session): bring pricing in line with the other 256t services and end the 1¢ minimum per upload or extension (STORAGE_MINIMUM_MICRODOLLARS). Replaces the 2026-12-14 decision in done/micro_storage.md.
+  Charge the generated price (§4.2.3a): a per-upload part plus storage by size and month. UPLOAD_COST_DOLLARS is 45.4 µ$, so its floor is 74 µ$; most of today's 6,133 µ$ minimum cost is the 4,909 downloads downloadAllowance() includes, so small files need a smaller included allowance or paid downloads.
+  Done means: one-cent text is gone from the pages, docs, SDK quotes and price manifests, the §4.2.3a deviation in AGENTS.md is updated, and small-file downloads still pass the price-floor test. A change to the wording of the Terms needs the owner's approval.
+  cronly will store every account's definitions here and rebill its users once this price is live (cronly todo/hashbin_storage.md).
