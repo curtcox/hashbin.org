@@ -24,6 +24,7 @@ export async function handleDbaSummary(request, env) {
     amountMicrodollars: DBA_SUMMARY_MICRODOLLARS,
     requestId: id,
     requestCreatedAt: null,
+    fee: true,
     spender: user.dba?.service ? undefined : spenderOf({ user }),
     transaction: {
       transaction_id: id,

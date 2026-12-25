@@ -51,16 +51,18 @@ describe('PlatformStats', () => {
     const event = { user_id: 'u', period: '2026-12', id: 'e' };
     await client.recordDownloadRevenue({ ...event, sequence: 1, revenue_cents: 0.25 });
     await client.recordAliasRevenue({ ...event, sequence: 2, revenue_cents: 12 });
+    await client.recordFeeRevenue({ ...event, sequence: 3, revenue_cents: 1.003 });
     const financial = await stats('financial');
-    expect(financial.summary).toEqual({ total_revenue_cents: 63.75 });
+    expect(financial.summary).toEqual({ total_revenue_cents: 64.753 });
     expect(financial.breakdown_by_type).toEqual({
       upload_payment: { count: 5, total_cents: 41.5 },
       cid_extension: { count: 1, total_cents: 3 },
       rate_limit_purchase: { count: 1, total_cents: 7 },
       funded_downloads: { total_cents: 0.25 },
       aliases: { total_cents: 12 },
+      action_fees: { total_cents: 1.003 },
     });
-    expect(await (await client.getRevenue({ period: '2026-12' })).json()).toEqual({ revenue_cents: 23.75 });
+    expect(await (await client.getRevenue({ period: '2026-12' })).json()).toEqual({ revenue_cents: 24.753 });
   });
 
   it.each([{ type: 'donation_received', amount_cents: 1 }, { type: 'upload_payment', amount_cents: 0 }, { type: 'upload_payment' }])(

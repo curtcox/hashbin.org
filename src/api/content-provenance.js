@@ -85,6 +85,7 @@ export const handleAttachProvenance = guarded(async (request, env, cid) => {
       auth,
       amountMicrodollars: PROVENANCE_PRICE_MICRODOLLARS,
       requestId: `provenance:${cid}:${statementId}`,
+      fee: true,
     });
     if (!charged.ok) throw new ProvenanceError(charged.status === 402 ? 402 : charged.status, charged.error.error || 'payment_failed', charged.error.message || 'Could not charge the balance');
   });

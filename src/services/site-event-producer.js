@@ -74,7 +74,7 @@ export async function stageSiteEvent(object, { type, jti, data, dbaAccount }) {
   if (!consent?.types?.includes(type) || !target || !profile || profile.deleted_at || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
   if ((await object.state.storage.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
   if (await object.state.storage.get(`${SITE_EVENT_OUTBOX}${jti}`)) return null;
-  const debit = await object.debitBalance({ amount_microdollars: SITE_EVENT_PRICE_MICRODOLLARS, request_id: `site-event:${jti}`, request_created_at: Date.now(),
+  const debit = await object.debitBalance({ amount_microdollars: SITE_EVENT_PRICE_MICRODOLLARS, request_id: `site-event:${jti}`, request_created_at: Date.now(), fee: true,
     ...(dbaAccount ? { pay_from: dbaAccount } : {}) });
   if (!debit.ok) return null;
   const paid = await debit.json();

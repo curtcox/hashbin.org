@@ -1,6 +1,7 @@
 import { paymentRecord } from './clients/payment-record.js';
 import { alertStore } from './clients/alert-store.js';
 import { platformStats } from './clients/platform-stats.js';
+import { MICRO_PER_CENT, microdollarsToCents } from '../utils/money.js';
 
 const PREFIX = 'download-outbox:';
 const BATCH_SIZE = 16;
@@ -15,6 +16,19 @@ export function pushDownloadOutbox(profile, event) {
     period: new Date().toISOString().slice(0, 7),
     ...event
   });
+}
+
+/**
+ * Count a per-action fee (negative for a refund) as revenue. Fees are a few µ$ each, so reporting
+ * every one would cost a good part of it: they add up on the profile, which each debit writes
+ * anyway, and are reported together from one cent, in the month they reach it.
+ * A report costs about 9 µ$, under 0.1% of what it covers, which moves no price in src/pricing/skus.js.
+ */
+export function countFee(profile, microdollars) {
+  const pending = (profile.unreported_fees_microdollars || 0) + microdollars;
+  const due = pending >= MICRO_PER_CENT;
+  if (due) pushDownloadOutbox(profile, { revenue_cents: microdollarsToCents(pending), revenue_type: 'fee' });
+  profile.unreported_fees_microdollars = due ? 0 : pending;
 }
 
 // Include pending events in the same atomic put as the balance and receipts.
@@ -42,9 +56,8 @@ async function deliver(owner, event) {
   } else if (event.revenue_cents !== undefined) {
     if (!owner.env.PLATFORM_STATS) throw new Error('Download accounting bindings unavailable');
     const stats = platformStats(owner.env);
-    response = event.revenue_type === 'alias'
-      ? await stats.recordAliasRevenue(event, options)
-      : await stats.recordDownloadRevenue(event, options);
+    const record = { alias: stats.recordAliasRevenue, fee: stats.recordFeeRevenue }[event.revenue_type] || stats.recordDownloadRevenue;
+    response = await record(event, options);
   } else {
     throw new Error('Download accounting bindings unavailable');
   }

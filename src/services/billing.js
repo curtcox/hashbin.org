@@ -54,6 +54,8 @@ export async function ensureUserProfile(env, userOrAuth, { force = false, provid
  * @param {object} [options.spender] - Credential spend descriptor (defaults to `spenderOf(auth)` when `auth` is provided)
  * @param {string} [options.requestId] - Idempotency key for the debit
  * @param {number|null} [options.requestCreatedAt] - Timestamp for `request_id` (defaults to `Date.now()` when `requestId` is set; pass `null` to omit)
+ * @param {boolean} [options.fee] - A per-action fee, counted as revenue by the profile (uploads, extensions and
+ *   bandwidth purchases report theirs through recordPayment instead)
  * @param {object} [options.transaction] - Optional PaymentRecord fields to record immediately after debit
  * @returns {Promise<{ ok: true, status: number, debit: object, profile: object, recordTransaction: (tx: object) => Promise<Response>, refund: (opts?: { throwOnError?: boolean }) => Promise<Response> } | { ok: false, status: number, error: object, response: Response, profile: object }>}
  */
@@ -68,6 +70,7 @@ export async function chargeUser(env, options) {
     spender,
     requestId,
     requestCreatedAt,
+    fee,
     transaction,
   } = options;
 
@@ -92,6 +95,7 @@ export async function chargeUser(env, options) {
     ...(requestId !== undefined ? { request_id: requestId } : {}),
     ...(requestId !== undefined && requestCreatedAt !== null ? { request_created_at: requestCreatedAt ?? Date.now() } : {}),
     ...(resolvedSpender !== undefined ? { spender: resolvedSpender } : {}),
+    ...(fee ? { fee } : {}),
   };
 
   const response = await targetProfile.debitBalance(debitPayload);
@@ -118,6 +122,7 @@ export async function chargeUser(env, options) {
     const res = await targetProfile.depositBalance({
       ...amountPayload,
       ...(resolvedSpender !== undefined ? { spender: resolvedSpender } : {}),
+      ...(fee ? { fee } : {}),
     });
     if (throwOnError && !res.ok) throw new Error('Failed to restore balance');
     return res;

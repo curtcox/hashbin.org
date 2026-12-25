@@ -89,7 +89,7 @@ export async function credentialRequest(secret, { aud, grants, lifetime_seconds:
 
 /** Charge `microdollars` (a generated price) to the caller's balance; throws StepError on failure. */
 export async function chargeStep(env, auth, microdollars, requestId) {
-  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId });
+  const result = await chargeUser(env, { auth, amountMicrodollars: microdollars, requestId, fee: true });
   if (!result.ok) throw new StepError(result.status, result.error.error || 'payment_failed', result.error.message || 'Could not charge the balance');
   return microdollarsToCents(microdollars);
 }

@@ -71,13 +71,14 @@ describe('services/billing', () => {
       amountMicrodollars: 1_000,
       requestId: 'req-1',
       requestCreatedAt: 12345,
+      fee: true,
       transaction: { type: 'dba_summary', actor: 'u2' },
     });
 
     expect(result.ok).toBe(true);
     expect(profileCalls).toEqual([
       { name: 'u2', method: 'POST', path: '/profile', body: { user_id: 'u2', providers: [] } },
-      { name: 'u2', method: 'POST', path: '/balance/debit', body: { amount_microdollars: 1_000, request_id: 'req-1', request_created_at: 12345 } },
+      { name: 'u2', method: 'POST', path: '/balance/debit', body: { amount_microdollars: 1_000, request_id: 'req-1', request_created_at: 12345, fee: true } },
     ]);
     expect(paymentCalls).toEqual([
       {

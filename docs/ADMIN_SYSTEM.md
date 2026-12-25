@@ -93,14 +93,18 @@ Revenue by type.
     "cid_extension": { "count": 350, "total_cents": 150000 },
     "rate_limit_purchase": { "count": 40, "total_cents": 50000 },
     "funded_downloads": { "total_cents": 40000 },
-    "aliases": { "total_cents": 60000 }
+    "aliases": { "total_cents": 60000 },
+    "action_fees": { "total_cents": 800 }
   }
 }
 ```
 
-Extensions and bandwidth purchases (`rate_limit_purchase`) are counted from 2026-12-25; earlier
-ones are not in any total. The small per-action fees (Publish steps, imports, living documents,
-provenance, dispute messages, summaries and site events) are not counted yet: task `^B42`.
+`action_fees` are the small per-action fees: Publish steps, imports, living documents, provenance,
+dispute messages, summaries and site events. They cost a few µ$ each, so an account's fees are
+reported together once they reach a cent, in the month they reach it.
+
+Extensions, bandwidth purchases (`rate_limit_purchase`) and `action_fees` are counted from
+2026-12-25; earlier ones are not in any total.
 
 #### GET /api/admin/stats/content
 

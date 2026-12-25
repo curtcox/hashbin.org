@@ -9,7 +9,7 @@ import { findSpender, recordSpend, rollSpend, spendRoomCents } from '../utils/cr
 import { checkStoredDbaSpender } from './dba-spend-check.js';
 import { checkCaveats } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { stageDownloadOutbox } from './download-outbox.js';
+import { countFee, stageDownloadOutbox } from './download-outbox.js';
 import { devFund, funds, give, meterOf, settleNow, spendMicrodollars, tallyAccount } from './tally.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
 import { userProfile } from './clients/user-profile.js';
@@ -119,6 +119,7 @@ export const balanceMethods = {
         } });
       }
     } else profile.total_deposited_cents = (profile.total_deposited_cents || 0) + amount_cents;
+    if (data.fee) countFee(profile, -Math.round(amount_cents * MICRO_PER_CENT));
     // A refund of a key's or app's debit also returns its monthly spending room
     const spender = data.spender ? findSpender(profile, data.spender) : null;
     if (spender && (data.spend_reset === undefined || spender.spend_reset === data.spend_reset)) recordSpend(spender, -amount_cents);
@@ -197,6 +198,7 @@ export const balanceMethods = {
     const balance_after = charged.balance_after_cents;
 
     profile.total_spent_cents = (profile.total_spent_cents || 0) + amount_cents;
+    if (data.fee) countFee(profile, microdollars);
     if (spender) {
       const before = spender.spend_used_cents || 0;
       recordSpend(spender, amount_cents);

@@ -63,6 +63,7 @@ export async function handleUploaderMessages(request, env, cid, disputeId) {
     userId,
     amountMicrodollars: DISPUTE_MESSAGE_MICRODOLLARS,
     requestId,
+    fee: true,
   });
   if (!charged.ok) {
     return Response.json({ error: charged.error.error || 'payment_failed', message: charged.error.message }, { status: charged.status === 402 ? 402 : charged.status });

@@ -8,7 +8,7 @@ const UPLOAD_VELOCITY = 'velocity:total_uploads';
 /** Balance charges recorded one by one, each kept as `<type>_count` and `<type>_total` (cents). */
 const PAYMENT_TYPES = ['upload_payment', 'cid_extension', 'rate_limit_purchase'];
 const CONTENT_KEYS = ['total_uploads', 'total_uploads_bytes', 'inline_content_count', 'total_downloads'];
-const REVENUE_KEYS = ['total_revenue_cents', 'download_revenue_cents', 'alias_revenue_cents',
+const REVENUE_KEYS = ['total_revenue_cents', 'download_revenue_cents', 'alias_revenue_cents', 'fee_revenue_cents',
   ...PAYMENT_TYPES.flatMap(type => [`${type}_count`, `${type}_total`])];
 
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
@@ -49,6 +49,7 @@ export class PlatformStats {
         case 'POST /payment': return await this.recordPayment(await request.json());
         case 'POST /download-revenue': return await this.recordOutboxRevenue(await request.json(), 'download_revenue_cents');
         case 'POST /alias-revenue': return await this.recordOutboxRevenue(await request.json(), 'alias_revenue_cents');
+        case 'POST /fee-revenue': return await this.recordOutboxRevenue(await request.json(), 'fee_revenue_cents');
         case 'POST /export-slot': return await this.claimExportSlot();
         case 'GET /revenue': return Response.json({ revenue_cents: (await this.state.storage.get(`revenue:${url.searchParams.get('period')}`)) || 0 });
         case 'GET /revenue/monthly': return await this.monthlyRevenue(url.searchParams);
@@ -169,7 +170,8 @@ export class PlatformStats {
       breakdown_by_type: {
         ...Object.fromEntries(PAYMENT_TYPES.map(type => [type, { count: cents(`${type}_count`), total_cents: cents(`${type}_total`) }])),
         funded_downloads: { total_cents: cents('download_revenue_cents') },
-        aliases: { total_cents: cents('alias_revenue_cents') }
+        aliases: { total_cents: cents('alias_revenue_cents') },
+        action_fees: { total_cents: cents('fee_revenue_cents') }
       }
     };
   }

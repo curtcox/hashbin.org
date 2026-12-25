@@ -456,3 +456,40 @@ it('continues accounting batches even when receipt cleanup fails', async () => {
   expect(f.events()).toHaveLength(25);
   expect(f.state.storage.setAlarm).toHaveBeenLastCalledWith(Date.now() + 1000);
 });
+
+describe('per-action fees', () => {
+  const HALF_CENT = 5000;
+  function feeFixture() {
+    const reported = [];
+    const f = profileFixture({}, { PLATFORM_STATS: { idFromName: id => id, get: () => ({ fetch: async request => {
+      reported.push([new URL(request.url).pathname, (await request.json()).revenue_cents]); return Response.json({});
+    } }) } });
+    const post = (path, body) => f.user.fetch(new Request(`https://internal${path}`, { method: 'POST', body: JSON.stringify(body) }));
+    let id = 0;
+    const debit = (body, request_id = `fee-${++id}`) => post('/balance/debit', { request_id, request_created_at: Date.now(), ...body });
+    return { ...f, debit, post, reported };
+  }
+
+  it('are reported as revenue together, once they reach a cent', async () => {
+    const f = feeFixture();
+    await f.debit({ amount_microdollars: HALF_CENT, fee: true });
+    await f.user.alarm();
+    expect(f.reported).toEqual([]);
+    await f.debit({ amount_microdollars: HALF_CENT + 30, fee: true });
+    await f.user.alarm();
+    expect(f.reported).toEqual([['/fee-revenue', 1.003]]);
+    expect(f.read().unreported_fees_microdollars).toBe(0);
+  });
+
+  it('leave out other charges, repeats and refunds', async () => {
+    const f = feeFixture();
+    await f.debit({ amount_microdollars: 2 * HALF_CENT });
+    await f.debit({ amount_microdollars: HALF_CENT, fee: true }, 'same');
+    await f.debit({ amount_microdollars: HALF_CENT, fee: true }, 'same');
+    expect(f.read().unreported_fees_microdollars).toBe(HALF_CENT);
+    await f.post('/balance/deposit', { amount_microdollars: HALF_CENT, fee: true });
+    expect(f.read().unreported_fees_microdollars).toBe(0);
+    await f.user.alarm();
+    expect(f.reported).toEqual([]);
+  });
+});

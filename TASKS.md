@@ -222,7 +222,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
 - [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy needs:ops who:curt after:ai-host-models-2027
   Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
-- [ ] Tech debt round 2: things the ratchets do not measure ^debt2 who:claude needs:js,tests
+- [x] Tech debt round 2: things the ratchets do not measure ^debt2 who:claude needs:js,tests done:2026-12-25
   - [x] Replace the grep-based shell checks with Vitest; npm test runs what CI runs ^B36 who:claude needs:js,tests done:2026-12-25
     Three of the seven fail since B26-B34 moved the code they grep for; none run in CI except auth-gate, grep-patterns and git-sha. Coverage collection calls npm test, so it breaks too.
     Nine shell checks and test-reporter.sh are gone; new Vitest tests cover suppliers, git SHA injection and signed-in pages, which found that IPv6 loopback and private supplier addresses were accepted (fixed). npm test is the unit suite. The build report's unit-test page now covers every Vitest test, and coverage uses Vitest's V8 provider: c8 reported 0%, it is 84% of lines.
@@ -239,8 +239,10 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
     Owner 2026-12-25 (asked in session): delete them
     Classes, bindings and /health probes removed; migration v16 deletes both classes. src/wrangler-bindings.test.js now checks the migrations against the exported classes
-  - [ ] Count the small per-action fees as revenue in the statistics, cost monitor and published books ^B42 needs:js
+  - [x] Count the small per-action fees as revenue in the statistics, cost monitor and published books ^B42 needs:js who:claude done:2026-12-25
     Fees charged through chargeUser (Publish steps, imports, living documents, provenance, dispute messages, summaries) and site events never reach PlatformStats, so /v1/books understates revenue by them. Recording each one adds a DO request and about 5 row writes to its cost, which would raise those generated prices slightly (src/pricing/skus.js): the owner decides whether to accept that or batch them (for example through the UserProfile outbox).
+    Fees add up on the UserProfile, which each debit writes anyway, and are reported through its outbox from one cent, so no price changes (checked against src/pricing) and no owner decision was needed. Under a cent per account can be waiting at any time. Shown as action_fees in /api/admin/stats/financial.
+  B36-B42 are done. New checks: dead exports, lint at zero warnings, duplication over scripts and pages, Durable Object migrations against exported classes.
 
 ## Ecosystem principles
 
