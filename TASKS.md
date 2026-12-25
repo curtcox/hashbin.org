@@ -230,6 +230,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [ ] Admin statistics report only counters something writes ^B39 who:claude needs:js
     total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
   - [ ] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js
+  - [ ] Decide whether to delete the stub Durable Object classes in production ^B41-decide who:curt needs:decide
+    Recommended: yes. They hold no data and their features live in DisputeRecord
   - [ ] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js after:B41-decide
     Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
 
