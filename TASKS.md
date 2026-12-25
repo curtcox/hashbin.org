@@ -270,4 +270,4 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   cronly will store every account's definitions here and rebill its users once this price is live (cronly todo/hashbin_storage.md).
   Owner 2026-12-25 (asked in session): each upload includes 100 downloads; both parts at the generated floor (465 µ$ an upload, 28,500 µ$ a GB-month).
   Live price 465 µ$ an upload or extension plus 28,500 µ$ a GB-month, no minimum, 100 downloads included (docs/business/prices.md). Files paid for earlier keep their allowance. API replies keep cost_cents in whole cents, rounded up, because fragment-kit and P2PMFA require it. Terms wording waits in upload-price-terms.
-- [ ] Approve the new storage price wording in the Terms ^approve-new-storage ^upload-price-terms who:curt needs:legal,decide
+- [ ] Approve the new storage price wording in the Terms ^upload-price-terms who:curt needs:legal,decide

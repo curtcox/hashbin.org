@@ -56,10 +56,12 @@ export default {
       return handleClerkWebhook(request, env);
     }
 
-    // Apply rate limiting to all other requests
-    const authResult = await authenticate(request, env);
-    const rateLimitError = applyRateLimit(request, authResult);
-    if (rateLimitError) return rateLimitError;
+    // Every page reads /api/config before it knows who is signed in, and one that can't treats the
+    // user as signed out. Refusing it costs as much as answering, so only other requests are limited.
+    if (url.pathname !== '/api/config') {
+      const rateLimitError = applyRateLimit(request, await authenticate(request, env));
+      if (rateLimitError) return rateLimitError;
+    }
 
     // API and OAuth routes
     if (url.pathname === DBA_CALLBACK_PATH || url.pathname.startsWith('/api/') || url.pathname.startsWith('/oauth/') || url.pathname === '/health' || url.pathname === '/mcp' ||
