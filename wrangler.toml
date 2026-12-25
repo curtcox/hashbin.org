@@ -75,16 +75,6 @@ class_name = "PaymentRecord"
 script_name = "hashbin-worker-prod"
 
 [[durable_objects.bindings]]
-name = "CONTEST_RECORDS"
-class_name = "ContestRecord"
-script_name = "hashbin-worker-prod"
-
-[[durable_objects.bindings]]
-name = "MESSAGE_THREADS"
-class_name = "MessageThread"
-script_name = "hashbin-worker-prod"
-
-[[durable_objects.bindings]]
 name = "PLATFORM_STATS"
 class_name = "PlatformStats"
 script_name = "hashbin-worker-prod"
@@ -248,3 +238,8 @@ class_name = "DomainProofDO"
 [[migrations]]
 tag = "v15"
 new_sqlite_classes = ["DomainProofDO"]
+
+# Stubs that never stored anything; disputes and their messages live in DisputeRecord
+[[migrations]]
+tag = "v16"
+deleted_classes = ["ContestRecord", "MessageThread"]

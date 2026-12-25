@@ -25,7 +25,7 @@ curl -s https://hashbin-worker-prod.<workers-subdomain>.workers.dev/health   # b
     "durableObjects": { },
     "r2": { },
     "clerk": { },
-    "stripe": { }
+    "tally": { }
   },
   "summary": { "total": 6, "operational": 6, "degraded": 0, "down": 0 }
 }
@@ -44,10 +44,10 @@ it failed, `error`. The overall `status` is `unhealthy` if any check is down (HT
 |-------|------------------|----------------------|
 | `worker` | The Worker runs; `details` says whether `ENVIRONMENT` and `LOG_LEVEL` are set | Down only if the check itself throws |
 | `environment` | `ENVIRONMENT` is `development`, `production` or `local`, `LOG_LEVEL` is `debug`, `info`, `warn` or `error`, and `OAUTH_SIGNING_KEY` is set (not required in local mode) | Degraded if any is invalid or missing |
-| `durableObjects` | `CONTENT_METADATA`, `USER_PROFILES`, `PAYMENT_RECORDS`, `CONTEST_RECORDS` and `MESSAGE_THREADS` are bound and can create a stub | Degraded if some are, down if none are |
+| `durableObjects` | `CONTENT_METADATA`, `USER_PROFILES` and `PAYMENT_RECORDS` are bound and can create a stub | Degraded if some are, down if none are |
 | `r2` | `CONTENT_BUCKET` and `BACKUP_BUCKET` answer a one-object `list` | Degraded if one does, down if neither does |
 | `clerk` | `CLERK_SECRET_KEY` and `CLERK_PUBLISHABLE_KEY` are set, and production isn't using test keys | Degraded if one is set or test keys are used in production, down if neither is set |
-| `stripe` | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set, and production isn't using a test key | Same rule as `clerk` |
+| `tally` | `TALLY_KEY` is set and there is a `TALLY` binding or `TALLY_ORIGIN` to reach it by | Down otherwise (operational in local mode, where paid actions are then refused) |
 
 The checks do not read or write Durable Object storage, upload or download content, or run
 cron jobs. DNS, TLS, routes on the other origins and dashboard settings are outside them; the
@@ -69,5 +69,5 @@ alert never fails the health check.
   account is on Workers Paid.
 - **`environment` degraded:** fix the variable in `wrangler.toml`, or push the missing
   `OAUTH_SIGNING_KEY` secret through the deploy workflow.
-- **`clerk` or `stripe` degraded in production:** a test key (`sk_test_`/`pk_test_`) was
+- **`clerk` degraded in production:** a test key (`sk_test_`/`pk_test_`) was
   deployed; replace it with the live key in GitHub secrets and redeploy.

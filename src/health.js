@@ -211,9 +211,7 @@ async function checkDurableObjects(env) {
   const doTypes = [
     { name: 'CONTENT_METADATA', binding: env.CONTENT_METADATA },
     { name: 'USER_PROFILES', binding: env.USER_PROFILES },
-    { name: 'PAYMENT_RECORDS', binding: env.PAYMENT_RECORDS },
-    { name: 'CONTEST_RECORDS', binding: env.CONTEST_RECORDS },
-    { name: 'MESSAGE_THREADS', binding: env.MESSAGE_THREADS }
+    { name: 'PAYMENT_RECORDS', binding: env.PAYMENT_RECORDS }
   ];
 
   const results = {};

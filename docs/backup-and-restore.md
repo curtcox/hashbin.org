@@ -31,9 +31,8 @@ always included. The list lives in `src/utils/backup.js`. **When you add a new D
 class that holds state, add it there.**
 
 Deliberately left out: `BACKUP_INDEX` itself; `DBA_REVOCATIONS`, a cache of revocations that
-devicebasedauth.org's status lists stay authoritative for; `DBA_REPLAY`, short-lived DPoP proof
-IDs; and `CONTEST_RECORDS` and `MESSAGE_THREADS`, which are bound (and checked by `/health`)
-but store nothing.
+devicebasedauth.org's status lists stay authoritative for; and `DBA_REPLAY`, short-lived DPoP
+proof IDs.
 
 The daily cron (`0 2 * * *`) starts a run. `BackupIndex` then processes 50 objects per alarm
 invocation until it's done, so a run isn't limited by one invocation's subrequest budget. Each

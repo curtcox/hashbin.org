@@ -224,7 +224,7 @@ Clerk with Google and GitHub (CL1–CL8, CL11–CL15), Stripe live mode with the
 | `checks.clerk` degraded | Test keys in production; check `details.usingTestKeysInProduction` |
 | `checks.tally` down | `TALLY_KEY` is missing, or there is no `TALLY` binding or `TALLY_ORIGIN`; see its `message` |
 | `"environment": "unknown"` | `ENVIRONMENT` missing from `[vars]` in `wrangler.toml` (a variable, not a secret) |
-| A Durable Object shows `"accessible": false` | Missing binding or migration. `/health` probes only `CONTENT_METADATA`, `USER_PROFILES`, `PAYMENT_RECORDS`, `CONTEST_RECORDS` and `MESSAGE_THREADS` |
+| A Durable Object shows `"accessible": false` | Missing binding or migration. `/health` probes only `CONTENT_METADATA`, `USER_PROFILES` and `PAYMENT_RECORDS` |
 | `256t.us` serves old behavior | The content Worker step failed; rerun the workflow |
 | Pages show an old `git-sha` comment | Cache; run the Purge Cloudflare Cache workflow |
 | New user has no profile | The Clerk webhook is late. `GET /api/auth/session` and `GET /api/balance` create the profile on first use |

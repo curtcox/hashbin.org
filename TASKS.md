@@ -229,13 +229,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [x] Remove dead exports and flag new ones in check:quality ^B37 who:claude needs:js done:2026-12-25
     check:dead-exports (scripts/check-dead-exports.mjs) runs in check:quality, lint, the pre-push hook and CI, with no baseline: 166 exports nothing imports were un-exported, and the 18 of them nothing used at all were deleted
   - [ ] Lint at zero warnings, and fail on new ones ^B38 who:claude needs:js
-  - [ ] Admin statistics report only counters something writes ^B39 who:claude needs:js
+  - [/] Admin statistics report only counters something writes ^B39 who:claude needs:js
     total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
   - [ ] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js
-  - [ ] Decide whether to delete the stub Durable Object classes in production ^B41-decide who:curt needs:decide
-    Recommended: yes. They hold no data and their features live in DisputeRecord
-  - [ ] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js after:B41-decide
+  - [x] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js done:2026-12-25
     Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
+    Owner 2026-12-25 (asked in session): delete them
+    Classes, bindings and /health probes removed; migration v16 deletes both classes. src/wrangler-bindings.test.js now checks the migrations against the exported classes
 
 ## Ecosystem principles
 

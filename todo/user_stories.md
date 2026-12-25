@@ -245,7 +245,7 @@ This document contains user stories for the HashBin.org platform, organized by u
 - [UI: 📋 | API: ✅] **As a contester**, I would like to upload evidence documents so that my claim is properly supported.
   - _Paths: UI: `/contest/submit` (planned) | API: `POST /api/disputes` (evidence as text + URLs; no file upload)_
 - [UI: 📋 | API: ✅] **As a contester**, I would like my evidence immediately visible to moderators and payers so that disputes can be resolved quickly.
-  - _Paths: UI: `/admin/contests/:id`, `/contest/:id` (planned) | API: ContestRecord DO with evidence (planned)_
+  - _Paths: UI: `/admin/contests/:id`, `/contest/:id` (planned) | API: evidence in DisputeRecord_
 
 ### Communication
 - [UI: ✅ | API: ✅] **As a contester**, I would like to receive messages from content payers so that we can resolve disputes directly.
