@@ -1,4 +1,5 @@
 import { BackedUpDurableObject } from './base.js';
+import { dispatch, withBody } from './router.js';
 
 /**
  * ExpirationIndex Durable Object: the single global index of when content expires.
@@ -29,20 +30,20 @@ function validCid(cid) {
 
 const rowKey = (date, cid) => `${ROW_PREFIX}${date}:${cid}`;
 
+const EXPIRATION_INDEX_ROUTES = [
+  ['POST', '/register', withBody((index, data) => index.register(data))],
+  // A file deleted, or indexed under a date it no longer expires on
+  ['POST', '/unregister', withBody((index, data) => index.unregister(data))],
+  ['POST', '/update', withBody((index, data) => index.updateExpiration(data))],
+  // Files expiring on or before a date, oldest first, a page at a time
+  ['GET', '/expired', (index, { query }) => index.getExpired(query)],
+  ['GET', '/stats', index => index.getStats()],
+];
+
 export class ExpirationIndex extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      if (url.pathname === '/register' && method === 'POST') return await this.register(await request.json());
-      // A file deleted, or indexed under a date it no longer expires on
-      if (url.pathname === '/unregister' && method === 'POST') return await this.unregister(await request.json());
-      if (url.pathname === '/update' && method === 'POST') return await this.updateExpiration(await request.json());
-      // Files expiring on or before a date, oldest first, a page at a time
-      if (url.pathname === '/expired' && method === 'GET') return await this.getExpired(url.searchParams);
-      if (url.pathname === '/stats' && method === 'GET') return await this.getStats();
-      return Response.json({ error: 'Not found' }, { status: 404 });
+      return await dispatch(EXPIRATION_INDEX_ROUTES, this, request);
     } catch (error) {
       if (error.status) return Response.json({ error: error.message }, { status: error.status });
       return Response.json({ error: 'Internal error', message: error.message }, { status: 500 });

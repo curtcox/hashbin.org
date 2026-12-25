@@ -5,6 +5,19 @@
 
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
+
+const SUPPLIER_REGISTRY_ROUTES = [
+  ['GET', '/supplier', registry => registry.getSupplier()],
+  ['POST', '/supplier', withBody((registry, data) => registry.createOrUpdateSupplier(data))],
+  ['DELETE', '/supplier', registry => registry.deleteSupplier()],
+  ['GET', '/cids', (registry, { query }) => registry.getCIDs(parseInt(query.get('page') || '1'), parseInt(query.get('limit') || '50'))],
+  // CIDs found by a scan
+  ['POST', '/cids', withBody((registry, data) => registry.addCIDs(data.cids))],
+  ['DELETE', '/cids', registry => registry.clearCIDs()],
+  ['GET', '/stats', registry => registry.getStats()],
+  ['POST', '/stats/record', withBody((registry, data) => registry.recordRequest(data))],
+];
 
 /**
  * Supplier Registry Durable Object
@@ -22,56 +35,8 @@ export class SupplierRegistry extends BackedUpDurableObject {
   }
 
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
     try {
-      // GET /supplier - Get supplier details
-      if (path === '/supplier' && request.method === 'GET') {
-        return this.getSupplier();
-      }
-
-      // POST /supplier - Create or update supplier
-      if (path === '/supplier' && request.method === 'POST') {
-        const data = await request.json();
-        return this.createOrUpdateSupplier(data);
-      }
-
-      // DELETE /supplier - Delete supplier
-      if (path === '/supplier' && request.method === 'DELETE') {
-        return this.deleteSupplier();
-      }
-
-      // GET /cids - Get list of CIDs for this supplier
-      if (path === '/cids' && request.method === 'GET') {
-        const page = parseInt(url.searchParams.get('page') || '1');
-        const limit = parseInt(url.searchParams.get('limit') || '50');
-        return this.getCIDs(page, limit);
-      }
-
-      // POST /cids - Add CIDs (from scan)
-      if (path === '/cids' && request.method === 'POST') {
-        const data = await request.json();
-        return this.addCIDs(data.cids);
-      }
-
-      // DELETE /cids - Clear all CIDs
-      if (path === '/cids' && request.method === 'DELETE') {
-        return this.clearCIDs();
-      }
-
-      // GET /stats - Get supplier statistics
-      if (path === '/stats' && request.method === 'GET') {
-        return this.getStats();
-      }
-
-      // POST /stats/record - Record request result
-      if (path === '/stats/record' && request.method === 'POST') {
-        const data = await request.json();
-        return this.recordRequest(data);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(SUPPLIER_REGISTRY_ROUTES, this, request);
     } catch (error) {
       return jsonResponse({
           error: 'Internal Server Error',

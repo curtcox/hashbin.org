@@ -2,6 +2,18 @@ import { COST_POLICY } from '../utils/cost-policy.js';
 import { BackedUpDurableObject } from './base.js';
 import { indexPaidContent, listPaidContent } from './paid-content.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
+
+const PAYMENT_RECORD_ROUTES = [
+  ['GET', '/dba/summary', records => records.state.blockConcurrencyWhile(() => records.joinedSummary())],
+  ['POST', '/transaction', withBody((records, data) => records.state.blockConcurrencyWhile(() => records.createTransaction(data)))],
+  ['GET', '/paid-content', async (records, { query }) =>
+    Response.json({ items: await records.state.blockConcurrencyWhile(() => listPaidContent(records.state.storage, query.get('cid'))) })],
+  ['GET', '/transactions', (records, { query }) => records.state.blockConcurrencyWhile(() =>
+    records.getTransactions(parseInt(query.get('limit') || '20'), parseInt(query.get('offset') || '0'), query.get('type')))],
+  ['GET', /^\/transaction\/([^/]*)/, (records, { params }) => records.getTransaction(params[0])],
+  ['GET', '/session/exists', (records, { query }) => records.checkSessionExists(query.get('session_id'))],
+];
 
 /**
  * PaymentRecord Durable Object
@@ -11,38 +23,8 @@ import { jsonResponse } from '../api/conventions.js';
  */
 export class PaymentRecord extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      if (url.pathname === '/dba/summary' && method === 'GET') return await this.state.blockConcurrencyWhile(() => this.joinedSummary());
-      if (url.pathname === '/transaction' && method === 'POST') {
-        const data = await request.json();
-        return await this.state.blockConcurrencyWhile(() => this.createTransaction(data));
-      }
-
-      if (url.pathname === '/paid-content' && method === 'GET') {
-        return Response.json({ items: await this.state.blockConcurrencyWhile(() => listPaidContent(this.state.storage, url.searchParams.get('cid'))) });
-      }
-
-      if (url.pathname === '/transactions' && method === 'GET') {
-        const limit = parseInt(url.searchParams.get('limit') || '20');
-        const offset = parseInt(url.searchParams.get('offset') || '0');
-        const type = url.searchParams.get('type');
-        return await this.state.blockConcurrencyWhile(() => this.getTransactions(limit, offset, type));
-      }
-
-      if (url.pathname.startsWith('/transaction/') && method === 'GET') {
-        const transactionId = url.pathname.split('/')[2];
-        return await this.getTransaction(transactionId);
-      }
-
-      if (url.pathname === '/session/exists' && method === 'GET') {
-        const sessionId = url.searchParams.get('session_id');
-        return await this.checkSessionExists(sessionId);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(PAYMENT_RECORD_ROUTES, this, request);
     } catch (error) {
       return jsonResponse({
           error: 'Internal error',

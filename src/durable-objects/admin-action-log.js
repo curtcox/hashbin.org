@@ -6,6 +6,15 @@
 
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
+
+const ADMIN_ACTION_LOG_ROUTES = [
+  ['POST', '/log', (log, { request }) => log.logAction(request)],
+  ['POST', '/strike', withBody((log, data) => log.recordStrike(data))],
+  ['GET', '/repeat-infringers', (log, { query }) => log.listRepeatInfringers(parseInt(query.get('min') || '3'), query.get('since') || new Date(0).toISOString())],
+  ['GET', '/actions', (log, { url }) => log.getActions(url)],
+  ['GET', '/stats', log => log.getStats()],
+];
 
 /**
  * AdminActionLog Durable Object
@@ -15,36 +24,8 @@ export class AdminActionLog extends BackedUpDurableObject {
    * Handle requests to this Durable Object
    */
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      // POST /log - Add new action log entry
-      if (method === 'POST' && url.pathname === '/log') {
-        return await this.logAction(request);
-      }
-
-      // GET /actions - Get action logs with filtering
-      if (method === 'POST' && url.pathname === '/strike') {
-        return await this.recordStrike(await request.json());
-      }
-
-      if (method === 'GET' && url.pathname === '/repeat-infringers') {
-        const min = parseInt(url.searchParams.get('min') || '3');
-        const since = url.searchParams.get('since') || new Date(0).toISOString();
-        return await this.listRepeatInfringers(min, since);
-      }
-
-      if (method === 'GET' && url.pathname === '/actions') {
-        return await this.getActions(url);
-      }
-
-      // GET /stats - Get action statistics
-      if (method === 'GET' && url.pathname === '/stats') {
-        return await this.getStats();
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(ADMIN_ACTION_LOG_ROUTES, this, request);
     } catch (error) {
       console.error('AdminActionLog error:', error);
       return jsonResponse({ error: error.message }, 500);

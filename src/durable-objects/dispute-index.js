@@ -8,6 +8,7 @@ import { BackedUpDurableObject } from './base.js';
 import { disputeExpires } from './dispute-record.js';
 import { jsonResponse } from '../api/conventions.js';
 import { HOUR_MS } from '../utils/units.js';
+import { dispatch, withBody } from './router.js';
 
 // Dispute submissions allowed per IP per hour
 const MAX_SUBMISSIONS_PER_WINDOW = 10;
@@ -22,6 +23,17 @@ export function parseDisputeListQuery(url) {
   };
 }
 
+const DISPUTE_INDEX_ROUTES = [
+  ['POST', '/add', (index, { request }) => index.addDispute(request)],
+  ['POST', '/remove', (index, { request }) => index.removeDispute(request)],
+  ['GET', '/list', (index, { url }) => index.listDisputes(url)],
+  ['GET', '/cache-info', index => index.getCacheInfo()],
+  // Count a dispute submission from a hashed IP
+  ['POST', '/rate-limit', withBody((index, { ip_hash }) => index.checkSubmissionRate(ip_hash))],
+  // Count one automated dispute review today (B2); refuse past `limit`
+  ['POST', '/review-budget', withBody((index, { limit }) => index.takeReviewBudget(limit))],
+];
+
 /**
  * DisputeIndex Durable Object
  */
@@ -30,43 +42,8 @@ export class DisputeIndex extends BackedUpDurableObject {
    * Handle requests to this Durable Object
    */
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      // POST /add - Add dispute to index
-      if (method === 'POST' && url.pathname === '/add') {
-        return await this.addDispute(request);
-      }
-
-      // POST /remove - Remove dispute from index
-      if (method === 'POST' && url.pathname === '/remove') {
-        return await this.removeDispute(request);
-      }
-
-      // GET /list - List open disputes
-      if (method === 'GET' && url.pathname === '/list') {
-        return await this.listDisputes(url);
-      }
-
-      // GET /cache-info - Get cache info
-      if (method === 'GET' && url.pathname === '/cache-info') {
-        return await this.getCacheInfo();
-      }
-
-      // POST /rate-limit - Count a dispute submission from a hashed IP
-      if (method === 'POST' && url.pathname === '/rate-limit') {
-        const { ip_hash } = await request.json();
-        return await this.checkSubmissionRate(ip_hash);
-      }
-
-      // POST /review-budget - Count one automated dispute review today (B2); refuse past `limit`
-      if (method === 'POST' && url.pathname === '/review-budget') {
-        const { limit } = await request.json();
-        return await this.takeReviewBudget(limit);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(DISPUTE_INDEX_ROUTES, this, request);
     } catch (error) {
       console.error('DisputeIndex error:', error);
       return jsonResponse({ error: error.message }, 500);

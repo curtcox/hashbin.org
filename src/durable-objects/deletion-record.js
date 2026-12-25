@@ -10,65 +10,35 @@ const PENDING_PREFIX = 'pending:';
 import { createHash } from 'node:crypto';
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
+
+const DELETION_RECORD_ROUTES = [
+  ['POST', '/record', withBody((record, data) => record.createDeletionRecord(data))],
+  ['GET', '/records', (record, { query }) => record.getDeletionRecords(parseInt(query.get('limit') || '50'), parseInt(query.get('offset') || '0'), query.get('reason'))],
+  ['GET', /^\/record\/([^/]*)/, (record, { params }) => record.getDeletionRecord(params[0])],
+  ['GET', '/stats', record => record.getDeletionStats()],
+  // Soft-deleted content waiting for R2 cleanup, oldest first
+  ['POST', '/pending', withBody((record, { hash_256t }) => record.queuePendingR2Deletion(hash_256t))],
+  ['GET', '/pending', (record, { query }) => record.listPendingR2Deletions(query.get('before') || new Date().toISOString(), Math.min(parseInt(query.get('limit') || '100'), 500))],
+  ['POST', '/pending/remove', withBody((record, { keys }) => record.removePendingR2Deletions(keys || []))],
+];
 
 export class DeletionRecord extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      // Create deletion record
-      if (url.pathname === '/record' && method === 'POST') {
-        const data = await request.json();
-        return await this.createDeletionRecord(data);
-      }
-
-      // Get all deletion records (paginated)
-      if (url.pathname === '/records' && method === 'GET') {
-        const limit = parseInt(url.searchParams.get('limit') || '50');
-        const offset = parseInt(url.searchParams.get('offset') || '0');
-        const reason = url.searchParams.get('reason');
-        return await this.getDeletionRecords(limit, offset, reason);
-      }
-
-      // Get specific deletion record by hash
-      if (url.pathname.startsWith('/record/') && method === 'GET') {
-        const hash = url.pathname.split('/')[2];
-        return await this.getDeletionRecord(hash);
-      }
-
-      // Get deletion statistics
-      if (url.pathname === '/stats' && method === 'GET') {
-        return await this.getDeletionStats();
-      }
-
-      // Queue soft-deleted content for R2 cleanup
-      if (url.pathname === '/pending' && method === 'POST') {
-        const { hash_256t } = await request.json();
-        return await this.queuePendingR2Deletion(hash_256t);
-      }
-
-      // Soft-deleted content queued before a cutoff, oldest first
-      if (url.pathname === '/pending' && method === 'GET') {
-        const before = url.searchParams.get('before') || new Date().toISOString();
-        const limit = Math.min(parseInt(url.searchParams.get('limit') || '100'), 500);
-        return await this.listPendingR2Deletions(before, limit);
-      }
-
-      // Remove cleaned-up entries from the queue
-      if (url.pathname === '/pending/remove' && method === 'POST') {
-        const { keys } = await request.json();
-        await this.state.storage.delete((keys || []).filter(key => key.startsWith(PENDING_PREFIX)));
-        return Response.json({ removed: (keys || []).length });
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(DELETION_RECORD_ROUTES, this, request);
     } catch (error) {
       return jsonResponse({
           error: 'Internal error',
           message: error.message
         }, 500);
     }
+  }
+
+  /** Drop cleaned-up entries from the queue. */
+  async removePendingR2Deletions(keys) {
+    await this.state.storage.delete(keys.filter(key => key.startsWith(PENDING_PREFIX)));
+    return Response.json({ removed: keys.length });
   }
 
   /**

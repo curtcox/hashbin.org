@@ -1,5 +1,6 @@
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
 
 /**
  * Push a new alert to the operator's webhook (ALERT_WEBHOOK_URL), if configured.
@@ -30,37 +31,17 @@ export async function deliverAlert(env, alert) {
  * Stores and manages system alerts with deduplication
  */
 
+const ALERT_STORE_ROUTES = [
+  ['POST', '/create', withBody((store, data) => store.createAlert(data))],
+  ['GET', '/list', (store, { query }) => store.listAlerts(query)],
+  ['POST', /^\/acknowledge\/([^/]*)/, withBody((store, data, { params }) => store.acknowledgeAlert(params[0], data))],
+  ['POST', /^\/resolve\/([^/]*)/, (store, { params }) => store.resolveAlert(params[0])],
+];
+
 export class AlertStore extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
     try {
-      // Create alert
-      if (path === '/create' && request.method === 'POST') {
-        const body = await request.json();
-        return this.createAlert(body);
-      }
-
-      // List alerts
-      if (path === '/list' && request.method === 'GET') {
-        return this.listAlerts(url.searchParams);
-      }
-
-      // Acknowledge alert
-      if (path.startsWith('/acknowledge/') && request.method === 'POST') {
-        const alertId = path.split('/')[2];
-        const body = await request.json();
-        return this.acknowledgeAlert(alertId, body);
-      }
-
-      // Resolve alert
-      if (path.startsWith('/resolve/') && request.method === 'POST') {
-        const alertId = path.split('/')[2];
-        return this.resolveAlert(alertId);
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(ALERT_STORE_ROUTES, this, request);
     } catch (error) {
       console.error('AlertStore error:', error);
       return jsonResponse({ error: error.message }, 500);

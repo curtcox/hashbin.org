@@ -1,5 +1,6 @@
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch, withBody } from './router.js';
 
 /**
  * AuditLog Durable Object
@@ -7,29 +8,17 @@ import { jsonResponse } from '../api/conventions.js';
  * Implements 1-year retention with automatic cleanup
  */
 
+const AUDIT_LOG_ROUTES = [
+  ['POST', '/log', withBody((log, data) => log.logEntry(data))],
+  ['GET', '/list', (log, { query }) => log.listEntries(query)],
+  // Called by a scheduled job
+  ['POST', '/cleanup', log => log.cleanupOldEntries()],
+];
+
 export class AuditLog extends BackedUpDurableObject {
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
     try {
-      // Create audit entry
-      if (path === '/log' && request.method === 'POST') {
-        const body = await request.json();
-        return this.logEntry(body);
-      }
-
-      // List audit entries
-      if (path === '/list' && request.method === 'GET') {
-        return this.listEntries(url.searchParams);
-      }
-
-      // Cleanup old entries (called by scheduled job)
-      if (path === '/cleanup' && request.method === 'POST') {
-        return this.cleanupOldEntries();
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(AUDIT_LOG_ROUTES, this, request);
     } catch (error) {
       console.error('AuditLog error:', error);
       return jsonResponse({ error: error.message }, 500);

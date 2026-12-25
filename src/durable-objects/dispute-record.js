@@ -7,6 +7,7 @@ import { BackedUpDurableObject } from './base.js';
 import { applyAppeal, applyDecision, appealTokenHash, newAppealToken } from './dispute-decisions.js';
 import { NCII_CLAIM_TYPE, appendMessage, markRead, sendRefusal, threadUnavailable, threadView } from './dispute-messages.js';
 import { jsonResponse } from '../api/conventions.js';
+import { dispatch } from './router.js';
 
 export { NCII_CLAIM_TYPE };
 export const NCII_REMOVAL_HOURS = 48;
@@ -45,6 +46,18 @@ export function addWeekdays(date, days) {
   return result;
 }
 
+const DISPUTE_RECORD_ROUTES = [
+  ['POST', '/dispute', (record, { request }) => record.createDispute(request)],
+  ['GET', '/dispute', record => record.getActiveDispute()],
+  ['PATCH', '/dispute', (record, { request }) => record.updateDispute(request)],
+  ['GET', '/history', record => record.getHistory()],
+  ['POST', /^(\/decision|\/appeal)$/, (record, { request, params }) => record.decide(request, params[0])],
+  ['POST', '/messages', (record, { request }) => record.messages(request)],
+  // Keep the moderation verdict (src/services/dispute-triage.js)
+  ['POST', '/triage', (record, { request }) => record.recordTriage(request)],
+  ['GET', '/can-dispute', record => record.canDispute()],
+];
+
 /**
  * DisputeRecord Durable Object
  * One instance per CID
@@ -65,49 +78,8 @@ export class DisputeRecord extends BackedUpDurableObject {
    * Handle requests to this Durable Object
    */
   async handleRequest(request) {
-    const url = new URL(request.url);
-    const method = request.method;
-
     try {
-      // POST /dispute - Create new dispute
-      if (method === 'POST' && url.pathname === '/dispute') {
-        return await this.createDispute(request);
-      }
-
-      // GET /dispute - Get current active dispute
-      if (method === 'GET' && url.pathname === '/dispute') {
-        return await this.getActiveDispute();
-      }
-
-      // GET /history - Get all disputes for this CID
-      if (method === 'GET' && url.pathname === '/history') {
-        return await this.getHistory();
-      }
-
-      // PATCH /dispute - Update dispute status
-      if (method === 'PATCH' && url.pathname === '/dispute') {
-        return await this.updateDispute(request);
-      }
-
-      // POST /triage - Keep the moderation verdict (src/services/dispute-triage.js)
-      if (method === 'POST' && (url.pathname === '/decision' || url.pathname === '/appeal')) {
-        return await this.decide(request, url.pathname);
-      }
-
-      if (method === 'POST' && url.pathname === '/messages') {
-        return await this.messages(request);
-      }
-
-      if (method === 'POST' && url.pathname === '/triage') {
-        return await this.recordTriage(request);
-      }
-
-      // GET /can-dispute - Check if can create new dispute
-      if (method === 'GET' && url.pathname === '/can-dispute') {
-        return await this.canDispute();
-      }
-
-      return new Response('Not Found', { status: 404 });
+      return await dispatch(DISPUTE_RECORD_ROUTES, this, request);
     } catch (error) {
       console.error('DisputeRecord error:', error);
       return jsonResponse({ error: error.message }, 500);
