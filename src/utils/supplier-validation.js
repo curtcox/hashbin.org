@@ -34,12 +34,18 @@ export function validateSupplierURL(url) {
   const hostname = parsed.hostname.toLowerCase();
   
   // Block localhost variations
-  if (hostname === 'localhost' || 
-      hostname === '127.0.0.1' ||
-      hostname.startsWith('127.') ||
-      hostname === '::1' ||
-      hostname === '0.0.0.0') {
+  if (hostname === 'localhost' || hostname.startsWith('127.') || hostname === '0.0.0.0') {
     return { valid: false, error: 'Localhost URLs are not allowed' };
+  }
+
+  // URL keeps the brackets around IPv6 literals and writes them in their shortest form
+  if (hostname.startsWith('[')) {
+    const address = hostname.slice(1, -1);
+    if (address === '::1' || address === '::') return { valid: false, error: 'Localhost URLs are not allowed' };
+    // fe80::/10 link-local
+    if (/^fe[89ab]/.test(address)) return { valid: false, error: 'Link-local addresses are not allowed' };
+    // fc00::/7 unique local, and IPv4 addresses mapped into IPv6
+    if (/^f[cd]/.test(address) || address.startsWith('::ffff:')) return { valid: false, error: 'Private IP addresses are not allowed' };
   }
 
   // Block private IP ranges (IPv4)
