@@ -294,3 +294,7 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Owner 2026-12-25 (asked in session): each upload includes 100 downloads; both parts at the generated floor (465 µ$ an upload, 28,500 µ$ a GB-month).
   Live price 465 µ$ an upload or extension plus 28,500 µ$ a GB-month, no minimum, 100 downloads included (docs/business/prices.md). Files paid for earlier keep their allowance. API replies keep cost_cents in whole cents, rounded up, because fragment-kit and P2PMFA require it. Terms wording waits in upload-price-terms.
 - [ ] Approve the new storage price wording in the Terms ^upload-price-terms who:curt needs:legal,decide
+- [ ] Decide whether to raise the Workers compatibility date from 2024-12-01 ^compat-date who:curt needs:decide
+  The main and 256t-content Workers run on 2024-12-01 behavior; run-origin is on 2026-10-28. Raising it changes production runtime behavior, so each default it turns on needs reading first. Claude can prepare it: wrangler.toml, wrangler.local.toml and workers/256t-content must match
+- [ ] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide
+  Only src/providers/sign-in uses it, but it verifies live sign-in, which the local suites cannot exercise: someone must sign in with Google and GitHub after the deploy
