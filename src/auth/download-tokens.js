@@ -42,6 +42,7 @@ async function checkTag(input, signature, secret, purpose) {
 // can be checked without a lookup table; scopes and caveats stay server-side.
 // hbk_ keys act for a user; hba_ keys carry admin scopes for ADMIN_USER_ID.
 const KEY_PURPOSES = { hbk: 'api-key', hba: 'admin-key' };
+// eslint-disable-next-line security/detect-non-literal-regexp -- the prefixes are the constants above
 const keyPattern = prefix => new RegExp(`^${prefix}_([A-Za-z0-9_-]{1,1024})\\.([A-Za-z0-9_-]{43})\\.([A-Za-z0-9_-]{22})$`);
 export const API_KEY_PATTERN = keyPattern('hbk');
 

@@ -102,16 +102,20 @@ module.exports = {
     'no-new-func': 'error',
     'no-script-url': 'error',
     'security/detect-object-injection': 'off',
-    'security/detect-non-literal-regexp': 'warn',
-    'security/detect-non-literal-fs-filename': 'warn',
+    'security/detect-non-literal-regexp': 'error',
+    'security/detect-non-literal-fs-filename': 'error',
     'security/detect-eval-with-expression': 'error',
-    'security/detect-no-csrf-before-method-override': 'warn',
+    'security/detect-no-csrf-before-method-override': 'error',
     'no-unsanitized/method': 'error',
     'no-unsanitized/property': 'error',
     'jsdoc/require-jsdoc': 'off',
     'jsdoc/require-param': 'off',
     'jsdoc/require-returns': 'off',
     'jsdoc/require-returns-description': 'off',
+    // A name and type often say enough; describe the ones that need it.
+    'jsdoc/require-param-description': 'off',
+    'jsdoc/require-property-description': 'off',
+    'jsdoc/no-undefined-types': ['error', { definedTypes: ['ArrayBufferView', 'DurableObjectState', 'DurableObjectStorage', 'HeadersInit'] }],
     'jsdoc/check-types': 'off',
     
     // The package is private, so devDependency imports are fine everywhere.
@@ -123,7 +127,8 @@ module.exports = {
 
     // General best practices
     'no-console': 'off', // Console is acceptable in Workers
-    'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+    // A leading underscore marks a name kept only to leave it out of a copy or to hold its place.
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   },
   overrides: [
     {
@@ -188,6 +193,11 @@ module.exports = {
       env: { browser: true },
     },
     {
+      // Deployed as it stands, so it carries no inline comment: the promise's rejection is handled there.
+      files: ['scripts/owned-apps/ai-fleet-host.mjs'],
+      rules: { 'promise/no-promise-in-callback': 'off' },
+    },
+    {
       // The SDK validates that names contain no control characters.
       files: ['frontend/sdk/**/*.js'],
       rules: { 'no-control-regex': 'off' },
@@ -202,8 +212,12 @@ module.exports = {
       },
     },
     {
-      files: ['scripts/**/*.mjs', 'scripts/**/*.js'],
-      rules: { 'no-process-exit': 'off' },
+      files: ['scripts/**/*.mjs', 'scripts/**/*.js', 'spec/**/*.mjs'],
+      rules: {
+        'no-process-exit': 'off',
+        // Command-line tools read and write the paths they are given; no request reaches them.
+        'security/detect-non-literal-fs-filename': 'off',
+      },
     },
     {
       files: ['**/*.test.js'],
@@ -216,6 +230,9 @@ module.exports = {
         // Tests exercise eval-like inputs on purpose (inline scripts, javascript: URLs).
         'no-new-func': 'off',
         'no-script-url': 'off',
+        // Paths and patterns in tests come from this repository.
+        'security/detect-non-literal-fs-filename': 'off',
+        'security/detect-non-literal-regexp': 'off',
       },
     },
   ],

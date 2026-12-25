@@ -414,7 +414,6 @@ describe('ContentMetadata Rate Limit Tests', () => {
       mockState = createMockState({ content });
       contentMetadata = new ContentMetadata(mockState, mockEnv);
 
-      const now = new Date();
       const request = new Request('http://test.com/rate-limit/purchase', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

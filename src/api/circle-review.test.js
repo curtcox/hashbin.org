@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { setupDba, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
+import { setupDba, DBA_ACCOUNT } from '../../test-utils/dba-fixture.js';
 import { circleResource } from '../utils/circle-binding.js';
 
 let t, draft, status, remote;

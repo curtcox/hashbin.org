@@ -8,8 +8,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  * Mock environment bindings
  */
 function createMockEnv() {
-  const storage = new Map();
-  
   return {
     ADMIN_USER_ID: 'admin-user-123',
     CONTENT_METADATA: {

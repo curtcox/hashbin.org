@@ -63,7 +63,7 @@ Node 22+. Run `npm install` first.
 |---------|-----------|-------|
 | `npm run test:unit` | Unit tests (Vitest, `**/*.test.js` beside the code). **Run before every commit.** | nothing |
 | `npx vitest run src/api/oauth.test.js` | One test file | nothing |
-| `npm run lint` | ESLint over `src/`, `workers/`, `scripts/`, `frontend/js/`, `frontend/sdk/` plus `npm run check:quality`. Must report 0 errors. | nothing |
+| `npm run lint` | ESLint over `src/`, `workers/`, `scripts/`, `frontend/js/`, `frontend/sdk/` plus `npm run check:quality`. Warnings fail it too, as does an unneeded `eslint-disable`. | nothing |
 | `npm run check:file-sizes` | File size limits per type, with a ratchet for files already over them. Also runs in the pre-push hook, unit tests and CI. | nothing |
 | `npm run check:quality` | Runs `check:duplication` (token clones ≥50 tokens), `check:boundaries` (layer imports + circular imports), `check:literals` (repeated numeric/unit constants), against their ratchet baselines (`scripts/*-baseline.json`), and `check:dead-exports` (exports nothing imports; no baseline). Also runs in `lint`, the pre-push hook and CI. | nothing |
 | `npm run dev:local` | Full local stack at `http://localhost:8787` with no Clerk or Cloudflare account | `.dev.vars` from `.dev.vars.example` |

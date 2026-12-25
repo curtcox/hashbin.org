@@ -13,10 +13,10 @@ import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { DBA_ACCOUNT, ISSUER, ORIGIN, STATUS_URI, newDevice, newIssuerKey, now, setupDba } from '../../test-utils/dba-fixture.js';
 import { PRICE_MICRODOLLARS } from '../pricing/skus.js';
 
-let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance, balanceMicrodollars;
+let env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balanceMicrodollars;
 
 beforeEach(async () => {
-  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balance, balanceMicrodollars } = await setupDba());
+  ({ env, signer, device, statusBytes, oidc, fetchCalls, call, session, link, issue, dbaRequest, credentialPayload, balanceMicrodollars } = await setupDba());
 });
 
 afterEach(() => vi.unstubAllGlobals());

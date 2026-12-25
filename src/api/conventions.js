@@ -15,7 +15,7 @@ const toHeaderObject = headers => headers instanceof Headers ? Object.fromEntrie
 /**
  * JSON HTTP response (`content-type: application/json`).
  * @param {unknown} body - JSON-serializable payload
- * @param {number} [status=200] - HTTP status code
+ * @param {number} [status] - HTTP status code (200 when omitted)
  * @param {HeadersInit} [headers] - Optional extra response headers
  * @returns {Response}
  */
@@ -26,7 +26,7 @@ export function jsonResponse(body, status = 200, headers) {
 /**
  * Non-cacheable JSON HTTP response (`Cache-Control: no-store`).
  * @param {unknown} body - JSON-serializable payload
- * @param {number} [status=200] - HTTP status code
+ * @param {number} [status] - HTTP status code (200 when omitted)
  * @param {HeadersInit} [headers] - Optional extra response headers
  * @returns {Response}
  */
@@ -37,7 +37,7 @@ export function jsonNoStore(body, status = 200, headers) {
 /**
  * Private non-cacheable JSON HTTP response (`Cache-Control: private, no-store`).
  * @param {unknown} body - JSON-serializable payload
- * @param {number} [status=200] - HTTP status code
+ * @param {number} [status] - HTTP status code (200 when omitted)
  * @param {HeadersInit} [headers] - Optional extra response headers
  * @returns {Response}
  */

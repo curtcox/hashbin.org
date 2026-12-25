@@ -14,7 +14,7 @@
     "verify": "scripts/verify-deployment.sh https://hashbin.org",
     "verify:production": "node scripts/verify-production.mjs",
     "verify:workers-dev": "scripts/verify-deployment.sh production",
-    "lint": "eslint src workers scripts spec frontend/js frontend/sdk && npm run check:quality",
+    "lint": "eslint --max-warnings 0 --report-unused-disable-directives src workers scripts spec frontend/js frontend/sdk && npm run check:quality",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
     "check:duplication": "node scripts/check-duplication.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",

@@ -3,7 +3,7 @@
  * Tests for content deletion logic
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { deleteContent, getContentMetadata } from './content-deletion.js';
 
 /**
@@ -38,7 +38,7 @@ function createMockEnv(options = {}) {
   return {
     CONTENT_METADATA: {
       idFromName: (name) => name,
-      get: (id) => {
+      get: () => {
         return createMockDurableObjectStub({
           'GET:/content': metadataExists
             ? new Response(JSON.stringify({
@@ -58,7 +58,7 @@ function createMockEnv(options = {}) {
     },
     DELETION_RECORD: {
       idFromName: (name) => name,
-      get: (id) => {
+      get: () => {
         return createMockDurableObjectStub({
           'POST:/record': new Response(JSON.stringify({
             hash_256t: 'test-hash',
@@ -69,7 +69,7 @@ function createMockEnv(options = {}) {
       }
     },
     CONTENT_BUCKET: {
-      delete: async (key) => {
+      delete: async () => {
         if (!r2DeleteSuccess) {
           throw new Error('R2 delete failed');
         }

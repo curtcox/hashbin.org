@@ -133,6 +133,7 @@ function valueOk(rule, value) {
   if (rule.type === 'integer') return Number.isSafeInteger(value) && value >= rule.minimum && value <= (rule.maximum ?? Infinity);
   if (rule.type === 'string') {
     return typeof value === 'string' && value.length >= (rule.minLength ?? 0) && !(rule.maxLength && value.length > rule.maxLength) &&
+      // eslint-disable-next-line security/detect-non-literal-regexp -- patterns come from this server's own tool schemas
       !(rule.pattern && !new RegExp(rule.pattern).test(value)) && !(rule.enum && !rule.enum.includes(value));
   }
   return false;

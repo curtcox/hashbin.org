@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setupDba, DBA_ACCOUNT, ISSUER } from '../../test-utils/dba-fixture.js';
+import { setupDba, DBA_ACCOUNT } from '../../test-utils/dba-fixture.js';
 import { admitCircle } from '../auth/circle-binding.js';
 import { circleActivationEnabled, circleResource } from '../utils/circle-binding.js';
 import { generate256tHash } from '../utils/hash256t.js';

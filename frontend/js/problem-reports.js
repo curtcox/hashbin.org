@@ -47,7 +47,10 @@ function cleanMessage(error, shown) {
   return text.replace(/[$€£¥]?\s?\d[\d.,]*/g, ` ${REMOVED}`);
 }
 
-/** What the person typed, chose or is being shown: file names, documents, ids and amounts. */
+/**
+ * What the person typed, chose or is being shown: file names, documents, ids and amounts.
+ * @yields {string}
+ */
 function* onPage(doc) {
   for (const field of doc.querySelectorAll('input:not([type=file]), textarea')) yield field.value.trim();
   for (const cell of doc.querySelectorAll('pre, code, strong, td, dd, .user-name, .balance-amount')) yield cell.textContent.trim();

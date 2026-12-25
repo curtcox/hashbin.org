@@ -239,7 +239,7 @@ describe('Authentication Utilities - P0 Tests', () => {
       // Implementation has bug: doesn't check type before calling trim()
       // This will throw TypeError instead of returning validation error
       expect(() => {
-        const result = validateKeyName(123);
+        validateKeyName(123);
       }).toThrow(TypeError);
     });
 

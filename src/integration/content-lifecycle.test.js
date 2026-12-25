@@ -3,7 +3,7 @@
  * Tests for complete content lifecycle workflows
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { deleteContent, getContentMetadata } from '../services/content-deletion.js';
 
 // Constants
@@ -92,7 +92,7 @@ function createMockEnv(options = {}) {
     },
     EXPIRATION_INDEX: {
       idFromName: (name) => name,
-      get: (id) => {
+      get: () => {
         return createMockDurableObjectStub({
           'POST:/register': async (request) => {
             const body = await request.json();
@@ -147,7 +147,7 @@ function createMockEnv(options = {}) {
     },
     DELETION_RECORD: {
       idFromName: (hash) => hash,
-      get: (hash) => {
+      get: () => {
         return createMockDurableObjectStub({
           'POST:/record': async (request) => {
             const body = await request.json();

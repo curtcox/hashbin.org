@@ -8,7 +8,7 @@ import { MCP_TOOLS } from './mcp.js';
 
 const REASONS = ['credential', 'browser', 'account', 'rest', 'market', 'dispute', 'gap'];
 const DOC_URL = new URL('../../docs/mcp-coverage.md', import.meta.url);
-// eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed file in this repository
+ 
 const doc = readFileSync(DOC_URL, 'utf8');
 const samplePath = route => typeof route.path === 'string' ? route.path : route.path.source.replace(/\\\//g, '/').replace(/^\^|\$$/g, '');
 const keyOf = route => `${[route.method].flat().join(',')} ${samplePath(route)}`;

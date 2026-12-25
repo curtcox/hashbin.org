@@ -9,7 +9,6 @@ import { deletionRecord } from '../durable-objects/clients/deletion-record.js';
 
 /**
  * Delete content completely from the system
- * 
  * @param {Object} env - Environment bindings
  * @param {string} hash_256t - Content hash to delete
  * @param {Object} metadata - Content metadata (if already fetched)
@@ -89,7 +88,6 @@ export async function deleteContent(env, hash_256t, metadata = null, reason = 'e
 
 /**
  * Get content metadata helper
- * 
  * @param {Object} env - Environment bindings
  * @param {string} hash_256t - Content hash
  * @returns {Promise<Object|null>} Content metadata or null if not found

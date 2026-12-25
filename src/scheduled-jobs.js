@@ -51,14 +51,13 @@ export const scheduledJobs = {
 
   /**
    * Process expired content
-   * 
+   *
    * Batch processes content indexed to expire on or before the current date.
    * Implements "extension wins" strategy: validates metadata before deletion
    * to ensure content wasn't extended after being indexed for expiration.
-   * 
+   *
    * Batch Limit: Maximum 5,000 deletions per run (Cloudflare Workers 30s CPU limit)
    * Strategy: Check metadata expires_at before deletion; skip if extended
-   * 
    * @param {Object} env - Environment bindings
    */
   async processExpiredContent(env) {

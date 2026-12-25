@@ -3,7 +3,6 @@
  * storage only through contentStore() and backupStore(), never a binding, so moving off Cloudflare
  * R2 means changing this module alone (PRINCIPLES.md §3.3.2). memory.js is a second
  * implementation of the same interface.
- *
  * @typedef {object} StoredObject
  * @property {ReadableStream} body The bytes (or the requested range of them)
  * @property {number} size Size of the whole object in bytes
@@ -12,7 +11,6 @@
  * @property {() => Promise<ArrayBuffer>} arrayBuffer
  * @property {() => Promise<string>} text
  * @property {() => Promise<any>} json
- *
  * @typedef {object} ObjectStore
  * @property {(key: string, options?: {range?: {offset: number, length?: number}}) => Promise<StoredObject|null>} get
  * @property {(key: string) => Promise<{size: number}|null>} head Whether the key exists, without its bytes

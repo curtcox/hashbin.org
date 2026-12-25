@@ -131,7 +131,7 @@ describe('HashBin browser SDK', () => {
     const tokenCalls = fetch.mock.calls.filter(([url]) => url.endsWith('/oauth/token'));
     expect(tokenCalls).toHaveLength(1);
     expect(client.getTokens().refreshToken).toBe('new-refresh');
-    for (const [url, options] of fetch.mock.calls.filter(([url]) => url.endsWith('/api/balance'))) {
+    for (const [, options] of fetch.mock.calls.filter(([url]) => url.endsWith('/api/balance'))) {
       expect(options.headers.Authorization).toBe('Bearer new-access');
     }
   });
