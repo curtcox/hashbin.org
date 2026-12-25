@@ -99,7 +99,7 @@ describe('route access declarations', () => {
   it('keeps minting credentials and ending the account from device sessions', () => {
     const accountOnly = [['POST', '/api/auth/apikeys'], ['PATCH', '/api/auth/apikeys/([^/]+)'], ['POST', '/api/developers/apps'],
       ['PATCH', '/api/developers/apps/([^/]+)'], ['POST', '/oauth/authorize'], ['DELETE', '/api/auth/account'],
-      ['POST', '/api/auth/link'], ['POST', '/api/auth/dba/link/start'], ['DELETE', '/api/auth/dba/link'],
+      ['POST', '/api/auth/dba/link/start'], ['DELETE', '/api/auth/dba/link'],
       ['POST', '/api/downloads/session'], ['PATCH', '/api/account/authorizations/([^/]+)']];
     for (const [method, path] of accountOnly) {
       const route = routes.find(r => samplePath(r) === path && [r.method].flat().includes(method));

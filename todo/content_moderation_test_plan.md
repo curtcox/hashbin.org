@@ -325,27 +325,6 @@ TEST: Response includes caching headers
   AND response includes cache_info
 ```
 
-### GET /api/disputes/{dispute_id}
-
-```
-TEST: Get existing dispute (unauthenticated)
-  GIVEN dispute "disp_123" exists
-  WHEN GET /api/disputes/disp_123 without auth
-  THEN dispute returned
-  AND contact is NOT included
-
-TEST: Get existing dispute (authenticated)
-  GIVEN dispute "disp_123" exists
-  WHEN GET /api/disputes/disp_123 with auth
-  THEN dispute returned
-  AND contact IS included
-
-TEST: Get non-existent dispute
-  GIVEN dispute "disp_fake" does not exist
-  WHEN GET /api/disputes/disp_fake
-  THEN 404 NOT_FOUND
-```
-
 ### GET /api/content/{cid}/disputes
 
 ```

@@ -25,7 +25,7 @@
 
 - ✅ Phase 6: Dispute Form UI (`/disputes/submit.html`, form validation)
 - ✅ Phase 7: Disputes List UI (`/disputes/index.html`, filtering, pagination)
-- ✅ Phase 8 (partial): dispute banner + report link on `/info.html`; per-CID dispute page `/disputes/view.html?cid=` (replaces `GET /api/disputes/{id}`, which is not implemented). Uploader delete button not done (TASKS.md S11)
+- ✅ Phase 8 (partial): dispute banner + report link on `/info.html`; per-CID dispute page `/disputes/view.html?cid=` (there is no `GET /api/disputes/{id}`: disputes are read by CID). Uploader delete button not done (TASKS.md S11)
 - ❌ Phase 9: Transaction History Updates (TASKS.md S5)
 - ❌ Phase 10: Final integration testing and plan archival (TASKS.md L11)
 
@@ -328,51 +328,6 @@ List all open disputes (public).
 ```
 
 **Caching**: Response includes `Last-Modified` header. Clients can use `If-Modified-Since`.
-
-#### GET /api/disputes/{dispute_id}
-Get details of a specific dispute.
-
-**Authentication**: Optional (affects contact info visibility)
-
-**Response (unauthenticated)**:
-```json
-{
-  "dispute": {
-    "dispute_id": "disp_abc123",
-    "cid": "abc123def456",
-    "status": "open",
-    "claim_type": "copyright",
-    "evidence": "This content infringes...",
-    "evidence_urls": ["https://example.com/proof"],
-    "created_at": "2026-01-21T10:00:00Z",
-    "updated_at": "2026-01-21T10:00:00Z",
-    "expires_at": "2026-02-20T10:00:00Z"
-  }
-}
-```
-
-**Response (authenticated)**:
-```json
-{
-  "dispute": {
-    "dispute_id": "disp_abc123",
-    "cid": "abc123def456",
-    "status": "open",
-    "claim_type": "copyright",
-    "evidence": "This content infringes...",
-    "evidence_urls": ["https://example.com/proof"],
-    "created_at": "2026-01-21T10:00:00Z",
-    "updated_at": "2026-01-21T10:00:00Z",
-    "expires_at": "2026-02-20T10:00:00Z",
-    "contact": {
-      "type": "email",
-      "value": "reporter@example.com"
-    }
-  }
-}
-```
-
-**Note**: Contact info only included for authenticated users.
 
 #### GET /api/content/{cid}/disputes
 Get disputes for a specific CID.
@@ -687,10 +642,9 @@ const showDeleteButton = isAuthenticated &&
 ### Phase 2: Dispute API
 1. Implement POST /api/disputes with re-dispute rate limiting
 2. Implement GET /api/disputes with caching headers
-3. Implement GET /api/disputes/{dispute_id} with auth-aware contact visibility
-4. Implement GET /api/content/{cid}/disputes
-5. Add rate limiting for dispute submission
-6. Add validation helpers
+3. Implement GET /api/content/{cid}/disputes
+4. Add rate limiting for dispute submission
+5. Add validation helpers
 
 ### Phase 3: Delete API
 1. Implement DELETE /api/content/{cid}

@@ -109,7 +109,6 @@
 - hashbin:op/get_api_developers_apps_app_id_safety: GET /api/developers/apps/{app_id}/safety https://hashbin.org/docs/api/operations.html#get_api_developers_apps_app_id_safety
 - hashbin:op/get_api_developers_origins_warnings: GET /api/developers/origins/warnings https://hashbin.org/docs/api/operations.html#get_api_developers_origins_warnings
 - hashbin:op/get_api_disputes: GET /api/disputes https://hashbin.org/docs/api/operations.html#get_api_disputes
-- hashbin:op/get_api_disputes_dispute_id: GET /api/disputes/{dispute_id} https://hashbin.org/docs/api/operations.html#get_api_disputes_dispute_id
 - hashbin:op/get_api_downloads_budget: GET /api/downloads/budget https://hashbin.org/docs/api/operations.html#get_api_downloads_budget
 - hashbin:op/get_api_downloads_sessions: GET /api/downloads/sessions https://hashbin.org/docs/api/operations.html#get_api_downloads_sessions
 - hashbin:op/get_api_imports: GET /api/imports https://hashbin.org/docs/api/operations.html#get_api_imports
@@ -126,7 +125,7 @@
 - hashbin:op/get_api_user_aliases_personal_name: GET /api/user/aliases/personal/{name} https://hashbin.org/docs/api/operations.html#get_api_user_aliases_personal_name
 - hashbin:op/get_api_user_availability: GET /api/user/availability https://hashbin.org/docs/api/operations.html#get_api_user_availability
 - hashbin:op/get_api_user_uploads: GET /api/user/uploads https://hashbin.org/docs/api/operations.html#get_api_user_uploads
-- hashbin:op/get_auth_dba_callback: GET /auth/dba/callback https://hashbin.org/docs/api/operations-2.html#get_auth_dba_callback
+- hashbin:op/get_auth_dba_callback: GET /auth/dba/callback https://hashbin.org/docs/api/operations.html#get_auth_dba_callback
 - hashbin:op/get_health: GET /health https://hashbin.org/docs/api/operations-2.html#get_health
 - hashbin:op/get_oauth_authorize: GET /oauth/authorize https://hashbin.org/docs/api/operations-2.html#get_oauth_authorize
 - hashbin:op/get_oauth_dpop_nonce: GET /oauth/dpop-nonce https://hashbin.org/docs/api/operations-2.html#get_oauth_dpop_nonce
@@ -175,12 +174,10 @@
 - hashbin:op/post_api_aliases_name_offers_offer_id_decline: POST /api/aliases/{name}/offers/{offer_id}/decline https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_offers_offer_id_decline
 - hashbin:op/post_api_aliases_name_renew: POST /api/aliases/{name}/renew https://hashbin.org/docs/api/operations-2.html#post_api_aliases_name_renew
 - hashbin:op/post_api_auth_apikeys: POST /api/auth/apikeys https://hashbin.org/docs/api/operations-2.html#post_api_auth_apikeys
-- hashbin:op/post_api_auth_callback: POST /api/auth/callback https://hashbin.org/docs/api/operations-2.html#post_api_auth_callback
 - hashbin:op/post_api_auth_dba_link_finish: POST /api/auth/dba/link/finish https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_link_finish
 - hashbin:op/post_api_auth_dba_link_start: POST /api/auth/dba/link/start https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_link_start
 - hashbin:op/post_api_auth_dba_signin_finish: POST /api/auth/dba/signin/finish https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_signin_finish
 - hashbin:op/post_api_auth_dba_signin_start: POST /api/auth/dba/signin/start https://hashbin.org/docs/api/operations-2.html#post_api_auth_dba_signin_start
-- hashbin:op/post_api_auth_link: POST /api/auth/link https://hashbin.org/docs/api/operations-2.html#post_api_auth_link
 - hashbin:op/post_api_auth_logout: POST /api/auth/logout https://hashbin.org/docs/api/operations-2.html#post_api_auth_logout
 - hashbin:op/post_api_balance_deposit: POST /api/balance/deposit https://hashbin.org/docs/api/operations-2.html#post_api_balance_deposit
 - hashbin:op/post_api_balance_dev_deposit: POST /api/balance/dev-deposit https://hashbin.org/docs/api/operations-2.html#post_api_balance_dev_deposit
@@ -214,9 +211,9 @@
 - hashbin:op/post_api_payments_calculate: POST /api/payments/calculate https://hashbin.org/docs/api/operations-2.html#post_api_payments_calculate
 - hashbin:op/post_api_publish: POST /api/publish https://hashbin.org/docs/api/operations-2.html#post_api_publish
 - hashbin:op/post_api_steps_finish: POST /api/steps/finish https://hashbin.org/docs/api/operations-2.html#post_api_steps_finish
-- hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-3.html#post_api_suppliers
-- hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-3.html#post_api_suppliers_supplier_id_scan
-- hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-3.html#post_api_uploads
+- hashbin:op/post_api_suppliers: POST /api/suppliers https://hashbin.org/docs/api/operations-2.html#post_api_suppliers
+- hashbin:op/post_api_suppliers_supplier_id_scan: POST /api/suppliers/{supplier_id}/scan https://hashbin.org/docs/api/operations-2.html#post_api_suppliers_supplier_id_scan
+- hashbin:op/post_api_uploads: POST /api/uploads https://hashbin.org/docs/api/operations-2.html#post_api_uploads
 - hashbin:op/post_api_uploads_upload_id_abort: POST /api/uploads/{upload_id}/abort https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_abort
 - hashbin:op/post_api_uploads_upload_id_complete: POST /api/uploads/{upload_id}/complete https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_complete
 - hashbin:op/post_api_uploads_upload_id_parts_part: POST /api/uploads/{upload_id}/parts/{part} https://hashbin.org/docs/api/operations-3.html#post_api_uploads_upload_id_parts_part

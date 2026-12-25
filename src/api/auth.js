@@ -16,34 +16,6 @@ import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { ensureUserProfile } from '../services/billing.js';
 
 /**
- * Handle OAuth callback endpoint
- * POST /api/auth/callback
- * 
- * Note: In most Clerk integrations, the OAuth callback is handled entirely by
- * Clerk's frontend SDK and redirects. This endpoint provides a server-side
- * callback handler for custom OAuth flows or backend-only integrations.
- */
-export async function handleAuthCallback(_request, _env) {
-  try {
-    // In a typical Clerk setup, the OAuth flow is handled by the Clerk frontend SDK
-    // This endpoint is provided for completeness but may not be used in standard flows
-    
-    // The callback would typically contain authorization codes or tokens
-    // that need to be exchanged with Clerk's backend
-    
-    return jsonResponse({
-        error: 'Not implemented',
-        message: 'OAuth callbacks are typically handled by Clerk frontend SDK. For backend-only flows, use Clerk Backend API directly.'
-      }, 501);
-  } catch (error) {
-    return jsonResponse({
-        error: 'Callback processing failed',
-        message: error.message
-      }, 500);
-  }
-}
-
-/**
  * Handle session info endpoint
  * GET /api/auth/session
  */
@@ -156,30 +128,6 @@ export async function handleLogout(request, env) {
         message: 'Logout processed'
       });
   }
-}
-
-/**
- * Handle OAuth provider linking endpoint
- * POST /api/auth/link
- * 
- * Links additional OAuth provider to existing account
- */
-export async function handleLinkProvider(request, env) {
-  const authResult = await authenticate(request, env);
-
-  // Require Clerk session
-  const authError = requireAuth(authResult);
-  if (authError) return authError;
-
-  // In Clerk's architecture, OAuth provider linking is handled by the frontend SDK
-  // The user initiates the OAuth flow in the browser, and Clerk handles the linking
-  // automatically. The webhook (user.updated) will then notify this backend.
-  
-  // This endpoint serves as a placeholder/documentation endpoint
-  return jsonResponse({
-      error: 'Not implemented',
-      message: 'OAuth provider linking is handled by Clerk frontend SDK. Use Clerk Components or SignIn/SignUp components with the "Link Account" option. After successful linking, the user.updated webhook will update the backend profile automatically.'
-    }, 501);
 }
 
 /**

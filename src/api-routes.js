@@ -9,7 +9,7 @@ import { domainProof } from './api/domain-proof.js';
 import { handleAudienceSetup } from './api/audience-setup.js';
 import { handleSiteEventJwks } from './services/site-events.js';
 import { handleDownloads } from './api/downloads.js';
-import { handleAuthCallback, handleSessionInfo, handleLogout, handleLinkProvider, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
+import { handleSessionInfo, handleLogout, handleCreateApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey, handleDeleteAccount } from './api/auth.js';
 import { MCP_ACCESS, handleMcp } from './api/mcp.js';
 import { BULK_ACCESS, handleBulk } from './api/bulk.js';
 import { MCP_PATH, handleProtectedResourceMetadata, withMcpChallenge } from './api/mcp-auth.js';
@@ -28,7 +28,7 @@ import { handlePrices } from './pricing/handler.js';
 import { handleCreateSupplier, handleListSuppliers, handleGetSupplier, handleDeleteSupplier, handleUpdateSupplier, handleRescanSupplier } from './api/suppliers.js';
 import { handleGetStats, handleGetFinancialStats, handleGetContentStats, handleGetAdminHealth, handleGetAlerts, handleAcknowledgeAlert, handleGetAuditLog, handleExportData, handleCostSafety, handleGetCosts, handleGetCostsByService, handleGetProfitability, handleRecordCost, handleTestAlertWebhook } from './api/admin.js';
 import { handleListDeletions, handleGetDeletion, handleGetDeletionStats } from './api/public-deletions.js';
-import { handleCreateDispute, handleListDisputes, handleGetDispute } from './api/disputes.js';
+import { handleCreateDispute, handleListDisputes } from './api/disputes.js';
 import { handleReporterAppeal } from './api/dispute-appeals.js';
 import { handleAdminDisputeMessages, handleDisputeNotices, handleReporterMessages } from './api/dispute-messages.js';
 import { handleAdminDeleteContent } from './api/content-deletion.js';
@@ -103,10 +103,8 @@ const API_ROUTES = [
   { method: ['GET', 'HEAD'], path: '/v1/books', access: PUBLIC, handler: handleBooks },
 
   // Account and credentials
-  { method: 'POST', path: '/api/auth/callback', access: PUBLIC, handler: handleAuthCallback },
   { method: 'GET', path: '/api/auth/session', access: SESSION, handler: handleSessionInfo },
   { method: 'POST', path: '/api/auth/logout', access: SESSION, handler: handleLogout },
-  { method: 'POST', path: '/api/auth/link', access: ACCOUNT_SESSION, sensitive: true, handler: handleLinkProvider },
   { method: 'POST', path: '/api/auth/apikeys', access: ACCOUNT_SESSION, sensitive: true, handler: handleCreateApiKey },
   { method: 'GET', path: '/api/auth/apikeys', access: SESSION, handler: handleListApiKeys },
   { method: 'DELETE', path: /^\/api\/auth\/apikeys\/([^/]+)$/, access: SESSION, handler: (request, env, m) => handleRevokeApiKey(request, env, m[1]) },
@@ -205,7 +203,6 @@ const API_ROUTES = [
   { method: 'POST', path: '/api/disputes/appeal', access: PUBLIC, handler: handleReporterAppeal },
   { method: 'POST', path: '/api/disputes/messages', access: PUBLIC, handler: handleReporterMessages },
   { method: 'GET', path: '/api/account/dispute-messages', access: SESSION, handler: handleDisputeNotices },
-  { method: 'GET', path: /^\/api\/disputes\/([^/]+)$/, access: PUBLIC, handler: (request, env, m) => handleGetDispute(request, env, m[1]) },
 
   // Suppliers
   { method: 'POST', path: '/api/suppliers', access: 'suppliers:write', handler: handleCreateSupplier },

@@ -294,10 +294,8 @@ sections after this one describe the main routes in detail.
 | GET | `/api/config` | public |
 | GET, HEAD | `/v1/prices` | public |
 | GET, HEAD | `/v1/books` | public |
-| POST | `/api/auth/callback` | public |
 | GET | `/api/auth/session` | account session |
 | POST | `/api/auth/logout` | account session |
-| POST | `/api/auth/link` | `account-session` |
 | POST | `/api/auth/apikeys` | `account-session` |
 | GET | `/api/auth/apikeys` | account session |
 | DELETE | `/api/auth/apikeys/{id}` | account session |
@@ -393,7 +391,6 @@ sections after this one describe the main routes in detail.
 | POST | `/api/disputes/appeal` | public |
 | POST | `/api/disputes/messages` | public |
 | GET | `/api/account/dispute-messages` | account session |
-| GET | `/api/disputes/{id}` | public |
 | POST | `/api/suppliers` | `suppliers:write` |
 | GET | `/api/suppliers` | `suppliers:read` |
 | GET | `/api/suppliers/{id}` | public |
@@ -582,42 +579,6 @@ Invalidate the current Clerk session.
 **Error Responses:**
 - `401 AUTH_MISSING` - No authentication provided
 - `403` - API keys cannot be used for logout
-
----
-
-#### POST /api/auth/callback
-
-OAuth callback handler for custom flows.
-
-**Note:** In standard Clerk integration, OAuth callbacks are handled by Clerk's frontend SDK. This endpoint is provided for completeness but returns 501 Not Implemented.
-
-**Response:**
-```json
-{
-  "error": "Not implemented",
-  "message": "OAuth callbacks are typically handled by Clerk frontend SDK."
-}
-```
-
----
-
-#### POST /api/auth/link
-
-Link additional OAuth provider to existing account.
-
-**Authentication:** Required (Clerk session only)
-
-**Note:** OAuth provider linking is handled by Clerk's frontend SDK. This endpoint is provided for documentation but returns 501 Not Implemented.
-
-**Response:**
-```json
-{
-  "error": "Not implemented",
-  "message": "OAuth provider linking is handled by Clerk frontend SDK. Use Clerk Components."
-}
-```
-
-After linking a provider via Clerk's frontend, the `user.updated` webhook will automatically update the backend profile.
 
 ---
 

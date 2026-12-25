@@ -52,7 +52,6 @@ Reasons, by code:
 | POST | /api/downloads/sign | rest |
 | GET | /api/auth/session | account |
 | POST | /api/auth/logout | account |
-| POST | /api/auth/link | credential |
 | POST | /api/auth/apikeys | credential |
 | GET | /api/auth/apikeys | account |
 | DELETE | /api/auth/apikeys/([^/]+) | account |

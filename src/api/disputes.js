@@ -220,29 +220,6 @@ export async function handleListDisputes(request, env) {
 }
 
 /**
- * GET /api/disputes/{dispute_id}
- * Get details of a specific dispute
- */
-export async function handleGetDispute(_request, _env, _disputeId) {
-  try {
-    // Parse CID from dispute_id if it follows pattern dispute:cid
-    // For now, we'll need to find the dispute by scanning or using a different approach
-    // Since we can't easily reverse-lookup, we'll require passing the CID
-    
-    // This is a limitation - we need the CID to look up the dispute
-    // We'll return an error for now and recommend using GET /api/content/{cid}/disputes
-    return jsonResponse({ 
-      error: 'NOT_IMPLEMENTED',
-      message: 'Use GET /api/content/{cid}/disputes instead'
-    }, 501);
-
-  } catch (error) {
-    console.error('Error getting dispute:', error);
-    return jsonResponse({ error: 'INTERNAL_ERROR', message: error.message }, 500);
-  }
-}
-
-/**
  * GET /api/content/{cid}/disputes
  * Get all disputes for a specific CID
  */

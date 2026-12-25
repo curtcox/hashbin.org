@@ -81,7 +81,7 @@ follow the TAKE IT DOWN process.
 
 uses: hashbin:price/dispute_message
 see also: hashbin:concept/content-id
-used by: hashbin:op/get_api_disputes, hashbin:op/get_api_disputes_dispute_id, hashbin:op/post_api_disputes, hashbin:op/post_api_disputes_appeal, hashbin:op/post_api_disputes_messages
+used by: hashbin:op/get_api_disputes, hashbin:op/post_api_disputes, hashbin:op/post_api_disputes_appeal, hashbin:op/post_api_disputes_messages
 
 ### Funded download (hashbin:concept/funded-download)
 
