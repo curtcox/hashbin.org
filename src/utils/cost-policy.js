@@ -21,7 +21,7 @@ export const COST_POLICY = Object.freeze({
   projectionBrakeCents: 5000,
   runOriginMonthlyCapCents: 500,
   downloadsPerGBMonth: 2000,
-  minimumDownloads: 5000,
+  downloadsPerUpload: 100, // owner decision 2026-12-25: each upload or extension includes 100 downloads
   maxRetentionMonths: 120,
   inlineUploadsPerHour: 60,
   uploadOperationsPerAccount: 100,
@@ -38,7 +38,7 @@ export const COST_POLICY = Object.freeze({
 export const DOWNLOAD_COST_DOLLARS = (COST_POLICY.workerPerMillion +
   2 * COST_POLICY.r2ClassBPerMillion + COST_POLICY.downloadCpuMs * COST_POLICY.workerCpuPerMillionMs + 0.02) / 1e6;
 
-export function downloadCostDollars(content) {
+function downloadCostDollars(content) {
   return DOWNLOAD_COST_DOLLARS + (content.r2_meta_version === 2 ? 0 : 2 * COST_POLICY.r2ClassBPerMillion / 1e6);
 }
 
@@ -50,19 +50,59 @@ export const UPLOAD_COST_DOLLARS = (COST_POLICY.workerPerMillion + 300 * COST_PO
   17 * COST_POLICY.doPerMillion + 1028 * COST_POLICY.doRowsReadPerMillion + 31 * COST_POLICY.doRowsWrittenPerMillion +
   COST_POLICY.r2ClassAPerMillion) / 1e6;
 
+// One reservation (src/durable-objects/content-availability.js): a DO request, its three row reads
+// and the download budget's row write. Batches share it (the amortized counters above); the
+// downloads an upload includes are reserved one at a time, so each carries a whole one.
+const RESERVATION_COST_DOLLARS = (COST_POLICY.doPerMillion + 3 * COST_POLICY.doRowsReadPerMillion +
+  COST_POLICY.doRowsWrittenPerMillion) / 1e6;
+
+/** Worst-case cost of one upload or extension, whatever its size: its operations and included downloads. */
+export const UPLOAD_WITH_DOWNLOADS_COST_DOLLARS = UPLOAD_COST_DOLLARS +
+  COST_POLICY.downloadsPerUpload * (DOWNLOAD_COST_DOLLARS + RESERVATION_COST_DOLLARS);
+
+/** Worst-case cost of one GB-month (10^9 bytes): R2 storage and its included downloads. */
+export const STORAGE_GB_MONTH_COST_DOLLARS = COST_POLICY.r2StoragePerGBMonth + COST_POLICY.downloadsPerGBMonth * DOWNLOAD_COST_DOLLARS;
+
+/**
+ * Downloads one upload or extension buys at today's price. Stored on the payment, so a later
+ * price change leaves files that are already paid for alone.
+ * @param {number} sizeBytes content size in bytes
+ * @param {number} months months of retention the payment bought
+ */
+export function includedDownloads(sizeBytes, months) {
+  return COST_POLICY.downloadsPerUpload + Math.floor(sizeBytes / 1e9 * months * COST_POLICY.downloadsPerGBMonth);
+}
+
+const recordsDownloads = payment => Number.isSafeInteger(payment.included_downloads);
+
+/** How many of a file's included downloads may be reserved one at a time: what its uploads and extensions paid for. */
+export function singleReservations(content) {
+  return (content.retention_payments || []).filter(recordsDownloads).length * COST_POLICY.downloadsPerUpload;
+}
+
+// Payments from before 2026-12-25 cost at least one cent and do not record their downloads. They
+// keep the allowance they bought: 5,000 a file, less what storage, the upload and the margin
+// floor (kept ≥ 1.5 × cost, PRICE_FLOOR_COST_MULTIPLE) must reserve first.
+const LEGACY_MINIMUM_DOWNLOADS = 5000;
+
+function legacyAllowance(content, payments, months) {
+  const paid = payments.reduce((sum, p) => sum + Math.max(0, p.amount_cents || 0), 0) / 100;
+  if (!paid) return 0;
+  const gbMonths = content.size_bytes / 1024 ** 3 * months;
+  const suggested = Math.max(LEGACY_MINIMUM_DOWNLOADS, Math.floor(gbMonths * COST_POLICY.downloadsPerGBMonth));
+  const available = Math.max(0, paid * COST_POLICY.revenueKept / PRICE_FLOOR_COST_MULTIPLE -
+    content.size_bytes / 1e9 * months * COST_POLICY.r2StoragePerGBMonth - UPLOAD_COST_DOLLARS);
+  return Math.min(suggested, Math.floor(available / downloadCostDollars(content)));
+}
+
+/** Lifetime downloads a file's payments include, before any bandwidth purchase. */
 export function downloadAllowance(content) {
   if (!content || content.size_bytes <= 64) return 0;
   const payments = content.retention_payments || [];
-  const paid = payments.reduce((sum, p) => sum + Math.max(0, p.amount_cents || 0), 0) / 100;
-  if (!paid) return 0;
-  const gbMonths = content.size_bytes / 1024 ** 3 * (content.retention_months || 0);
-  const suggested = Math.max(COST_POLICY.minimumDownloads, Math.floor(gbMonths * COST_POLICY.downloadsPerGBMonth));
-  // The suggested 5,000 minimum alone can exceed the margin near the 1-cent
-  // rounding boundary. Reserve storage and upload costs, and the margin floor
-  // (kept ≥ 1.5 × cost, PRICE_FLOOR_COST_MULTIPLE), before granting it.
-  const available = Math.max(0, paid * COST_POLICY.revenueKept / PRICE_FLOOR_COST_MULTIPLE -
-    content.size_bytes / 1e9 * (content.retention_months || 0) * COST_POLICY.r2StoragePerGBMonth - UPLOAD_COST_DOLLARS);
-  return Math.min(suggested, Math.floor(available / downloadCostDollars(content)));
+  const recorded = payments.filter(recordsDownloads);
+  const legacyMonths = (content.retention_months || 0) - recorded.reduce((sum, p) => sum + (p.months_added || 0), 0);
+  return recorded.reduce((sum, p) => sum + p.included_downloads, 0) +
+    legacyAllowance(content, payments.filter(p => !recordsDownloads(p)), Math.max(0, legacyMonths));
 }
 
 export function retentionWithinCap(expiresAt, months, now = new Date()) {

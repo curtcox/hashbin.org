@@ -15,7 +15,8 @@ Uploads are served from a dedicated content domain so user-controlled files do n
 
 ## Charges and balance refusals
 
-Money fields stay in cents. Every paid response (upload, extend, rate-limit purchase, alias
+Money fields stay in cents. `cost_cents` is a whole number, rounded **up**; prices are often a
+fraction of a cent, so read `cost_microdollars` for the exact price or charge. Every paid response (upload, extend, rate-limit purchase, alias
 claim/renew/buy, offers, personal aliases) also carries `cost_microdollars` and, where known,
 `balance_microdollars` (1¢ = 10,000 µ$), with the same values in `X-Cost-Microdollars` and
 `X-Balance-Microdollars` (exposed through CORS). A balance refusal is `402` (was `400`) with

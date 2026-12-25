@@ -4,11 +4,11 @@
  */
 import { generate256tHash, formatFileSize, isInlineContent } from './hash256t.js';
 import { reports } from './problem-reports.js';
-import { authenticatedFetch } from './utils.js';
+import { STORAGE_MICRODOLLARS_PER_GB_MONTH, UPLOAD_MICRODOLLARS, storagePriceCents } from './storage-price.js';
+import { authenticatedFetch, exactCents, formatBalance } from './utils.js';
 
 // Keep in sync with MAX_UPLOAD_BYTES in src/utils/upload-limits.js.
 const MAX_FILE_SIZE = 90 * 1024 * 1024;
-const BASE_RATE_PER_GB_PER_MONTH = 0.03;
 let files = [];
 let busy = false;
 let currentBalance = null;
@@ -57,8 +57,8 @@ async function loadBalance() {
     const response = await authenticatedFetch('/api/balance');
     if (response.ok) {
       const data = await response.json();
-      currentBalance = data.balance_cents;
-      document.getElementById('current-balance').textContent = formatCents(currentBalance);
+      currentBalance = exactCents(data.balance_microdollars, data.balance_cents);
+      document.getElementById('current-balance').textContent = formatBalance(currentBalance);
       updateCostDisplay();
     } else {
       document.getElementById('current-balance').textContent = 'Unavailable';
@@ -215,10 +215,10 @@ function updateCostDisplay() {
   document.getElementById('retention-value').textContent = formatRetentionLabel(months);
   document.getElementById('retention-subtext').textContent = `About ${months * 30} days`;
   const pending = pendingContents();
-  // Round each file's charge before summing, just as the API does.
-  const costCents = pending.reduce((sum, content) => sum + calculateCost(content.file.size, months), 0);
-  document.getElementById('cost-amount').textContent = formatCents(costCents);
-  document.getElementById('cost-breakdown').textContent = `${pending.length} unique file${pending.length === 1 ? '' : 's'} remaining × ${formatRetentionLabel(months)} @ $${BASE_RATE_PER_GB_PER_MONTH}/GB/month. Each file is charged to the micro-dollar, at least one cent.`;
+  // Round each file's charge to a whole µ$ before summing, just as the API does.
+  const costCents = pending.reduce((sum, content) => sum + storagePriceCents(content.file.size, months), 0);
+  document.getElementById('cost-amount').textContent = formatBalance(costCents);
+  document.getElementById('cost-breakdown').textContent = `${pending.length} unique file${pending.length === 1 ? '' : 's'} remaining × ${formatRetentionLabel(months)} @ $${STORAGE_MICRODOLLARS_PER_GB_MONTH / 1e6}/GB/month, plus $${UPLOAD_MICRODOLLARS / 1e6} per file with 100 downloads included.`;
   document.getElementById('inline-notice').style.display = uniqueContents().some(content => isInlineContent(content.cid)) ? 'block' : 'none';
   const sufficient = costCents === 0 || (currentBalance !== null && currentBalance >= costCents);
   const balanceStatus = document.getElementById('balance-status');
@@ -229,7 +229,7 @@ function updateCostDisplay() {
   } else if (currentBalance === null) {
     balanceStatus.textContent = 'Balance unavailable. Reload the page to check your balance before uploading.';
   } else {
-    balanceStatus.textContent = `⚠ Need ${formatCents(costCents - currentBalance)} more. `;
+    balanceStatus.textContent = `⚠ Need ${formatBalance(costCents - currentBalance)} more. `;
     const link = document.createElement('a');
     link.href = '/deposit.html';
     link.textContent = 'Add funds';
@@ -239,18 +239,6 @@ function updateCostDisplay() {
   button.disabled = busy || !pending.length || !sufficient;
   const retrying = pending.some(content => ['failed', 'cancelled'].includes(content.status));
   button.textContent = retrying ? 'Retry Remaining Files' : `Upload ${pending.length} File${pending.length === 1 ? '' : 's'}`;
-}
-
-function calculateCost(sizeBytes, months) {
-  if (sizeBytes <= 64) return 0;
-  // Cents, possibly fractional: the server charges whole µ$ (1 cent = 10,000 µ$), at least 1 cent.
-  const micro = Math.ceil(sizeBytes / 1e9 * months * BASE_RATE_PER_GB_PER_MONTH * 1e6 - 1e-6);
-  return Math.max(10000, micro) / 10000;
-}
-
-function formatCents(cents) {
-  if (Number.isInteger(cents)) return '$' + (cents / 100).toFixed(2);
-  return '$' + (cents / 100).toFixed(6).replace(/0+$/, '');
 }
 
 function formatRetentionLabel(months) {
@@ -308,8 +296,8 @@ async function handleUpload(event) {
         content.result = data;
         content.status = 'uploaded';
         if (currentBalance !== null) {
-          currentBalance = Math.max(0, currentBalance - data.cost_cents);
-          document.getElementById('current-balance').textContent = formatCents(currentBalance);
+          currentBalance = Math.max(0, currentBalance - exactCents(data.cost_microdollars, data.cost_cents));
+          document.getElementById('current-balance').textContent = formatBalance(currentBalance);
         }
       } catch (error) {
         content.status = controller.signal.aborted ? 'cancelled' : 'failed';

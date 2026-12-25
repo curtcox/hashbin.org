@@ -5,8 +5,8 @@ links:
   uses: [hashbin:price/identified_download, hashbin:price/bandwidth_request, hashbin:price/funded_lease_minimum]
   see_also: [hashbin:concept/retention]
 ---
-Paid files include 2,000 lifetime downloads per paid GB-month, aiming for at least 5,000 per
-file. When a file's allowance runs out, its downloads pause until someone buys bandwidth for it,
+Each upload or extension includes 100 lifetime downloads, plus 2,000 per paid GB-month (files
+paid for before 25 December 2026 keep the larger allowance they bought). When a file's allowance runs out, its downloads pause until someone buys bandwidth for it,
 at $3 per million requests whatever the file size.
 
 A requester can also pay for their own downloads: with an explicitly enabled account budget (and

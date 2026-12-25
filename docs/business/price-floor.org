@@ -188,9 +188,10 @@ Legacy sidecars reserve for four reads until migrated. Included usage is ignored
 Storage is conservatively reserved in decimal GB; customer prices remain GiB.
 These tables describe version 2 sidecars.
 
-The nominal 5,000 minimum is reduced to reserve all prepaid storage first.
-Reservations are deducted before serving and never returned on isolate eviction.
-Enforcement lag therefore contributes *zero extra successful downloads* across
+An upload or extension includes 100 downloads, each with a reservation of its own, plus 2,000 per
+GB-month reserved in batches of up to 250 (2026-12-25; before that, at least 5,000 a file, capped by
+what the payment left after storage). Reservations are deducted before serving and never returned
+on isolate eviction. Enforcement lag therefore contributes *zero extra successful downloads* across
 colos: outstanding reservations are already included. A one-minute lease bounds
 brake propagation. Extra prepaid requests cost $3/million; 1 cent buys
 at most 3,333. The worst month assumes every download occurs in month one;
@@ -199,33 +200,33 @@ and duration estimates still need calibration against real invoices.
 
 | Size | Paid months | Collected ($) | Kept ($) | Downloads | Max month ($) | Max lifetime ($) |
 |-
-| 65 B | 1 | 0.01 | 0.00920 | 5000 | 0.00623 | 0.00623 |
-| 65 B | 120 | 0.01 | 0.00920 | 5000 | 0.00623 | 0.00623 |
-| 1 KiB | 1 | 0.01 | 0.00920 | 5000 | 0.00623 | 0.00623 |
-| 1 KiB | 120 | 0.01 | 0.00920 | 5000 | 0.00623 | 0.00623 |
-| 1 MiB | 1 | 0.01 | 0.00920 | 5000 | 0.00625 | 0.00625 |
-| 1 MiB | 120 | 0.01 | 0.00920 | 5000 | 0.00625 | 0.00812 |
-| ~1/3 GiB | 1 | 0.01 | 0.00920 | 3065 | 0.00920 | 0.00920 |
-| ~1/3 GiB | 120 | 1.20 | 1.10400 | 79999 | 0.10460 | 0.74347 |
-| 1 GiB | 1 | 0.03 | 0.02760 | 5000 | 0.02234 | 0.02234 |
-| 1 GiB | 120 | 3.60 | 3.31200 | 240000 | 0.31374 | 2.23037 |
-| 5 GiB | 1 | 0.15 | 0.13800 | 10000 | 0.09296 | 0.09296 |
-| 5 GiB | 120 | 18.00 | 16.56000 | 1200000 | 1.56856 | 11.15171 |
+| 65 B | 1 | 0.000466 | 0.000429 | 100 | 0.000285 | 0.000285 |
+| 65 B | 120 | 0.000466 | 0.000429 | 100 | 0.000285 | 0.000285 |
+| 1 KiB | 1 | 0.000466 | 0.000429 | 100 | 0.000285 | 0.000285 |
+| 1 KiB | 120 | 0.000469 | 0.000431 | 100 | 0.000285 | 0.000287 |
+| 1 MiB | 1 | 0.000495 | 0.000455 | 102 | 0.000303 | 0.000303 |
+| 1 MiB | 120 | 0.004052 | 0.003728 | 351 | 0.000612 | 0.002483 |
+| ~1/3 GiB | 1 | 0.010666 | 0.009813 | 815 | 0.006540 | 0.006540 |
+| ~1/3 GiB | 120 | 1.224531 | 1.126569 | 85999 | 0.112168 | 0.751045 |
+| 1 GiB | 1 | 0.031067 | 0.028582 | 2247 | 0.019053 | 0.019053 |
+| 1 GiB | 120 | 3.672663 | 3.378850 | 257798 | 0.335936 | 2.252565 |
+| 5 GiB | 1 | 0.153474 | 0.141196 | 10837 | 0.094129 | 0.094129 |
+| 5 GiB | 120 | 18.361451 | 16.892535 | 1288590 | 1.678543 | 11.261689 |
 
 | Month | Upfront kept ($) | Storage paid ($) | Storage reserve left ($) |
 |-
-| 1 | 0.33120 | 0.01611 | 0.28530 |
-| 2 | 0 | 0.01611 | 0.26920 |
-| 3 | 0 | 0.01611 | 0.25309 |
-| 4 | 0 | 0.01611 | 0.23699 |
-| 5 | 0 | 0.01611 | 0.22088 |
-| 6 | 0 | 0.01611 | 0.20477 |
-| 7 | 0 | 0.01611 | 0.18867 |
-| 8 | 0 | 0.01611 | 0.17256 |
-| 9 | 0 | 0.01611 | 0.15645 |
-| 10 | 0 | 0.01611 | 0.14035 |
-| 11 | 0 | 0.01611 | 0.12424 |
-| 12 | 0 | 0.01611 | 0.10814 |
+| 1 | 0.33827 | 0.01611 | 0.28993 |
+| 2 | 0 | 0.01611 | 0.27382 |
+| 3 | 0 | 0.01611 | 0.25771 |
+| 4 | 0 | 0.01611 | 0.24161 |
+| 5 | 0 | 0.01611 | 0.22550 |
+| 6 | 0 | 0.01611 | 0.20940 |
+| 7 | 0 | 0.01611 | 0.19329 |
+| 8 | 0 | 0.01611 | 0.17718 |
+| 9 | 0 | 0.01611 | 0.16108 |
+| 10 | 0 | 0.01611 | 0.14497 |
+| 11 | 0 | 0.01611 | 0.12886 |
+| 12 | 0 | 0.01611 | 0.11276 |
 
 The second table is a 1 GiB / 12-month cohort with every included download in
 month one. Remaining cash stays nonnegative after every storage month. Actual

@@ -8,7 +8,7 @@ import { admitCircle } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { centsToMicrodollars } from '../utils/money.js';
+import { centsToMicrodollars, exactBalanceCents, priceFields } from '../utils/money.js';
 import { calculateRetentionCost, checkBalanceSufficient, generateInsufficientBalanceMessage } from '../utils/pricing.js';
 import { getContentSize, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { MAX_MULTIPART_UPLOAD_BYTES, UPLOAD_PART_BYTES } from '../utils/upload-limits.js';
@@ -45,7 +45,7 @@ async function sha512(body) {
 }
 
 async function balanceRefusal(profile, size, months) {
-  const { balance_cents: balance } = await (await profile.getBalance()).json();
+  const balance = exactBalanceCents(await (await profile.getBalance()).json());
   const check = checkBalanceSufficient(balance, size, months);
   if (check.sufficient) return null;
   return fail(402, 'insufficient_balance', { message: generateInsufficientBalanceMessage(balance, check.required),
@@ -78,7 +78,7 @@ async function openUpload(request, env, auth) {
   if (body.max_cost_cents !== undefined && !(Number.isSafeInteger(body.max_cost_cents) && body.max_cost_cents >= 0)) {
     return fail(400, 'invalid_max_cost', { message: 'max_cost_cents must be a non-negative integer' });
   }
-  if (body.max_cost_cents !== undefined && cost > body.max_cost_cents) return fail(409, 'max_cost_exceeded', { cost_cents: cost, max_cost_cents: body.max_cost_cents });
+  if (body.max_cost_cents !== undefined && cost > body.max_cost_cents) return fail(409, 'max_cost_exceeded', { ...priceFields(cost), max_cost_cents: body.max_cost_cents });
   const circleDenied = await admitCircle(request, env, auth, 'content:write', undefined);
   if (circleDenied) return circleDenied;
   const userId = auth.user.userId;
@@ -101,7 +101,7 @@ async function openUpload(request, env, auth) {
     return opened;
   }
   return Response.json({ cid, upload_id: id, part_size: UPLOAD_PART_BYTES, part_count: partCount, size_bytes: size,
-    retention_months: months, cost_cents: cost, expires_at: new Date(expiresAt).toISOString() }, { status: 201 });
+    retention_months: months, ...priceFields(cost), expires_at: new Date(expiresAt).toISOString() }, { status: 201 });
 }
 
 async function readSession(env, cid, id, userId) {
@@ -172,7 +172,7 @@ async function completeUpload(request, env, auth, cid) {
   if (recorded.response) return recorded.response;
   await close(env, session, false);
   return Response.json({ cid, size_bytes: session.size_bytes, expires_at: recorded.metadata.expires_at, cost_cents: cost,
-    new_balance_cents: debitData.balance_after_cents, url: buildContentUrl(env, cid, null, request) }, { status: 201 });
+    new_balance_cents: debitData.balance_after_cents, balance_microdollars: debitData.balance_after_microdollars, url: buildContentUrl(env, cid, null, request) }, { status: 201 });
 }
 
 /**

@@ -3,16 +3,16 @@
  * Calculates costs for content retention
  */
 
-import { COST_POLICY } from './cost-policy.js';
+import { floorPrice } from '../pricing/generate.js';
+import { COST_POLICY, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS } from './cost-policy.js';
 import { INLINE_CONTENT_THRESHOLD } from './hash256t.js';
-import { MICRO_PER_CENT, microdollarsToCents } from './money.js';
+import { microdollarsToCents } from './money.js';
 
-// Storage: $0.03 per GB (10^9 bytes) per month, charged in whole µ$ with a one-cent minimum per
-// upload or extension. Owner decision 2026-12-14: keep the advertised prices, charge in µ$
-// (done/micro_storage.md). src/pricing/skus.js reports the same rate per GiB.
-const STORAGE_MICRODOLLARS_PER_GB_MONTH = 30_000;
-const STORAGE_MINIMUM_MICRODOLLARS = MICRO_PER_CENT;
-export const BASE_RATE_PER_GB_PER_MONTH = STORAGE_MICRODOLLARS_PER_GB_MONTH / 1e6;
+// An upload or extension costs a flat part (its operations and 100 included downloads) plus its
+// size in GB (10^9 bytes) × months. Both are the generated floor (PRINCIPLES.md §4.2.3), charged
+// in whole µ$ with no minimum (owner decision 2026-12-25; until then $0.03 per GB-month, at least 1¢).
+export const UPLOAD_PRICE_MICRODOLLARS = floorPrice(UPLOAD_WITH_DOWNLOADS_COST_DOLLARS * 1e6);
+export const STORAGE_MICRODOLLARS_PER_GB_MONTH = floorPrice(STORAGE_GB_MONTH_COST_DOLLARS * 1e6);
 
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
 export const GLOBAL_ALIAS_YEARLY_CENTS = 100;
@@ -28,8 +28,8 @@ export function aliasSaleFee(priceCents) {
 const MINIMUM_RETENTION_MONTHS = 1;
 
 /**
- * Retention cost in whole µ$: size in GB × months × the storage rate, rounded up to a whole µ$,
- * at least STORAGE_MINIMUM_MICRODOLLARS. Content of 64 bytes or less lives in its CID and is free.
+ * Price of an upload or extension in whole µ$: the flat part plus size in GB × months × the
+ * storage rate, rounded up to a whole µ$. Content of 64 bytes or less lives in its CID and is free.
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} retentionMonths - Number of months to retain
  * @returns {number} Cost in µ$
@@ -43,7 +43,7 @@ export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
   }
   if (sizeBytes <= INLINE_CONTENT_THRESHOLD) return 0;
   // The epsilon keeps float noise (300.00000000000006) from adding a µ$.
-  return Math.max(STORAGE_MINIMUM_MICRODOLLARS, Math.ceil(sizeBytes / 1e9 * retentionMonths * STORAGE_MICRODOLLARS_PER_GB_MONTH - 1e-6));
+  return UPLOAD_PRICE_MICRODOLLARS + Math.ceil(sizeBytes / 1e9 * retentionMonths * STORAGE_MICRODOLLARS_PER_GB_MONTH - 1e-6);
 }
 
 /**

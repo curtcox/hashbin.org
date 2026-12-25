@@ -209,7 +209,7 @@ export const balanceMethods = {
     }
     profile.updated_at = new Date().toISOString();
 
-    const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, amount_cents, amount_microdollars: microdollars,
+    const result = { balance_before_cents: balance_before, balance_after_cents: balance_after, balance_after_microdollars: charged.balance_after_microdollars, amount_cents, amount_microdollars: microdollars,
       ...(data.required_scope ? { spend_reset: spender?.spend_reset || null } : {}) };
     await this.saveBalanceReceipt(profile, data, 'debit', result);
     // Site events (DBA B11 J7): a failure here never fails the balance change it reports.
@@ -218,6 +218,7 @@ export const balanceMethods = {
     return jsonResponse({
         balance_before_cents: balance_before,
         balance_after_cents: balance_after,
+        balance_after_microdollars: charged.balance_after_microdollars,
         amount_cents: amount_cents,
         amount_microdollars: microdollars,
         ...(data.required_scope ? { spend_reset: result.spend_reset } : {})

@@ -62,6 +62,6 @@ describe('price generator (PRINCIPLES.md §4.2.3)', () => {
     expect(response.headers.get('cache-control')).toContain('public');
     const body = await response.json();
     expect(body).toEqual(JSON.parse(JSON.stringify(table)));
-    expect(body.skus.storage_gib_month).toMatchObject({ margin: expect.any(Number), cost_microdollars: expect.any(Number) });
+    expect(body.skus.storage_gb_month).toMatchObject({ margin: expect.any(Number), cost_microdollars: expect.any(Number) });
   });
 });

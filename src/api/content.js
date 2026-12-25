@@ -7,7 +7,7 @@ import { admitCircle, extensionResource } from '../auth/circle-binding.js';
 import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
-import { centsToMicrodollars } from '../utils/money.js';
+import { centsToMicrodollars, exactBalanceCents, priceFields } from '../utils/money.js';
 import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { buildContentUrl, getContentDomain } from '../utils/content-domain.js';
 import { insufficientBalanceResponse, jsonResponse, unauthorizedResponse } from './conventions.js';
@@ -161,7 +161,7 @@ export async function handleExtendContent(request, env, cid) {
 
     const balanceResponse = await userProfileStub.getBalance();
     const balanceData = await balanceResponse.json();
-    const balance_cents = balanceData.balance_cents;
+    const balance_cents = exactBalanceCents(balanceData);
 
     // Check if balance is sufficient
     const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, months_to_add);
@@ -171,7 +171,9 @@ export async function handleExtendContent(request, env, cid) {
     }
 
     if (data.max_cost_cents !== undefined && (!Number.isSafeInteger(data.max_cost_cents) || data.max_cost_cents < 0)) return Response.json({ error: 'invalid_max_cost' }, { status: 400 });
-    if (data.max_cost_cents !== undefined && cost_cents > data.max_cost_cents) return Response.json({ error: 'max_cost_exceeded' }, { status: 409 });
+    // µ$, so /api/bulk can pass on what is left of its budget exactly.
+    if (data.max_cost_microdollars !== undefined && (!Number.isSafeInteger(data.max_cost_microdollars) || data.max_cost_microdollars < 0)) return Response.json({ error: 'invalid_max_cost' }, { status: 400 });
+    if (cost_cents > (data.max_cost_cents ?? Infinity) || centsToMicrodollars(cost_cents) > (data.max_cost_microdollars ?? Infinity)) return Response.json({ error: 'max_cost_exceeded', ...priceFields(cost_cents) }, { status: 409 });
     const circleDenied = await admitCircle(request, env, authResult, 'content:extend', extensionResource(cid, data));
     if (circleDenied) return circleDenied;
     // Debit balance if needed
@@ -244,7 +246,8 @@ export async function handleExtendContent(request, env, cid) {
         expires_at: extendData.expires_at,
         months_added: months_to_add,
         cost_cents: cost_cents,
-        new_balance_cents: debitData.balance_after_cents,
+        new_balance_cents: Math.floor(debitData.balance_after_cents),
+        balance_microdollars: debitData.balance_after_microdollars,
         url: buildContentUrl(env, cid, null, request)
       });
   } catch (error) {

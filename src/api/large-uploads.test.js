@@ -104,8 +104,9 @@ describe('uploads in parts (B6)', () => {
     expect(charges).toEqual([]);
     const done = await call(`/api/uploads/${cid}/complete`, { upload_id: opened.body.upload_id, parts });
     expect(done.status).toBe(201);
-    expect(done.body).toMatchObject({ cid, size_bytes: 150, cost_cents: opened.body.cost_cents });
-    expect(charges).toEqual([opened.body.cost_cents]);
+    expect(done.body).toMatchObject({ cid, size_bytes: 150, cost_cents: 1, cost_microdollars: opened.body.cost_microdollars });
+    expect(opened.body.cost_cents).toBe(1); // the quote in whole cents, rounded up
+    expect(charges).toEqual([opened.body.cost_microdollars / 10000]);
     expect(await (await bucket.get(cid)).text()).toBe('x'.repeat(150));
     expect(metadatas.get(cid).storage.data.get('upload-session')).toBeUndefined();
     expect((await call('/api/uploads', { cid })).body.error).toBe('content_exists');

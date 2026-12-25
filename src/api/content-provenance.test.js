@@ -40,7 +40,7 @@ describe('provenance statements (DBA B17 VX12)', () => {
     expect(response.status).toBe(201);
     expect(response.headers.get('X-Cost-Microdollars')).toBe(String(PRICE_MICRODOLLARS.provenance));
     const body = await response.json();
-    expect(body).toMatchObject({ cid: CID, kind: 'github.actions', asserted_by: 'workload', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'alice/site', run_id: '42' }, cost_cents: PRICE_MICRODOLLARS.provenance / 10000, added: true });
+    expect(body).toMatchObject({ cid: CID, kind: 'github.actions', asserted_by: 'workload', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'alice/site', run_id: '42' }, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.provenance, added: true });
     expect(await balance()).toBe(before - PRICE_MICRODOLLARS.provenance);
 
     // The same statement again is answered from what is kept, without reading the content.

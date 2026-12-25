@@ -125,7 +125,7 @@ describe('living documents (DBA B17 VX12)', () => {
     const created = await post('/api/living', { alias: 'incidents', template_cid: template, data: { vendor: 'github', source } });
     expect(created.status, await created.clone().text()).toBe(201);
     const living = await created.json();
-    expect(living).toMatchObject({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source }, runs: 0, running: false, cost_cents: PRICE_MICRODOLLARS.living_setup / 10000,
+    expect(living).toMatchObject({ alias: 'incidents', template_cid: template, data: { vendor: 'github', source }, runs: 0, running: false, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.living_setup,
       cronly: { job: { action: { type: 'http', method: 'POST', url: `http://localhost:8787/api/living/${living.id}/run`, headers: { Authorization: '{{dba.hashbin.org}}' } } }, dba: { access: { aud: ['hashbin.org'], grants: [{ actions: ['hashbin:content:write'] }] } } } });
 
     const before = await balance();
@@ -133,9 +133,9 @@ describe('living documents (DBA B17 VX12)', () => {
     expect(ran.status, await ran.clone().text()).toBe(201);
     const result = await ran.json();
     expect(result).toMatchObject({ published: true, alias: 'incidents', content_type: 'text/markdown', dba_cost_microdollars: 70, data_provenance: expect.stringMatching(/^ey/) });
-    expect(before - await balance()).toBe(Math.round(result.cost_cents * 10000));
+    expect(before - await balance()).toBe(result.cost_microdollars);
     // A run and its data import; a document this small is stored inline at no upload price.
-    expect(result.cost_cents).toBe((PRICE_MICRODOLLARS.living_run + PRICE_MICRODOLLARS.import_run) / 10000);
+    expect(result.cost_microdollars).toBe(PRICE_MICRODOLLARS.living_run + PRICE_MICRODOLLARS.import_run);
     expect(await resolve('incidents')).toBe(result.cid);
     expect(await content(result.cid)).toBe(`${dba.document}\n`);
     expect(dba.imports[0]).toMatchObject({ body: { site: 'hashbin.org', source } });

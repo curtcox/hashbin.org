@@ -41,10 +41,10 @@ else
 fi
 
 # U-003: Upload deducts balance
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 temp_file2=$(create_temp_file "Another test file with more content for testing and balance checks. Extra bytes appended for size.")
 http_post_file "/api/content" "$temp_file2" "$AUTH_HEADER" "text/plain" > /dev/null
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$balance_after" -lt "$balance_before" ]; then
   pass "U-003: Upload deducts balance (before: $balance_before, after: $balance_after)"
 else
@@ -120,7 +120,7 @@ echo ""
 echo "=== Inline Content (<=64 bytes) ==="
 
 # U-020: Inline content is free
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 inline_content="Small $(random_string 6)"
 inline_file=$(create_temp_file "$inline_content")
 response=$(http_post_file "/api/content" "$inline_file" "$AUTH_HEADER" "text/plain")
@@ -128,7 +128,7 @@ status=$(get_status "$response")
 body=$(get_body "$response")
 assert_status "$status" "201" "U-020: Inline content uploads"
 inline_cid=$(json_get "$body" "cid")
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$balance_after" = "$balance_before" ]; then
   pass "U-020: Inline content is free (balance unchanged)"
 else
@@ -142,9 +142,9 @@ pass "U-021: Inline content rate limit test (see download tests)"
 # U-022: 64 byte content is inline
 content_64=$(random_string 64)
 file_64=$(create_temp_file "$content_64")
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 http_post_file "/api/content" "$file_64" "$AUTH_HEADER" "text/plain" > /dev/null
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$balance_after" = "$balance_before" ]; then
   pass "U-022: 64 byte content is inline (free)"
 else
@@ -154,9 +154,9 @@ fi
 # U-023: 65 byte content is NOT inline
 content_65=$(random_string 65)
 file_65=$(create_temp_file "$content_65")
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 http_post_file "/api/content" "$file_65" "$AUTH_HEADER" "text/plain" > /dev/null
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$balance_after" -lt "$balance_before" ]; then
   pass "U-023: 65 byte content is NOT inline (charged)"
 else
@@ -192,10 +192,10 @@ dup_content="Duplicate test content"
 dup_file=$(create_temp_file "$dup_content")
 response1=$(http_post_file "/api/content" "$dup_file" "$AUTH_HEADER" "text/plain")
 cid1=$(get_body "$response1" | json_get "cid")
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 response2=$(http_post_file "/api/content" "$dup_file" "$AUTH_HEADER" "text/plain")
 cid2=$(get_body "$response2" | json_get "cid")
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$cid1" = "$cid2" ]; then
   pass "U-032: Duplicate upload returns same CID"
 else

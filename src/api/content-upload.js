@@ -8,7 +8,7 @@ import { authenticate } from '../auth/middleware.js';
 import { checkCaveats, spenderOf } from '../auth/scopes.js';
 import { COST_POLICY, retentionWithinCap } from '../utils/cost-policy.js';
 import { MAX_UPLOAD_BYTES, uploadTooLargeResponse } from '../utils/upload-limits.js';
-import { centsToMicrodollars } from '../utils/money.js';
+import { centsToMicrodollars, exactBalanceCents, priceFields } from '../utils/money.js';
 import { calculateRetentionCost, generateInsufficientBalanceMessage, checkBalanceSufficient } from '../utils/pricing.js';
 import { generate256tHash, isInlineContent, validate256tCID } from '../utils/hash256t.js';
 import { buildContentUrl } from '../utils/content-domain.js';
@@ -137,7 +137,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     // Calculate cost (inline content is free)
     const cost_cents = isInline ? 0 : calculateRetentionCost(size_bytes, retention_months);
     if (maxCost !== null && cost_cents > maxCost) {
-      return Response.json({ error: 'max_cost_exceeded', cost_cents, max_cost_cents: maxCost }, { status: 409 });
+      return Response.json({ error: 'max_cost_exceeded', ...priceFields(cost_cents), max_cost_cents: maxCost }, { status: 409 });
     }
     const circleDenied = await admitCircle(request, env, authResult, 'content:write', uploadOperationResource(operationFromRequest(request)));
     if (circleDenied) return circleDenied;
@@ -154,7 +154,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     // Check balance (skip for inline content which is free)
     const balanceResponse = await repeated(() => userProfileStub.getBalance());
     const balanceData = await balanceResponse.json();
-    const balance_cents = balanceData.balance_cents;
+    const balance_cents = exactBalanceCents(balanceData);
 
     // Check if balance is sufficient (inline content doesn't need balance)
     if (!isInline) {
@@ -259,7 +259,8 @@ export async function handleUploadContent(request, env, publishContext = null, e
           size_bytes: size_bytes,
           expires_at: extendData.expires_at || existsData.expires_at,
           cost_cents: extensionCost,
-          new_balance_cents: debitData.balance_after_cents,
+          new_balance_cents: Math.floor(debitData.balance_after_cents),
+        balance_microdollars: debitData.balance_after_microdollars,
           url: buildContentUrl(env, hash_256t, null, request),
           message: `Retention extended for ${minRetention} month(s). You can add more at /content/${hash_256t}`
         });
@@ -306,7 +307,8 @@ export async function handleUploadContent(request, env, publishContext = null, e
         size_bytes: size_bytes,
         expires_at: metadata.expires_at,
         cost_cents: cost_cents,
-        new_balance_cents: debitData.balance_after_cents,
+        new_balance_cents: Math.floor(debitData.balance_after_cents),
+        balance_microdollars: debitData.balance_after_microdollars,
         url: buildContentUrl(env, hash_256t, null, request)
       }, 201);
   } catch (error) {

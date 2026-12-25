@@ -4,14 +4,21 @@ Implemented policy and operator runbook for [`todo/cost_safety.md`](../todo/cost
 
 ## Policy
 
-The shared price/policy table is `src/utils/cost-policy.js`. Storage remains
-$0.03/GiB-month (called GB in the product). Lifetime download allowances target
-2,000/paid GiB-month and a 5,000/file minimum, **capped by the money left after
-reserving the margin floor (kept revenue ≥ 1.5 × cost), the entire storage term and
-upload operations**. The cap matters: 5,000 uncached downloads plus storage can
-exceed a 1-cent payment's floor, so a 1-cent file gets about 4,900. Reserves use
-decimal GB conservatively, the content Worker's full 10 ms CPU limit, two R2
-reads (four for legacy sidecars) and amortized counters. Included usage is ignored.
+The shared price/policy table is `src/utils/cost-policy.js`. Since 2026-12-25 an upload or
+extension costs a flat part (465 µ$) plus storage (28,500 µ$ per GB-month of 10^9 bytes), both
+generated at the margin floor (kept revenue ≥ 1.5 × cost) with no minimum. It includes 100
+lifetime downloads plus 2,000 per paid GB-month, recorded on the payment (`included_downloads`).
+Costs assume uncached downloads, the content Worker's full 10 ms CPU limit, two R2 reads and
+amortized counters. Included usage is ignored.
+
+The first 100 downloads of each payment are reserved **one at a time**, so a small file really
+serves 100 even if every visit is a minute apart; the flat part pays for a reservation each. The
+rest go in batches of up to 250, after which part of a batch can be lost with an idle isolate.
+
+Files paid for before that cost $0.03 per GB-month and at least one cent. They keep what they
+bought: 2,000 downloads per GiB-month and at least 5,000 a file, **capped by the money left after
+reserving the margin floor, the entire storage term and upload operations** (four R2 reads for
+legacy sidecars). A one-cent file has about 4,900.
 
 Exhausted files return 429. The existing bandwidth purchase API prepays extra
 finite request counts from the payer's balance at $3/million requests whatever the

@@ -1,4 +1,5 @@
 import { initializeAuth, getAuthState, authFetch, signIn } from '/js/auth-loader.js';
+import { exactCents, formatBalance } from '/js/utils.js';
 import { reports } from '/js/problem-reports.js';
 import { verifyCID } from '/sdk/hashbin.js';
 
@@ -115,10 +116,12 @@ $('review').addEventListener('click', async () => {
     if (!response.ok) throw refused(response, data);
     if (!await verifyCID(data.cid, bytes)) throw new Error('Content ID mismatch');
     quote = data;
-    $('quote').textContent = `CID: ${data.cid}. Retention: ${data.retention_months} months. Exact price: $${(data.cost_cents / 100).toFixed(2)}. Balance: $${(data.balance_cents / 100).toFixed(2)}. Approval expires in five minutes.`;
-    $('approve').textContent = `Approve this save ($${(data.cost_cents / 100).toFixed(2)})`;
-    $('approve').disabled = data.balance_cents < data.cost_cents;
-    status(data.balance_cents < data.cost_cents ? 'Add funds to your HashBin balance before saving.' : 'Approve to pay this exact price and publish these bytes.');
+    const cost = exactCents(data.cost_microdollars, data.cost_cents), price = formatBalance(cost);
+    const affordable = exactCents(data.balance_microdollars, data.balance_cents) >= cost;
+    $('quote').textContent = `CID: ${data.cid}. Retention: ${data.retention_months} months. Exact price: ${price}. Balance: ${formatBalance(data.balance_cents)}. Approval expires in five minutes.`;
+    $('approve').textContent = `Approve this save (${price})`;
+    $('approve').disabled = !affordable;
+    status(affordable ? 'Approve to pay this exact price and publish these bytes.' : 'Add funds to your HashBin balance before saving.');
   } catch (error) { status(error.message); offerReport('review price', error); }
   finally { $('review').disabled = false; $('retention').disabled = false; }
 });

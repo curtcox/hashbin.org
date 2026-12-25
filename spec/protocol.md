@@ -23,7 +23,8 @@ inside its CID.
 - Errors are JSON objects with an `error` string. Where this document names an error code, the
   server MUST use exactly that string. Receivers MUST ignore fields they do not know.
 - Money is reported in integer micro-dollars (`*_microdollars`). Version 1 also reports whole
-  cents (`*_cents`); clients SHOULD use micro-dollars.
+  cents (`*_cents`); clients SHOULD use micro-dollars. `cost_cents` is a whole number, rounded up from
+  `cost_microdollars`, which is the exact charge.
 
 ## Upload: `POST /api/content`
 
@@ -38,7 +39,7 @@ A new upload answers `201`:
 
 ```json
 { "cid": "…", "size_bytes": 1344, "expires_at": "2027-01-14T13:24:59.020Z",
-  "cost_cents": 1, "cost_microdollars": 10000, "balance_microdollars": 9990000, "url": "…" }
+  "cost_cents": 1, "cost_microdollars": 504, "balance_microdollars": 9999496, "url": "…" }
 ```
 
 - `cid` MUST be the 256t CID of exactly the bytes received.
@@ -76,7 +77,7 @@ the user, is the **review**. It MUST NOT store or charge. It answers `200`:
 
 ```json
 { "cid": "…", "size_bytes": 1344, "retention_months": 2, "cost_cents": 1,
-  "balance_cents": 999, "approval": "<opaque>" }
+  "cost_microdollars": 542, "balance_cents": 999, "balance_microdollars": 9999496, "approval": "<opaque>" }
 ```
 
 - An unknown app or redirect URI is `400 invalid_client`. Multipart bodies are

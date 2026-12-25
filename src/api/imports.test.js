@@ -90,7 +90,7 @@ describe('import sources (DBA B17 VX12)', () => {
     const started = await put('github', { resources: ['repo:101', 'path:dist/*'] });
     expect(started.status).toBe(202);
     const view = await started.json();
-    expect(view).toMatchObject({ vendor: 'github', state: 'pending', resources: ['path:dist/*', 'repo:101'], approval_url: `${ISSUER}/approve.html#enr_ticket`, cost_cents: PRICE_MICRODOLLARS.import_setup / 10000 });
+    expect(view).toMatchObject({ vendor: 'github', state: 'pending', resources: ['path:dist/*', 'repo:101'], approval_url: `${ISSUER}/approve.html#enr_ticket`, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.import_setup });
     expect(JSON.stringify(view)).not.toContain('secret-poll');
     const { header, payload } = dba.enrollments[0];
     expect(header.jwk.d).toBeUndefined();
@@ -104,7 +104,7 @@ describe('import sources (DBA B17 VX12)', () => {
     const body = await imported.json();
     expect(body).toMatchObject({ size_bytes: FILE.length, import_cost_cents: PRICE_MICRODOLLARS.import_run / 10000, dba_cost_microdollars: 50,
       provenance: { kind: 'github.commit', asserted_by: 'proxy', source_verified: true, publisher: DBA_ACCOUNT, source: { repository: 'acme/site', sha: SHA, path: 'dist/notes.html' } } });
-    expect(before - await balance()).toBe(Math.round(body.cost_cents * 10000));
+    expect(before - await balance()).toBe(body.cost_microdollars);
     expect(dba.calls[0]).toMatchObject({ path: '/api/v1/github/import', body: { site: 'hashbin.org', source }, authorization: expect.stringMatching(/^DBA ey/), proof: { htm: 'POST', htu: `${ISSUER}/api/v1/github/import` } });
     // Shown publicly, like an attached statement.
     const shown = await (await t.call(new Request(`http://localhost:8787/api/content/${body.cid}/provenance`))).json();
@@ -191,7 +191,7 @@ describe('publish back (DBA B17 VX12)', () => {
     const before = await balance();
     const status = await back('github', { cid, target: { repository_id: '101', sha: SHA, as: 'status' } });
     expect(status.status, await status.clone().text()).toBe(200);
-    expect(await status.json()).toMatchObject({ published: true, url, status_id: 1, cost_cents: PRICE_MICRODOLLARS.publish_back / 10000, dba_cost_microdollars: 20 });
+    expect(await status.json()).toMatchObject({ published: true, url, status_id: 1, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.publish_back, dba_cost_microdollars: 20 });
     expect(before - await balance()).toBe(PRICE_MICRODOLLARS.publish_back);
     const call = dba.proxied[0];
     expect(call).toMatchObject({ method: 'POST', path: `/api/v1/github/proxy/repositories/101/statuses/${SHA}`, proof: { htm: 'POST', htu: `${ISSUER}/api/v1/github/proxy/repositories/101/statuses/${SHA}` } });
@@ -279,7 +279,7 @@ describe('import syncs (DBA B17 VX12 sync)', () => {
     const created = await t.call(t.session('/api/imports/github/syncs', { method: 'POST', body: JSON.stringify({ source, alias: 'notes' }) }));
     expect(created.status, await created.clone().text()).toBe(201);
     const sync = await created.json();
-    expect(sync).toMatchObject({ vendor: 'github', alias: 'notes', source, cost_cents: PRICE_MICRODOLLARS.import_setup / 10000, route_destination: { kind: 'hashbin', sync_id: sync.id } });
+    expect(sync).toMatchObject({ vendor: 'github', alias: 'notes', source, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.import_setup, route_destination: { kind: 'hashbin', sync_id: sync.id } });
 
     dba.file = new TextEncoder().encode('<h1>release notes v2</h1>\n');
     const pushed = 'b'.repeat(40);
@@ -290,7 +290,7 @@ describe('import syncs (DBA B17 VX12 sync)', () => {
     const result = await synced.json();
     expect(result).toMatchObject({ synced: true, alias: 'notes', provenance: { asserted_by: 'proxy' } });
     expect(result.cid).not.toBe(first.cid);
-    expect(before - await balance()).toBe(Math.round(result.cost_cents * 10000));
+    expect(before - await balance()).toBe(result.cost_microdollars);
     expect(dba.calls.at(-1).body.source).toEqual({ ...source, sha: pushed });
     expect(await resolve('notes')).toBe(result.cid);
 

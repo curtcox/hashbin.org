@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContentMetadata } from '../durable-objects/content-metadata.js';
 import { InfrastructureCost } from '../durable-objects/infrastructure-cost.js';
 import { UserProfile } from '../durable-objects/user-profile.js';
-import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
+import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance, includedDownloads } from '../utils/cost-policy.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { priceUsage, runCostMonitor } from './cost-monitor.js';
 import { calculateRateLimitPrice } from '../utils/rate-limit-pricing.js';
@@ -31,7 +31,8 @@ describe('prepaid cost safety', () => {
   it('keeps storage plus all reserved downloads within the margin floor for size and retention boundaries', () => {
     for (const size of [65, 1024, 1024 ** 2, Math.floor(1024 ** 3 / 3), 1024 ** 3, 5 * 1024 ** 3]) {
       for (const months of [1, 12, 120]) {
-        const charge = calculateRetentionCost(size, months);
+        // The price before 2026-12-25, which files already stored were paid at.
+        const charge = Math.max(1, Math.ceil(size / 1e9 * months * 30000) / 10000);
         const file = content({ size_bytes: size, retention_months: months, retention_payments: [{ amount_cents: charge }] });
         const cost = size / 1e9 * months * P.r2StoragePerGBMonth + downloadAllowance(file) * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS;
         // HashBin's margin floor (PRINCIPLES.md §4.2.1): kept revenue covers 1.5 × the worst case.
@@ -40,6 +41,41 @@ describe('prepaid cost safety', () => {
     }
     expect(downloadAllowance(content({ size_bytes: 64 }))).toBe(0);
     expect(downloadAllowance(content({ retention_payments: [] }))).toBe(0);
+  });
+
+  it('keeps today\'s price above the margin floor when every included download needs its worst-case reservation', async () => {
+    const reservation = (P.doPerMillion + 3 * P.doRowsReadPerMillion + P.doRowsWrittenPerMillion) / 1e6;
+    for (const [size, months] of [[65, 1], [1024, 120], [1024 ** 2, 12], [90e6, 12], [1e9, 1], [1e9, 12]]) {
+      const charge = calculateRetentionCost(size, months), included = includedDownloads(size, months);
+      const file = content({ size_bytes: size, retention_months: months,
+        retention_payments: [{ amount_cents: charge, months_added: months, included_downloads: included }] });
+      const object = new ContentMetadata(state({ content: file }), { ENVIRONMENT: 'local' });
+      const granted = [];
+      for (let reply = await reserve(object); reply.status === 200; reply = await reserve(object)) granted.push((await reply.json()).count);
+      expect(granted.reduce((sum, count) => sum + count, 0)).toBe(included);
+      const cost = size / 1e9 * months * P.r2StoragePerGBMonth + included * DOWNLOAD_COST_DOLLARS + UPLOAD_COST_DOLLARS +
+        granted.filter(count => count === 1).length * reservation;
+      expect(1.5 * cost).toBeLessThanOrEqual(charge / 100 * P.revenueKept + 1e-12);
+      // The amortized counters in DOWNLOAD_COST_DOLLARS pay for the batches.
+      expect(granted.filter(count => count > 1).length * reservation).toBeLessThanOrEqual(included * 0.02 / 1e6);
+    }
+  });
+
+  it('serves all 100 downloads of a small file even when every visit is a minute apart, and again after an extension', async () => {
+    const payment = { amount_cents: 0.0466, months_added: 1, included_downloads: 100 };
+    const backing = state({ content: content({ retention_payments: [payment] }) });
+    const object = new ContentMetadata(backing, { ENVIRONMENT: 'local' });
+    const visits = async () => { let served = 0; while ((await reserve(object)).status === 200) served++; return served; };
+    expect(await visits()).toBe(100);
+    await backing.storage.put('content', content({ retention_months: 2, retention_payments: [payment, payment] }));
+    expect(await visits()).toBe(100);
+  });
+
+  it('leaves the allowance of files paid for at the old price alone, and adds today\'s to it', () => {
+    const old = content(), allowance = downloadAllowance(old);
+    expect(allowance).toBeGreaterThan(4900);
+    const extended = content({ retention_months: 13, retention_payments: [...old.retention_payments, { amount_cents: 0.0469, months_added: 12, included_downloads: 100 }] });
+    expect(downloadAllowance(extended)).toBe(allowance + 100);
   });
 
   it('quotes the tiny-file request floor consistently in the browser and checkout', () => {

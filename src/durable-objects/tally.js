@@ -136,7 +136,8 @@ export async function spendMicrodollars(owner, profile, microdollars, account = 
   const result = await meterOf(owner).authorize(account, microdollars);
   if (!result.ok) return { ok: false, ...refusal(owner.env, result, cents) };
   await scheduleSettlement(owner, result.flush_at);
-  return { ok: true, balance_before_cents: before.balance_cents, balance_after_cents: (await funds(owner, profile)).balance_cents };
+  const after = await funds(owner, profile);
+  return { ok: true, balance_before_cents: before.balance_cents, balance_after_cents: after.balance_cents, balance_after_microdollars: after.balance_microdollars };
 }
 
 /**

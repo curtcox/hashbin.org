@@ -25,15 +25,16 @@ function expectStatus(result, status, label, error) {
   checks++;
 }
 
-// The spend limit is exactly one 1 MB, 12-month upload
+// The spend limit, in whole cents, pays for this many 1 MB, 12-month uploads and not one more
 const price = await call('/api/payments/calculate', { method: 'POST', body: { size_bytes: MB, retention_months: 12 } });
-const oneUpload = price.data.cost_cents;
-assert.ok(oneUpload > 0, 'A 1 MB upload must cost something');
+const limitCents = price.data.cost_cents;
+assert.ok(price.data.cost_microdollars > 0, 'A 1 MB upload must cost something');
+const affordable = Math.floor(limitCents * 10000 / price.data.cost_microdollars);
 
 const created = await call('/api/auth/apikeys', { method: 'POST', body: {
   name: 'Scoped acceptance',
   scopes: ['content:write'],
-  caveats: { max_upload_bytes: MB, max_retention_months: 12, monthly_spend_limit_cents: oneUpload }
+  caveats: { max_upload_bytes: MB, max_retention_months: 12, monthly_spend_limit_cents: limitCents }
 } });
 expectStatus(created, 201, 'Create scoped key');
 const key = `ApiKey ${created.data.api_key}`;
@@ -44,6 +45,7 @@ const first = await upload(MB, 12);
 expectStatus(first, 201, 'Publish 1 MB for 12 months');
 expectStatus(await upload(MB + 1, 12), 403, 'Publish 1 MB + 1 byte', 'caveat_violation');
 expectStatus(await upload(MB, 13), 403, 'Publish for 13 months', 'caveat_violation');
+for (let i = 1; i < affordable; i++) expectStatus(await upload(MB, 12), 201, `Publish within the limit (${i + 1} of ${affordable})`);
 expectStatus(await upload(MB, 12), 400, 'Spend past the monthly limit', 'spending_limit_exceeded');
 
 const cid = first.data.cid;
@@ -60,8 +62,8 @@ expectStatus(await call('/api/admin/stats', { authorization: key }), 403, 'Admin
 // Narrowing works; widening does not
 const keyId = created.data.key_id;
 expectStatus(await call(`/api/auth/apikeys/${keyId}`, { method: 'PATCH', body: { scopes: ['content:write', 'balance:read'] } }), 400, 'Widen scopes', 'SCOPE_WIDENING');
-expectStatus(await call(`/api/auth/apikeys/${keyId}`, { method: 'PATCH', body: { caveats: { max_upload_bytes: 2 * MB, max_retention_months: 12, monthly_spend_limit_cents: oneUpload } } }), 400, 'Loosen a caveat', 'CAVEAT_WIDENING');
-expectStatus(await call(`/api/auth/apikeys/${keyId}`, { method: 'PATCH', body: { caveats: { max_upload_bytes: 1024, max_retention_months: 12, monthly_spend_limit_cents: oneUpload } } }), 200, 'Tighten a caveat');
+expectStatus(await call(`/api/auth/apikeys/${keyId}`, { method: 'PATCH', body: { caveats: { max_upload_bytes: 2 * MB, max_retention_months: 12, monthly_spend_limit_cents: limitCents } } }), 400, 'Loosen a caveat', 'CAVEAT_WIDENING');
+expectStatus(await call(`/api/auth/apikeys/${keyId}`, { method: 'PATCH', body: { caveats: { max_upload_bytes: 1024, max_retention_months: 12, monthly_spend_limit_cents: limitCents } } }), 200, 'Tighten a caveat');
 expectStatus(await upload(2048, 1), 403, 'Publish above the tightened size', 'caveat_violation');
 
 // Admin keys, when the local Worker runs with --var ADMIN_USER_ID:<ADMIN_USER>

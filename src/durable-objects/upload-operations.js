@@ -1,4 +1,5 @@
 /** Called inside UserProfile's serialized request queue. Claims never expire or become runnable again. */
+import { priceFields } from '../utils/money.js';
 import { uploadOperationDescriptor, uploadOperationResource } from '../utils/upload-operation.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { getContentSize } from '../utils/hash256t.js';
@@ -27,10 +28,10 @@ export async function handleUploadOperations(owner, request) {
   }
   if (action !== 'finish' || !row || typeof claim !== 'string' || row.claim !== claim || row.state !== 'unconfirmed') return json({ error: 'operation_not_claimed' }, 409);
   if (!receipt || receipt.cid !== descriptor.cid || receipt.size_bytes !== getContentSize(descriptor.cid) || receipt.size_bytes <= 0 ||
-      !Number.isSafeInteger(receipt.cost_cents) || receipt.cost_cents < 0 || receipt.cost_cents > descriptor.max_cost_cents ||
+      !Number.isFinite(receipt.cost_cents) || receipt.cost_cents < 0 || receipt.cost_cents > descriptor.max_cost_cents ||
       typeof receipt.expires_at !== 'string' || !Number.isFinite(Date.parse(receipt.expires_at))) return json({ error: 'invalid_operation_receipt' }, 400);
   const next = { ...row, state: 'stored', receipt: { cid: receipt.cid, size_bytes: receipt.size_bytes,
-    cost_cents: receipt.cost_cents, expires_at: receipt.expires_at } };
+    cost_cents: priceFields(receipt.cost_cents).cost_cents, expires_at: receipt.expires_at } };
   await owner.state.storage.put('upload-operations', rows.map(old => old === row ? next : old));
   return json({ operation: publicRow(next) });
 }

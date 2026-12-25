@@ -80,7 +80,7 @@
       padding-top: 1rem;
     }
   </style>
-  <script type="application/json" id="dba-docs">{"id": "hashbin:guide/pricing", "kind": "guide", "title": "Pricing", "summary": "Storage at $0.03 per GB-month with a one-cent minimum, funded downloads and alias prices.", "links": {"explains": ["hashbin:concept/retention", "hashbin:concept/funded-download"]}}</script>
+  <script type="application/json" id="dba-docs">{"id": "hashbin:guide/pricing", "kind": "guide", "title": "Pricing", "summary": "Uploads at $0.000465 each plus $0.0285 per GB-month, funded downloads and alias prices.", "links": {"explains": ["hashbin:concept/retention", "hashbin:concept/funded-download"]}}</script>
 </head>
 <body>
   <!-- Navigation Header -->
@@ -93,7 +93,7 @@
       
       <div class="card" style="margin-bottom: 2rem;">
         <h2>Storage Cost Calculator</h2>
-        <p style="color: var(--color-text-light);">Calculate the cost to store your content on HashBin.org. Pricing is simple: $0.03 per GB per month.</p>
+        <p style="color: var(--color-text-light);">Calculate the cost to store your content on HashBin.org. Pricing is simple: $0.0285 per GB per month, plus $0.000465 per upload.</p>
       </div>
 
       <div class="calculator">
@@ -170,7 +170,7 @@
               </tr>
               <tr>
                 <td>Rate:</td>
-                <td>$0.03 per GB/month</td>
+                <td>$0.0285 per GB/month + $0.000465 per upload</td>
               </tr>
               <tr>
                 <td><strong>Total Cost:</strong></td>
@@ -187,7 +187,7 @@
         
         <div style="margin-top: 1rem;">
           <h3>Base Rate</h3>
-          <p>$0.03 per GB per calendar month</p>
+          <p>$0.0285 per GB per calendar month, plus $0.000465 (about 1/20 of a cent) per upload or extension</p>
         </div>
 
         <div style="margin-top: 1.5rem;">
@@ -195,7 +195,8 @@
           <ul style="margin-left: 1.5rem; color: var(--color-text-light);">
             <li>Storage is charged based on file size and retention duration</li>
             <li>Retention is bought in whole months (1 month minimum)</li>
-            <li>Charged to the micro-dollar ($0.000001), at least $0.01 per upload or extension</li>
+            <li>Charged to the micro-dollar ($0.000001), with no minimum charge</li>
+            <li>Each upload or extension includes 100 downloads, plus 2,000 per GB-month</li>
             <li>Files of 64 bytes or less are stored inside the hash itself and are free</li>
             <li>Cost is calculated upfront and deducted from your wallet balance</li>
             <li>No recurring charges - you pay once per upload</li>
@@ -205,7 +206,7 @@
 
         <div style="margin-top: 1.5rem;">
           <h3>Examples</h3>
-          <p style="color: var(--color-text-light);">Files can be up to 90 MB each. Every file costs at least $0.01; for one month, that covers any file you can upload.</p>
+          <p style="color: var(--color-text-light);">Files can be up to 90 MB each. Each price is one upload plus its storage.</p>
           <table style="width: 100%; border-collapse: collapse; margin-top: 0.5rem;">
             <thead>
               <tr style="border-bottom: 2px solid var(--color-border);">
@@ -218,27 +219,27 @@
               <tr style="border-bottom: 1px solid var(--color-border);">
                 <td style="padding: 0.75rem;">1 MB</td>
                 <td style="padding: 0.75rem;">1 month</td>
-                <td style="text-align: right; padding: 0.75rem;">$0.01</td>
+                <td style="text-align: right; padding: 0.75rem;">$0.000494</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--color-border);">
                 <td style="padding: 0.75rem;">25 MB</td>
                 <td style="padding: 0.75rem;">10 years</td>
-                <td style="text-align: right; padding: 0.75rem;">$0.09</td>
+                <td style="text-align: right; padding: 0.75rem;">$0.085965</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--color-border);">
                 <td style="padding: 0.75rem;">90 MB</td>
                 <td style="padding: 0.75rem;">1 month</td>
-                <td style="text-align: right; padding: 0.75rem;">$0.01</td>
+                <td style="text-align: right; padding: 0.75rem;">$0.00303</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--color-border);">
                 <td style="padding: 0.75rem;">90 MB</td>
                 <td style="padding: 0.75rem;">1 year</td>
-                <td style="text-align: right; padding: 0.75rem;">$0.04</td>
+                <td style="text-align: right; padding: 0.75rem;">$0.031245</td>
               </tr>
               <tr>
                 <td style="padding: 0.75rem;">90 MB</td>
                 <td style="padding: 0.75rem;">10 years</td>
-                <td style="text-align: right; padding: 0.75rem;">$0.32</td>
+                <td style="text-align: right; padding: 0.75rem;">$0.308265</td>
               </tr>
             </tbody>
           </table>
@@ -246,7 +247,7 @@
 
         <div style="margin-top: 1.5rem;">
           <h3>Payment Processing</h3>
-          <p>Prepaid retention is capped at 10 years from today. Paid files include 2,000 lifetime downloads per paid GB-month, with a target minimum of 5,000 per file. The allowance is reduced when necessary to reserve the file's full storage costs and HashBin's margin floor, so a one-cent file gets about 4,900. Unused reservations can be lost when a server restarts.</p>
+          <p>Prepaid retention is capped at 10 years from today. Each upload or extension includes 100 lifetime downloads, plus 2,000 per paid GB-month. Files paid for before 25 December 2026 keep the larger allowance they bought (about 4,900 for a one-cent file). Downloads beyond the first 100 are reserved in batches, and part of a batch can be lost when a server goes idle or restarts.</p>
           <p>Downloads pause when the prepaid allowance runs out. To continue, purchase bandwidth for the file: the price is $3 per million requests, whatever the file size. During a cost safety brake, only the included allowance can be served. Free inline uploads are limited to 60 per account per hour.</p>
           <p style="color: var(--color-text-light);">You add money at tally, the balance HashBin shares with devicebasedauth.org, cronly.org and subetha.us; tally shows the card payment cost, and any top-up fee, before you pay. See <a href="/docs/deposits.html">adding money</a>.</p>
         </div>
@@ -269,10 +270,10 @@
   <!-- Scripts -->
   <script type="module" src="/js/app.js"></script>
   <script type="module">
+    import { storagePriceCents } from '/js/storage-price.js';
+    import { formatBalance } from '/js/utils.js';
 
     // Pricing calculator logic
-    const RATE_PER_GB_PER_MONTH = 0.03;
-    const BYTES_PER_GB = 1e9; // decimal GB, as the price says
     const DAYS_PER_MONTH = 30;
 
     const fileSizeInput = document.getElementById('file-size');
@@ -313,16 +314,14 @@
 
     function calculateCost() {
       const sizeInBytes = getSizeInBytes();
-      const sizeInGB = sizeInBytes / BYTES_PER_GB;
       const durationInMonths = getDurationInMonths();
       
-      // Charged to the micro-dollar (µ$), at least one cent (content of 64 bytes or less is free)
-      const micro = sizeInBytes <= 64 ? 0 : Math.max(10000, Math.ceil(sizeInGB * durationInMonths * RATE_PER_GB_PER_MONTH * 1e6 - 1e-6));
-      const shown = micro % 10000 === 0 ? (micro / 1e6).toFixed(2) : (micro / 1e6).toFixed(6).replace(/0+$/, '');
+      // Charged to the micro-dollar (content of 64 bytes or less is free)
+      const shown = formatBalance(storagePriceCents(sizeInBytes, durationInMonths));
 
       // Update display
-      document.getElementById('total-cost').textContent = '$' + shown;
-      document.getElementById('result-total').textContent = '$' + shown;
+      document.getElementById('total-cost').textContent = shown;
+      document.getElementById('result-total').textContent = shown;
       document.getElementById('result-size').textContent = formatBytes(sizeInBytes);
       document.getElementById('result-duration').textContent = durationInMonths + (durationInMonths === 1 ? ' month' : ' months');
     }

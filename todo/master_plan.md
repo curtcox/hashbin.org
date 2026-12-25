@@ -198,7 +198,7 @@ HashBin.org is a content distribution platform using 256t hash-based content add
   - Apple Pay, Google Pay
   - ACH transfers
   - Cryptocurrency support (via Stripe Crypto partners)
-- ✅ **Pricing implementation:** `Cost = Size (GB) × Duration (months) × $0.03`
+- ✅ **Pricing implementation:** `Cost = $0.000465 + Size (GB) × Duration (months) × $0.0285`
   - $1.00 minimum payment
   - Display payment processing fees separately when possible
   - Show breakdown: Storage cost + Processing fee = Total
@@ -694,25 +694,21 @@ The following key decisions have been made to guide implementation:
 
 ---
 
-### 16. Pricing Structure: $0.03/GB/month, No Minimum Charge
-**Decision (revised 2026-10-07):** $0.03 per GB per month with **no minimum charge**. Each upload or
-extension costs `Size (GB) × Duration (months) × $0.03`, rounded **up** to the next whole cent, so any
-stored content costs at least $0.01. Content of 64 bytes or less lives in the CID and is free.
-
-**Rationale:**
-- 100% markup over R2 storage ($0.015/GB/month)
-- Uploads and extensions are paid from a prepaid balance; card fees are charged when depositing
-  (`Credit + Stripe fee = Total`), so a per-upload minimum isn't needed to cover them
-- Matches what the pricing page has always shown
+### 16. Pricing Structure: a Flat Part per Upload plus Storage, No Minimum Charge
+**Decision (revised 2026-12-25):** each upload or extension costs
+`$0.000465 + Size (GB) × Duration (months) × $0.0285`, charged in whole µ$ with **no minimum
+charge**. Both numbers are generated from the cost model at the margin floor (`src/pricing/`,
+[prices](../docs/business/prices.md)). Each includes 100 downloads plus 2,000 per GB-month. Content
+of 64 bytes or less lives in the CID and is free.
 
 **Example pricing:**
-- 1 GB for 1 year: $0.36
-- 10 GB for 1 year: $3.60
-- 100 GB for 1 month: $3.00
-- 1 MB for 1 month: $0.01
+- 1 GB for 1 year: $0.342465
+- 100 GB for 1 month: $2.850465
+- 1 MB for 1 month: $0.000494
 
 **History:** originally a $1.00 minimum on initial uploads only; the code had drifted to a $2.00
-minimum on uploads and extensions. Replaced by this decision.
+minimum on uploads and extensions. From 2026-10-07 it was $0.03 per GB-month rounded up to the next
+cent, and from 2026-12-14 in whole µ$ with a one-cent minimum.
 
 ---
 

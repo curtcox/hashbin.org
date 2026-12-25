@@ -46,10 +46,8 @@ describe('J8 conventions', () => {
     const response = await t.call(t.session('/api/content?retention_months=1', { method: 'POST', body: 'x'.repeat(4096), headers: { 'content-type': 'application/octet-stream', Origin: 'http://localhost:8787' } }));
     expect(response.status, await response.clone().text()).toBeLessThan(300);
     const body = await response.json();
-    expect(body.cost_cents).toBeGreaterThan(0);
-    expect(body.cost_microdollars).toBe(body.cost_cents * 10000);
-    expect(body.balance_microdollars).toBe(body.new_balance_cents * 10000);
-    expect(body.new_balance_cents).toBe(before - body.cost_cents);
+    // 465 µ$ and a fraction for storage: clients see one whole cent and the exact µ$.
+    expect(body).toMatchObject({ cost_cents: 1, cost_microdollars: 466, balance_microdollars: before * 10000 - 466, new_balance_cents: before - 1 });
     expect(response.headers.get('X-Cost-Microdollars')).toBe(String(body.cost_microdollars));
     expect(response.headers.get('X-Balance-Microdollars')).toBe(String(body.balance_microdollars));
   });
@@ -62,6 +60,8 @@ describe('J8 conventions', () => {
     const body = await response.json();
     expect(body).toMatchObject({ error: 'insufficient_balance', code: 'insufficient_balance', required_cents: 7, required_microdollars: 70000, balance_microdollars: 20000, deposit_url: '/balance/deposit', links: { deposit: 'https://hashbin.org/deposit.html' } });
     expect(response.headers.get('X-Cost-Microdollars')).toBeNull();
+    const fractional = await (await withConventions(Response.json({ error: 'insufficient_balance', required_cents: 0.0466, balance_cents: 0.01, shortfall_cents: 0.0366 }, { status: 400 }))).json();
+    expect(fractional).toMatchObject({ required_cents: 1, required_microdollars: 466, balance_cents: 0, balance_microdollars: 100, shortfall_cents: 1 });
     const other = Response.json({ error: 'Invalid retention' }, { status: 400 });
     expect(await withConventions(other, true)).toBe(other);
   });

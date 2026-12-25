@@ -3,7 +3,7 @@
  * Quotes come from POST /api/payments/calculate so the price always matches the server.
  */
 
-import { authenticatedFetch, formatBalance } from './utils.js';
+import { authenticatedFetch, exactCents, formatBalance } from './utils.js';
 import { cidFromPage } from './upload-page.js';
 
 const card = document.getElementById('extend-card');
@@ -54,7 +54,7 @@ async function updateQuote() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (requestId !== quoteRequest) return;
-    quoteCents = data.cost_cents;
+    quoteCents = exactCents(data.cost_microdollars, data.cost_cents);
     costEl.textContent = formatBalance(quoteCents);
     button.disabled = false;
   } catch (error) {
@@ -98,7 +98,7 @@ async function handleSubmit(event) {
     const expiresEl = document.getElementById('content-expires');
     if (expiresEl) expiresEl.textContent = new Date(data.expires_at).toLocaleString();
     showMessage(
-      `Extended. New expiration: ${new Date(data.expires_at).toLocaleString()}. Charged ${formatBalance(data.cost_cents)}; balance ${formatBalance(data.new_balance_cents)}.`,
+      `Extended. New expiration: ${new Date(data.expires_at).toLocaleString()}. Charged ${formatBalance(exactCents(data.cost_microdollars, data.cost_cents))}; balance ${formatBalance(data.new_balance_cents)}.`,
       'success'
     );
     await updateQuote();

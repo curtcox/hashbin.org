@@ -49,6 +49,18 @@ describe('handleBulk', () => {
   });
 });
 
+describe('handleBulk budgets', () => {
+  it('spends a budget to the µ$, not a cent per file', async () => {
+    const invoke = async (_method, _path, init) => {
+      const caps = JSON.parse(init.body);
+      return caps.max_cost_microdollars < 466 ? Response.json({ error: 'max_cost_exceeded' }, { status: 409 }) : Response.json({ cost_cents: 1, cost_microdollars: 466 });
+    };
+    const operations = Array.from({ length: 25 }, () => ({ op: 'extend', cid: 'a', months_to_add: 1 }));
+    const body = await (await handleBulk(bulkRequest({ max_total_cost_cents: 1, operations }), invoke)).json();
+    expect(body).toMatchObject({ succeeded: 21, failed: 4, cost_cents: 1, cost_microdollars: 21 * 466 });
+  });
+});
+
 describe('POST /api/bulk', () => {
   let t;
   const session = (path, init) => t.call(t.session(path, init));
@@ -84,9 +96,10 @@ describe('POST /api/bulk', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.results.map(r => r.status)).toEqual([200, 200, 200, 200]);
-    expect(body.cost_cents).toBe(body.results[0].body.cost_cents + body.results[1].body.cost_cents);
-    expect(body.cost_cents).toBeGreaterThan(0);
-    expect(response.headers.get('X-Cost-Microdollars')).toBe(String(Math.round(body.cost_cents * 10000)));
+    expect(body.cost_microdollars).toBe(body.results[0].body.cost_microdollars + body.results[1].body.cost_microdollars);
+    expect(body.cost_cents).toBe(Math.ceil(body.cost_microdollars / 10000));
+    expect(body.cost_microdollars).toBeGreaterThan(0);
+    expect(response.headers.get('X-Cost-Microdollars')).toBe(String(body.cost_microdollars));
     expect(body.results[2].body.expires_at).toBe(body.results[0].body.expires_at);
     const info = await session(`/api/content/${b}`);
     expect(await info.json()).toMatchObject({ deleted_by: 'uploader' });

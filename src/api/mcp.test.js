@@ -36,7 +36,7 @@ it('quotes publish without running anything, with the balance when the caller ma
   const quote = all.result.structuredContent;
   expect(quote).toMatchObject({ dry_run: true, operation: 'publish' });
   expect(quote.price_microdollars).toBeGreaterThan(0);
-  expect(quote.price_microdollars % 10000).toBe(0);
+  expect(quote.price_microdollars).toBeGreaterThanOrEqual(465);
   expect(quote).toMatchObject({ balance_microdollars: 30000, sufficient: quote.price_microdollars <= 30000 });
   const tiny = await (await handleMcp(dryCall('publish', { content: 'hi' }), {}, invoke, scope => scope === 'content:write')).json();
   expect(tiny.result.structuredContent).toEqual({ dry_run: true, operation: 'publish', price_microdollars: 0 });

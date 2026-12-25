@@ -4,6 +4,7 @@
  * devicebasedauth.org, cronly.org and subetha.us), and donations went with them (tally T11).
  */
 
+import { priceFields } from '../utils/money.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 import { calculateRetentionCost, formatCents } from '../utils/pricing.js';
 import { topupUrl } from '../durable-objects/tally.js';
@@ -50,7 +51,7 @@ export async function handleCalculateRetention(request) {
     return jsonResponse({
         size_bytes: size_bytes,
         retention_months: retention_months,
-        cost_cents: cost_cents,
+        ...priceFields(cost_cents),
         cost_formatted: formatCents(cost_cents)
       });
   } catch (error) {

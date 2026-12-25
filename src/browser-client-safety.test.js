@@ -266,14 +266,14 @@ describe('browser client safety', () => {
     expect((await call('POST', another)).status).toBe(503);
     expect((await (await call('GET', another)).json()).operation.state).toBe('unconfirmed');
     expect((await call('POST', another)).status).toBe(409); expect(writes).toHaveLength(2);
-    expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_cents).toBe(998);
+    expect((await (await profile().fetch(new Request('http://internal/balance'))).json()).balance_microdollars).toBe(10_000_000 - 2 * 466);
   });
 
   it('binds a single-use approval to exact bytes, type, user, retention and price', async () => {
     const body = 'a'.repeat(65);
     const prepare = new Request('https://hashbin.test/api/publish?client_id=app_browser&redirect_uri=https%3A%2F%2Fclient.example%2Fcallback&retention_months=2', { method: 'POST', headers: session, body });
     const quote = await (await handlePublish(prepare, env)).json();
-    expect(quote).toMatchObject({ cost_cents: 1, size_bytes: 65, retention_months: 2, balance_cents: 1000 });
+    expect(quote).toMatchObject({ cost_cents: 1, cost_microdollars: 466, size_bytes: 65, retention_months: 2, balance_cents: 1000 });
     const approve = (value = body, headers = {}) => new Request('https://hashbin.test/api/publish', { method: 'POST', headers: { ...session, 'x-hashbin-approval': quote.approval, ...headers }, body: value });
     expect((await handlePublish(approve('b'.repeat(65)), env)).status).toBe(400);
     expect((await handlePublish(approve(body, { authorization: 'LocalDev other_user' }), env)).status).toBe(400);
@@ -281,8 +281,8 @@ describe('browser client safety', () => {
     expect(writes).toHaveLength(0);
     const response = await handlePublish(approve(), env);
     expect(response.status).toBe(201);
-    expect((await response.json()).cid).toBe(quote.cid);
-    expect(writes[0]).toMatchObject({ retention_months: 2, amount_cents: 1 });
+    expect(await response.json()).toMatchObject({ cid: quote.cid, cost_cents: 1, cost_microdollars: 466 });
+    expect(writes[0]).toMatchObject({ retention_months: 2, amount_cents: 0.0466 });
     expect((await handlePublish(approve(), env)).status).toBe(409);
     expect(writes).toHaveLength(1);
   });

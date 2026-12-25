@@ -7,7 +7,7 @@
 // within the prepaid allowance's cost model. Only reports that ride a refusal or an idle flush
 // write the row on their own (one write each). Hourly and daily buckets are bounded maps in that
 // row: 14 days of hours and 400 days of days, about 40 KB at most.
-import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance } from '../utils/cost-policy.js';
+import { COST_POLICY, DOWNLOAD_PRICE_DOLLARS, downloadAllowance, singleReservations } from '../utils/cost-policy.js';
 import { readCostSafety } from '../utils/cost-safety-state.js';
 import { emptyCounts, validReport, REPORT_FIELDS, LIMIT_REASONS } from '../utils/availability-report.js';
 import { activeSupplierUrls } from './supplier-redirects.js';
@@ -45,6 +45,18 @@ export function loadBudget(stored) {
 // can waste allowance but cannot create extra allowance. Serialize reservations
 // across all colos; each lease lasts at most a minute for takedowns/brakes.
 /**
+ * How many included downloads to reserve next. The downloads an upload's flat price pays for go
+ * one at a time, so none is lost with an idle isolate; its price covers a reservation each, and
+ * `budget.singles` counts them so there are never more. The rest go in batches.
+ */
+function nextIncluded(content, budget) {
+  const remaining = Math.max(0, downloadAllowance(content) - budget.reserved);
+  const singles = Math.max(0, singleReservations(content) - (budget.singles || 0));
+  if (remaining > singles) return { count: Math.min(COST_POLICY.leaseSize, remaining - singles), single: 0 };
+  return remaining ? { count: 1, single: 1 } : { count: 0, single: 0 };
+}
+
+/**
  * Reserves up to one lease of downloads for the content Worker. Changes `budget` only when it
  * grants a lease; the caller writes it then.
  * @returns {Promise<{ body: object, status: number, granted: boolean }>}
@@ -57,7 +69,8 @@ export async function reserveDownloads(env, content, budget, funded = false) {
     return refuse(404, suppliers.length ? { suppliers } : {});
   }
   if (content.disputed || content.contested) return refuse(451);
-  let count = Math.min(COST_POLICY.leaseSize, Math.max(0, downloadAllowance(content) - budget.reserved));
+  const included = nextIncluded(content, budget);
+  let { count } = included;
   let purchase = null;
   // Bandwidth purchases prepay a finite request count at DOWNLOAD_PRICE_DOLLARS or more.
   let safety;
@@ -72,7 +85,10 @@ export async function reserveDownloads(env, content, budget, funded = false) {
     if (!purchase) return refuse(429, { reason: 'allowance' });
     count = Math.min(COST_POLICY.leaseSize, purchase.left);
     budget.purchases[purchase.id] = (budget.purchases[purchase.id] || 0) + count;
-  } else budget.reserved += count;
+  } else {
+    budget.reserved += count;
+    if (included.single) budget.singles = (budget.singles || 0) + 1;
+  }
   return { status: 200, granted: true, body: { count, source: purchase ? 'purchased' : 'included',
     expires_at: Math.min(Date.now() + COST_POLICY.leaseSeconds * 1000, new Date(content.expires_at).getTime()),
     allowance: downloadAllowance(content), reserved: budget.reserved } };

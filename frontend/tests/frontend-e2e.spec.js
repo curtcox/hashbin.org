@@ -59,7 +59,7 @@ test.describe('Landing Page', () => {
     await page.goto(BASE_URL);
     
     // Check pricing section
-    await expect(page.locator('text=$0.03 per GB per month')).toBeVisible();
+    await expect(page.locator('text=$0.0285 per GB per month')).toBeVisible();
   });
 });
 
@@ -197,9 +197,9 @@ test.describe('Documentation Pages', () => {
     await page.locator('#duration').fill('1');
     await page.locator('#duration-unit').selectOption('years');
     
-    // Check that cost is calculated (should be $0.36 for 1GB * 12 months * $0.03)
+    // Check that cost is calculated (1 GB * 12 months * $0.0285 + $0.000465)
     const totalCost = page.locator('#total-cost');
-    await expect(totalCost).toContainText('$0.36');
+    await expect(totalCost).toContainText('$0.342465');
   });
 });
 

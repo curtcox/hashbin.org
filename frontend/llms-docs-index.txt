@@ -278,8 +278,8 @@
 - hashbin:price/publish_step: publish_step https://hashbin.org/docs/api/prices.html#publish_step
 - hashbin:price/publish_steps_setup: publish_steps_setup https://hashbin.org/docs/api/prices.html#publish_steps_setup
 - hashbin:price/site_event: site_event https://hashbin.org/docs/api/prices.html#site_event
-- hashbin:price/storage_gib_month: storage_gib_month https://hashbin.org/docs/api/prices.html#storage_gib_month
-- hashbin:price/storage_minimum: storage_minimum https://hashbin.org/docs/api/prices.html#storage_minimum
+- hashbin:price/storage_gb_month: storage_gb_month https://hashbin.org/docs/api/prices.html#storage_gb_month
+- hashbin:price/upload: upload https://hashbin.org/docs/api/prices.html#upload
 
 ### MCP tools
 

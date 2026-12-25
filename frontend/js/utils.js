@@ -11,8 +11,14 @@ let appConfigPromise = null;
  * @returns {string} Formatted balance (e.g., "$12.50")
  */
 export function formatBalance(cents) {
-  const dollars = cents / 100;
-  return `$${dollars.toFixed(2)}`;
+  // Prices are whole µ$, often a fraction of a cent: show every digit instead of $0.00.
+  const microdollars = Math.round(cents * 10000), dollars = microdollars / 1e6;
+  return microdollars % 10000 ? `$${dollars.toFixed(6).replace(/0+$/, '')}` : `$${dollars.toFixed(2)}`;
+}
+
+/** An exact amount in cents from an API reply: its µ$ field, or its whole-cents one if that is all it has. */
+export function exactCents(microdollars, cents) {
+  return Number.isFinite(microdollars) ? microdollars / 10000 : cents;
 }
 
 /**

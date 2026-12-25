@@ -4,7 +4,7 @@
  */
 
 import { BackedUpDurableObject } from './base.js';
-import { retentionWithinCap } from '../utils/cost-policy.js';
+import { includedDownloads, retentionWithinCap } from '../utils/cost-policy.js';
 import { loadBudget, reserveDownloads, recordAvailability, availabilityStats } from './content-availability.js';
 import { contentStore } from '../providers/storage/index.js';
 import { handleUploadSession, expireUploadSession } from './upload-sessions.js';
@@ -243,6 +243,7 @@ export class ContentMetadata extends BackedUpDurableObject {
           amount_cents: data.amount_cents,
           ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
           months_added: data.retention_months,
+          ...(!isInline && data.amount_cents > 0 ? { included_downloads: includedDownloads(data.size_bytes, data.retention_months) } : {}),
           payer_id: data.uploader_id,
           created_at: created_at.toISOString()
         }
@@ -354,6 +355,7 @@ export class ContentMetadata extends BackedUpDurableObject {
       // µ$ prices make amount_cents a fraction; this is the exact amount (older records lack it).
       ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
       months_added: data.months_to_add,
+      ...(content.size_bytes > 64 && data.amount_cents > 0 ? { included_downloads: includedDownloads(content.size_bytes, data.months_to_add) } : {}),
       payer_id: data.payer_id || null,
       created_at: new Date().toISOString()
     };

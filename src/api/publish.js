@@ -1,9 +1,10 @@
+import { priceFields } from '../utils/money.js';
 import { authenticate, requireAuth } from '../auth/middleware.js';
 import { signOAuthJwt, verifyOAuthJwt } from '../auth/oauth.js';
 import { generate256tHash } from '../utils/hash256t.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
 import { handleUploadContent } from './content-upload.js';
-import { jsonNoStore as json } from './conventions.js';
+import { jsonNoStore as json, withConventions } from './conventions.js';
 import { userProfile } from '../durable-objects/clients/user-profile.js';
 import { applicationRegistry } from '../durable-objects/clients/application-registry.js';
 
@@ -44,7 +45,7 @@ export async function handlePublish(request, env) {
     const cost = calculateRetentionCost(bytes.byteLength, retention);
     const balance = await (await userProfile(env, auth.user.userId).getBalance()).json();
     const token = await signOAuthJwt({ token_type: 'publish_approval', user_id: auth.user.userId, app_id: app.app_id, redirect_uri: url.searchParams.get('redirect_uri'), cid, content_type: contentType, retention_months: retention, cost_cents: cost, jti: crypto.randomUUID(), exp: Math.floor(Date.now() / 1000) + 300 }, env.OAUTH_SIGNING_KEY);
-    return json({ cid, size_bytes: bytes.byteLength, retention_months: retention, cost_cents: cost, balance_cents: balance.balance_cents, approval: token });
+    return json({ cid, size_bytes: bytes.byteLength, retention_months: retention, ...priceFields(cost), balance_cents: balance.balance_cents, balance_microdollars: balance.balance_microdollars, approval: token });
   }
   let claims;
   try { claims = await verifyOAuthJwt(approval, env.OAUTH_SIGNING_KEY); }
@@ -60,5 +61,7 @@ export async function handlePublish(request, env) {
   uploadUrl.searchParams.set('max_cost_cents', Math.ceil(claims.cost_cents));
   const headers = new Headers(request.headers);
   headers.delete('x-hashbin-approval');
-  return handleUploadContent(new Request(uploadUrl, { method: 'POST', headers, body: bytes }), env, { appId: claims.app_id, verifiedAuth: auth, waitUntil: request.waitUntil });
+  const saved = await handleUploadContent(new Request(uploadUrl, { method: 'POST', headers, body: bytes }), env, { appId: claims.app_id, verifiedAuth: auth, waitUntil: request.waitUntil });
+  // This route also answers quotes, so it is not `billable`; the saved upload's charge is one.
+  return withConventions(saved, true);
 }

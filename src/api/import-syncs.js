@@ -24,6 +24,7 @@ import { StepError } from '../services/step-keys.js';
 import { SETUP_PRICE_MICRODOLLARS, call, charge, guarded, requireActiveImport, requireOwnedPersonalAlias, runImport, vendorOf } from './imports.js';
 import { readDbaWebhookBody } from './dba-events.js';
 import { jsonNoStore as json } from './conventions.js';
+import { priceFields } from '../utils/money.js';
 
 const MAX_SYNCS = 20;
 const SYNC_ID = /^syn_[a-z0-9]{16}$/;
@@ -179,8 +180,8 @@ export const handleSyncEvent = guarded(async (request, env, id) => {
   if (!repointed.alias) {
     const error = { code: String(repointed.error || 'alias_failed').slice(0, 64), message: `Imported ${ran.body.cid} but could not point ${sync.alias} at it`, at: Date.now() };
     await note(env, userId, id, { last_error: error, runs: 1, last_cid: ran.body.cid, last_run_at: Date.now() });
-    return json({ error: error.code, message: error.message, cid: ran.body.cid, cost_cents: ran.body.cost_cents }, 409);
+    return json({ error: error.code, message: error.message, cid: ran.body.cid, ...priceFields(ran.body.cost_cents) }, 409);
   }
   await note(env, userId, id, { last_error: null, runs: 1, last_cid: ran.body.cid, last_run_at: Date.now() });
-  return json({ synced: true, alias: sync.alias, cid: ran.body.cid, cost_cents: ran.body.cost_cents, provenance: ran.body.provenance, dba_cost_microdollars: ran.body.dba_cost_microdollars });
+  return json({ synced: true, alias: sync.alias, cid: ran.body.cid, ...priceFields(ran.body.cost_cents), provenance: ran.body.provenance, dba_cost_microdollars: ran.body.dba_cost_microdollars });
 });

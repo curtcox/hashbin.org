@@ -128,9 +128,9 @@ describe('MCP tools', () => {
   it('charges like an upload, passes the money headers on and keeps the grant\'s spend cap', async () => {
     const paid = await tool(await connectorToken(), 'publish', { content: 'x'.repeat(200 * 1024), retention_months: 120 });
     expect(paid.isError).toBe(false);
-    expect(paid.value.cost_cents).toBeGreaterThan(0);
-    expect(paid.response.headers.get('X-Cost-Microdollars')).toBe(String(paid.value.cost_cents * 10000));
-    expect(paid.response.headers.get('X-Balance-Microdollars')).toBe(String(paid.value.new_balance_cents * 10000));
+    expect(paid.value.cost_microdollars).toBeGreaterThan(0);
+    expect(paid.response.headers.get('X-Cost-Microdollars')).toBe(String(paid.value.cost_microdollars));
+    expect(paid.response.headers.get('X-Balance-Microdollars')).toBe(String(paid.value.balance_microdollars));
     const capped = await connectorToken(ALL, { spend_usd_per_month: 0 });
     const called = await tool(capped, 'publish', { content: 'y'.repeat(200 * 1024), retention_months: 120 });
     expect(called).toMatchObject({ isError: true, value: { error: 'spending_limit_exceeded' } });

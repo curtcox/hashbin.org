@@ -22,7 +22,7 @@ HashBin.org is a content distribution platform built on Cloudflare's edge comput
 - **API Key Management**: Generate up to 25 scoped API keys for programmatic access
 - **Device-bound credentials**: Accepts [devicebasedauth.org](docs/devicebasedauth.md) credentials in place of API keys or as a device session
 - **Transparent Operation**: Public records and open source codebase
-- **Pay-per-Retention**: Sustainable model with $0.03/GB/month storage cost
+- **Pay-per-Retention**: Sustainable model at $0.0285 per GB per month plus $0.000465 per upload
 
 ## Technology Stack
 

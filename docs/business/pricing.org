@@ -124,7 +124,7 @@ Downloads draw on the meter through the download float, 1¢ at a time, which spr
 
 tally's top-up fee recovers them (PRINCIPLES.md §4.2.2a), so no HashBin price has to. HashBin's own
 bills are its five domains, $48.60 a year; Workers Paid is shared and belongs to tally, which
-publishes every bill in =costs.fixed= at https://tally.devicebasedauth.org/v1/prices. Storage stays
-at $0.03 per GB-month: its margin is 36.7% against the 33.3% its floor requires, so the owner's round
-price leaves about 5% above the floor, and there is no fixed-cost share to take out. The break-even
+publishes every bill in =costs.fixed= at https://tally.devicebasedauth.org/v1/prices. Storage held no
+fixed-cost share, and since 2026-12-25 it is priced at its floor: $0.0285 per GB-month plus
+$0.000465 per upload (=docs/business/prices.md=), in place of $0.03 with a one-cent minimum. The break-even
 tables above predate the fee.

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { generate256tHash } from '../js/hash256t.js';
+import { formatBalance } from '../js/utils.js';
 
 const file = (name, text = name.repeat(30)) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
 
@@ -7,10 +8,10 @@ async function openUpload(page, balance = 100) {
   await page.addInitScript(() => {
     localStorage.setItem('hashbin.localAuthUser', JSON.stringify({ userId: 'bulk-upload-e2e' }));
   });
-  await page.route('**/api/balance', route => route.fulfill({ json: { balance_cents: balance } }));
+  await page.route('**/api/balance', route => route.fulfill({ json: { balance_cents: Math.floor(balance), balance_microdollars: Math.round(balance * 10000) } }));
   await page.route('**/api/content/*/exists', route => route.fulfill({ json: { exists: false } }));
   await page.goto('/upload');
-  await expect(page.locator('#current-balance')).toHaveText(`$${(balance / 100).toFixed(2)}`);
+  await expect(page.locator('#current-balance')).toHaveText(formatBalance(balance));
 }
 
 async function uploadData(request) {
@@ -23,7 +24,7 @@ async function uploadData(request) {
 async function success(route, upload) {
   const cid = await generate256tHash(upload.file);
   await route.fulfill({ json: {
-    cid, cost_cents: upload.file.size <= 64 ? 0 : 1,
+    cid, cost_cents: upload.file.size <= 64 ? 0 : 1, cost_microdollars: upload.file.size <= 64 ? 0 : 466,
     expires_at: new Date(Date.now() + Number(upload.months) * 30 * 86400000).toISOString()
   } });
 }
@@ -46,7 +47,7 @@ test('multiple selection shares retention, sums per-file costs, and uploads iden
     file('first.txt'), file('second.txt'), file('copy.txt', 'first.txt'.repeat(30)), file('inline.txt', 'tiny')
   ]);
   await ready(page, 4);
-  await expect(page.locator('#cost-amount')).toHaveText('$0.02');
+  await expect(page.locator('#cost-amount')).toHaveText('$0.000932');
   await expect(page.locator('.file-row').nth(2)).toContainText('Identical content');
   await page.getByRole('button', { name: '5 years', exact: true }).click();
   await page.getByRole('button', { name: 'Upload 3 Files', exact: true }).click();
@@ -61,14 +62,14 @@ test('multiple selection shares retention, sums per-file costs, and uploads iden
 });
 
 test('the whole group must fit the balance, and removing a file updates the total', async ({ page }) => {
-  await openUpload(page, 1);
+  await openUpload(page, 0.05); // 500 µ$: one file's price, not two
   await page.locator('#file-input').setInputFiles([file('first.txt'), file('second.txt')]);
   await ready(page, 2);
-  await expect(page.locator('#cost-amount')).toHaveText('$0.02');
-  await expect(page.locator('#balance-status')).toContainText('Need $0.01 more');
+  await expect(page.locator('#cost-amount')).toHaveText('$0.000932');
+  await expect(page.locator('#balance-status')).toContainText('Need $0.000432 more');
   await expect(page.locator('#upload-button')).toBeDisabled();
   await page.getByRole('button', { name: 'Remove first.txt', exact: true }).click();
-  await expect(page.locator('#cost-amount')).toHaveText('$0.01');
+  await expect(page.locator('#cost-amount')).toHaveText('$0.000466');
   await expect(page.locator('#upload-button')).toBeEnabled();
   await page.getByRole('button', { name: 'Remove second.txt', exact: true }).click();
   await expect(page.locator('#upload-section')).toBeHidden();
@@ -115,7 +116,7 @@ test('a failed file does not block later uploads and retry skips completed files
   await page.locator('#upload-button').click();
   await expect(page.locator('#upload-results')).toContainText('2 of 3 files uploaded');
   await expect(page.locator('.file-row').nth(1)).toContainText('Storage temporarily unavailable');
-  await expect(page.locator('#cost-amount')).toHaveText('$0.01');
+  await expect(page.locator('#cost-amount')).toHaveText('$0.000466');
   await page.getByRole('button', { name: 'Retry Remaining Files', exact: true }).click();
   await expect(page.locator('#upload-results')).toContainText('3 of 3 files uploaded');
   expect(uploads).toEqual(['first.txt', 'second.txt', 'third.txt', 'second.txt']);
@@ -185,21 +186,21 @@ test('stored files receive the same retention duration through the real API', as
   }, userId);
   await page.goto('/upload');
   const balance = await page.request.get('/api/balance', { headers: { Authorization: `LocalDev ${userId}` } });
-  const startingBalance = (await balance.json()).balance_cents;
-  await expect(page.locator('#current-balance')).toHaveText(`$${(startingBalance / 100).toFixed(2)}`);
+  const startingBalance = (await balance.json()).balance_microdollars / 10000;
+  await expect(page.locator('#current-balance')).toHaveText(formatBalance(startingBalance));
   const deposit = await page.request.post('/api/balance/dev-deposit', {
     headers: { Authorization: `LocalDev ${userId}` }, data: { amount_cents: 10 }
   });
   expect(deposit.ok()).toBeTruthy();
   await page.reload();
-  await expect(page.locator('#current-balance')).toHaveText(`$${((startingBalance + 10) / 100).toFixed(2)}`);
+  await expect(page.locator('#current-balance')).toHaveText(formatBalance(startingBalance + 10));
   const selected = [file('first.txt', `first ${userId}`.repeat(5)), file('second.txt', `second ${userId}`.repeat(5))];
   await page.locator('#file-input').setInputFiles(selected);
   await ready(page, 2);
   await page.getByRole('button', { name: '1 year', exact: true }).click();
   await page.locator('#upload-button').click();
   await expect(page.locator('#upload-results')).toContainText('2 of 2 files uploaded');
-  await expect(page.locator('#current-balance')).toHaveText(`$${((startingBalance + 8) / 100).toFixed(2)}`);
+  await expect(page.locator('#current-balance')).toHaveText(formatBalance(startingBalance + 10 - 2 * 0.0466));
   for (const selectedFile of selected) {
     const cid = await generate256tHash(new Blob([selectedFile.buffer]));
     const response = await page.request.get(`/api/content/${cid}/exists`);

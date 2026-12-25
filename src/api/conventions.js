@@ -3,7 +3,7 @@
 // responses also carry µ$ (1 cent = 10,000 µ$) in fields and the standard headers, and balance
 // refusals are 402 with required_microdollars and the deposit link.
 
-import { MICRO_PER_CENT, centsToMicrodollars } from '../utils/money.js';
+import { MICRO_PER_CENT, centsToMicrodollars, priceFields } from '../utils/money.js';
 
 const COST_FIELDS = ['charged_cents', 'cost_cents', 'price_cents'];
 const BALANCE_FIELDS = ['new_balance_cents', 'balance_after_cents', 'balance_cents'];
@@ -127,16 +127,24 @@ export async function withConventions(response, billable = false) {
   const balance = firstNumber(body, BALANCE_FIELDS);
   if (refusal) {
     const required = Number.isFinite(body.required_cents) ? centsToMicrodollars(body.required_cents) : null;
-    if (required !== null && body.required_microdollars === undefined) body.required_microdollars = required;
+    if (required !== null) {
+      body.required_microdollars ??= required;
+      body.required_cents = Math.ceil(required / MICRO_PER_CENT);
+    }
+    if (Number.isFinite(body.shortfall_cents)) body.shortfall_cents = priceFields(body.shortfall_cents).cost_cents;
     body.code ??= 'insufficient_balance';
     body.links = { deposit: DEPOSIT_URL, ...(body.links && typeof body.links === 'object' ? body.links : {}) };
   } else {
-    // µ$ prices make cents fractional; the µ$ amount is whole.
-    body.cost_microdollars ??= centsToMicrodollars(cost);
+    // Handlers add up exact prices, a fraction of a cent; clients get whole cents and the exact µ$.
+    const price = priceFields(cost);
+    body.cost_microdollars ??= price.cost_microdollars;
+    if (Number.isFinite(body.cost_cents)) body.cost_cents = priceFields(body.cost_cents).cost_cents;
     headers.set('X-Cost-Microdollars', String(body.cost_microdollars));
   }
   if (balance !== null) {
-    body.balance_microdollars ??= balance * MICRO_PER_CENT;
+    body.balance_microdollars ??= centsToMicrodollars(balance);
+    // Refusals compare exact balances; the cents field stays whole, rounded down.
+    if (Number.isFinite(body.balance_cents)) body.balance_cents = Math.floor(body.balance_cents);
     headers.set('X-Balance-Microdollars', String(body.balance_microdollars));
   }
   headers.delete('content-length');

@@ -32,19 +32,21 @@ async function world() {
   return { env, cid, post, upload, revenue };
 }
 
+const PRICE = 0.0466; // 466 µ$: the flat part plus a rounded-up µ$ of storage
+
 describe('revenue reaches the platform statistics', () => {
   it('for an upload, and for uploading the same bytes again', async () => {
     const { upload, revenue } = await world();
-    expect(await revenue()).toMatchObject({ total: 1, upload_payment: { count: 1, total_cents: 1 }, cid_extension: { count: 0 } });
+    expect(await revenue()).toMatchObject({ total: PRICE, upload_payment: { count: 1, total_cents: PRICE }, cid_extension: { count: 0 } });
     expect((await upload()).status).toBe(200);
-    expect(await revenue()).toMatchObject({ total: 2, upload_payment: { count: 1 }, cid_extension: { count: 1, total_cents: 1 } });
+    expect(await revenue()).toMatchObject({ total: 2 * PRICE, upload_payment: { count: 1 }, cid_extension: { count: 1, total_cents: PRICE } });
   });
 
   it('for a retention extension', async () => {
     const { env, cid, post, revenue } = await world();
     const response = await handleExtendContent(post(`/api/content/${cid}/extend`, { additional_months: 2 }), env, cid);
     expect(response.status).toBe(200);
-    expect(await revenue()).toMatchObject({ total: 2, cid_extension: { count: 1, total_cents: 1 } });
+    expect(await revenue()).toMatchObject({ total: 2 * PRICE, cid_extension: { count: 1, total_cents: PRICE } });
   });
 
   it('for a bandwidth purchase, but not a refused one', async () => {
@@ -55,6 +57,6 @@ describe('revenue reaches the platform statistics', () => {
     const { price_cents: price } = await bought.json();
     expect(price).toBeGreaterThan(0);
     expect((await buy(10 * 365 * 86400)).status).toBe(400);
-    expect(await revenue()).toMatchObject({ total: 1 + price, rate_limit_purchase: { count: 1, total_cents: price } });
+    expect(await revenue()).toMatchObject({ total: PRICE + price, rate_limit_purchase: { count: 1, total_cents: price } });
   });
 });

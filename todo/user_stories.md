@@ -98,7 +98,7 @@ This document contains user stories for the HashBin.org platform, organized by u
   - _Paths: UI: `/upload.html` (client-side hash) | API: `POST /api/content` (server verifies)_
 - [UI: ✅ | API: ✅] **As a content publisher**, I would like to select retention duration (minimum 30 days) so that I can control how long content is stored.
   - _Paths: UI: `/upload.html` (duration selector) | API: `POST /api/content` (retention_days param)_
-- [UI: ✅ | API: ✅] **As a content publisher**, I would like to see the cost calculation ($0.03/GB/month) before upload so that I know the price before committing.
+- [UI: ✅ | API: ✅] **As a content publisher**, I would like to see the cost calculation ($0.000465 + $0.0285/GB/month) before upload so that I know the price before committing.
   - _Paths: UI: `/upload.html` (live cost calculator) | API: Pricing logic in content handler_
 - [UI: N/A | API: ✅] **As a content publisher**, I would like my balance automatically deducted on successful upload so that payment is seamless.
   - _Paths: API: `POST /api/content` (deducts balance atomically)_
@@ -334,7 +334,7 @@ This document contains user stories for the HashBin.org platform, organized by u
 - [UI: N/A | API: ✅] **As the system**, I would like to update balances atomically so that financial operations are consistent.
 - [UI: N/A | API: ✅] **As the system**, I would like to track all transactions so that financial records are complete.
 - [UI: N/A | API: ✅] **As the system**, I would like to enforce minimum payments ($1.00) so that processing fees are covered.
-- [UI: N/A | API: ✅] **As the system**, I would like to calculate pricing as Size × Duration × $0.03 so that costs are transparent.
+- [UI: N/A | API: ✅] **As the system**, I would like to calculate pricing as a flat part per upload plus Size × Duration × a generated rate so that costs are transparent.
 
 ### Rate Limiting System
 - [UI: N/A | API: ✅] **As the system**, I would like to enforce MTBR (minimum time between requests) so that content access is controlled.

@@ -56,6 +56,9 @@ HashBin on 2026-10-24 and kept until 2027-10-25; after changing a `.org` file, r
 
 ### How much do I need to charge, and for what?
 
+*Superseded 2026-12-25: storage is $0.0285 per GB-month plus $0.000465 per upload, generated from
+costs ([prices](prices.md)). The advice below was written for $0.03.*
+
 **Keep $0.03/GB-month for storage and keep downloads free. Change four things around them.**
 
 Fixed costs are about **$80 a year** ($79.70): Workers Paid at $60, domain renewals at $17.70,

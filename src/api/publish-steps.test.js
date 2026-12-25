@@ -78,7 +78,7 @@ describe('publish steps (DBA B17 VX10)', () => {
     const started = await put(settings);
     expect(started.status).toBe(202);
     const view = await started.json();
-    expect(view).toMatchObject({ state: 'pending', approval_url: `${ISSUER}/approve.html#enr_ticket`, steps: settings.steps, cost_cents: PRICE_MICRODOLLARS.publish_steps_setup / 10000 });
+    expect(view).toMatchObject({ state: 'pending', approval_url: `${ISSUER}/approve.html#enr_ticket`, steps: settings.steps, cost_cents: 1, cost_microdollars: PRICE_MICRODOLLARS.publish_steps_setup });
     expect(JSON.stringify(view)).not.toContain('secret-poll');
     const { header, payload } = dba.enrollments[0];
     expect(header.jwk.d).toBeUndefined();
@@ -90,7 +90,7 @@ describe('publish steps (DBA B17 VX10)', () => {
     const before = await balance();
     const ran = await run(TEXT_CID, { steps: ['summary', 'metadata'] });
     expect(ran.status).toBe(200);
-    expect(await ran.json()).toMatchObject({ notes: { summary: { summary: 'fake summary' }, metadata: { title: 'fake title', keywords: ['disk', 'ops'] } }, results: { summary: { ok: true }, metadata: { ok: true } }, cost_cents: 2 * PRICE_MICRODOLLARS.publish_step / 10000, dba_cost_microdollars: 40 });
+    expect(await ran.json()).toMatchObject({ notes: { summary: { summary: 'fake summary' }, metadata: { title: 'fake title', keywords: ['disk', 'ops'] } }, results: { summary: { ok: true }, metadata: { ok: true } }, cost_cents: 1, cost_microdollars: 2 * PRICE_MICRODOLLARS.publish_step, dba_cost_microdollars: 40 });
     expect(before - await balance()).toBe(2 * PRICE_MICRODOLLARS.publish_step);
     const call = dba.calls[0];
     expect(call).toMatchObject({ path: '/api/v1/gemini/generate', authorization: expect.stringMatching(/^DBA ey/), proof: { htm: 'POST', htu: `${ISSUER}/api/v1/gemini/generate` } });

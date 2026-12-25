@@ -32,7 +32,7 @@ assert_status "$status" "200" "E-001: Extend content retention"
 assert_json_field "$body" "expires_at" "E-001: Response contains new expires_at"
 
 # E-002: Extension deducts balance
-balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_before=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 # Upload new content
 new_content=$(printf 'Another content for extension %.0s' {1..10})
 new_file=$(create_temp_file "$new_content")
@@ -40,7 +40,7 @@ response=$(http_post_file "/api/content?retention_months=1" "$new_file" "$AUTH_H
 new_cid=$(get_body "$response" | json_get "cid")
 # Extend it
 http_post "/api/content/$new_cid/extend" '{"additional_months":1}' "$AUTH_HEADER" > /dev/null
-balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_cents")
+balance_after=$(http_get "/api/balance" "$AUTH_HEADER" | get_body | json_get "balance_microdollars")
 if [ "$balance_after" -lt "$balance_before" ]; then
   pass "E-002: Extension deducts balance"
 else

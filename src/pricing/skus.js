@@ -5,17 +5,15 @@
 
 import {
   COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
-  METER_ROWS_PER_CHARGE, UPLOAD_COST_DOLLARS, downloadAllowance, downloadCostDollars, joinedSummaryWorstCostMicrodollars,
+  METER_ROWS_PER_CHARGE, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS, joinedSummaryWorstCostMicrodollars,
 } from '../utils/cost-policy.js';
 import { floorPrice } from './generate.js';
 import {
-  BASE_RATE_PER_GB_PER_MONTH, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
+  STORAGE_MICRODOLLARS_PER_GB_MONTH, UPLOAD_PRICE_MICRODOLLARS, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
   ALIAS_SALE_MINIMUM_FEE_CENTS,
 } from '../utils/pricing.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
 
-const GIB_IN_GB = 1024 ** 3 / 1e9;
-const ONE_CENT_FILE = { size_bytes: 65, retention_months: 1, retention_payments: [{ amount_cents: 1 }], r2_meta_version: 2 };
 
 /** Cost, in µ$, of one action made of these Cloudflare operations. */
 function operationsCost({ worker = 0, cpuMs = 0, doRequests = 0, rowsRead = 0, rowsWritten = 0, r2A = 0, r2B = 0 }) {
@@ -47,21 +45,20 @@ const aliasRecurringCost = months =>
   2 * 250 / 1e9 * (P.doStoragePerGBMonth + P.r2StoragePerGBMonth) * 1e6 + METER;
 
 export const SKUS = {
-  storage_gib_month: {
-    description: 'Retention of one GiB for one month, with its included download allowance',
-    unit: 'GiB-month', charge: 'rent',
-    // R2 storage plus the allowance downloadAllowance() grants per GB-month (cost-policy.js).
-    cost_microdollars: GIB_IN_GB * (P.r2StoragePerGBMonth * 1e6 + P.downloadsPerGBMonth * DOWNLOAD),
-    price_microdollars: Math.round(BASE_RATE_PER_GB_PER_MONTH * GIB_IN_GB * 1e6),
-    basis: `R2 storage at $${P.r2StoragePerGBMonth}/GB-month and ${P.downloadsPerGBMonth} included downloads per GB-month at ${DOWNLOAD.toFixed(2)} µ$ each.`,
-  },
-  storage_minimum: {
-    description: 'The smallest retention charge (one cent), for a file above 64 bytes',
+  upload: {
+    description: 'One upload or extension of a file above 64 bytes, with its included downloads (storage is charged separately)',
     unit: 'upload', charge: 'action',
-    // The upload's operations and the allowance downloadAllowance() grants a one-cent file.
-    cost_microdollars: (UPLOAD_COST_DOLLARS + downloadAllowance(ONE_CENT_FILE) * downloadCostDollars(ONE_CENT_FILE)) * 1e6,
-    price_microdollars: MICRO_PER_CENT,
-    basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus the ${downloadAllowance(ONE_CENT_FILE)} downloads downloadAllowance() grants a one-cent file.`,
+    cost_microdollars: UPLOAD_WITH_DOWNLOADS_COST_DOLLARS * 1e6,
+    price_microdollars: UPLOAD_PRICE_MICRODOLLARS,
+    basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus ${P.downloadsPerUpload} included downloads at ${DOWNLOAD.toFixed(2)} µ$, each with a reservation of its own (a DO request, 3 row reads and a row write).`,
+  },
+  storage_gb_month: {
+    description: 'Retention of one GB (10^9 bytes) for one month, with its included downloads',
+    unit: 'GB-month', charge: 'rent',
+    // R2 storage plus the downloads includedDownloads() grants per GB-month (cost-policy.js).
+    cost_microdollars: STORAGE_GB_MONTH_COST_DOLLARS * 1e6,
+    price_microdollars: STORAGE_MICRODOLLARS_PER_GB_MONTH,
+    basis: `R2 storage at $${P.r2StoragePerGBMonth}/GB-month and ${P.downloadsPerGBMonth} included downloads per GB-month at ${DOWNLOAD.toFixed(2)} µ$ each.`,
   },
   identified_download: {
     description: 'One funded download (GET, HEAD or cache hit) on 256t.us, of a file of any size',
