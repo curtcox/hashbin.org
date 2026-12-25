@@ -222,6 +222,16 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
 - [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy needs:ops who:curt after:ai-host-models-2027
   Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
+- [ ] Tech debt round 2: things the ratchets do not measure ^debt2 who:claude needs:js,tests
+  - [/] Replace the grep-based shell checks with Vitest; npm test runs what CI runs ^B36 who:claude needs:js,tests
+    Three of the seven fail since B26-B34 moved the code they grep for; none run in CI except auth-gate, grep-patterns and git-sha. Coverage collection calls npm test, so it breaks too.
+  - [ ] Remove dead exports and flag new ones in check:quality ^B37 who:claude needs:js
+  - [ ] Lint at zero warnings, and fail on new ones ^B38 who:claude needs:js
+  - [ ] Admin statistics report only counters something writes ^B39 who:claude needs:js
+    total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
+  - [ ] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js
+  - [ ] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js after:B41-decide
+    Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
 
 ## Ecosystem principles
 
