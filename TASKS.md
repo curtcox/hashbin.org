@@ -222,6 +222,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
 - [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy needs:ops who:curt after:ai-host-models-2027
   Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
+  - [ ] Publish Notebook Online at notebook.hashbin.page ^notebook-deploy needs:ops who:curt after:ai-host-models-2027
+    Dispatch deploy-ai-host.yml first (it also publishes the -2026-12 entries), then deploy-owned-apps.yml with app=notebook, then run node scripts/verify-owned-apps.mjs.
 - [x] Tech debt round 2: things the ratchets do not measure ^debt2 who:claude needs:js,tests done:2026-12-25
   - [x] Replace the grep-based shell checks with Vitest; npm test runs what CI runs ^B36 who:claude needs:js,tests done:2026-12-25
     Three of the seven fail since B26-B34 moved the code they grep for; none run in CI except auth-gate, grep-patterns and git-sha. Coverage collection calls npm test, so it breaks too.

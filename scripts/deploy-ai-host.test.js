@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {AI_HOST,AI_HOST_ENTRIES,FLEET_HOST,RETIRED_MODELS,SLIDES_HOST,assertAiHostPreserved,validateAiHost,aiHostVersionHeaders} from './deploy-ai-host.mjs';
+import {AI_HOST,AI_HOST_ENTRIES,FLEET_HOST,NOTEBOOK_HOST,RETIRED_MODELS,SLIDES_HOST,assertAiHostPreserved,validateAiHost,aiHostVersionHeaders} from './deploy-ai-host.mjs';
 describe('AI credential host registry',()=>{
   it('keeps Python and R response policies in separate version paths',()=>{
     const policy=origin=>'/*\n  Content-Security-Policy: frame-ancestors '+origin+'\n';
@@ -51,6 +51,22 @@ describe('Slidev credential host',()=>{
  });
 });
 
+describe('Notebook credential host',()=>{
+ it('allows only the Notebook canonical origin on its own v0.12.1 entry',()=>{
+  expect(NOTEBOOK_HOST).toEqual({path:'notebook-v0.12.1',kitVersion:'0.12.1',allowedOrigins:['https://notebook.hashbin.page']});
+  expect(()=>validateAiHost({allowedOrigins:NOTEBOOK_HOST.allowedOrigins},NOTEBOOK_HOST.path)).not.toThrow();
+  for(const origin of ['https://curtcox.github.io','https://python.hashbin.page','https://evil.example'])expect(()=>validateAiHost({allowedOrigins:[...NOTEBOOK_HOST.allowedOrigins,origin]},NOTEBOOK_HOST.path)).toThrow('registry review');
+  for(const {id} of AI_HOST_ENTRIES.filter(entry=>entry.id!==NOTEBOOK_HOST.path))expect(()=>validateAiHost({allowedOrigins:NOTEBOOK_HOST.allowedOrigins},id)).toThrow('registry review');
+ });
+ it('has a checked-in config that pins no retired model, and scopes its policy to its path',()=>{
+  const {config}=AI_HOST_ENTRIES.find(entry=>entry.id===NOTEBOOK_HOST.path),checked=JSON.parse(readFileSync(new URL(config,import.meta.url),'utf8'));
+  expect(()=>validateAiHost(checked,NOTEBOOK_HOST.path)).not.toThrow();
+  expect(checked.models.map(model=>model.ref)).toEqual(['openai:gpt-6-luna']);
+  expect(()=>validateAiHost({...checked,models:[{ref:RETIRED_MODELS[0]}]},NOTEBOOK_HOST.path)).toThrow('retired');
+  expect(aiHostVersionHeaders(NOTEBOOK_HOST.path,'/*\n  Content-Security-Policy: frame-ancestors https://notebook.hashbin.page\n')).toBe('/notebook-v0.12.1/*\n  Content-Security-Policy: frame-ancestors https://notebook.hashbin.page\n');
+ });
+});
+
 describe('published host immutability',()=>{
  const entry={bytes:3,sha256:'a'.repeat(64)},assets={'v0.4.0/host.html':entry,'v0.4.3/host.html':entry,'fleet-v0.4.3/fleet-host.mjs':entry};
  const fetchSource=async()=>new Response(JSON.stringify({assets}));
@@ -60,7 +76,7 @@ describe('published host immutability',()=>{
 
 describe('entries with models that outlive the 2027-01-14 OpenAI shutdown',()=>{
  const config=entry=>JSON.parse(readFileSync(new URL(entry.config,import.meta.url),'utf8'));
- const current=AI_HOST_ENTRIES.filter(entry=>!entry.legacy),legacy=AI_HOST_ENTRIES.filter(entry=>entry.legacy);
+ const current=AI_HOST_ENTRIES.filter(entry=>entry.path.endsWith('-2026-12')),legacy=AI_HOST_ENTRIES.filter(entry=>entry.legacy);
  it('keeps the four legacy entries and adds one new entry for each, on the same kit and origins',()=>{
   expect(legacy.map(entry=>entry.path)).toEqual(['v0.4.0','v0.4.3','fleet-v0.4.3','slides-v0.4.4']);
   expect(current.map(entry=>entry.path)).toEqual(['python-v0.4.0-2026-12','r-v0.4.3-2026-12','fleet-v0.4.3-2026-12','slides-v0.4.4-2026-12']);

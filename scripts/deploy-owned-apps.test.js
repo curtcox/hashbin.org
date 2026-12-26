@@ -14,8 +14,9 @@ describe('first-party app deployment boundaries', () => {
 
   it('uses a distinct editor origin for each app and a separate preview site', () => {
     const origins = Object.keys(OWNED_APPS).map(ownedAppOrigin);
-    expect(new Set(origins).size).toBe(15);
+    expect(new Set(origins).size).toBe(16);
     expect(ownedAppOrigin('slides')).toBe('https://slides.hashbin.page');
+    expect(ownedAppOrigin('notebook')).toBe('https://notebook.hashbin.page');
     expect(ownedAppOrigin('audio')).toBe('https://audio.hashbin.page');
     expect(origins.every(origin => /^https:\/\/[a-z]+\.hashbin\.page$/.test(origin))).toBe(true);
     expect(ownedAppOrigin('pages-preview')).toBe('https://pages.hashbin.us');

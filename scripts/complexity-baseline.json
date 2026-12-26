@@ -4,7 +4,7 @@
     "frontend/js/disputes.js#validateDisputeForm": 29,
     "frontend/js/domain-migration.js#validateMigration": 34,
     "frontend/js/transactions.js#buildTransactionDetails": 32,
-    "scripts/deploy-owned-apps.mjs#stageOwnedApp": 43,
+    "scripts/deploy-owned-apps.mjs#stageOwnedApp": 42,
     "scripts/docs/docs-site.mjs#buildDocsSite": 36,
     "scripts/owned-apps/migration.js#validateMigration": 34,
     "scripts/pin-runtime.mjs#pinRuntime": 33,

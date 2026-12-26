@@ -15,7 +15,7 @@ parent-domain cookies. Getting the domains onto the Public Suffix List is a poss
 not a requirement.
 
 The editors are `pages`, `python`, `manim`, `gnuplot`, `sheets`, `modl`, `diagram`, `upload`,
-`textpad`, `audio`, `r`, `livelier`, `apptron`, `gripeline` and `slides`. `scripts/owned-apps.mjs`
+`textpad`, `audio`, `r`, `livelier`, `apptron`, `gripeline`, `slides` and `notebook`. `scripts/owned-apps.mjs`
 is the registry of their source repositories, public client IDs and old GitHub Pages addresses.
 Every editor's registered web return URL is exactly its canonical origin with path `/`; Textpad
 also keeps its Expo and Flutter OAuth schemes. Never reassign an app hostname to another owner.
@@ -33,7 +33,7 @@ client checkout into the ignored `build-reports/owned-apps/<slug>/public`. It re
 secret or development directories and files over 25 MiB, adds the shared recovery page
 (`/migration.html`), rehashes offline manifests after its own changes, and writes `release.json`
 with the source repository, revision, dirty state and every deployed asset hash. For `r`,
-`livelier`, `audio`, `apptron`, `gripeline` and `slides` it refuses a bundle whose
+`livelier`, `audio`, `apptron`, `gripeline`, `slides` and `notebook` it refuses a bundle whose
 `hashbin-client-id` meta tag differs from the registry. Textpad and the report helpers pin SDK
 v0.4.0. The stager keeps each bundled Fragment Kit's root `LICENSE` even when an offline
 manifest lists only `src/` and `vendor/`.
@@ -85,6 +85,9 @@ workflow after a client change to update the canonical site.
 - **Slides (Slidev Online):** staged from `curtcox/slidev` `online/dist`; the stager adds the
   migration modules and rehashes its offline manifest with the `slidevonline-` prefix. The
   publisher's `release.json` is kept out of that manifest.
+- **Notebook (Notebook Online):** staged from `curtcox/notebooks`' own offline manifest, with no
+  build, and rehashed with the `notebookonline-` prefix. Python runs only in the SDK's opaque
+  sandbox. HashBin refuses its client ID from the GitHub Pages copy, which turns saving off there.
 - **Gnuplot:** the WASM engine runs in the SDK's opaque sandbox (`createSandbox({ origin:
   'opaque' })`, `src/gnuplot-sandbox.js` there), not on the editor origin, so user Gnuplot
   programs never share the editor's storage. The app-safety report has no worker advisory

@@ -1,4 +1,4 @@
-/* global pagesApp, Project, PythonOnline */
+/* global pagesApp, Project, PythonOnline, NotebookOnline */
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFile, mkdir } from 'node:fs/promises';
@@ -45,6 +45,11 @@ try {
         await page.waitForSelector('body[data-editor-ready="true"]');
         await page.locator('#preview iframe').first().waitFor();
         assert.equal(await page.locator('meta[name="hashbin-client-id"]').getAttribute('content'), OWNED_APPS.slides.appId);
+      } else if (slug === 'notebook') {
+        await page.waitForSelector('body[data-ready="true"]');
+        assert.equal(await page.locator('meta[name="hashbin-client-id"]').getAttribute('content'), OWNED_APPS.notebook.appId);
+        await page.evaluate(() => { NotebookOnline.setSource('```{python}\n21*2\n```\n'); return NotebookOnline.run(); });
+        await page.waitForFunction(() => document.querySelector('.cell-output').textContent.trim() === '42', null, { timeout: 90000 });
       } else if (slug === 'gnuplot') {
         await page.waitForFunction(() => /^Rendered in/.test(document.getElementById('status').textContent));
         assert.ok(await page.locator('#preview svg').count());

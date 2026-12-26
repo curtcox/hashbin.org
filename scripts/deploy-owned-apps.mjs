@@ -9,6 +9,8 @@ import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 import { splitRuntimeAssets } from './owned-apps/apptron-assets.mjs';
 
 export const REMAINING_AI_APPS=Object.freeze(['gnuplot','livelier','audio','pages','manim','apptron','sheets','modl','gripeline']);
+/** Cache-name prefixes of the editors whose offline manifest is always rehashed, with no hosted headers. */
+const OFFLINE_PREFIXES=Object.freeze({audio:'audioonline-',slides:'slidevonline-',notebook:'notebookonline-'});
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -131,7 +133,7 @@ async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
   await rm(destination, { recursive: true, force: true });
   await mkdir(assets, { recursive: true });
   let manifest;
-  if (['pages', 'python', 'gnuplot', 'gripeline', 'slides'].includes(slug)) {
+  if (['pages', 'python', 'gnuplot', 'gripeline', 'slides', 'notebook'].includes(slug)) {
     manifest = await readOfflineManifest(source);
     await copy(source, assets, [...localAssets(manifest), 'offline-assets.js', 'service-worker.js']);
     if (slug === 'pages') {
@@ -187,8 +189,7 @@ async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
     // Rehash app-owned migration modules after applying hosted configuration.
     if (slug === 'pages') await refreshOfflineManifest(assets, manifest, 'pagesonline-', hostedHeaders(slug));
     if (slug === 'manim' && manifest.assets) await refreshOfflineManifest(assets, manifest, 'manimonline-');
-    if (slug === 'audio') await refreshOfflineManifest(assets, manifest, 'audioonline-');
-    if (slug === 'slides') await refreshOfflineManifest(assets, manifest, 'slidevonline-');
+    if (OFFLINE_PREFIXES[slug]) await refreshOfflineManifest(assets, manifest, OFFLINE_PREFIXES[slug]);
     if (['sheets', 'modl', 'r', 'livelier', 'apptron', 'gripeline'].includes(slug) && manifest?.assets) await refreshOfflineManifest(assets, manifest, slug + '-offline-', slug === 'sheets' ? hostedHeaders(slug) : '');
   }
   await writeFile(join(assets, '_headers'), hostedHeaders(slug, slug === 'textpad' ? await readFile(join(assets, 'index.html'), 'utf8') : ''));
@@ -201,7 +202,7 @@ async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
     await writeFile(join(destination, 'worker.js'), 'import files from "./chunks.json";\nimport {chunkResponse} from "./chunk-response.js";\nexport default {fetch(request,env){return chunkResponse(request,env.ASSETS,files);}};\n');
   }
   const index = slug === 'pages-preview' ? '' : await readFile(join(assets, 'index.html'), 'utf8');
-  if (['r', 'livelier', 'audio', 'apptron', 'gripeline', 'slides'].includes(slug) && !index.includes('name="hashbin-client-id" content="' + (app.appId ?? '') + '"')) throw new Error('The registered public client ID does not match the staged app.');
+  if (['r', 'livelier', 'audio', 'apptron', 'gripeline', 'slides', 'notebook'].includes(slug) && !index.includes('name="hashbin-client-id" content="' + (app.appId ?? '') + '"')) throw new Error('The registered public client ID does not match the staged app.');
   const inventory = await assetInventory(assets);
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim();
   const dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: source, encoding: 'utf8' }).trim());
