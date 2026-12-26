@@ -132,7 +132,7 @@ else
 fi
 
 # A-021: API key format is correct
-if echo "$api_key" | grep -qE '^hbk_[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{22}$'; then
+if grep -qE '^hbk_[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{43}\.[a-zA-Z0-9_-]{22}$' <<<"$api_key"; then
   pass "A-021: API key format is correct (signed hbk_)"
 else
   fail "A-021: API key format is correct" "Expected signed hbk_ key"
@@ -209,7 +209,7 @@ for i in $(seq 1 $max_attempts); do
   status=$(get_status "$response")
   if [ "$status" = "400" ]; then
     body=$(get_body "$response")
-    if echo "$body" | grep -qi "limit\|maximum\|max"; then
+    if grep -qi "limit\|maximum\|max" <<<"$body"; then
       pass "A-029: Max API keys enforced (after $keys_created keys)"
       break
     fi

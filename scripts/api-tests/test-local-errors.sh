@@ -72,7 +72,7 @@ test_errors_ok=0
 # Test 1: Check auth error format
 response=$(http_get "/api/balance")
 body=$(get_body "$response")
-if echo "$body" | grep -q '"error"\|"message"'; then
+if grep -q '"error"\|"message"' <<<"$body"; then
   test_errors_ok=$((test_errors_ok + 1))
 fi
 test_errors=$((test_errors + 1))
@@ -83,7 +83,7 @@ TEMP_FILES+=("$temp_file2")
 echo "bad json" > "$temp_file2"
 response=$(curl -sf -w "\n%{http_code}" -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" --data-binary "@$temp_file2" "$BASE_URL/api/balance/dev-deposit" 2>&1 || echo -e "\n400")
 body=$(get_body "$response")
-if echo "$body" | grep -q '"error"\|"message"'; then
+if grep -q '"error"\|"message"' <<<"$body"; then
   test_errors_ok=$((test_errors_ok + 1))
 fi
 test_errors=$((test_errors + 1))
@@ -91,7 +91,7 @@ test_errors=$((test_errors + 1))
 # Test 3: Check 404 error format
 response=$(http_get "/api/nonexistent" "$AUTH_HEADER")
 body=$(get_body "$response")
-if echo "$body" | grep -q '"error"\|"message"'; then
+if grep -q '"error"\|"message"' <<<"$body"; then
   test_errors_ok=$((test_errors_ok + 1))
 fi
 test_errors=$((test_errors + 1))

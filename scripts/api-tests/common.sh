@@ -214,7 +214,7 @@ assert_contains() {
   local substring="$2"
   local test_name="$3"
   
-  if echo "$text" | grep -q "$substring"; then
+  if grep -q "$substring" <<<"$text"; then
     pass "$test_name"
     return 0
   else
@@ -228,7 +228,7 @@ assert_not_contains() {
   local substring="$2"
   local test_name="$3"
   
-  if ! echo "$text" | grep -q "$substring"; then
+  if ! grep -q "$substring" <<<"$text"; then
     pass "$test_name"
     return 0
   else
@@ -242,7 +242,7 @@ assert_json_field() {
   local field="$2"
   local test_name="$3"
   
-  if echo "$json" | grep -q "\"$field\""; then
+  if grep -q "\"$field\"" <<<"$json"; then
     pass "$test_name"
     return 0
   else

@@ -31,7 +31,7 @@ response=$(curl -sL -w "\n%{http_code}" "$BASE_URL/info/$test_cid")
 status=$(echo "$response" | tail -n1)
 html=$(echo "$response" | sed '$d')
 
-if [ "$status" = "200" ] && echo "$html" | grep -q "Content Information"; then
+if [ "$status" = "200" ] && grep -q "Content Information" <<<"$html"; then
   pass "DE-001: /info/{cid} route redirects to info.html"
 else
   fail "DE-001: /info/{cid} route redirects to info.html" "Status: $status"
@@ -40,7 +40,7 @@ fi
 # DE-002: Test that info page URL contains CID parameter
 response_url=$(curl -sL -w "\n%{url_effective}" -o /dev/null "$BASE_URL/info/$test_cid")
 
-if echo "$response_url" | grep -q "cid=$test_cid"; then
+if grep -q "cid=$test_cid" <<<"$response_url"; then
   pass "DE-002: Info page redirects with CID parameter"
 else
   fail "DE-002: Info page redirects with CID parameter" "URL: $response_url"
@@ -75,7 +75,7 @@ fi
 
 # DE-005: Verify metadata includes contested field
 metadata=$(curl -s "$BASE_URL/api/content/$test_cid" -H "$AUTH_HEADER")
-if echo "$metadata" | grep -q '"contested"'; then
+if grep -q '"contested"' <<<"$metadata"; then
   pass "DE-005: Content metadata includes contested field"
 else
   fail "DE-005: Content metadata includes contested field" "Field not found"

@@ -34,7 +34,7 @@ else
 fi
 
 # U-002: Upload returns valid 256t hash
-if echo "$cid" | grep -qE '^[0-9A-Za-z_-]+$'; then
+if grep -qE '^[0-9A-Za-z_-]+$' <<<"$cid"; then
   pass "U-002: CID is valid 256t format"
 else
   fail "U-002: CID is valid 256t format" "Invalid characters in CID: $cid"
@@ -181,7 +181,7 @@ test_cid=$(json_get "$body" "cid")
 response=$(http_get "/api/content/$test_cid" "$AUTH_HEADER")
 body=$(get_body "$response")
 content_type=$(json_get "$body" "content_type")
-if echo "$content_type" | grep -qi "json"; then
+if grep -qi "json" <<<"$content_type"; then
   pass "U-031: Content type stored correctly"
 else
   fail "U-031: Content type stored correctly" "Expected json, got $content_type"

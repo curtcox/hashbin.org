@@ -81,7 +81,7 @@ fi
 check_api_success() {
     local body="$1"
     # Use grep with regex to handle optional whitespace around the colon
-    echo "$body" | grep -qE '"success"\s*:\s*true'
+    grep -qE '"success"\s*:\s*true' <<<"$body"
 }
 
 # Function to extract error messages from API response

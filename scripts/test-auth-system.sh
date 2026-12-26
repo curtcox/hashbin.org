@@ -73,7 +73,7 @@ echo ""
 log_test "Root endpoint is accessible without authentication"
 
 RESPONSE=$(curl -s "$BASE_URL/")
-if echo "$RESPONSE" | grep -q '"service"[[:space:]]*:[[:space:]]*"HashBin.org API"'; then
+if grep -q '"service"[[:space:]]*:[[:space:]]*"HashBin.org API"' <<<"$RESPONSE"; then
   log_pass "Root endpoint returned expected service info"
 else
   log_fail "Root endpoint response incorrect"
@@ -86,11 +86,11 @@ fi
 log_test "Health endpoint is accessible without authentication"
 
 RESPONSE=$(curl -s "$BASE_URL/health")
-if echo "$RESPONSE" | grep -q '"status"[[:space:]]*:[[:space:]]*"healthy"'; then
+if grep -q '"status"[[:space:]]*:[[:space:]]*"healthy"' <<<"$RESPONSE"; then
   log_pass "Health endpoint shows healthy status"
 else
   # Degraded is also acceptable
-  if echo "$RESPONSE" | grep -q '"status"[[:space:]]*:[[:space:]]*"degraded"'; then
+  if grep -q '"status"[[:space:]]*:[[:space:]]*"degraded"' <<<"$RESPONSE"; then
     log_pass "Health endpoint shows degraded status (acceptable)"
   else
     log_fail "Health endpoint not accessible"
@@ -108,7 +108,7 @@ HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "401" ]; then
-  if echo "$BODY" | grep -q '"error"[[:space:]]*:[[:space:]]*"AUTH_MISSING"'; then
+  if grep -q '"error"[[:space:]]*:[[:space:]]*"AUTH_MISSING"' <<<"$BODY"; then
     log_pass "Session endpoint returns 401 with AUTH_MISSING"
   else
     log_fail "Session endpoint returns 401 but wrong error code"
@@ -131,7 +131,7 @@ HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "401" ]; then
-  if echo "$BODY" | grep -q '"error"[[:space:]]*:[[:space:]]*"AUTH_INVALID_FORMAT"'; then
+  if grep -q '"error"[[:space:]]*:[[:space:]]*"AUTH_INVALID_FORMAT"' <<<"$BODY"; then
     log_pass "Invalid auth format rejected with AUTH_INVALID_FORMAT"
   else
     log_fail "Invalid auth format rejected but wrong error code"
@@ -265,7 +265,7 @@ log_test "Rate limiting is active"
 # Make multiple requests and check for rate limit headers
 for i in {1..3}; do
   RESPONSE=$(curl -s -I "$BASE_URL/")
-  if echo "$RESPONSE" | grep -qi "x-ratelimit"; then
+  if grep -qi "x-ratelimit" <<<"$RESPONSE"; then
     log_pass "Rate limiting headers present"
     break
   fi
@@ -281,8 +281,8 @@ done
 log_test "Health check reports Durable Objects status"
 
 RESPONSE=$(curl -s "$BASE_URL/health")
-if echo "$RESPONSE" | grep -q '"durableObjects"'; then
-  if echo "$RESPONSE" | grep -q '"USER_PROFILES"'; then
+if grep -q '"durableObjects"' <<<"$RESPONSE"; then
+  if grep -q '"USER_PROFILES"' <<<"$RESPONSE"; then
     log_pass "Health check reports USER_PROFILES status"
   else
     log_fail "Health check missing USER_PROFILES status"
@@ -312,7 +312,7 @@ fi
 log_test "Logout endpoint requires authentication"
 
 RESPONSE=$(curl -s -X POST "$BASE_URL/api/auth/logout" -H "Content-Type: application/json")
-if echo "$RESPONSE" | grep -q '"AUTH_MISSING"'; then
+if grep -q '"AUTH_MISSING"' <<<"$RESPONSE"; then
   log_pass "Logout endpoint correctly requires authentication"
 else
   log_fail "Logout endpoint should require authentication"

@@ -59,7 +59,7 @@ if [ "$HTTP_CODE" != "200" ]; then
   exit 1
 fi
 
-if ! echo "$BODY" | grep -q "<title>.*HashBin"; then
+if ! grep -q "<title>.*HashBin" <<<"$BODY"; then
   echo "❌ FAILED: Home page does not have a HashBin title"
   echo "Response: $BODY"
   exit 1
@@ -85,19 +85,19 @@ if [ "$HTTP_CODE" != "200" ]; then
 fi
 
 # Check for healthy or degraded (both are acceptable for deployment)
-if echo "$BODY" | grep -q '"status"[[:space:]]*:[[:space:]]*"unhealthy"'; then
+if grep -q '"status"[[:space:]]*:[[:space:]]*"unhealthy"' <<<"$BODY"; then
   echo "❌ FAILED: Health status is 'unhealthy'"
   echo "Response: $BODY"
   exit 1
 fi
 
-if echo "$BODY" | grep -q '"status"[[:space:]]*:[[:space:]]*"degraded"'; then
+if grep -q '"status"[[:space:]]*:[[:space:]]*"degraded"' <<<"$BODY"; then
   echo "⚠️  WARNING: Health status is 'degraded' (some services may have issues)"
 fi
 
 # Verify environment matches (if not custom URL)
 if [ "$ENV_NAME" != "custom" ]; then
-  if ! echo "$BODY" | grep -q "\"environment\"[[:space:]]*:[[:space:]]*\"$ENV_NAME\""; then
+  if ! grep -q "\"environment\"[[:space:]]*:[[:space:]]*\"$ENV_NAME\"" <<<"$BODY"; then
     echo "⚠️  WARNING: Environment mismatch (expected $ENV_NAME)"
   fi
 fi
@@ -121,7 +121,7 @@ else
   # Fallback to grep for systems without jq
   WORKER_STATUS=$(echo "$BODY" | grep -o '"worker"[^}]*"status":"[^"]*"' | grep -o '"status":"[^"]*"' | cut -d'"' -f4 | head -1)
   ENV_STATUS=$(echo "$BODY" | grep -o '"environment"[^}]*"status":"[^"]*"' | grep -o '"status":"[^"]*"' | cut -d'"' -f4 | head -1)
-  OAUTH_SIGNING_KEY_CONFIGURED=$(echo "$BODY" | grep -q '"oauthSigningKeyConfigured"[[:space:]]*:[[:space:]]*true' && echo "true" || echo "false")
+  OAUTH_SIGNING_KEY_CONFIGURED=$(grep -q '"oauthSigningKeyConfigured"[[:space:]]*:[[:space:]]*true' <<<"$BODY" && echo "true" || echo "false")
   DO_STATUS=$(echo "$BODY" | grep -o '"durableObjects"[^}]*"status":"[^"]*"' | grep -o '"status":"[^"]*"' | cut -d'"' -f4 | head -1)
   R2_STATUS=$(echo "$BODY" | grep -o '"r2"[^}]*"status":"[^"]*"' | grep -o '"status":"[^"]*"' | cut -d'"' -f4 | head -1)
 fi

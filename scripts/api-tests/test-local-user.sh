@@ -17,7 +17,7 @@ response=$(http_get "/api/user/uploads" "$NEW_AUTH")
 status=$(get_status "$response")
 body=$(get_body "$response")
 assert_status "$status" "200" "UD-003: List user uploads for new user"
-if echo "$body" | grep -q '\[\]' || echo "$body" | grep -q '"uploads".*\[\]'; then
+if grep -q '\[\]' <<<"$body" || grep -q '"uploads".*\[\]' <<<"$body"; then
   pass "UD-003: New user has empty uploads array"
 else
   # Check if there are no uploads listed
@@ -48,7 +48,7 @@ response=$(http_get "/api/user/uploads" "$USER_AUTH")
 status=$(get_status "$response")
 body=$(get_body "$response")
 assert_status "$status" "200" "UD-001: List user uploads"
-if echo "$body" | grep -q '\['; then
+if grep -q '\[' <<<"$body"; then
   pass "UD-001: Response is array or contains array"
 else
   fail "UD-001: Response is array" "Not an array format"

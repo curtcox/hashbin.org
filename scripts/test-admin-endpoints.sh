@@ -94,7 +94,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "timestamp"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "timestamp" <<<"$BODY"; then
   log_pass "Platform stats endpoint works"
   echo "Sample response: $BODY" | head -c 200
 else
@@ -110,7 +110,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "summary"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "summary" <<<"$BODY"; then
   log_pass "Financial stats endpoint works"
 else
   log_fail "Financial stats failed"
@@ -125,7 +125,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "total_files"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "total_files" <<<"$BODY"; then
   log_pass "Content stats endpoint works"
 else
   log_fail "Content stats failed"
@@ -140,7 +140,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "response_times"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "response_times" <<<"$BODY"; then
   log_pass "Admin health endpoint works"
   echo "Response: $BODY" | head -c 200
 else
@@ -156,7 +156,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "alerts"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "alerts" <<<"$BODY"; then
   log_pass "Alerts endpoint works"
 else
   log_fail "Alerts endpoint failed"
@@ -171,7 +171,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" = "200" ] && echo "$BODY" | grep -q "entries"; then
+if [ "$HTTP_CODE" = "200" ] && grep -q "entries" <<<"$BODY"; then
   log_pass "Audit log endpoint works"
   echo "Response: $BODY" | head -c 200
 else

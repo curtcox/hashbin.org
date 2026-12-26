@@ -56,14 +56,14 @@ fi
 
 # D-004: Download sets content type
 headers=$(curl -sI "$BASE_URL/$test_cid")
-if echo "$headers" | grep -qi "content-type.*text"; then
+if grep -qi "content-type.*text" <<<"$headers"; then
   pass "D-004: Download sets content type"
 else
   fail "D-004: Download sets content type" "Content-Type header not found or incorrect"
 fi
 
 # D-005: Download sets content length
-if echo "$headers" | grep -qi "content-length"; then
+if grep -qi "content-length" <<<"$headers"; then
   pass "D-005: Download sets content length"
 else
   fail "D-005: Download sets content length" "Content-Length header not found"
@@ -108,7 +108,7 @@ fi
 
 # D-013: Rate limit headers present
 headers=$(curl -sI "$BASE_URL/$rl_cid" 2>&1 || true)
-if echo "$headers" | grep -qi "ratelimit\|rate-limit"; then
+if grep -qi "ratelimit\|rate-limit" <<<"$headers"; then
   pass "D-013: Rate limit headers present"
 else
   # Headers might not be present on 429, check on first successful download

@@ -67,7 +67,7 @@ BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "429" ]; then
   log_pass "Second export request is rate limited"
-  if echo "$BODY" | grep -q "retry_after_seconds"; then
+  if grep -q "retry_after_seconds" <<<"$BODY"; then
     log_pass "Rate limit response includes retry_after_seconds"
   else
     log_fail "Rate limit response missing retry_after_seconds"
@@ -89,7 +89,7 @@ BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "200" ]; then
   log_pass "Health check endpoint operational"
-  if echo "$BODY" | grep -q "status"; then
+  if grep -q "status" <<<"$BODY"; then
     log_pass "Health check returns status"
   fi
 else
@@ -106,7 +106,7 @@ BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "200" ]; then
   log_pass "Alert listing endpoint works"
-  if echo "$BODY" | grep -q "alerts"; then
+  if grep -q "alerts" <<<"$BODY"; then
     log_pass "Response contains alerts array"
   else
     log_fail "Response missing alerts array"
@@ -155,7 +155,7 @@ HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
 BODY=$(echo "$RESPONSE" | sed '$d')
 
 if [ "$HTTP_CODE" = "200" ]; then
-  if echo "$BODY" | grep -q "view_stats"; then
+  if grep -q "view_stats" <<<"$BODY"; then
     log_pass "Audit log captured admin action"
   else
     log_info "Could not verify specific action in audit log (may be logged)"
