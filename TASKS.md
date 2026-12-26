@@ -300,3 +300,5 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   The main and 256t-content Workers run on 2024-12-01 behavior; run-origin is on 2026-10-28. Raising it changes production runtime behavior, so each default it turns on needs reading first. Claude can prepare it: wrangler.toml, wrangler.local.toml and workers/256t-content must match
 - [ ] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide
   Only src/providers/sign-in uses it, but it verifies live sign-in, which the local suites cannot exercise: someone must sign in with Google and GitHub after the deploy
+- [/] Sell an upload without the 100 included downloads ^bare-upload needs:js,docs who:claude
+  Owner 2026-12-25 (asked in session): add it; cronly stores definitions with it (cronly todo/hashbin_storage.md). include_downloads=false on POST /api/content, 74 µ$ plus storage. Downloads then need bandwidth bought for the file, or a requester who pays.
