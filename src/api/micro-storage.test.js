@@ -32,6 +32,32 @@ it('charges and records the exact µ$ for an upload, and answers whole cents rou
   expect(transactions.find(tx => tx.type === 'upload_payment')).toMatchObject({ amount_cents: -1.0725, amount_microdollars: -10725 });
 });
 
+it('sells an upload without downloads for less, new or extending, and refuses an unclear request', async () => {
+  const upload = (query, body = 'y'.repeat(5000)) => t.call(t.session(`/api/content?retention_months=120${query}`, { method: 'POST', body, headers: { 'content-type': 'text/plain' } }));
+  const payments = async cid => (await (await t.env.CONTENT_METADATA.get(cid).fetch('https://internal/content')).json()).retention_payments;
+  const before = await t.balanceMicrodollars();
+  // 76 µ$ + 5 KB for 120 months (0.0006 GB-months) at 28,500 µ$, rounded up to 18 µ$.
+  const quoted = await t.call(t.session('/api/payments/calculate', { method: 'POST', body: JSON.stringify({ size_bytes: 5000, retention_months: 120, include_downloads: false }) }));
+  expect(await quoted.json()).toMatchObject({ include_downloads: false, cost_microdollars: 94 });
+  const saved = await upload('&include_downloads=false');
+  expect(saved.status).toBe(201);
+  const { cid, cost_microdollars } = await saved.json();
+  expect(cost_microdollars).toBe(94);
+  expect((await payments(cid))[0]).toMatchObject({ included_downloads: 1, without_flat_downloads: true });
+
+  // The second is already stored, so it is extended; a month at a time stays inside the 10-year cap.
+  const other = 'z'.repeat(5000), month = query => t.call(t.session(`/api/content?retention_months=1${query}`, { method: 'POST', body: other, headers: { 'content-type': 'text/plain' } }));
+  const first = await (await month('')).json(), again = await month('&include_downloads=false');
+  expect([first.cost_microdollars, again.status, (await again.json()).cost_microdollars]).toEqual([466, 200, 77]);
+  const kept = await payments(first.cid);
+  expect(kept.map(p => [p.included_downloads, p.without_flat_downloads])).toEqual([[100, undefined], [0, true]]);
+  expect(before - await t.balanceMicrodollars()).toBe(94 + 466 + 77);
+
+  for (const value of ['', '0', 'no', 'False']) expect((await upload(`&include_downloads=${value}`, 'w'.repeat(100))).status).toBe(400);
+  expect((await t.call(t.session('/api/payments/calculate', { method: 'POST', body: JSON.stringify({ size_bytes: 5000, retention_months: 1, include_downloads: 'false' }) }))).status).toBe(400);
+  expect(before - await t.balanceMicrodollars()).toBe(94 + 466 + 77);
+});
+
 it('refunds a µ$ amount exactly', async () => {
   const before = await t.balanceMicrodollars();
   const profile = t.env.USER_PROFILES.get('alice');

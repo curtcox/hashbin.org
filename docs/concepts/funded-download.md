@@ -6,7 +6,8 @@ links:
   see_also: [hashbin:concept/retention]
 ---
 Each upload or extension includes 100 lifetime downloads, plus 2,000 per paid GB-month (files
-paid for before 25 December 2026 keep the larger allowance they bought). When a file's allowance runs out, its downloads pause until someone buys bandwidth for it,
+paid for before 25 December 2026 keep the larger allowance they bought). An upload bought with
+`include_downloads=false` costs less and leaves out the 100. When a file's allowance runs out, its downloads pause until someone buys bandwidth for it,
 at $3 per million requests whatever the file size.
 
 A requester can also pay for their own downloads: with an explicitly enabled account budget (and

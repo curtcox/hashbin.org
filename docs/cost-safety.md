@@ -14,6 +14,8 @@ amortized counters. Included usage is ignored.
 The first 100 downloads of each payment are reserved **one at a time**, so a small file really
 serves 100 even if every visit is a minute apart; the flat part pays for a reservation each. The
 rest go in batches of up to 250, after which part of a batch can be lost with an idle isolate.
+An upload with `include_downloads=false` costs 76 µ$ instead of 465 µ$ and leaves out those 100
+(`without_flat_downloads` on the payment); a small one starts with almost none.
 
 Files paid for before that cost $0.03 per GB-month and at least one cent. They keep what they
 bought: 2,000 downloads per GiB-month and at least 5,000 a file, **capped by the money left after

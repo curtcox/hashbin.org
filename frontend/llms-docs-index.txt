@@ -277,6 +277,7 @@
 - hashbin:price/site_event: site_event https://hashbin.org/docs/api/prices.html#site_event
 - hashbin:price/storage_gb_month: storage_gb_month https://hashbin.org/docs/api/prices.html#storage_gb_month
 - hashbin:price/upload: upload https://hashbin.org/docs/api/prices.html#upload
+- hashbin:price/upload_without_downloads: upload_without_downloads https://hashbin.org/docs/api/prices.html#upload_without_downloads
 
 ### MCP tools
 

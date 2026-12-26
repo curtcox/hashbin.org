@@ -64,6 +64,13 @@ function requestedRetention(url, auth, isOAuthPublish, formRetention) {
   return { retention_months: cap ? Math.min(months, cap) : months };
 }
 
+/** Whether the upload buys its 100 downloads: yes, unless `include_downloads=false`. */
+function wantsDownloads(url) {
+  const raw = url.searchParams.get('include_downloads') ?? 'true';
+  if (raw === 'true' || raw === 'false') return { include_downloads: raw === 'true' };
+  return { response: jsonResponse({ error: 'invalid_include_downloads', message: 'include_downloads must be true or false' }, 400) };
+}
+
 /** Refuses a cost over the request's own max_cost_cents, or an unreadable one. */
 function overMaxCost(url, cost_cents) {
   const raw = url.searchParams.get('max_cost_cents');
@@ -91,7 +98,7 @@ function uploadReply(upload, debit, expires_at, status, extra = {}) {
 
 /** The bytes are already stored: pay to keep them longer. */
 async function extendExisting(upload, existing) {
-  const { env, cid, size_bytes, retention_months, cost_cents, user_id, spender, profile, metadata } = upload;
+  const { env, cid, size_bytes, retention_months, cost_cents, user_id, spender, profile, metadata, include_downloads } = upload;
   if (!retentionWithinCap(existing.expires_at, retention_months)) {
     return Response.json({ error: 'retention_cap', message: 'Prepaid retention cannot exceed 10 years' }, { status: 400 });
   }
@@ -100,7 +107,7 @@ async function extendExisting(upload, existing) {
 
   const transaction_id = crypto.randomUUID();
   const extendResponse = await metadata.extendRetention({ months_to_add: retention_months, amount_cents: cost_cents,
-    amount_microdollars: centsToMicrodollars(cost_cents), payer_id: user_id, payment_id: transaction_id });
+    amount_microdollars: centsToMicrodollars(cost_cents), payer_id: user_id, payment_id: transaction_id, include_downloads });
   if (!extendResponse.ok) {
     if (extendResponse.status < 500) await undoDebit(profile, cost_cents, spender);
     return extendResponse;
@@ -123,14 +130,14 @@ async function extendExisting(upload, existing) {
 
 /** Pay for new bytes, store them (inline content is in its CID) and record them. */
 async function storeNew(upload, contentData) {
-  const { env, cid, size_bytes, retention_months, cost_cents, content_type, user_id, spender, inline, app_id, grant_id, alias, profile, metadata } = upload;
+  const { env, cid, size_bytes, retention_months, cost_cents, content_type, user_id, spender, inline, app_id, grant_id, alias, profile, metadata, include_downloads } = upload;
   const { debit, response } = await takePayment(upload);
   if (response) return response;
   if (!inline) {
     await orRefund(() => contentStore(env).put(cid, contentData, { httpMetadata: { contentType: content_type } }), profile, cost_cents, spender);
   }
   const recorded = await recordNewContent(env, { cid, size_bytes, retention_months, cost_cents, content_type, user_id, spender,
-    debit, inline, app_id, grant_id, alias }, profile, metadata);
+    debit, inline, app_id, grant_id, alias, include_downloads }, profile, metadata);
   if (recorded.response) return recorded.response;
 
   // Publish steps the account set to run on every new upload (src/api/publish-steps.js), after
@@ -152,6 +159,8 @@ async function checkedUpload(request, auth, publishContext, expectedCid) {
   const retention = requestedRetention(url, auth, isOAuthPublish, body.formRetention);
   if (retention.response) return retention;
   const { retention_months } = retention;
+  const { include_downloads, response: unclear } = wantsDownloads(url);
+  if (unclear) return { response: unclear };
   const denied = checkCaveats(auth, { bytes: size_bytes, retention_months, content_type });
   if (denied) return { response: denied };
 
@@ -163,9 +172,9 @@ async function checkedUpload(request, auth, publishContext, expectedCid) {
   }
   // Inline content (≤64 bytes) is free
   const inline = isInlineContent(cid);
-  const cost_cents = inline ? 0 : calculateRetentionCost(size_bytes, retention_months);
+  const cost_cents = inline ? 0 : calculateRetentionCost(size_bytes, retention_months, { includeDownloads: include_downloads });
   const response = overMaxCost(url, cost_cents);
-  return response ? { response } : { contentData, details: { cid, size_bytes, content_type, retention_months, inline, cost_cents } };
+  return response ? { response } : { contentData, details: { cid, size_bytes, content_type, retention_months, inline, cost_cents, include_downloads } };
 }
 
 /**
@@ -181,7 +190,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
   try {
     const { details, contentData, response } = await checkedUpload(request, auth, publishContext, expectedCid);
     if (response) return response;
-    const { cid, size_bytes, retention_months, inline } = details;
+    const { cid, size_bytes, retention_months, inline, include_downloads } = details;
     const refused = await admitCircle(request, env, auth, 'content:write', uploadOperationResource(operationFromRequest(request))) ||
       await publishContext?.beforeMutation?.();
     if (refused) return refused;
@@ -193,7 +202,7 @@ export async function handleUploadContent(request, env, publishContext = null, e
     }
     const balance_cents = exactBalanceCents(await (await repeated(() => profile.getBalance())).json());
     if (!inline) {
-      const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, retention_months);
+      const balanceCheck = checkBalanceSufficient(balance_cents, size_bytes, retention_months, { includeDownloads: include_downloads });
       if (!balanceCheck.sufficient) {
         return insufficientBalanceResponse(balance_cents, balanceCheck, generateInsufficientBalanceMessage(balance_cents, balanceCheck.required));
       }

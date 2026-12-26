@@ -60,6 +60,12 @@ const RESERVATION_COST_DOLLARS = (COST_POLICY.doPerMillion + 3 * COST_POLICY.doR
 export const UPLOAD_WITH_DOWNLOADS_COST_DOLLARS = UPLOAD_COST_DOLLARS +
   COST_POLICY.downloadsPerUpload * (DOWNLOAD_COST_DOLLARS + RESERVATION_COST_DOLLARS);
 
+/**
+ * The same without those downloads: its operations and one reservation, because the few downloads
+ * its storage earns may be a batch too small to pay for its own.
+ */
+export const UPLOAD_WITHOUT_DOWNLOADS_COST_DOLLARS = UPLOAD_COST_DOLLARS + RESERVATION_COST_DOLLARS;
+
 /** Worst-case cost of one GB-month (10^9 bytes): R2 storage and its included downloads. */
 export const STORAGE_GB_MONTH_COST_DOLLARS = COST_POLICY.r2StoragePerGBMonth + COST_POLICY.downloadsPerGBMonth * DOWNLOAD_COST_DOLLARS;
 
@@ -68,16 +74,17 @@ export const STORAGE_GB_MONTH_COST_DOLLARS = COST_POLICY.r2StoragePerGBMonth + C
  * price change leaves files that are already paid for alone.
  * @param {number} sizeBytes content size in bytes
  * @param {number} months months of retention the payment bought
+ * @param {boolean} [flat] whether it bought the downloads each upload includes, or only storage's share
  */
-export function includedDownloads(sizeBytes, months) {
-  return COST_POLICY.downloadsPerUpload + Math.floor(sizeBytes / 1e9 * months * COST_POLICY.downloadsPerGBMonth);
+export function includedDownloads(sizeBytes, months, flat = true) {
+  return (flat ? COST_POLICY.downloadsPerUpload : 0) + Math.floor(sizeBytes / 1e9 * months * COST_POLICY.downloadsPerGBMonth);
 }
 
 const recordsDownloads = payment => Number.isSafeInteger(payment.included_downloads);
 
 /** How many of a file's included downloads may be reserved one at a time: what its uploads and extensions paid for. */
 export function singleReservations(content) {
-  return (content.retention_payments || []).filter(recordsDownloads).length * COST_POLICY.downloadsPerUpload;
+  return (content.retention_payments || []).filter(p => recordsDownloads(p) && !p.without_flat_downloads).length * COST_POLICY.downloadsPerUpload;
 }
 
 // Payments from before 2026-12-25 cost at least one cent and do not record their downloads. They

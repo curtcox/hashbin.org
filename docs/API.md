@@ -793,6 +793,16 @@ charge exceeds it, the server returns `409 max_cost_exceeded` with `cost_cents` 
 `max_cost_cents` before debit or storage. This does not replace the credential's monthly cap.
 SDK `save(content, {maxCostCents})` sends this parameter.
 
+Optional query parameter `include_downloads=false` buys the upload without its 100 downloads, at
+$0.000076 instead of $0.000465 plus the same storage price (which keeps its 2,000 downloads per
+GB-month). Use it for a file hardly anyone reads. Once the file has no downloads left, reading it
+needs bandwidth bought for the file, or a requester who pays
+([funded downloads](funded-downloads-api.md)); until then it answers `429`. It works the same when the
+bytes are already stored and the upload extends them. Values other than `true` and `false` return
+`400 invalid_include_downloads`. `POST /api/payments/calculate` quotes it with
+`"include_downloads": false`. Uploads in parts, upload operations, `/extend` and publishing always
+include the downloads.
+
 ### Uploads in parts: POST /api/uploads
 Files from 65 bytes to 5 GiB (`max_multipart_upload_bytes`) go up in parts; `content:write`.
 Hash the file first. `POST /api/uploads` `{cid, retention_months, content_type, max_cost_cents}`

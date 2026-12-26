@@ -24,7 +24,8 @@ export async function handleMoneyMoved(_request, env) {
 }
 
 /**
- * POST /api/payments/calculate: the cost of keeping `size_bytes` for `retention_months`.
+ * POST /api/payments/calculate: the cost of keeping `size_bytes` for `retention_months`;
+ * `include_downloads: false` quotes an upload without its 100 downloads.
  */
 export async function handleCalculateRetention(request) {
   try {
@@ -46,11 +47,17 @@ export async function handleCalculateRetention(request) {
         }, 400);
     }
 
-    const cost_cents = calculateRetentionCost(size_bytes, retention_months);
+    const { include_downloads = true } = data;
+    if (typeof include_downloads !== 'boolean') {
+      return jsonResponse({ error: 'invalid_include_downloads', message: 'include_downloads must be true or false' }, 400);
+    }
+
+    const cost_cents = calculateRetentionCost(size_bytes, retention_months, { includeDownloads: include_downloads });
 
     return jsonResponse({
         size_bytes: size_bytes,
         retention_months: retention_months,
+        include_downloads,
         ...priceFields(cost_cents),
         cost_formatted: formatCents(cost_cents)
       });

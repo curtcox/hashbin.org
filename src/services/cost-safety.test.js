@@ -71,6 +71,24 @@ describe('prepaid cost safety', () => {
     expect(await visits()).toBe(100);
   });
 
+  it('gives an upload without downloads only what its storage paid for, and keeps it above the margin floor', async () => {
+    const reservation = (P.doPerMillion + 3 * P.doRowsReadPerMillion + P.doRowsWrittenPerMillion) / 1e6;
+    for (const [size, months] of [[65, 120], [5000, 120], [1e6, 3], [90e6, 12]]) {
+      const charge = calculateRetentionCost(size, months, { includeDownloads: false }), included = includedDownloads(size, months, false);
+      const file = content({ size_bytes: size, retention_months: months,
+        retention_payments: [{ amount_cents: charge, months_added: months, included_downloads: included, without_flat_downloads: true }] });
+      const object = new ContentMetadata(state({ content: file }), { ENVIRONMENT: 'local' });
+      let served = 0, batches = 0, last;
+      for (last = await reserve(object); last.status === 200; last = await reserve(object)) { served += (await last.json()).count; batches++; }
+      expect(last.status).toBe(429);
+      expect(served).toBe(included);
+      const cost = size / 1e9 * months * P.r2StoragePerGBMonth + included * (DOWNLOAD_COST_DOLLARS - 0.02 / 1e6) +
+        batches * reservation + UPLOAD_COST_DOLLARS;
+      expect(1.5 * cost).toBeLessThanOrEqual(charge / 100 * P.revenueKept + 1e-12);
+    }
+    expect(includedDownloads(1000, 120, false)).toBe(0);
+  });
+
   it('leaves the allowance of files paid for at the old price alone, and adds today\'s to it', () => {
     const old = content(), allowance = downloadAllowance(old);
     expect(allowance).toBeGreaterThan(4900);

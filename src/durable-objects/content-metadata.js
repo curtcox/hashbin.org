@@ -15,6 +15,11 @@ import { ANY, dispatch, withBody } from './router.js';
 // Rate limiting constants
 const DEFAULT_RATE_LIMIT_MS = 30 * DAY_MS; // 30 days in milliseconds
 
+/** What a payment records of the downloads it bought; `include` is false for an upload sold without its 100. */
+const downloadsBought = (sizeBytes, months, include = true) => ({
+  included_downloads: includedDownloads(sizeBytes, months, include), ...(include ? {} : { without_flat_downloads: true })
+});
+
 const CONTENT_METADATA_ROUTES = [
   // Availability counts ride the reservation (S23); an idle file reports on its own.
   ['POST', '/download/reserve', (content, { request, query }) => content.reserveDownloads(request, query.get('funded') === 'true')],
@@ -188,7 +193,7 @@ export class ContentMetadata extends BackedUpDurableObject {
           amount_cents: data.amount_cents,
           ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
           months_added: data.retention_months,
-          ...(!isInline && data.amount_cents > 0 ? { included_downloads: includedDownloads(data.size_bytes, data.retention_months) } : {}),
+          ...(!isInline && data.amount_cents > 0 ? downloadsBought(data.size_bytes, data.retention_months, data.include_downloads) : {}),
           payer_id: data.uploader_id,
           created_at: created_at.toISOString()
         }
@@ -300,7 +305,7 @@ export class ContentMetadata extends BackedUpDurableObject {
       // µ$ prices make amount_cents a fraction; this is the exact amount (older records lack it).
       ...(Number.isSafeInteger(data.amount_microdollars) ? { amount_microdollars: data.amount_microdollars } : {}),
       months_added: data.months_to_add,
-      ...(content.size_bytes > 64 && data.amount_cents > 0 ? { included_downloads: includedDownloads(content.size_bytes, data.months_to_add) } : {}),
+      ...(content.size_bytes > 64 && data.amount_cents > 0 ? downloadsBought(content.size_bytes, data.months_to_add, data.include_downloads) : {}),
       payer_id: data.payer_id || null,
       created_at: new Date().toISOString()
     };

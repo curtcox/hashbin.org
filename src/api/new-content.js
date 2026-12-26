@@ -13,18 +13,18 @@ import { expirationIndex } from '../durable-objects/clients/expiration-index.js'
 /**
  * @param {object} env Worker environment
  * @param {object} upload `{ cid, size_bytes, retention_months, cost_cents, content_type, user_id,
- *   spender, debit, app_id, grant_id, alias, inline }`; `debit` is the debit response body.
+ *   spender, debit, app_id, grant_id, alias, inline, include_downloads }`; `debit` is the debit response body.
  * @param {object} userProfileStub The uploader's UserProfile stub
  * @param {object} contentMetadataStub The CID's ContentMetadata stub
  * @returns {Promise<{ metadata?: object, response?: Response }>} the new row, or a refusal to return
  */
 export async function recordNewContent(env, upload, userProfileStub, contentMetadataStub) {
-  const { cid, size_bytes, retention_months, cost_cents, user_id, spender, debit, inline } = upload;
+  const { cid, size_bytes, retention_months, cost_cents, user_id, spender, debit, inline, include_downloads } = upload;
   const contentType = upload.content_type || 'application/octet-stream';
   const transactionId = crypto.randomUUID();
   const metadataResponse = await repeated(() => contentMetadataStub.createContent({
     hash_256t: cid, size_bytes, uploader_id: user_id, retention_months,
-    amount_cents: cost_cents, amount_microdollars: centsToMicrodollars(cost_cents), payment_id: transactionId, content_type: contentType
+    amount_cents: cost_cents, amount_microdollars: centsToMicrodollars(cost_cents), payment_id: transactionId, content_type: contentType, include_downloads
   }));
   const refusal = metadataResponse.ok ? null : await metadataResponse.clone().json().catch(() => null);
   // A repeat finds the row its first try wrote before the answer was lost.

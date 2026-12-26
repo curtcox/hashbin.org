@@ -5,12 +5,12 @@
 
 import {
   COST_POLICY as P, DOWNLOAD_COST_DOLLARS, FUNDED_LEASE_COST_DOLLARS, IDENTIFIED_DOWNLOAD_UC, MIN_LEASE_CHARGE_UC,
-  METER_ROWS_PER_CHARGE, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS, joinedSummaryWorstCostMicrodollars,
+  METER_ROWS_PER_CHARGE, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITHOUT_DOWNLOADS_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS, joinedSummaryWorstCostMicrodollars,
 } from '../utils/cost-policy.js';
 import { floorPrice } from './generate.js';
 import {
   STORAGE_MICRODOLLARS_PER_GB_MONTH, UPLOAD_PRICE_MICRODOLLARS, GLOBAL_ALIAS_YEARLY_CENTS, PERSONAL_ALIAS_MONTHLY_CENTS,
-  ALIAS_SALE_MINIMUM_FEE_CENTS,
+  ALIAS_SALE_MINIMUM_FEE_CENTS, UPLOAD_WITHOUT_DOWNLOADS_PRICE_MICRODOLLARS,
 } from '../utils/pricing.js';
 import { MICRO_PER_CENT } from '../utils/money.js';
 
@@ -51,6 +51,13 @@ export const SKUS = {
     cost_microdollars: UPLOAD_WITH_DOWNLOADS_COST_DOLLARS * 1e6,
     price_microdollars: UPLOAD_PRICE_MICRODOLLARS,
     basis: `UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus ${P.downloadsPerUpload} included downloads at ${DOWNLOAD.toFixed(2)} µ$, each with a reservation of its own (a DO request, 3 row reads and a row write).`,
+  },
+  upload_without_downloads: {
+    description: 'One upload of a file above 64 bytes with include_downloads=false, so without the flat downloads (storage is charged separately)',
+    unit: 'upload', charge: 'action',
+    cost_microdollars: UPLOAD_WITHOUT_DOWNLOADS_COST_DOLLARS * 1e6,
+    price_microdollars: UPLOAD_WITHOUT_DOWNLOADS_PRICE_MICRODOLLARS,
+    basis: "UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus one reservation, for a last batch of its storage's downloads too small to pay for its own.",
   },
   storage_gb_month: {
     description: 'Retention of one GB (10^9 bytes) for one month, with its included downloads',

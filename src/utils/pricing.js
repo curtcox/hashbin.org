@@ -4,7 +4,7 @@
  */
 
 import { floorPrice } from '../pricing/generate.js';
-import { COST_POLICY, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS } from './cost-policy.js';
+import { COST_POLICY, STORAGE_GB_MONTH_COST_DOLLARS, UPLOAD_WITHOUT_DOWNLOADS_COST_DOLLARS, UPLOAD_WITH_DOWNLOADS_COST_DOLLARS } from './cost-policy.js';
 import { INLINE_CONTENT_THRESHOLD } from './hash256t.js';
 import { microdollarsToCents } from './money.js';
 
@@ -12,6 +12,9 @@ import { microdollarsToCents } from './money.js';
 // size in GB (10^9 bytes) × months. Both are the generated floor (PRINCIPLES.md §4.2.3), charged
 // in whole µ$ with no minimum (owner decision 2026-12-25; until then $0.03 per GB-month, at least 1¢).
 export const UPLOAD_PRICE_MICRODOLLARS = floorPrice(UPLOAD_WITH_DOWNLOADS_COST_DOLLARS * 1e6);
+// The flat part without those 100 downloads, for files hardly anyone reads (owner decision
+// 2026-12-25, ^bare-upload). Storage costs the same and keeps its own share of downloads.
+export const UPLOAD_WITHOUT_DOWNLOADS_PRICE_MICRODOLLARS = floorPrice(UPLOAD_WITHOUT_DOWNLOADS_COST_DOLLARS * 1e6);
 export const STORAGE_MICRODOLLARS_PER_GB_MONTH = floorPrice(STORAGE_GB_MONTH_COST_DOLLARS * 1e6);
 
 export const PERSONAL_ALIAS_MONTHLY_CENTS = 1;
@@ -32,9 +35,10 @@ const MINIMUM_RETENTION_MONTHS = 1;
  * storage rate, rounded up to a whole µ$. Content of 64 bytes or less lives in its CID and is free.
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} retentionMonths - Number of months to retain
+ * @param {{ includeDownloads?: boolean }} [options] false leaves out the upload's 100 downloads
  * @returns {number} Cost in µ$
  */
-export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
+export function calculateRetentionMicrodollars(sizeBytes, retentionMonths, { includeDownloads = true } = {}) {
   if (!Number.isFinite(sizeBytes) || sizeBytes < 0 || !Number.isInteger(retentionMonths) || retentionMonths > COST_POLICY.maxRetentionMonths || retentionMonths < 0) {
     throw new Error('Size must be finite and non-negative; retention must be whole months, at most 120');
   }
@@ -43,7 +47,8 @@ export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
   }
   if (sizeBytes <= INLINE_CONTENT_THRESHOLD) return 0;
   // The epsilon keeps float noise (300.00000000000006) from adding a µ$.
-  return UPLOAD_PRICE_MICRODOLLARS + Math.ceil(sizeBytes / 1e9 * retentionMonths * STORAGE_MICRODOLLARS_PER_GB_MONTH - 1e-6);
+  const flat = includeDownloads ? UPLOAD_PRICE_MICRODOLLARS : UPLOAD_WITHOUT_DOWNLOADS_PRICE_MICRODOLLARS;
+  return flat + Math.ceil(sizeBytes / 1e9 * retentionMonths * STORAGE_MICRODOLLARS_PER_GB_MONTH - 1e-6);
 }
 
 /**
@@ -51,10 +56,11 @@ export function calculateRetentionMicrodollars(sizeBytes, retentionMonths) {
  * a cent. Debits and refunds send the µ$ amount (centsToMicrodollars).
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} retentionMonths - Number of months to retain
+ * @param {{ includeDownloads?: boolean }} [options] as calculateRetentionMicrodollars()
  * @returns {number} Cost in cents
  */
-export function calculateRetentionCost(sizeBytes, retentionMonths) {
-  return microdollarsToCents(calculateRetentionMicrodollars(sizeBytes, retentionMonths));
+export function calculateRetentionCost(sizeBytes, retentionMonths, options) {
+  return microdollarsToCents(calculateRetentionMicrodollars(sizeBytes, retentionMonths, options));
 }
 
 /**
@@ -74,10 +80,11 @@ export function formatCents(cents) {
  * @param {number} balanceCents - Current balance in cents
  * @param {number} sizeBytes - Content size in bytes
  * @param {number} retentionMonths - Requested retention months
+ * @param {{ includeDownloads?: boolean }} [options] as calculateRetentionMicrodollars()
  * @returns {object} { sufficient: boolean, required: number, shortfall: number }
  */
-export function checkBalanceSufficient(balanceCents, sizeBytes, retentionMonths) {
-  const requiredCents = calculateRetentionCost(sizeBytes, retentionMonths);
+export function checkBalanceSufficient(balanceCents, sizeBytes, retentionMonths, options) {
+  const requiredCents = calculateRetentionCost(sizeBytes, retentionMonths, options);
   const sufficient = balanceCents >= requiredCents;
   const shortfall = sufficient ? 0 : requiredCents - balanceCents;
 

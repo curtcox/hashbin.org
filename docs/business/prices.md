@@ -14,6 +14,7 @@ floor fails CI; one above the ceiling must list its reason.
 | SKU | Unit | Cost (µ$) | Generated price (µ$) | Ceiling (µ$) | Live price | Margin | Status |
 |-----|------|----------:|---------------------:|-------------:|-----------:|-------:|--------|
 | `upload` | upload | 284.678 | 465 | 618 | $0.000465 | 33.5% | in band |
+| `upload_without_downloads` | upload | 46.531 | 76 | 101 | $0.000076 | 33.5% | in band |
 | `storage_gb_month` | GB-month | 17480 | 28500 | 38000 | $0.0285 | 33.3% | in band |
 | `identified_download` | request | 1.3409 | 3 | 3 | $0.000003 | 51.4% | in band |
 | `bandwidth_request` | request | 1.24 | 3 | 3 | $0.000003 | 55.1% | in band |
@@ -36,6 +37,7 @@ floor fails CI; one above the ceiling must list its reason.
 ## What each cost covers
 
 - `upload`: One upload or extension of a file above 64 bytes, with its included downloads (storage is charged separately). UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus 100 included downloads at 1.24 µ$, each with a reservation of its own (a DO request, 3 row reads and a row write).
+- `upload_without_downloads`: One upload of a file above 64 bytes with include_downloads=false, so without the flat downloads (storage is charged separately). UPLOAD_COST_DOLLARS (the upload's operations and meter rows) plus one reservation, for a last batch of its storage's downloads too small to pay for its own.
 - `storage_gb_month`: Retention of one GB (10^9 bytes) for one month, with its included downloads. R2 storage at $0.015/GB-month and 2000 included downloads per GB-month at 1.24 µ$ each.
 - `identified_download`: One funded download (GET, HEAD or cache hit) on 256t.us, of a file of any size. DOWNLOAD_COST_DOLLARS plus the lease allowance shared by a full 250-request lease. R2 egress is free, so the size does not change the cost or the price.
 - `bandwidth_request`: One request of a prepaid bandwidth purchase for a file (the total rounds up to a cent). DOWNLOAD_COST_DOLLARS: the request, two R2 reads and the content Worker's CPU; reservations come in leases of up to 250 requests.
