@@ -6,6 +6,7 @@ import { DBA_AUDIENCE } from '../auth/dba.js';
  */
 export const DBA_CATALOG = {
   'session': 'Sign in to hashbin.org.',
+  'account': 'Do what otherwise needs your own sign-in, such as making API keys, approving apps, or deleting the account. You approve each use.',
   'circle:read': 'Read one exact HashBin circle attachment and its announced release timing, without publishing or circle-edit powers.',
   'circle:check': 'Update one exact HashBin attachment from its original DBA status. This cannot request release or skip its wait.',
   'circle:manage': 'Attach your HashBin account to one exact DBA circle. This does not grant publishing or circle-edit powers.',
@@ -31,6 +32,12 @@ export const DBA_CATALOG = {
 };
 
 /**
+ * Actions DBA must have a person approve at each use (its spec/evaluation.md §3.8). hashbin:account
+ * counts here only when one did (../auth/dba-auth.js), so DBA refuses a grant that forgot to ask.
+ */
+const GATED_ACTIONS = { 'account': { require: true, fail_open: false } };
+
+/**
  * GET /.well-known/dba-audience.json: this site's audience, so its owner registers or updates it at
  * devicebasedauth.org by entering the domain (DBA spec/audience-setup.md). DBA_AUDIENCE_ACCOUNTS
  * (comma-separated DBA account ids, not a secret) names who may register it. Credentials are only
@@ -50,7 +57,7 @@ export function handleAudienceSetup(request, env) {
     audience: {
       namespace: 'hashbin',
       description: 'HashBin: pay-to-publish content addressed by 256t hashes.',
-      catalog: Object.entries(DBA_CATALOG).map(([action, description]) => ({ action: `hashbin:${action}`, description })),
+      catalog: Object.entries(DBA_CATALOG).map(([action, description]) => ({ action: `hashbin:${action}`, description, ...(GATED_ACTIONS[action] ? { gates: GATED_ACTIONS[action] } : {}) })),
       redirect_uris: [at('/auth/dba/callback'), at('/oauth/dba/callback')],
       revocation_webhook: at('/api/dba/events')
     }

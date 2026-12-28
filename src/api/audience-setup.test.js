@@ -24,5 +24,10 @@ it('offers only the host whose credentials it accepts', async () => {
 });
 
 it('names every action a credential can be granted here, and no other', () => {
-  expect(Object.keys(DBA_CATALOG).sort()).toEqual(['session', ...Object.keys(USER_SCOPES)].sort());
+  expect(Object.keys(DBA_CATALOG).sort()).toEqual(['session', 'account', ...Object.keys(USER_SCOPES)].sort());
+});
+
+it('has a person approve each use of hashbin:account, and of nothing else', async () => {
+  const { audience } = await (await read('https://hashbin.org')).json();
+  expect(audience.catalog.filter(entry => entry.gates).map(({ action, gates }) => ({ action, gates }))).toEqual([{ action: 'hashbin:account', gates: { require: true, fail_open: false } }]);
 });
