@@ -48,6 +48,9 @@ test('global alias claim, listing and buy-now work from the public page', async 
   await expect(card).toContainText('Change listing ($2.00)');
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
+    const visitor = await context.newPage();
+    await visitor.goto(`/aliases/view.html?name=${name}`);
+    await expect(visitor.locator('#alias-info')).toContainText('For sale: $2.00');
     await context.addInitScript(userId => localStorage.setItem('hashbin.localAuthUser', JSON.stringify({ userId })), `buyer-${stamp}`);
     const buyer = await context.newPage();
     await buyer.goto(`/aliases/view.html?name=${name}`);

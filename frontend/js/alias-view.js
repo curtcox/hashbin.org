@@ -20,6 +20,7 @@ async function read() {
     const p = node('p'); p.append(download); panel.append(p);
   }
   if (info.paid_through) panel.append(node('p', `Paid through: ${new Date(info.paid_through).toLocaleString()}`));
+  if (info.listing_price_cents) panel.append(node('p', `For sale: ${formatBalance(info.listing_price_cents)}`));
   const report = node('a', 'Report this alias'); report.href = `/disputes/submit.html?target_type=alias&name=${encodeURIComponent(info.name)}`; panel.append(report);
   const history = el('history-list'); history.replaceChildren(); el('alias-history').hidden = false;
   for (const item of info.history.slice().reverse()) history.append(node('li', `${new Date(item.time).toLocaleString()} · ${item.type === 'value' ? 'Value: ' + item.cid : 'Ownership change: ' + formatBalance(item.price_cents)}`));
