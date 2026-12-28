@@ -8,8 +8,8 @@
  * own OAuth server stays listed after it for registered developer apps.
  */
 
-import { ALL_USER_SCOPES } from '../auth/scopes.js';
-import { DBA_ACTIONS, dbaIssuer } from '../auth/dba.js';
+import { ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES } from '../auth/scopes.js';
+import { DBA_ACTIONS, DBA_NAMESPACE, dbaIssuer } from '../auth/dba.js';
 
 const PRODUCTION_ORIGIN = 'https://hashbin.org';
 export const MCP_PATH = '/mcp';
@@ -37,7 +37,7 @@ function mcpResourceMetadata(env, request) {
   return {
     resource: `${origin}${MCP_PATH}`,
     authorization_servers: [...(dba ? [dba] : []), origin],
-    scopes_supported: [...DBA_ACTIONS.filter(action => action !== 'hashbin:session' && action !== 'hashbin:account'), ...ALL_USER_SCOPES],
+    scopes_supported: [...DBA_ACTIONS.filter(action => action !== 'hashbin:session' && action !== 'hashbin:account'), ...[...EXPLICIT_GRANT_SCOPES].map(scope => `${DBA_NAMESPACE}:${scope}`), ...ALL_USER_SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'HashBin',
     resource_documentation: `${origin}/llms.txt`

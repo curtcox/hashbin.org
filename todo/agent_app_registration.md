@@ -58,6 +58,7 @@ existing `shared_origin_acknowledgement_required` until the owner acknowledges i
 
 DBA grants need a way to carry `app_origins`. If DBA cannot express it yet, deny `apps:register` to DBA
 credentials (so the MCP tool works with HashBin OAuth only) and add a row to DBA's status for it.
+(Since 2026-12-28 they can: the grant's `resources` name the origins, `src/auth/dba-app-origins.js`.)
 
 **Safe to retry.** A delegated request whose name, redirect URIs (in any order), `logo_url` and `website_url` all
 match one of the owner's active apps answers `200` with that app and `existing: true`, instead of making a
@@ -88,6 +89,7 @@ origins and the credential, with a link to delete it.
 - [x] Scopes, the `app_origins` caveat, and route access, including the agent-browser exception (D5).
       Route access may mix a session level with scopes (`[ACCOUNT_SESSION, 'apps:register']`). `EXPLICIT_GRANT_SCOPES`
       keeps `apps:register` from device sessions and out of `DBA_ACTIONS`: DBA cannot carry `app_origins` yet
+      (2026-12-28: a DBA grant that names its origins now gives it)
 - [x] The app limit and safe retries in `src/durable-objects/application-registry.js`
 - [x] Credential form, consent page and account page show the scopes and origins (`frontend/js/app-origins-field.js`)
 - [x] Notification: `registered_by` on the app, a dashboard notice until dismissed, and a line in the app's details
@@ -103,7 +105,7 @@ origins and the credential, with a link to delete it.
 - [x] Array arguments, `list_apps`, `register_app`, and tests
 - [x] `npm run docs:generate` for `frontend/mcp/tools.json`; the tool table in `docs/devicebasedauth.md`
 - [ ] Have devicebasedauth.org copy the new catalog and offer `apps:read` when connecting a client (task `^dba-apps-catalog`, DBA's repository).
-      Not `apps:register`: HashBin keeps it out of `DBA_ACTIONS` until a DBA grant can carry `app_origins`
+      And `apps:register`, since 2026-12-28, with the origins as the grant's `resources`
 
 ### Phase 3: Command line
 

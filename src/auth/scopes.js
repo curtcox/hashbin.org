@@ -39,8 +39,8 @@ export const USER_SCOPES = {
 
 /**
  * Scopes only an explicit grant gives (todo/agent_app_registration.md, task B25): a device
- * session does not gain them from hashbin:session, devicebasedauth.org grants cannot hold them
- * (they cannot carry the app_origins caveat yet), and no preset includes them.
+ * session does not gain them from hashbin:session, a devicebasedauth.org grant gives them only by
+ * naming the scope and its origins (./dba-app-origins.js), and no preset includes them.
  */
 export const EXPLICIT_GRANT_SCOPES = new Set(['apps:register']);
 

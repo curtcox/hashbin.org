@@ -129,15 +129,44 @@ describe('registering apps with an API key', () => {
 });
 
 describe('devicebasedauth.org credentials and device sessions', () => {
-  it('never hold apps:register', async () => {
-    const linked = await t.link('alice');
-    expect(linked.status).toBe(200);
-    for (const actions of [['hashbin:session'], ['hashbin:apps:register']]) {
-      const credential = await t.issue([{ actions }]);
-      const response = await t.call(await t.dbaRequest(credential, { method: 'POST', path: '/api/developers/apps', body: todo() }));
-      expect(response.status, actions[0]).toBe(403);
-    }
+  const post = async (grants, body = todo()) => json(await t.call(await t.dbaRequest(await t.issue(grants), { method: 'POST', path: '/api/developers/apps', body })));
+  const registrar = (...resources) => ({ actions: ['hashbin:apps:register'], resources });
+  beforeEach(async () => { expect((await t.link('alice')).status).toBe(200); });
+
+  it('register nothing without a grant that names the scope and exact origins', async () => {
+    const session = { actions: ['hashbin:session'] };
+    for (const grants of [
+      [session], [{ actions: ['hashbin:apps:register'] }], [registrar('*')], [registrar('https://*')], [registrar(`${SITE}/`)], [registrar('http://todo.example')], [registrar(`shared:${SITE}`)],
+      [{ actions: ['hashbin:*'], resources: [SITE] }], [session, registrar('*')],
+      // A wider grant does not stand in for one that is outside its time, or that needs an approval
+      [{ actions: ['hashbin:*'] }, { ...registrar(SITE), when: { not_after: 1 } }], [{ ...registrar(SITE), require: { step_up: true } }]
+    ]) expect((await post(grants)).status, JSON.stringify(grants)).toBe(403);
     expect(await storedApps()).toHaveLength(0);
+  });
+
+  it('register on the origins the grant names, also beside a device session, and nowhere else', async () => {
+    const created = await post([registrar(SITE)]);
+    expect(created).toMatchObject({ status: 201, app_name: 'Todo' });
+    expect((await storedApps())[0].registered_by).toMatchObject({ kind: 'dba', id: expect.stringMatching(/^crd_/) });
+    expect(await post([{ actions: ['hashbin:session'] }, registrar(SITE)])).toMatchObject({ status: 200, existing: true, app_id: created.app_id });
+    expect(await post([{ actions: ['hashbin:session'] }, registrar(SITE)], todo({ redirect_uris: ['https://evil.example/'] }))).toMatchObject({ status: 403, error: 'app_origin_not_allowed', allowed_origins: [SITE] });
+    expect(await storedApps()).toHaveLength(1);
+  });
+
+  it('take the owner\'s word on a shared origin from the grant, never from the caller', async () => {
+    const body = todo({ redirect_uris: [`${SHARED}/todo/`], shared_origin_acknowledged: true });
+    for (const grant of [registrar(SHARED), registrar(SHARED, 'shared:*'), registrar(SHARED, `shared:${SITE}`)]) {
+      expect(await post([grant], body), grant.resources.join()).toMatchObject({ status: 400, error: 'shared_origin_acknowledgement_required' });
+    }
+    expect((await post([registrar(SHARED, `shared:${SHARED}`)], body)).status).toBe(201);
+  });
+
+  it('cannot change or delete an app', async () => {
+    const { app_id } = await post([registrar(SITE)]);
+    for (const method of ['PATCH', 'DELETE']) {
+      const request = await t.dbaRequest(await t.issue([registrar(SITE)]), { method, path: `/api/developers/apps/${app_id}`, ...(method === 'PATCH' ? { body: { app_name: 'x' } } : {}) });
+      expect((await t.call(request)).status, method).toBe(403);
+    }
   });
 });
 

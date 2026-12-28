@@ -25,7 +25,8 @@ App names are 1–100 characters. Apps you don't own answer 404.
 
 **Registering with a key or app grant** (`apps:register`). The owner names the origins when making
 the credential (the `app_origins` caveat; on the consent page for an app grant, which may suggest
-them with an `app_origins` authorize parameter) and accepts any shared ones there. Then:
+them with an `app_origins` authorize parameter; at devicebasedauth.org for a
+[DBA grant](devicebasedauth.md#what-a-credential-may-do)) and accepts any shared ones there. Then:
 
 1. Every redirect URI must be on one of `app_origins`, or `403 app_origin_not_allowed` (native app
    schemes and `localhost` never are).

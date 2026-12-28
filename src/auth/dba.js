@@ -47,8 +47,8 @@ const oidcClients = new Map();
 /**
  * The DBA actions HashBin understands: hashbin:<scope> for every user scope, hashbin:session, and
  * hashbin:account, which reaches account routes only after an online step-up approval
- * (src/auth/dba-auth.js, done/dba_only_accounts.md D2). Scopes only an explicit grant gives
- * (apps:register) are left out: a DBA grant cannot carry their app_origins caveat yet.
+ * (src/auth/dba-auth.js, done/dba_only_accounts.md D2). The scopes only an explicit grant gives
+ * (apps:register) are decided apart, by the origins the grant names (./dba-app-origins.js).
  */
 export const DBA_ACTIONS = [...Object.keys(USER_SCOPES).filter(scope => !EXPLICIT_GRANT_SCOPES.has(scope)), 'session', 'account'].map(scope => `${DBA_NAMESPACE}:${scope}`);
 

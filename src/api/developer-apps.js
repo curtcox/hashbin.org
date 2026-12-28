@@ -5,9 +5,10 @@
  * The account's own sign-in may do all four. A delegated credential (API key or OAuth grant)
  * may list with apps:read and register with apps:register, and only apps whose redirect URIs
  * are on the origins the owner named in its app_origins caveat (todo/agent_app_registration.md,
- * task B25). The owner accepted any shared origin when making the credential
- * (app_origins_acknowledged); the caller cannot accept it for them. A delegated registration
- * that matches an existing app returns that app, so an agent can retry safely.
+ * task B25; a devicebasedauth.org grant names them as its resources, src/auth/dba-app-origins.js).
+ * The owner accepted any shared origin when making the credential (app_origins_acknowledged); the
+ * caller cannot accept it for them. A delegated registration that matches an existing app returns
+ * that app, so an agent can retry safely.
  */
 
 import { authenticate, requireAuth } from '../auth/middleware.js';

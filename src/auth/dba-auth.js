@@ -11,6 +11,8 @@
  * - `hashbin:session` makes the credential a device session: it holds every user scope and
  *   reaches SESSION routes, but never ACCOUNT_SESSION ones (minting credentials, ending the
  *   account), so revoking the device at DBA ends everything it could do.
+ * - `hashbin:apps:register` counts only in a grant that names it, for the origins that grant's
+ *   resources name (./dba-app-origins.js), and only offline;
  * - `hashbin:account` reaches ACCOUNT_SESSION routes, one request at a time, and only online:
  *   DBA must answer with a gate the owner approved (step-up). Holding it offline counts for
  *   nothing, and the account can turn it off (sign_in_methods.dba_step_up).
@@ -23,6 +25,7 @@
 
 import { ACCOUNT_SESSION, ADMIN_SESSION, ALL_USER_SCOPES, EXPLICIT_GRANT_SCOPES, PUBLIC, SESSION, splitAccess } from './scopes.js';
 import { DBA_ACTIONS, DBA_NAMESPACE, dbaSpendLimitCents, dbaVerifier, linkedUserId } from './dba.js';
+import { dbaAppCaveats } from './dba-app-origins.js';
 import { credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
 import { authorizeAccountCircle } from './circle-binding.js';
 import { circleRequestResource } from '../utils/circle-binding.js';
@@ -172,6 +175,10 @@ export async function validateDbaCredential(request, env) {
     if (decision.allow && scope !== 'account') offline.push(scope);
     else if (decision.allow || decision.online_required) online.push(scope);
   }
+  const appCaveats = dbaAppCaveats(payload, (grants, wanted) => verifier.decide(grants, wanted, { request, proof, confirmation }));
+  const explicit = appScopes(appCaveats);
+  offline.push(...explicit);
+  const caveats = { ...spendCaveats(payload), ...appCaveats };
   const connector = auth.kind === 'connector';
   if (connector !== (payload.svc === 'connector') || (connector && !connectorShapeOk(payload))) {
     return { valid: false, error: 'AUTH_INVALID_FORMAT', message: 'Not a valid devicebasedauth.org connector token' };
@@ -184,7 +191,7 @@ export async function validateDbaCredential(request, env) {
       session: false,
       scopes: offline.filter(s => s !== 'session'),
       // (connectors never step up: onlineScopes stays empty)
-      caveats: spendCaveats(payload),
+      caveats,
       profile,
       dba: {
         account, deviceId: payload.sub, credentialId: payload.cid, kind: 'connector', clientId: payload.client_id,
@@ -201,8 +208,8 @@ export async function validateDbaCredential(request, env) {
     valid: true,
     userId: profile.user_id || userId,
     session,
-    scopes: session ? deviceSessionScopes() : offline,
-    caveats: spendCaveats(payload),
+    scopes: session ? [...deviceSessionScopes(), ...explicit] : offline,
+    caveats,
     profile,
     dba: {
       account, ...(service ? { service: payload.svc } : {}), deviceId: payload.sub, credentialId: payload.cid, kind: auth.kind,
@@ -212,6 +219,9 @@ export async function validateDbaCredential(request, env) {
   };
 }
 
+/** The scopes only an explicit grant gives that these caveats come with. */
+const appScopes = caveats => caveats.app_origins ? ['apps:register'] : [];
+
 /** One audience (ours), at most an hour, no device key (spec/credential.md §6d). */
 function connectorShapeOk(payload) {
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
@@ -220,7 +230,7 @@ function connectorShapeOk(payload) {
 
 /**
  * A device session holds every user scope, like the account's own sign-in, except those only
- * an explicit grant gives (apps:register).
+ * an explicit grant gives (apps:register), which it keeps when the credential has such a grant.
  */
 function deviceSessionScopes() {
   return ALL_USER_SCOPES.filter(scope => !EXPLICIT_GRANT_SCOPES.has(scope));
@@ -230,7 +240,7 @@ function deviceSessionScopes() {
 function becomeDeviceSession(user) {
   user.session = true;
   user.deviceSession = true;
-  user.scopes = deviceSessionScopes();
+  user.scopes = [...deviceSessionScopes(), ...user.scopes.filter(scope => EXPLICIT_GRANT_SCOPES.has(scope))];
   user.dba.onlineScopes = user.dba.onlineScopes.filter(s => s === 'account');
 }
 

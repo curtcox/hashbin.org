@@ -60,7 +60,7 @@ listing apps are the exception: `apps:register` and `apps:read` below.
 | `suppliers:read` | `GET /api/suppliers` |
 | `suppliers:write` | Create, change, remove and rescan suppliers |
 | `apps:read` | `GET /api/developers/apps`: list your apps |
-| `apps:register` | `POST /api/developers/apps`, only for redirect URIs on the credential's `app_origins`. Never in a preset; device sessions and devicebasedauth.org grants do not get it |
+| `apps:register` | `POST /api/developers/apps`, only for redirect URIs on the credential's `app_origins`. Never in a preset or a device session; a devicebasedauth.org grant names the origins as its `resources` ([how](devicebasedauth.md#what-a-credential-may-do)) |
 | `admin:disputes` | Dispute review and resolution, repeat infringers, admin action log |
 | `admin:takedown` | `POST /api/admin/content/{cid}/delete`, and deleting any content |
 | `admin:stats` | Statistics, admin health, alerts (read, acknowledge, test), audit log |

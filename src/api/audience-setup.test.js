@@ -23,7 +23,6 @@ it('offers only the host whose credentials it accepts', async () => {
   expect((await (await read('http://localhost:8787', { ENVIRONMENT: 'local', DBA_DOMAIN_PROOF_ORIGIN: 'http://localhost:8787' })).json()).hostname).toBe('localhost:8787');
 });
 
-it('names only actions this site knows', () => {
-  const known = Object.keys(USER_SCOPES);
-  expect(Object.keys(DBA_CATALOG).filter(action => action !== 'session' && !known.includes(action))).toEqual([]);
+it('names every action a credential can be granted here, and no other', () => {
+  expect(Object.keys(DBA_CATALOG).sort()).toEqual(['session', ...Object.keys(USER_SCOPES)].sort());
 });

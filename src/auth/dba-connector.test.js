@@ -70,6 +70,20 @@ describe('connector tokens on /mcp', () => {
     expect(JSON.parse(result.content[0].text).error).toBe('insufficient_scope');
   });
 
+  it('registers an app on an origin its grant names, through the register_app tool', async () => {
+    await t.link('alice');
+    const origin = 'https://todo.example';
+    const token = await connectorToken([{ actions: ['hashbin:apps:read'] }, { actions: ['hashbin:apps:register'], resources: [origin] }]);
+    const register = async uri => {
+      const response = await t.call(new Request(`${ORIGIN}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'register_app', arguments: { app_name: 'Todo', redirect_uris: [uri] } } }) }));
+      const { result } = await response.json();
+      return { isError: result.isError, value: JSON.parse(result.content[0].text) };
+    };
+    expect(await register(`${origin}/`)).toMatchObject({ isError: false, value: { app_name: 'Todo', client_id: expect.stringMatching(/^app_/) } });
+    expect(await register('https://evil.example/')).toMatchObject({ isError: true, value: { error: 'app_origin_not_allowed' } });
+  });
+
   it('refuses a DBA account that is not linked here', async () => {
     const response = await t.call(mcpCall(await connectorToken()));
     expect(response.status).toBe(403);
@@ -123,7 +137,7 @@ describe('/mcp authorization discovery', () => {
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
       const metadata = await response.json();
       expect(metadata).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ISSUER, ORIGIN], bearer_methods_supported: ['header'] });
-      expect(metadata.scopes_supported).toEqual(expect.arrayContaining(['hashbin:balance:read', 'hashbin:content:write', 'balance:read']));
+      expect(metadata.scopes_supported).toEqual(expect.arrayContaining(['hashbin:balance:read', 'hashbin:content:write', 'hashbin:apps:register', 'balance:read']));
       expect(metadata.scopes_supported).not.toContain('hashbin:session');
     }
   });
