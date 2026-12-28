@@ -2,12 +2,12 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFile, mkdir } from 'node:fs/promises';
-import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
+import { EXAMPLE_APPS, OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 
 const browser = await chromium.launch({ executablePath: process.env.OWNED_CHROMIUM_PATH || chromium.executablePath() });
 const evidence = [];
 try {
-  for (const slug of Object.keys(OWNED_APPS)) {
+  for (const slug of [...Object.keys(OWNED_APPS), ...Object.keys(EXAMPLE_APPS)]) {
     const context = await browser.newContext({ serviceWorkers: 'allow' });
     try {
       const page = await context.newPage(); page.setDefaultTimeout(30000);
@@ -78,6 +78,11 @@ try {
         await page.waitForFunction(() => document.getElementById('account').textContent.includes('Not connected'));
         await page.locator('#editor').fill('New domain text');
         assert.equal(await page.locator('#save').isEnabled(), true);
+      } else if (slug === 'todo') {
+        await page.locator('#task').fill('Verify the example');
+        await page.getByRole('button', { name: 'Add' }).click();
+        await page.reload();
+        assert.match(await page.locator('#tasks').textContent(), /Verify the example/);
       } else if (slug === 'upload') {
         assert.equal(await page.locator('#client-id').inputValue(), OWNED_APPS.upload.appId);
       }

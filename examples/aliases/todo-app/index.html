@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My todos</title>
+<h1>My todos</h1>
+<p>Stored in this browser only. Export a backup before clearing site data.</p>
+<form id="add">
+  <label>Task <input id="task" maxlength="200" required></label>
+  <button>Add</button>
+</form>
+<ul id="tasks"></ul>
+<button id="export" type="button">Export JSON backup</button>
+<p id="status" role="status"></p>
+<p><a href="https://hashbin.org/docs/aliases#todo-app">About this example</a></p>
+<script type="module">
+const key = 'alex-todos-v1';
+const list = document.querySelector('#tasks');
+const input = document.querySelector('#task');
+const status = document.querySelector('#status');
+let tasks = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(saved) || saved.length > 1000 || saved.some(task =>
+    !task || typeof task.text !== 'string' || task.text.length > 200 ||
+    typeof task.done !== 'boolean')) throw new Error('Invalid backup');
+  tasks = saved;
+} catch {
+  status.textContent = 'Saved tasks could not be loaded; new edits start a fresh list.';
+}
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(tasks));
+    status.textContent = 'Saved in this browser.';
+  } catch {
+    status.textContent = 'Browser storage unavailable or full. Export a backup.';
+  }
+  render();
+}
+function render() {
+  list.replaceChildren();
+  tasks.forEach((task, index) => {
+    const row = document.createElement('li');
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = task.done;
+    check.addEventListener('change', () => { task.done = check.checked; save(); });
+    const text = document.createElement('span');
+    text.textContent = task.text;
+    label.append(check, text);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.addEventListener('click', () => { tasks.splice(index, 1); save(); });
+    row.append(label, remove);
+    list.append(row);
+  });
+}
+document.querySelector('#add').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  if (tasks.length >= 1000) {
+    status.textContent = 'Limit of 1,000 tasks reached. Export and remove old tasks.';
+    return;
+  }
+  tasks.push({ text, done: false });
+  input.value = '';
+  save();
+});
+document.querySelector('#export').addEventListener('click', () => {
+  const file = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'todos.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+render();
+</script>
+</html>

@@ -2,14 +2,16 @@
 /**
  * Publish files to HashBin from the command line through a scoped OAuth grant.
  *
- *   node scripts/publish.mjs authorize [--limit 5] [--max-retention 12]
+ *   node scripts/publish.mjs authorize [--limit 5] [--max-retention 12] [--aliases yes]
  *                                                    one-time browser approval
  *   node scripts/publish.mjs publish <file> [--type text/plain]
+ *   node scripts/publish.mjs alias claim|point|sell <name> …   (scripts/publish-aliases.mjs)
  *   node scripts/publish.mjs balance
  *   node scripts/publish.mjs forget                  revoke and delete the stored token
  *                                                    (revoke the whole grant on the Account page)
  *
- * The grant has only content:write and balance:read, a monthly spending limit and
+ * The grant has only content:write and balance:read (and, with --aliases yes, the scopes to buy,
+ * repoint and list global aliases), a monthly spending limit and
  * optionally a retention cap, all enforced by HashBin; the approval page can narrow them. Its refresh token lives in the macOS Keychain, never in
  * the repo or in process arguments. Refresh tokens rotate on every use and expire
  * after 7 days without one; rerun `authorize` if publishing reports invalid_grant.
@@ -27,6 +29,7 @@ import { createReadStream } from 'node:fs';
 import { open, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, extname } from 'node:path';
+import { ALIAS_SCOPES, runAlias } from './publish-aliases.mjs';
 
 // Public client ID of the "Claude Code publisher" app; not a secret.
 export const DEFAULT_CLIENT_ID = 'app_1932999d-125c-4cf6-bf56-806d6df1fa3a';
@@ -67,13 +70,13 @@ export function createPkcePair() {
   return { verifier, challenge };
 }
 
-export function buildAuthorizeUrl({ baseUrl, clientId, challenge, state, spendingLimit, maxRetentionMonths, port = REDIRECT_PORT }) {
+export function buildAuthorizeUrl({ baseUrl, clientId, challenge, state, spendingLimit, maxRetentionMonths, aliases = false, port = REDIRECT_PORT }) {
   const url = new URL('/oauth/authorize', baseUrl);
   url.search = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri(port),
     response_type: 'code',
-    scope: SCOPES,
+    scope: aliases ? `${SCOPES} ${ALIAS_SCOPES}` : SCOPES,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -272,11 +275,11 @@ export function waitForCallback({ state, port = REDIRECT_PORT, timeoutMs = AUTHO
 }
 
 // `port` exists for tests; the registered app accepts only REDIRECT_PORT.
-export async function authorize({ baseUrl, clientId, spendingLimit, maxRetentionMonths, fetchImpl = fetch, keychain, openUrl, log = console.log, port = REDIRECT_PORT }) {
+export async function authorize({ baseUrl, clientId, spendingLimit, maxRetentionMonths, aliases, fetchImpl = fetch, keychain, openUrl, log = console.log, port = REDIRECT_PORT }) {
   const { verifier, challenge } = createPkcePair();
   const state = randomBytes(16).toString('base64url');
   const callback = waitForCallback({ state, port });
-  const url = buildAuthorizeUrl({ baseUrl, clientId, challenge, state, spendingLimit, maxRetentionMonths, port });
+  const url = buildAuthorizeUrl({ baseUrl, clientId, challenge, state, spendingLimit, maxRetentionMonths, aliases, port });
   log(`Approve publishing in your browser (monthly limit $${spendingLimit}):\n${url}`);
   openUrl(url);
   const code = await callback;
@@ -326,19 +329,23 @@ async function main() {
     if (maxRetentionMonths !== undefined && !(Number.isInteger(maxRetentionMonths) && maxRetentionMonths >= 1 && maxRetentionMonths <= 120)) {
       throw new Error('--max-retention must be a whole number of months from 1 to 120');
     }
-    const { scope } = await authorize({ ...context, spendingLimit, maxRetentionMonths, openUrl: openInBrowser });
+    const { scope } = await authorize({ ...context, spendingLimit, maxRetentionMonths, aliases: options.aliases === 'yes', openUrl: openInBrowser });
     console.log(`Authorized (${scope}). The refresh token is in the Keychain as ${keychainService(baseUrl)}.`);
   } else if (command === 'publish') {
     const [file] = options._;
     if (!file) throw new Error('Usage: node scripts/publish.mjs publish <file> [--type mime/type]');
     console.log(JSON.stringify(await publishFile({ ...context, file, type: options.type, log: message => console.error(message) }), null, 2));
+  } else if (command === 'alias') {
+    const [action, name, cid] = options._;
+    const result = await runAlias({ action, name, cid, options, baseUrl, getToken: () => getAccessToken(context) });
+    console.log(JSON.stringify(result, null, 2));
   } else if (command === 'balance') {
     console.log(JSON.stringify(await getBalance(context), null, 2));
   } else if (command === 'forget') {
     await forget(context);
     console.log('Revoked the stored grant and removed it from the Keychain.');
   } else {
-    throw new Error('Usage: node scripts/publish.mjs authorize|publish|balance|forget');
+    throw new Error('Usage: node scripts/publish.mjs authorize|publish|alias|balance|forget');
   }
 }
 

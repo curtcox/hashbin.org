@@ -4,7 +4,7 @@
 browser. It's how agents such as Claude Code publish for you without holding your password or an
 all-powerful API key.
 
-- **Scopes:** `content:write` and `balance:read` only. It can't delete content, change your
+- **Scopes:** `content:write` and `balance:read` only, unless you ask for [aliases](#global-aliases) too. It can't delete content, change your
   account, create API keys, or manage apps.
 - **Spending:** capped by the monthly limit you approve. HashBin refuses an upload that would pass
   it (`spending_limit_exceeded`) without charging.
@@ -43,6 +43,18 @@ node scripts/publish.mjs balance
 ```
 
 The content type comes from the file extension unless `--type` is given.
+
+### Global aliases
+
+Approve with `--aliases yes` to add `aliases:purchase`, `aliases:write` and `aliases:sell`. Names are
+paid from the same monthly limit.
+
+```bash
+node scripts/publish.mjs authorize --limit 5 --aliases yes
+node scripts/publish.mjs alias claim my-name <cid> --years 1   # $1.00 a year; safe to repeat
+node scripts/publish.mjs alias point my-name <new cid>         # free
+node scripts/publish.mjs alias sell my-name --price 1000       # lists it: anyone can buy it
+```
 
 ## Stop
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { REMAINING_AI_APPS, kitLicenseAssets, readOfflineManifest, modlAssets, manimAssets, assetInventory, hostedTextpad, hostedHeaders, refreshOfflineManifest } from './deploy-owned-apps.mjs';
+import { REMAINING_AI_APPS, kitLicenseAssets, readOfflineManifest, modlAssets, manimAssets, assetInventory, hostedTextpad, hostedHeaders, exampleHeaders, refreshOfflineManifest } from './deploy-owned-apps.mjs';
 import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 import { validateMigration, migrationTarget } from './owned-apps/migration.js';
 
@@ -45,6 +45,14 @@ describe('first-party app deployment boundaries', () => {
     expect(hostedHeaders('textpad', html)).toContain(`'sha256-${hash}'`);
     expect(hostedHeaders('gnuplot')).toContain("object-src 'none'; frame-ancestors 'none'");
     expect(hostedHeaders('gnuplot')).not.toContain('script-src');
+  });
+
+  it('lets a documentation example run only its own inline script', () => {
+    const headers = exampleHeaders('<p>x</p><script type="module">run()</script>');
+    expect(headers).toContain(`default-src 'none'; script-src 'sha256-${createHash('sha256').update('run()').digest('base64')}'; base-uri`);
+    expect(() => exampleHeaders('<p>no script</p>')).toThrow();
+    expect(ownedAppOrigin('todo')).toBe('https://todo.hashbin.page');
+    expect(OWNED_APPS.todo).toBeUndefined();
   });
 
   it('allows only the packaged Pages preview to be framed by its own editor', () => {

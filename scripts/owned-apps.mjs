@@ -18,9 +18,12 @@ export const OWNED_APPS = Object.freeze({
   notebook: { repo: 'notebooks', appId: 'app_ea82ec01-60c7-4075-bfbd-751e20c1c631', legacy: 'https://curtcox.github.io/notebooks/' }
 });
 
-/** The approved canonical origin of a first-party editor or its preview host. */
+/** Examples in the documentation, served as written: no HashBin client ID and no older address to move from. */
+export const EXAMPLE_APPS = Object.freeze({ todo: { repo: 'hashbin.org', page: 'examples/aliases/todo-app/index.html' } });
+
+/** The approved canonical origin of a first-party editor, its preview host or a documentation example. */
 export function ownedAppOrigin(slug) {
   if (slug === 'pages-preview') return 'https://pages.hashbin.us';
-  if (!Object.hasOwn(OWNED_APPS, slug)) throw new Error(`Unknown owned app: ${slug}`);
+  if (!Object.hasOwn(OWNED_APPS, slug) && !Object.hasOwn(EXAMPLE_APPS, slug)) throw new Error(`Unknown owned app: ${slug}`);
   return `https://${slug}.hashbin.page`;
 }

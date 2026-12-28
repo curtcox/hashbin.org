@@ -44,7 +44,7 @@ frontend/                Static site served by the main Worker; no build step
   docs/                  Public docs pages (API, SDK, security notes, Textpad walkthroughs)
   tests/                 Playwright tests
 packages/hashbin-sdk/    npm package template for the browser SDK (built from a release)
-examples/                Textpad sample apps for Expo and Flutter
+examples/                Textpad sample apps for Expo and Flutter; the alias guide's live pages and todo app
 scripts/                 Test runners, report generators, operator CLIs, first-party app and AI host
                          deploy tools (see scripts/README.md)
 tests/                   Browser acceptance for the ai.hashbin.page credential host

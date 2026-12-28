@@ -19,6 +19,8 @@ The editors are `pages`, `python`, `manim`, `gnuplot`, `sheets`, `modl`, `diagra
 is the registry of their source repositories, public client IDs and old GitHub Pages addresses.
 Every editor's registered web return URL is exactly its canonical origin with path `/`; Textpad
 also keeps its Expo and Flutter OAuth schemes. Never reassign an app hostname to another owner.
+`todo` is a documentation example (`EXAMPLE_APPS`): it serves
+`examples/aliases/todo-app/index.html` unchanged, with a policy that allows only its own script.
 Customer app hosting (H6 in `todo/app_hosting.md`) is separate and not built.
 
 ## Hosting and staging
@@ -55,7 +57,7 @@ runtime and `--release` bundle) and deploys with the repository's Cloudflare sec
 gh workflow run deploy-owned-apps.yml -f app=pages
 ```
 
-Choices are every slug, `pages-preview`, `all`, and `remaining-ai` (the nine fleet AI
+Choices are every slug, the `todo` example, `pages-preview`, `all`, and `remaining-ai` (the nine fleet AI
 editors: Gnuplot, Livelier, Audio, Pages, Manim, Apptron, Sheets, MODL and gripeline). Client
 repositories' own workflows still update their GitHub Pages recovery copies; dispatch this
 workflow after a client change to update the canonical site.

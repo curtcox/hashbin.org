@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runMain } from './cli.mjs';
-import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
+import { EXAMPLE_APPS, OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 import { splitRuntimeAssets } from './owned-apps/apptron-assets.mjs';
 
 export const REMAINING_AI_APPS=Object.freeze(['gnuplot','livelier','audio','pages','manim','apptron','sheets','modl','gripeline']);
@@ -110,6 +110,13 @@ export function hostedTextpad(html) {
   return html.replace('<head>', `<head>\n  <meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
+/** An example page may run its own inline scripts and nothing else; the page itself is served unchanged. */
+export function exampleHeaders(html) {
+  const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(([, script]) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`);
+  if (!hashes.length) throw new Error('An example app needs an inline script.');
+  return `/*\n  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'none'; script-src ${hashes.join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n`;
+}
+
 /** Response policy complements meta policies without restricting interpreter worker scripts. */
 export function hostedHeaders(slug, html = '') {
   const ancestors = slug === 'pages-preview' ? 'https://pages.hashbin.page https://pages.hashbin.us' : slug === 'apptron' ? "'self'" : "'none'";
@@ -123,10 +130,34 @@ export function hostedHeaders(slug, html = '') {
   return `/*\n  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: ${slug === 'pages-preview' ? 'no-referrer' : 'strict-origin-when-cross-origin'}\n  Content-Security-Policy: ${policy}; frame-ancestors ${ancestors}\n${slug === 'apptron' ? '  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/runtime.lock\n  Access-Control-Allow-Origin: *\n/runtime/*/runtime.json\n  Access-Control-Allow-Origin: *\n' : ''}` + localPreview;
 }
 
+/** The release record and Wrangler configuration every deployment gets. */
+async function finishStaging({ slug, repo, source, destination, assets, chunks }) {
+  const origin = ownedAppOrigin(slug);
+  const inventory = await assetInventory(assets);
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim();
+  const dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: source, encoding: 'utf8' }).trim());
+  await writeFile(join(assets, 'release.json'), JSON.stringify({ app: slug, origin, repo, revision, dirty, assets: inventory }, null, 2));
+  const config = { name: `hashbin-client-${slug}`, compatibility_date: '2026-10-30', workers_dev: false, preview_urls: false, routes: [{ pattern: new URL(origin).hostname, custom_domain: true }], assets: { directory: './public', not_found_handling: 'none' } };
+  if (chunks) { config.main = './worker.js'; config.assets.binding = 'ASSETS'; config.assets.run_worker_first = ['/runtime/*', '/__runtime_chunks/*']; }
+  await writeFile(join(destination, 'wrangler.json'), JSON.stringify(config, null, 2));
+  return { slug, origin, config: join(destination, 'wrangler.json'), files: Object.keys(inventory).length };
+}
+
+/** Stage a documentation example: its one page, byte for byte. */
+async function stageExample(slug) {
+  const { repo, page } = EXAMPLE_APPS[slug];
+  const destination = join(root, 'build-reports', 'owned-apps', slug), assets = join(destination, 'public');
+  await rm(destination, { recursive: true, force: true });
+  await mkdir(assets, { recursive: true });
+  await cp(join(root, page), join(assets, 'index.html'));
+  await writeFile(join(assets, '_headers'), exampleHeaders(await readFile(join(root, page), 'utf8')));
+  return finishStaging({ slug, repo, source: root, destination, assets });
+}
+
 /** Stage one approved app with an explicit public-asset allowlist; never upload a repo root. */
 async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
+  if (Object.hasOwn(EXAMPLE_APPS, slug)) return stageExample(slug);
   const app = slug === 'pages-preview' ? { repo: 'pages' } : OWNED_APPS[slug];
-  const origin = ownedAppOrigin(slug);
   const source = resolve(sources, app.repo, ...(slug === 'apptron' ? ['dist'] : slug === 'gripeline' ? ['site', '_site', 'editor'] : slug === 'slides' ? ['online', 'dist'] : []));
   const destination = join(root, 'build-reports', 'owned-apps', slug);
   const assets = join(destination, 'public');
@@ -203,21 +234,14 @@ async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
   }
   const index = slug === 'pages-preview' ? '' : await readFile(join(assets, 'index.html'), 'utf8');
   if (['r', 'livelier', 'audio', 'apptron', 'gripeline', 'slides', 'notebook'].includes(slug) && !index.includes('name="hashbin-client-id" content="' + (app.appId ?? '') + '"')) throw new Error('The registered public client ID does not match the staged app.');
-  const inventory = await assetInventory(assets);
-  const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim();
-  const dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: source, encoding: 'utf8' }).trim());
-  await writeFile(join(assets, 'release.json'), JSON.stringify({ app: slug, origin, repo: app.repo, revision, dirty, assets: inventory }, null, 2));
-  const config = { name: `hashbin-client-${slug}`, compatibility_date: '2026-10-30', workers_dev: false, preview_urls: false, routes: [{ pattern: new URL(origin).hostname, custom_domain: true }], assets: { directory: './public', not_found_handling: 'none' } };
-  if (chunks) { config.main = './worker.js'; config.assets.binding = 'ASSETS'; config.assets.run_worker_first = ['/runtime/*', '/__runtime_chunks/*']; }
-  await writeFile(join(destination, 'wrangler.json'), JSON.stringify(config, null, 2));
-  return { slug, origin, config: join(destination, 'wrangler.json'), files: Object.keys(inventory).length };
+  return finishStaging({ slug, repo: app.repo, source, destination, assets, chunks });
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const slug = args.find(arg => !arg.startsWith('--'));
   if (!slug) throw new Error('Usage: node scripts/deploy-owned-apps.mjs <app|all|remaining-ai> [--deploy]');
-  const selected = slug === 'remaining-ai' ? REMAINING_AI_APPS : slug === 'all' ? ['pages-preview', ...Object.keys(OWNED_APPS)] : [slug];
+  const selected = slug === 'remaining-ai' ? REMAINING_AI_APPS : slug === 'all' ? ['pages-preview', ...Object.keys(OWNED_APPS), ...Object.keys(EXAMPLE_APPS)] : [slug];
   for (const app of selected) {
     const staged = await stageOwnedApp(app);
     console.log(JSON.stringify(staged));
