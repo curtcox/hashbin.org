@@ -258,6 +258,8 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     About 31 class selectors in frontend/css match nothing in the pages or scripts.
     17 selectors removed from six files; classes built from a value (file-, status-, developers-badge-, spinner-) are in use and stay
   B43-B49 done
+- [ ] Renew @example-home, @example-todo and @example-for-sale, and extend their five files, before 2027-12-28 ^alias-examples-renew who:curt start:2027-12-01
+  The live examples of /docs/aliases (examples/aliases/README.md): 3 names at $1.00 a year; auto-renew in the dashboard covers the names, not the files
 
 ## Ecosystem principles
 

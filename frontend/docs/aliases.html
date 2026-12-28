@@ -14,8 +14,19 @@
   <script type="application/json" id="dba-docs">{"id": "hashbin:guide/aliases", "kind": "guide", "title": "Aliases", "summary": "Give a content id a name you can repoint: global and personal aliases, their prices and limits.", "links": {"explains": ["hashbin:concept/alias"]}}</script>
 </head><body><header class="nav-header"></header><main><div class="container alias-doc">
   <h1>Aliases</h1>
-  <p><a href="#hosting">Hosting behavior</a> · <a href="#home-page">Personal home page</a> · <a href="#todo-app">Todo app</a> · <a href="#security">Security</a> · <a href="#api">API</a></p>
+  <p><a href="#live">Live examples</a> · <a href="#hosting">Hosting behavior</a> · <a href="#home-page">Personal home page</a> · <a href="#todo-app">Todo app</a> · <a href="#personal">Personal names</a> · <a href="#sharing">Sharing</a> · <a href="#selling">Selling</a> · <a href="#renewing">Renewing</a> · <a href="#security">Security</a> · <a href="#api">API</a></p>
   <p>Give a CID a name you can repoint. <a href="/dashboard/aliases/">Manage your aliases</a> or <a href="/aliases/view.html">look up an exact global name</a>. There is no alias search or directory.</p>
+  <section class="card" id="live">
+    <h2>Live examples</h2>
+    <p>These names and apps are deployed. Global names are public, so you can open them now. Personal names work only for the account that owns them, so try those with your own.</p>
+    <ul>
+      <li><strong>A personal home page:</strong> <a href="https://256t.us/@example-home">256t.us/@example-home</a>. Its <a href="/aliases/view.html?name=example-home">information page</a> shows the name being claimed and later pointed at a new version. <a href="#home-page">How it was made</a>.</li>
+      <li><strong>A todo list:</strong> <a href="https://256t.us/@example-todo">256t.us/@example-todo</a> is a landing page for the running app at <a href="https://todo.hashbin.page/">todo.hashbin.page</a>, and links to its exact source. <a href="#todo-app">How it was made</a>.</li>
+      <li><strong>A name for sale:</strong> <a href="/aliases/view.html?name=example-for-sale">@example-for-sale</a> is really listed: buying it charges your balance and transfers the name. <a href="#selling">How selling works</a>.</li>
+      <li><strong>Personal and shared names in an app:</strong> <a href="https://curtcox.github.io/todo/">Todo</a> keeps named lists as personal aliases on your account. Choose <strong>Lists</strong> to save one, load it on another device, invite someone, or go back to an earlier version. <a href="#sharing">What it does underneath</a>.</li>
+    </ul>
+    <p>The <a href="#personal">personal</a>, <a href="#sharing">sharing</a>, <a href="#selling">selling</a> and <a href="#renewing">renewing</a> walkthroughs show the requests themselves. A test runs every one of them against a local server and compares the answers with this page. The published files are in <a href="https://github.com/curtcox/hashbin.org/tree/main/examples/aliases">examples/aliases</a>.</p>
+  </section>
   <section class="card"><h2>Global names</h2><p>Each name costs $1.00 per year, regardless of length. Prepay 1–10 years from your balance; the outstanding term cannot exceed 10 years. A global name has one owner, who can change its CID for free, renew it, list a fixed price, and accept offers.</p>
     <p><code>https://256t.us/@my-document</code> redirects to the CID. The <a href="/aliases/view.html?name=my-document">information page</a> shows status, term, listing price and the last 100 value and ownership changes. Account identities are private.</p>
     <p>A sale transfers the current CID and remaining prepaid term. Prices start at $1.00. The seller receives balance minus a 10% fee (minimum 10¢), rounded up to a cent. Proceeds cannot be withdrawn. An offer holds the buyer’s balance immediately, expires after 7 days by default (30 maximum), and is returned when declined, withdrawn, expired, or when another sale or suspension ends it. Accepting uses the hold without charging the buyer again.</p>
@@ -38,8 +49,8 @@
   </section>
   <section class="card" id="home-page">
     <h2>Example: a personal home page</h2>
-    <p>A home page about a person uses a <strong>global</strong> alias if everyone should be able to visit it. A personal alias is an account-only shortcut. Save this as <code>home.html</code>, replacing the sample name and links. It deliberately uses only HTML that works under the content host's restrictions.</p>
-    <pre><code>&lt;!doctype html&gt;
+    <p>A home page about a person uses a <strong>global</strong> alias if everyone should be able to visit it. A personal alias is an account-only shortcut. Save this as <code>home.html</code>, replacing the sample name and links. This is the source of the live page at <a href="https://256t.us/@example-home">256t.us/@example-home</a>. It deliberately uses only HTML that works under the content host's restrictions.</p>
+    <pre data-source="home.html"><code>&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
@@ -49,10 +60,11 @@
   &lt;p&gt;I build small tools and write about the web.&lt;/p&gt;
   &lt;h2&gt;Projects&lt;/h2&gt;
   &lt;ul&gt;
-    &lt;li&gt;&lt;a href=&quot;https://example.com/projects&quot;&gt;My projects&lt;/a&gt;&lt;/li&gt;
-    &lt;li&gt;&lt;a href=&quot;https://todo.example.com/&quot;&gt;My todo app&lt;/a&gt;&lt;/li&gt;
+    &lt;li&gt;&lt;a href=&quot;https://256t.us/@example-todo&quot;&gt;My todo app&lt;/a&gt;&lt;/li&gt;
+    &lt;li&gt;&lt;a href=&quot;https://256t.us/@example-for-sale&quot;&gt;A name I am selling&lt;/a&gt;&lt;/li&gt;
   &lt;/ul&gt;
-  &lt;p&gt;&lt;a href=&quot;https://example.com/contact&quot;&gt;Contact me&lt;/a&gt;&lt;/p&gt;
+  &lt;p&gt;Alex is made up: this page is the live example in the
+    &lt;a href=&quot;https://hashbin.org/docs/aliases#home-page&quot;&gt;HashBin alias guide&lt;/a&gt;.&lt;/p&gt;
 &lt;/main&gt;
 &lt;/html&gt;</code></pre>
     <ol>
@@ -86,8 +98,8 @@ curl --fail-with-body --silent --show-error --request PUT \
   </section>
   <section class="card" id="todo-app">
     <h2>Example: a todo app and its backups</h2>
-    <p>This small app adds, completes and deletes tasks, stores them in this browser, and exports a JSON backup. Save it as <code>todo.html</code> and serve it from an HTTPS app origin you control, such as <code>https://todo.example.com/</code>. Its script and storage <strong>will not work when opened directly through a 256t.us alias</strong>. No HashBin credentials or registration are needed for this local-storage example.</p>
-    <pre><code>&lt;!doctype html&gt;
+    <p><a href="https://todo.hashbin.page/">Try it at todo.hashbin.page</a>, which serves exactly the source below. This small app adds, completes and deletes tasks, stores them in this browser, and exports a JSON backup. Save it as <code>todo.html</code> and serve it from an HTTPS app origin you control, such as <code>https://todo.example.com/</code>. Its script and storage <strong>will not work when opened directly through a 256t.us alias</strong>. No HashBin credentials or registration are needed for this local-storage example.</p>
+    <pre data-source="todo-app/index.html"><code>&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
@@ -101,6 +113,7 @@ curl --fail-with-body --silent --show-error --request PUT \
 &lt;ul id=&quot;tasks&quot;&gt;&lt;/ul&gt;
 &lt;button id=&quot;export&quot; type=&quot;button&quot;&gt;Export JSON backup&lt;/button&gt;
 &lt;p id=&quot;status&quot; role=&quot;status&quot;&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://hashbin.org/docs/aliases#todo-app&quot;&gt;About this example&lt;/a&gt;&lt;/p&gt;
 &lt;script type=&quot;module&quot;&gt;
 const key = &#x27;alex-todos-v1&#x27;;
 const list = document.querySelector(&#x27;#tasks&#x27;);
@@ -171,6 +184,7 @@ render();
 &lt;/html&gt;</code></pre>
     <p>For production, move the inline script into a file on your app origin and restrict <code>script-src</code> to that origin, or allow only the script's exact hash in your CSP. Keep this app on a dedicated origin if other hosted apps are not equally trusted.</p>
     <p>To publish a named source release, upload <code>todo.html</code> as <code>text/html</code> and claim a global name such as <code>alex-todo-source</code> using the home-page flow. Repoint it after publishing a new release. The alias shares the app's source artifact; visitors run the app at your separate app URL. Publish a simple HTML landing page linking to that URL if you want a directly usable alias entry page. An alias value cannot itself be an external app URL.</p>
+    <p><a href="https://256t.us/@example-todo">256t.us/@example-todo</a> is such a landing page. It links to the app and to the source by CID, with <code>.txt</code> after the CID so the browser shows the code instead of a page whose script is blocked.</p>
     <h3>Keep a named data snapshot</h3>
     <p>Export <code>todos.json</code> and upload it as <code>application/json</code> instead of HTML. The example data below is public once uploaded. Create a personal alias <code>todo-backup</code> to remember its latest CID; it costs 12¢ for 12 months. These are authenticated JSON API requests, with <code>aliases:purchase</code> for creation and <code>aliases:write</code> for updates. Use a fresh unique purchase request ID, and reuse it only for the same retry.</p>
     <pre><code>[{ "text": "Water the plants", "done": false }]
@@ -181,12 +195,151 @@ POST /api/user/aliases/personal
 # Export and upload a new JSON file before changing the pointer.
 PUT /api/user/aliases/personal/todo-backup
 { "cid": "YOUR_NEW_JSON_CID" }</code></pre>
-    <p>The export button only downloads a local file; it does not upload, create or update aliases. This sample has no automatic cloud sync or restore. For an app that retrieves a snapshot, use the following with an already configured SDK v0.5.0 client authorized for <code>aliases:read</code> (see the <a href="/docs/sdk#allowance">allowance and callback guide</a>). Validate the parsed JSON against your app's schema and limits before offering an explicit import; display task strings with <code>textContent</code>.</p>
+    <p>The export button only downloads a local file; it does not upload, create or update aliases. This sample has no automatic cloud sync or restore; the full <a href="https://curtcox.github.io/todo/">Todo app</a> saves and loads lists through <a href="#sharing">personal aliases</a>. For an app that retrieves a snapshot, use the following with an already configured SDK v0.5.0 client authorized for <code>aliases:read</code> (see the <a href="/docs/sdk#allowance">allowance and callback guide</a>). Validate the parsed JSON against your app's schema and limits before offering an explicit import; display task strings with <code>textContent</code>.</p>
     <pre><code>const cid = await client.resolveAlias('todo-backup');
 const response = await client.retrieve(cid); // Verifies bytes against this CID.
 const snapshot = await response.json();     // Still untrusted application data.</code></pre>
     <p>An expired or missing personal alias falls back to the global name, even for an identified caller. Apps that require a personal result should check <code>source === 'personal'</code> in the authenticated <code>GET /api/aliases/todo-backup/resolve</code> response before retrieving it. An anonymous visitor cannot resolve your personal record. <strong>That does not make the JSON private:</strong> anyone with its CID can retrieve it. Encrypt sensitive task data before uploading, and keep the decryption key outside the published content and alias.</p>
     <p>Aliases provide a mutable pointer to an immutable snapshot, without transactions across upload and repoint, edit merging or conflict detection. Concurrent saves can overwrite the pointer; a failed repoint can leave an uploaded snapshot unreferenced. Keep backup CIDs and handle failures before reporting a successful save.</p>
+  </section>
+  <section class="card" id="personal">
+    <h2>Walkthrough: a personal name that overrides a global one</h2>
+    <p>In these walkthroughs each line names who is asking (Ana, Ben and Cleo have separate accounts, and “anyone” sends no credentials), then the request, then the status and the part of the answer that matters. Values in capitals come from an earlier answer. <code>AAAAAAAFTWlsawo</code> is a complete CID: files up to 64 bytes travel inside their CID and cost nothing to publish, and <a href="https://256t.us/AAAAAAAFTWlsawo.txt">this one</a> says “Milk”.</p>
+    <pre data-walkthrough="personal"><code># Everyone gets the global record.
+anyone: GET /api/aliases/example-home/resolve
+→ 200 { "cid": "HOME_CID", "source": "global" }
+
+# Ana buys the same name for her own account: 12 months for 12 cents.
+ana: POST /api/user/aliases/personal
+{ "name": "example-home", "cid": "AAAAAAAFTWlsawo", "months": 12, "request_id": "personal-1" }
+→ 201 { "charged_cents": 12 }
+
+# Hers wins when she asks. Nobody else sees a difference.
+ana: GET /api/aliases/example-home/resolve
+→ 200 { "cid": "AAAAAAAFTWlsawo", "source": "personal" }
+anyone: GET /api/aliases/example-home/resolve
+→ 200 { "cid": "HOME_CID", "source": "global" }
+
+# Within a minute of deleting it she gets the global name again. Prepaid months are not refunded.
+ana: DELETE /api/user/aliases/personal/example-home
+→ 200 { "deleted": true }</code></pre>
+  </section>
+  <section class="card" id="sharing">
+    <h2>Walkthrough: safe saves, earlier versions and sharing</h2>
+    <p>One personal name can hold the current version of a document that several devices and people edit. Send <code>expected_cid</code>, the version you started from, and a save never replaces one you have not seen. The live <a href="https://curtcox.github.io/todo/">Todo app</a> does this for its named lists. Inviting, joining and removing people needs <code>aliases:share</code>.</p>
+    <pre data-walkthrough="sharing"><code>ana: POST /api/user/aliases/personal
+{ "name": "groceries", "cid": "AAAAAAAFTWlsawo", "months": 1, "request_id": "groceries-1" }
+→ 201 { "charged_cents": 1 }
+
+# Ana invites Ben. The invite may go in a link; send the code separately.
+ana: POST /api/user/aliases/personal/groceries/invites
+→ 201 { "name": "groceries", "invite": "INVITE_TOKEN", "code": "INVITE_CODE" }
+ben: POST /api/user/aliases/joined
+{ "invite": "INVITE_TOKEN", "code": "INVITE_CODE", "label": "Ben" }
+→ 201 { "alias": { "name": "groceries", "role": "member", "cid": "AAAAAAAFTWlsawo" } }
+
+# Ben adds eggs.
+ben: PUT /api/user/aliases/personal/groceries
+{ "cid": "AAAAAAAKTWlsawpFZ2dzCg", "expected_cid": "AAAAAAAFTWlsawo" }
+→ 200 { "alias": { "cid": "AAAAAAAKTWlsawpFZ2dzCg" } }
+
+# Ana added tea to the older list. Her save is refused, and says what is there now.
+ana: PUT /api/user/aliases/personal/groceries
+{ "cid": "AAAAAAAJTWlsawpUZWEK", "expected_cid": "AAAAAAAFTWlsawo" }
+→ 409 { "error": "alias_changed",
+  "current": { "cid": "AAAAAAAKTWlsawpFZ2dzCg", "changed_by": { "you": false, "label": "Ben" } } }
+
+# She combines the two and saves again.
+ana: PUT /api/user/aliases/personal/groceries
+{ "cid": "AAAAAAAOTWlsawpFZ2dzClRlYQo", "expected_cid": "AAAAAAAKTWlsawpFZ2dzCg" }
+→ 200 { "alias": { "cid": "AAAAAAAOTWlsawpFZ2dzClRlYQo" } }
+
+# Where it points now, who is on it, and up to 20 earlier versions, newest first.
+ana: GET /api/user/aliases/personal/groceries
+→ 200 { "alias": { "role": "owner", "shared": true, "cid": "AAAAAAAOTWlsawpFZ2dzClRlYQo",
+  "members": [{ "id": "MEMBER_ID", "label": "Ben" }],
+  "history": [{ "cid": "AAAAAAAKTWlsawpFZ2dzCg" }, { "cid": "AAAAAAAFTWlsawo" }] } }
+
+# Ana takes Ben off the name. His next request says so.
+ana: DELETE /api/user/aliases/personal/groceries/members/MEMBER_ID
+→ 200 { "removed": true }
+ben: GET /api/user/aliases/personal/groceries
+→ 410 { "error": "share_ended" }</code></pre>
+    <p>An invitation admits one account, for 7 days and five guesses at the code. A name can have 20 members. The owner pays for the name, everyone pays for their own uploads, and all changes count toward the owner's daily limit. A joined name is read and changed as above, and does not resolve as <code>@name</code>. <a href="https://github.com/curtcox/hashbin.org/blob/main/docs/shared-aliases.md">Details</a>.</p>
+    <p>HashBin can also change a personal alias for you: a <a href="/docs/concepts/living-document.html">living document</a> is rewritten from fresh data under one, and an <a href="/docs/concepts/import.html">import</a> can keep a file current under one.</p>
+  </section>
+  <section class="card" id="selling">
+    <h2>Walkthrough: selling a name</h2>
+    <p><a href="/aliases/view.html?name=example-for-sale">@example-for-sale</a> is a live listing. Here is a whole sale, with a listing, a refused and an accepted offer, using a made-up name. Both sides can also do this on the name's information page.</p>
+    <pre data-walkthrough="selling"><code>ana: POST /api/aliases/corner-cafe/claim
+{ "cid": "AAAAAAAFTWlsawo", "years": 1, "request_id": "claim-1" }
+→ 201 { "status": "owned", "charged_cents": 100 }
+
+# Ben offers $2.00, which is held from his balance. Ana declines and he gets it back.
+ben: POST /api/aliases/corner-cafe/offers
+{ "amount_cents": 200, "expires_in_days": 7, "request_id": "offer-1" }
+→ 201 { "offer_id": "OFFER_ONE" }
+ana: GET /api/aliases/corner-cafe/offers
+→ 200 { "offers": [{ "id": "OFFER_ONE", "amount_cents": 200 }] }
+ana: POST /api/aliases/corner-cafe/offers/OFFER_ONE/decline
+{ "request_id": "decline-1" }
+→ 200
+
+# Ana lists it at $3.00. A buyer must name the current price.
+ana: PUT /api/aliases/corner-cafe/listing
+{ "price_cents": 300 }
+→ 200 { "listing_price_cents": 300 }
+ben: POST /api/aliases/corner-cafe/buy
+{ "price_cents": 250, "request_id": "buy-1" }
+→ 409 { "error": "price_changed" }
+ben: POST /api/aliases/corner-cafe/buy
+{ "price_cents": 300, "request_id": "buy-2" }
+→ 200 { "status": "owned", "charged_cents": 300 }
+
+# The name is Ben's, with the rest of the paid year and the same CID. Ana received $2.70.
+ana: PUT /api/aliases/corner-cafe/value
+{ "cid": "AAAAAAAKTWlsawpFZ2dzCg" }
+→ 403 { "error": "not_owner" }
+ben: PUT /api/aliases/corner-cafe/value
+{ "cid": "AAAAAAAKTWlsawpFZ2dzCg" }
+→ 200 { "cid": "AAAAAAAKTWlsawpFZ2dzCg" }
+
+# Cleo offers, withdraws it, and offers again. Ben accepts.
+cleo: POST /api/aliases/corner-cafe/offers
+{ "amount_cents": 100, "request_id": "offer-2" }
+→ 201 { "offer_id": "OFFER_TWO" }
+cleo: DELETE /api/aliases/corner-cafe/offers/OFFER_TWO
+→ 200
+cleo: POST /api/aliases/corner-cafe/offers
+{ "amount_cents": 400, "request_id": "offer-3" }
+→ 201 { "offer_id": "OFFER_THREE" }
+ben: POST /api/aliases/corner-cafe/offers/OFFER_THREE/accept
+{ "request_id": "accept-1" }
+→ 200
+
+# Anyone can read what the name points at and its history, but not who owned it.
+anyone: GET /api/aliases/corner-cafe
+→ 200 { "status": "owned", "cid": "AAAAAAAKTWlsawpFZ2dzCg", "listing_price_cents": null }</code></pre>
+  </section>
+  <section class="card" id="renewing">
+    <h2>Walkthrough: renewing a name</h2>
+    <pre data-walkthrough="renewing"><code>alex: POST /api/aliases/example-home/renew
+{ "years": 1, "request_id": "renew-1" }
+→ 200 { "charged_cents": 100 }
+
+# Or let HashBin renew it from your balance, 7 days before it runs out.
+alex: PATCH /api/aliases/example-home
+{ "auto_renew": true }
+→ 200 { "auto_renew": true }
+
+# Personal names renew by the month.
+alex: POST /api/user/aliases/personal
+{ "name": "notes", "cid": "AAAAAAAFTWlsawo", "months": 1, "request_id": "notes-1" }
+→ 201 { "charged_cents": 1 }
+alex: POST /api/user/aliases/personal/notes/renew
+{ "months": 12, "request_id": "notes-2" }
+→ 200 { "charged_cents": 12 }</code></pre>
+    <p>Renewing a name does not extend the content it points at. Extend that separately, from <a href="/dashboard.html">your uploads</a>.</p>
   </section>
   <section class="card" id="security">
     <h2>Security implications for pages and web apps</h2>
@@ -206,5 +359,5 @@ const snapshot = await response.json();     // Still untrusted application data.
 { "name": "my-document", "cid": "YOUR_CID", "months": 12, "request_id": "unique-id" }
 
 GET /api/aliases/my-document/resolve
-{ "cid": "YOUR_CID", "source": "personal" }</code></pre><p>Use <code>aliases:read</code>, <code>aliases:write</code>, <code>aliases:purchase</code> and <code>aliases:sell</code> for their respective actions. Purchases share key/grant spending limits with uploads and downloads. Supply a unique <code>request_id</code> on purchases and reuse it only to retry the same operation; receipts are retained for 31 days. <a href="/docs/api.html">API guide</a>.</p></section>
+{ "cid": "YOUR_CID", "source": "personal" }</code></pre><p>Use <code>aliases:read</code>, <code>aliases:write</code>, <code>aliases:purchase</code>, <code>aliases:share</code> and <code>aliases:sell</code> for their respective actions. Purchases share key/grant spending limits with uploads and downloads. Supply a unique <code>request_id</code> on purchases and reuse it only to retry the same operation; receipts are retained for 31 days. <a href="/docs/api.html">API guide</a>.</p></section>
 </div></main><script type="module" src="/js/app.js"></script></body></html>
