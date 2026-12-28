@@ -207,6 +207,10 @@ anything else would change.
 
 - Use `tl archive --all` to move finished tasks to [TASKS-done.md](TASKS-done.md).
   Tasklines keeps finished tasks in the active list while open tasks depend on them.
+- When the owner answers a decision task in a session, tick it and quote the answer. "Not now"
+  is an answer too: give the task a `start:` date, or `after:` what it waits for.
+- `[/]` means someone is working on it now. When work stops, release it and say what is left.
+- Put notes in single quotes, or the shell replaces `$` and backquotes.
 - Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
   Tasks needing dashboards, credentials or legal decisions are `who:curt`: prepare everything
   that can be prepared in code, then say what's left for them.

@@ -24,33 +24,34 @@ Other planning documents:
 
 - @curt Owner can:decide,review,release,secrets,ops,legal
 - @claude Coding agent can:js,tests,docs
+- @subetha subetha.us, in ../subetha
 
 ## Launch blockers
 
 Everything here must be ✅ before the beta banner comes down and customers are accepted.
 
-- [/] Production Clerk keys (`sk_live_`/`pk_live_`) in GitHub secrets ^L1 needs:ops who:curt #external
+- [ ] Production Clerk keys (`sk_live_`/`pk_live_`) in GitHub secrets ^L1 needs:ops who:curt #external
   Production Clerk instance on `clerk.hashbin.org` with Google and GitHub sign-in; webhook delivering; `/health` healthy; the owner's account is on its production user ID.
   Left: GitHub, linking and mobile browser checks (CL10).
   `todo/clerk_remaining.md`
-- [/] Real Terms of Service ^L5 needs:legal who:curt after:L21
+- [ ] Real Terms of Service ^L5 needs:legal who:curt after:L21
   Draft in `frontend/terms.html`, marked DRAFT.
   Owner: fill in placeholders, confirm the policy choices, remove the DRAFT notice.
   Owner decision: no lawyer review for L5–L7 and L19–L20.
   Checklist: `docs/legal-review.md`.
-- [/] Privacy Policy ^L6 needs:legal who:curt after:L21
+- [ ] Privacy Policy ^L6 needs:legal who:curt after:L21
   Draft in `frontend/privacy.html`, marked DRAFT.
   Same checklist.
   Reporter contact details are visible to signed-in users.
-- [/] DMCA designated agent registered, with contact info on the site ^L7 needs:legal,ops who:curt #external after:L21
+- [ ] DMCA designated agent registered, with contact info on the site ^L7 needs:legal,ops who:curt #external after:L21
   `frontend/dmca.html` drafted (notice and counter-notice requirements, repeat-infringer policy).
   Owner: register the agent with the U.S.
   Copyright Office and fill in agent details; set up NCMEC CSAM reporting.
   See `docs/legal-review.md`.
-- [/] End-to-end production test: real OAuth login, real deposit, upload, download from 256t.us, dispute, deletion ^L11 needs:ops who:curt #external after:L1
+- [ ] End-to-end production test: real OAuth login, real deposit, upload, download from 256t.us, dispute, deletion ^L11 needs:ops who:curt #external after:L1
   Passed in production: Google sign-in, a live $1.00 deposit credited by the webhook, upload, unchanged download from `https://256t.us/{cid}`, dispute block (451) and deny (200), uploader delete (404); alias claim, renewal, personal override, transaction history and anonymous redirect/inline download.
   **Remaining:** rerun sign-in on the live Clerk instance (L1); a paid two-account alias sale and identified redirect (B17), which needs a second funded account.
-- [/] TAKE IT DOWN Act removal process for non-consensual intimate images ^L19 needs:ops,legal who:curt #external
+- [ ] TAKE IT DOWN Act removal process for non-consensual intimate images ^L19 needs:ops,legal who:curt #external
   An "Intimate image shared without consent" reason on `/disputes/submit.html` (signature, good-faith statement, contact) blocks the content at once, never expires, replaces any other open dispute and skips the re-report cooldown; details are admin-only.
   A critical alert fires on filing and hourly once a report is within 24h of its 48-hour deadline; the admin page lists these first.
   Upholding removes the CID and blocks re-upload.
@@ -63,7 +64,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Supplies `[LEGAL ENTITY NAME]` for L5–L7.
   Costs, risks and the reserve: `docs/business/`.
   Owner 2026-12-16 (asked in session): confirmed: form the LLC first; legal pages wait for it
-- [/] Bound what one file can cost: download allowances tied to paid storage ^L22 needs:ops who:curt #external
+- [ ] Bound what one file can cost: download allowances tied to paid storage ^L22 needs:ops who:curt #external
   Prepaid reservations across isolates, capped by the storage reserve; target 2,000/paid GiB-month and a 5,000 minimum where affordable.
   Cache hits consume allowance; exhaustion returns 429; bandwidth purchases prepay counts at ≥ $4/M (now $3/M, ^sku-ceiling).
   **Left:** WAF rule and live acceptance (`todo/cost_safety_cloudflare.md`).
@@ -73,7 +74,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Decision: Clerk's Restricted sign-up mode**, inviting each user; no app-side gate.
   Steps: `todo/clerk_remaining.md` CL16.
   Lift it when the banner comes down (L12).
-- [/] Money in tally (Phase 2 of ../tally docs/PLAN.md) ^L24 needs:ops who:curt #external
+- [ ] Money in tally (Phase 2 of ../tally docs/PLAN.md) ^L24 needs:ops who:curt #external
   Launch provisioning 2026-12-12: service registered, GitHub `HASHBIN_TALLY_KEY` stored with Keychain backup, production deployed, verified opening credit and matching allowance. Acceptance starts a loopback tally fixture; all 15 API suites, 44 browser tests and 2,500 native funded requests pass. Account moves settle consumption before exposing the replacement profile, and explicit balance reads refresh tally even with a valid cached lease.
   Done in code: every charge meters the user's hashbin allowance in tally, keyed by the linked devicebasedauth.org account (`src/durable-objects/tally.js`, client vendored in `src/vendor/tally/`); credits return unsettled use or come back by tally service credit; deposits and donations answer 410 with tally's top-up URL; Stripe, its webhook and the `stripe` dependency are gone.
   Remaining owner steps: retire legacy Stripe secrets and verify a live paid settlement.
@@ -86,13 +87,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 - [ ] Production OAuth third-party publishing smoke test ^S7 needs:ops who:curt #external
   `done/third_party_publishing.md` "Production Deployment Verification".
-- [/] Cap prepaid retention; say what happens to it if HashBin shuts down ^S17 after:L5
+- [ ] Cap prepaid retention; say what happens to it if HashBin shuts down ^S17 after:L5
   Outstanding retention is capped at 10 years across uploads, extensions, donations and DO enforcement.
   Terms §7A: 30 days' notice of a shutdown, downloads and an account-data copy during it, and a refund of remaining balance; prepaid storage and alias terms past shutdown are not refunded.
   Closing an account without cause refunds the balance (§7).
   **Left:** the legal pages are still drafts (L5).
   `docs/cost-safety.md`
-- [/] Hourly cost monitor and automatic brake ^S20 needs:ops who:curt #external
+- [ ] Hourly cost monitor and automatic brake ^S20 needs:ops who:curt #external
   Hourly GraphQL cost monitor with retry-safe monthly snapshots and 93-day history, completed-month refreshes, sampled per-file counts, $25/$50 alert and brake, monthly kept revenue, the `/admin/costs` page, and export/invoice reconciliation.
   Delivery and reservations fail closed on invalid safety state.
   **Left:** external setup and live evidence in `todo/cost_safety_cloudflare.md` CF1–CF10 and `todo/cost_safety_stripe.md` ST1–ST5.
@@ -103,12 +104,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   There is no hard spending cap.
   `todo/cost_safety_cloudflare.md` CF6
   §4.3.1 (AGENTS.md, Deviations): until notifications exist, gate sign-up (L23).
-- [/] Cache 256t.us downloads and cut R2 reads per download ^S22 needs:ops who:curt #external
+- [ ] Cache 256t.us downloads and cut R2 reads per download ^S22 needs:ops who:curt #external
   Explicit Cache API (max 1 hour, bounded by expiry), two reads for v2 metadata, legacy markers and serialized availability writes.
   Reservations recheck takedowns every minute.
   Local cache tests pass; regional acceptance remains.
   `docs/decisions/edge_cache.md`.
-- [/] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
+- [ ] devicebasedauth.org device-bound keys and account linking ^S24 needs:ops who:curt #external
   Detail moved from STATUS.md: todo/dba_integration_status.md
   Account circle activation in production: set the DBA_API_KEY secret (a funded verifier key of the hashbin.org audience owner), then CIRCLE_ACTIVATION = "on" in wrangler.toml [vars]; off, existing bindings are still enforced and none can be made (DBA B19)
 - [ ] Live acceptance of availability statistics ^S23-live who:curt needs:ops #external
@@ -116,8 +117,9 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 
 ## Backlog
 
-- [ ] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external
+- [x] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external done:2026-12-27
   SubEtha's client is on its main and live, 2026-12-23
+  Finished in subetha as ^diag-client on 2026-12-23 (tasklines audit --fix)
 - [x] "Report a problem": send a diagnostic log through SubEtha ^diagnostics needs:tests who:claude after:diag-ready done:2026-12-23
   Owner decisions 2026-12-22. An app sends a log only when the person agrees: they press "Report a problem", or accept the offer made after an error. They see exactly what will be sent first. Tokens, keys and message contents are always removed. Reports are encrypted on the sender's device; only the topic's owner, and agents the owner gives a read-only key, can read them. Everyone can report, signed in or not. An unpaid user can send 5 reports an hour and 20 a day from one device; a report sent in parts counts once.
   Use SubEtha's diagnostics client, with this app's topic in its configuration (none in a fork until its owner sets one), and record this app's own steps and errors. Cover sign-in, uploads, publishing approvals and payment errors. Never record content that isn't published. Test that reporting works signed out, that planted secrets are removed, and that nothing is sent without agreement. Disclose it where the app says what it sends.
@@ -136,7 +138,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   - [ ] Publish hashbin-sdk to npm (npm run build:npm-sdk, then npm publish dist/npm/hashbin-sdk) ^B3-publish who:curt needs:secrets
 - [ ] Append-only event log to R2 for every state change (Decision #15, RPO ≤1h) ^B8
   Deferred by the L10 decision
-- [/] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
+- [ ] Funded downloads: no 429 for accounts and keys with download budget left ^B11 needs:ops who:curt #external
   Done in code: account, key and grant budgets; serialized prepaid leases; scoped OAuth; signed links; revocable browser sessions; protected paths; brake bypass and hard stop; an ordered accounting outbox; cost monitoring.
   Unit tests and the native two-Worker acceptance (`npm run test:funded:local`) gate deployment.
   **Left:** WAF rule and live acceptance in `todo/cost_safety_cloudflare.md`; Stripe items in `todo/cost_safety_stripe.md`.
@@ -160,13 +162,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
     Prepared 2026-12-14: hashes in workers/run-origin/pins/, pin-runtime --dry-run verified Pyodide 314.0.7 core (13.5 MB, 8¢ for 120 months). Waits on the owner: publish.mjs authorize, then the pin command in docs/hosted-run-origin.md; then PythonOnline loads the core from /r/.
   - [ ] Check hashbin.app's Public Suffix List eligibility ^B14-psl needs:ops who:curt #external
   - [ ] Measure Firefox restart and Safari retention ^B14-measure who:curt
-- [/] Automate the production deployment checklist ^B15 needs:ops who:curt #external
+- [ ] Automate the production deployment checklist ^B15 needs:ops who:curt #external
   Deploy CI gates on the audit and all local acceptance suites, checks required secrets and live key modes before any Cloudflare write, and runs `npm run verify:production` (health, commit/HTML consistency, content health, auth and webhook refusals, HTTPS redirects, security headers, hosted-origin security); the smoke workflow runs it every six hours.
   **Left (owner):** provider and legal acceptance, deleting retired secrets, live browser checks and production backup evidence (`todo/deployment_checklist.md`).
-- [/] Dedicated page for a developer's apps, with search, sorting and filters ^B16 needs:review who:curt
+- [ ] Dedicated page for a developer's apps, with search, sorting and filters ^B16 needs:review who:curt
   `/developers/apps` lists every app with search, sorting and filters kept in the URL, and expands a row for edit, hosted sandbox, safety check and delete; `/developers` keeps registration, counts and the five latest apps.
   **Left:** a look with real apps.
-- [/] Opaque DOM execution in the browser SDK ^B20 needs:ops who:curt #external
+- [ ] Opaque DOM execution in the browser SDK ^B20 needs:ops who:curt #external
   SDK v0.6.0 with opt-in `execution: 'frame'` (opaque origin, private message port, parent fetch proxy) is live at `/sdk/v0.6.0/` with matching integrity hashes.
   Fragment Kit v0.4.4 vendors it, and Slidev Online is deployed on `slides.hashbin.page` with that kit.
   **Left:** live acceptance of DOM mode in Slidev Online; Slidev's own fidelity and performance gates are tracked in its repository.
@@ -193,7 +195,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [/] Vendor integrations with DBA (devicebasedauth.org B17) ^B23
   Detail moved from STATUS.md: todo/dba_vendor_integrations_status.md
   - [ ] Set STEPS_KEYS_SECRET and DBA_MODERATION_KEY in production ^B23-secrets needs:secrets who:curt #external
-- [/] Self-hosted 256t content with fallback in the browser SDK ^B24 needs:ops who:curt #external
+- [ ] Self-hosted 256t content with fallback in the browser SDK ^B24 needs:ops who:curt #external
   SDK v0.7.0 adds `selfHosted` (`256t-self-hosted/v1` manifest or CID list) to `createClient`, plus `retrieveContent()` without a client: listed CIDs load from the site first and fall back to `contentBaseUrl` on a miss, error or CID mismatch.
   Deployed: live `/sdk/v0.7.0/hashbin.js` matches its SRI (2026-12-08).
   Fragment Kit v0.8.1 vendors it and reads the same manifest format; All twelve Fragment Kit editors are live on it, including Python Online, which self-hosts its gallery's 13 CIDs (2026-12-08).
