@@ -260,6 +260,12 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   B43-B49 done
 - [ ] Renew @example-home, @example-todo and @example-for-sale, and extend their five files, before 2027-12-28 ^alias-examples-renew who:curt start:2027-12-01
   The live examples of /docs/aliases (examples/aliases/README.md): 3 names at $1.00 a year; auto-renew in the dashboard covers the names, not the files
+- [ ] Emit app-specific draft migration scripts ^app-scoped-migration who:claude needs:js,tests,docs
+  Start with Gnuplot Online. Keep HashBin as the generator and preserve legacy draft restore. See todo/app_scoped_migration.md.
+- [ ] Prepare and test the 2026-10-28 Workers compatibility date ^compat-date-update who:claude needs:js,tests,docs after:compat-date
+  Review newly enabled flags and verify the main and 256t-content Workers before release. See todo/worker_compatibility_date.md.
+- [ ] Prepare the Clerk backend SDK v3 upgrade ^clerk-3-upgrade who:claude needs:js,tests,docs after:clerk-3
+  Keep this separate from the Workers compatibility update. Coordinate live Google and GitHub sign-in checks with Curt for the release. See todo/clerk_backend_v3.md.
 
 ## Ecosystem principles
 
@@ -290,10 +296,12 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Approve the new storage price wording in the Terms ^upload-price-terms who:curt needs:legal,decide done:2026-12-25
   frontend/terms.html §3 still gives the old price: $0.03 per gigabyte per month, rounded up to the next cent. The live price is never higher. Proposed first two sentences: "Each upload or extension costs $0.000465 plus $0.0285 per gigabyte per month of retention, charged from your balance when you upload or extend, rounded up to the next millionth of a dollar. There is no minimum charge." The rest of the item stays.
   Owner approved the wording 2026-12-25 (asked in session); frontend/terms.html §3 now gives the live price.
-- [ ] Decide whether to raise the Workers compatibility date from 2024-12-01 ^compat-date who:curt needs:decide
+- [x] Decide whether to raise the Workers compatibility date from 2024-12-01 ^compat-date who:curt needs:decide done:2026-12-29
   The main and 256t-content Workers run on 2024-12-01 behavior; run-origin is on 2026-10-28. Raising it changes production runtime behavior, so each default it turns on needs reading first. Claude can prepare it: wrangler.toml, wrangler.local.toml and workers/256t-content must match
-- [ ] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide
+  Curt chose “Prepare and test a move to 2026-10-28 before release.”
+- [x] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide done:2026-12-29
   Only src/providers/sign-in uses it, but it verifies live sign-in, which the local suites cannot exercise: someone must sign in with Google and GitHub after the deploy
+  Curt chose “Prepare the Clerk upgrade separately and coordinate both live sign-in checks.”
 - [x] Sell an upload without the 100 included downloads ^bare-upload needs:js,docs who:claude done:2026-12-25
   Owner 2026-12-25 (asked in session): add it; cronly stores definitions with it (cronly todo/hashbin_storage.md). include_downloads=false on POST /api/content, 76 µ$ plus storage. Downloads then need bandwidth bought for the file, or a requester who pays.
   include_downloads=false on POST /api/content and in /api/payments/calculate; SKU upload_without_downloads, 76 µ$ plus storage (docs/business/prices.md). Uploads in parts, operations, /extend and publishing keep the downloads.
