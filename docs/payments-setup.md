@@ -12,9 +12,10 @@ devicebasedauth.org, cronly.org and subetha.us. tally is the only component that
   the user's hashbin allowance (`hold:<acct>:hashbin`), in the user's UserProfile, and settles in
   batches from the profile's alarm. Hashbin counts cents; the meter takes micro-dollars (× 10,000).
 - **Money given back:** an undone charge that is not settled yet returns to the allowance locally.
-  Anything settled already (a returned alias offer, an alias sale's proceeds) comes back by tally's
-  service credit, from `revenue:hashbin` to the user's tally balance. Alias purchases settle at once
-  so the seller's proceeds are in hashbin's revenue.
+  Anything settled already (a returned alias offer) comes back by tally's service credit, from
+  `revenue:hashbin` to the user's tally balance. An alias sale's proceeds are a service credit too,
+  but into the hashbin allowance as spend-only: they can be spent here and never paid out, as the
+  terms say. Alias purchases settle at once so the seller's proceeds are in hashbin's revenue.
 - **Deposits and donations:** `POST /api/balance/deposit` and `POST /api/donate/cid/{cid}` answer
   `410 deposits_moved` with tally's top-up URL. Anonymous card donations ended (tally T11).
 - **Without tally:** with no `TALLY_KEY` or no way to reach tally, paid actions fail closed with

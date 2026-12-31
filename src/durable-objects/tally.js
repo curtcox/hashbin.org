@@ -144,16 +144,18 @@ export async function spendMicrodollars(owner, profile, microdollars, account = 
  * Gives `cents` back to the profile's tally account (an undone charge, a returned alias offer, an
  * alias sale's proceeds): first from what is used here and not settled yet, the rest by tally's
  * service credit (from hashbin's revenue to the user's tally balance), keyed by `key` so a retry
- * credits once. Returns `{ ok: true, ... }` or `{ ok: false, status, body }` to retry later.
+ * credits once. With `sale`, nothing comes from the local use (it is the buyer's money), and tally
+ * puts the credit in the hashbin allowance as spend-only: the terms say sale money is never paid out.
+ * Returns `{ ok: true, ... }` or `{ ok: false, status, body }` to retry later.
  */
-export async function give(owner, profile, cents, key, reason, { local = true } = {}) {
+export async function give(owner, profile, cents, key, reason, { sale = false } = {}) {
   const account = tallyAccount(profile, owner.env);
   if (!account) return { ok: false, status: 409, body: { error: 'dba_link_required', message: 'This account has no devicebasedauth.org link to pay back to' } };
   const meter = meterOf(owner);
   const micro = Math.round(cents * MICRO_PER_CENT); // cents may be a fraction from µ$ charges
-  const refunded = local ? await meter.refund(account, micro) : { refunded_microdollars: 0, remainder_microdollars: micro };
+  const refunded = sale ? { refunded_microdollars: 0, remainder_microdollars: micro } : await meter.refund(account, micro);
   if (refunded.remainder_microdollars > 0) {
-    const credited = await serviceCredit(owner.env, account, refunded.remainder_microdollars, key || `hashbin-credit-${crypto.randomUUID()}`, reason);
+    const credited = await serviceCredit(owner.env, account, refunded.remainder_microdollars, key || `hashbin-credit-${crypto.randomUUID()}`, reason, sale);
     if (!credited.ok) {
       // Put back what was refunded locally so a retry starts from the same place.
       if (refunded.refunded_microdollars > 0) await meter.authorize(account, refunded.refunded_microdollars);
@@ -163,14 +165,15 @@ export async function give(owner, profile, cents, key, reason, { local = true } 
   return { ok: true, refunded_locally_cents: refunded.refunded_microdollars / MICRO_PER_CENT, credited_cents: refunded.remainder_microdollars / MICRO_PER_CENT };
 }
 
-/** tally's service credit: hashbin's revenue back to `account`'s tally balance. */
-async function serviceCredit(env, account, amount, key, reason = 'hashbin credit') {
+/** tally's service credit: hashbin's revenue to `account`'s tally balance, or to spend here only. */
+async function serviceCredit(env, account, amount, key, reason = 'hashbin credit', spendOnly = false) {
   const send = tallyFetch(env);
   if (!send || !env.TALLY_KEY) return { ok: false };
   try {
     const response = await send(new Request(`${env.TALLY_ORIGIN || DEFAULT_ORIGIN}/v1/service/credits`, {
       method: 'POST', headers: { Authorization: `Service ${env.TALLY_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': String(key).slice(0, 200) },
-      body: JSON.stringify({ account, amount_microdollars: amount, reason: String(reason).slice(0, 200) })
+      body: JSON.stringify({ account, amount_microdollars: amount, reason: String(reason).slice(0, 200),
+        ...(spendOnly ? { into: 'allowance', spend_only: true } : {}) })
     }));
     return { ok: response.ok };
   } catch { return { ok: false }; }

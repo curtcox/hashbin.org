@@ -98,7 +98,7 @@ export const balanceMethods = {
     // they never come out of this user's own unsettled use.
     const balance_before = (await funds(this, profile)).balance_cents;
     const given = await give(this, profile, amount_cents, data.request_id ? `hashbin-credit-${profile.user_id}-${data.request_id}` : null,
-      data.credit_type || 'hashbin refund', { local: data.credit_type !== 'alias_sale' });
+      data.credit_type || 'hashbin refund', { sale: data.credit_type === 'alias_sale' });
     if (!given.ok) return Response.json(given.body, { status: given.status });
     const balance_after = (await funds(this, profile)).balance_cents;
     if (data.credit_type === 'alias_offer_return') profile.total_spent_cents = Math.max(0, (profile.total_spent_cents || 0) - amount_cents);

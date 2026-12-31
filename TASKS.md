@@ -35,23 +35,26 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Left: GitHub, linking and mobile browser checks (CL10).
   `todo/clerk_remaining.md`
   Owner 2026-12-31 (asked in session): agents may run this as a guided session with the owner present. Limits: the owner starts the session, signs in, approves, accepts any terms and makes any key personally; agents never type passwords or add money; it shares the $25 total agreed for live checks. Where an agent can't click (Firefox, Safari), read the steps out and record the results.
-- [ ] Real Terms of Service ^L5 needs:docs who:claude
+- [x] Real Terms of Service ^L5 needs:docs who:claude done:2026-12-31
   Draft in `frontend/terms.html`, marked DRAFT.
   Owner: fill in placeholders, confirm the policy choices, remove the DRAFT notice.
   Owner decision: no lawyer review for L5–L7 and L19–L20.
   Checklist: `docs/legal-review.md`.
   Owner 2026-12-31 (asked in session): use the terms approved for devicebasedauth.org on 2026-12-30 (its frontend/terms.html and privacy.html) for the entity, address, contact, age, venue, liability cap and refunds; where a draft leaves a choice open, say what the code does today; no lawyer. Do not publish: the owner reads each page first (^legal-approve).
-- [ ] Privacy Policy ^L6 needs:docs who:claude
+  Live 2026-12-31.
+- [x] Privacy Policy ^L6 needs:docs who:claude done:2026-12-31
   Draft in `frontend/privacy.html`, marked DRAFT.
   Same checklist.
   Reporter contact details are visible to signed-in users.
   Owner 2026-12-31 (asked in session): use the terms approved for devicebasedauth.org on 2026-12-30 (its frontend/terms.html and privacy.html) for the entity, address, contact, age, venue, liability cap and refunds; where a draft leaves a choice open, say what the code does today; no lawyer. Do not publish: the owner reads each page first (^legal-approve).
+  Live 2026-12-31.
 - [ ] DMCA designated agent registered, with contact info on the site ^L7 needs:legal,ops who:curt #external
   `frontend/dmca.html` drafted (notice and counter-notice requirements, repeat-infringer policy).
   Owner: register the agent with the U.S.
   Copyright Office and fill in agent details; set up NCMEC CSAM reporting.
   See `docs/legal-review.md`.
   Owner 2026-12-31 (asked in session): HashBin stays an invite-only beta until 2027-07-01; public launch work waits until then. This does not wait: files are already public. The LLC exists, so the agent can be registered in its name.
+  2026-12-31: the entity, address and strike rule are filled in with the owner's approval; only the agent, phone, mailbox, registration number and dates are left.
 - [ ] End-to-end production test: real OAuth login, real deposit, upload, download from 256t.us, dispute, deletion ^L11 needs:ops who:curt #external after:L1 start:2027-07-01
   Passed in production: Google sign-in, a live $1.00 deposit credited by the webhook, upload, unchanged download from `https://256t.us/{cid}`, dispute block (451) and deny (200), uploader delete (404); alias claim, renewal, personal override, transaction history and anonymous redirect/inline download.
   **Remaining:** rerun sign-in on the live Clerk instance (L1); a paid two-account alias sale and identified redirect (B17), which needs a second funded account.
@@ -64,6 +67,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Left:** set `ALERT_WEBHOOK_URL` (S3); confirm the notice wording (`docs/legal-review.md` item 8).
   Runbook: `docs/ADMIN_SYSTEM.md`.
   Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. Do this one first. Check that the body it posts suits the topic. The page's wording goes to the owner with ^legal-approve.
+  2026-12-31: the notice wording is approved (^legal-approve) and alerts can go to a SubEtha topic as readable messages (29edfae). Only the token is left: the owner could not sign in to the devicebasedauth.org account behind @curtcox, nor to the SubEtha console. See ^alert-token.
 - [x] Form the operating entity and move accounts into it ^L21 needs:ops,legal who:curt #external done:2026-12-31
   Recommended: a Missouri single-member LLC ($50 online, no annual report).
   Then EIN, business bank account, and Stripe, Cloudflare, Clerk, domains and the DMCA registration in its name.
@@ -92,10 +96,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [ ] Remove "Unstable Beta — Do not use" banner ^L12 after:L1,L5,L6,L7,L11,L19,L21,L22,L23,L24,legal-approve,llc-accounts
   `frontend/js/banner-config.js`.
   Do last.
-- [ ] Read the finished Terms and Privacy pages and approve publishing them ^legal-approve needs:legal who:curt after:L5,L6
+- [x] Read the finished Terms and Privacy pages and approve publishing them ^legal-approve needs:legal who:curt after:L5,L6 done:2026-12-31
   Also confirm the wording of /take-it-down.html (docs/legal-review.md item 8), from ^L19.
+  Owner 2026-12-31 (asked in session): "Approved, publish", after a reading copy of all eight pages. It included /take-it-down.html. The owner also approved the text of /dmca.html, which stays a draft until ^L7.
 - [ ] Get the LLC's EIN, open its bank account, then move Stripe, Cloudflare, Clerk and the domains into its name ^llc-accounts needs:ops,legal who:curt
   Owner 2026-12-31 (asked in session): CONCURRENT VIRTUAL ENTERPRISES LLC is formed; the EIN, the bank account and moving the accounts are still to do. In that order: the EIN is free and the bank needs it. See docs/business/README.md. One set of accounts serves all the sites.
+- [ ] Get back in as @curtcox, then make the alert token ^alert-token who:curt needs:ops
+  A post-only token for @curtcox/alerts turns on urgent alerts in HashBin, devicebasedauth.org and cronly; the code is live in all three. Either approve the request in the devicebasedauth.org account behind @curtcox, or sign in to subetha.us/console with Google or GitHub. An agent does the rest and sends one test alert.
 
 ## Soon after launch
 
@@ -114,13 +121,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   **Left:** external setup and live evidence in `todo/cost_safety_cloudflare.md` CF1–CF10 and `todo/cost_safety_stripe.md` ST1–ST5.
   Runbook: `docs/cost-safety.md`
   Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. What is left of CF1-CF6 can be done by API; ask before any new cost. Leave the brake and hard-stop tests, which wait with the public launch.
-- [x] Cloudflare usage-based billing notifications ^S21 needs:ops who:curt #external done:2026-12-31
-  Check the account's eligibility for Workers/R2/DO usage notifications before configuring thresholds (Cloudflare lists them for Professional-or-higher pay-as-you-go accounts).
-  Record any gap and the owner's monitoring or plan decision.
-  There is no hard spending cap.
-  `todo/cost_safety_cloudflare.md` CF6
-  §4.3.1 (AGENTS.md, Deviations): until notifications exist, gate sign-up (L23).
-  Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. The account-wide Cloudflare alert ($10 of usage, by email) and three R2 alerts were seen enabled 2026-12-13 (tally docs/LOSS_MONITORING.md); receiving an email was not tested. An agent should bring the 4.3.1 deviation in AGENTS.md up to date.
+  2026-12-31: the monitor is ready to post to a SubEtha topic; it waits for the token (^alert-token).
 - [ ] Cache 256t.us downloads and cut R2 reads per download ^S22 needs:ops who:curt #external start:2027-07-01
   Explicit Cache API (max 1 hour, bounded by expiry), two reads for v2 metadata, legacy markers and serialized availability writes.
   Reservations recheck takedowns every minute.
@@ -187,10 +188,6 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Deploy CI gates on the audit and all local acceptance suites, checks required secrets and live key modes before any Cloudflare write, and runs `npm run verify:production` (health, commit/HTML consistency, content health, auth and webhook refusals, HTTPS redirects, security headers, hosted-origin security); the smoke workflow runs it every six hours.
   **Left (owner):** provider and legal acceptance, deleting retired secrets, live browser checks and production backup evidence (`todo/deployment_checklist.md`).
   Owner 2026-12-31 (asked in session): HashBin stays an invite-only beta until 2027-07-01; public launch work waits until then.
-- [x] Dedicated page for a developer's apps, with search, sorting and filters ^B16 needs:review who:curt done:2026-12-31
-  `/developers/apps` lists every app with search, sorting and filters kept in the URL, and expands a row for edit, hosted sandbox, safety check and delete; `/developers` keeps registration, counts and the five latest apps.
-  **Left:** a look with real apps.
-  Owner 2026-12-31 (asked in session): close the small device checks and say in the docs what has not been tried on real hardware. A bug report reopens it. Built; the look with real apps was not done.
 - [ ] Opaque DOM execution in the browser SDK ^B20 who:claude
   SDK v0.6.0 with opt-in `execution: 'frame'` (opaque origin, private message port, parent fetch proxy) is live at `/sdk/v0.6.0/` with matching integrity hashes.
   Fragment Kit v0.4.4 vendors it, and Slidev Online is deployed on `slides.hashbin.page` with that kit.
@@ -239,57 +236,6 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] AI host entries with current OpenAI models before GPT-4.1/4o retire 2027-01-14 ^ai-host-models-2027 who:claude done:2026-12-13
   Follows ^B19; plan in `docs/ai-host.md`.
   Four new `-2026-12` entries (same kits and origins): gpt-4.1-mini and gpt-4o-mini → gpt-6-luna, gpt-4.1 → gpt-6.2-sol. Local stage verified published pins and kept all 380 live assets; fleet browser checks pass in Chromium and WebKit for new and legacy entries (local Firefox would not launch).
-- [ ] Deploy the -2026-12 AI host entries and move editors to them before 2027-01-14 ^ai-host-models-2027-deploy who:claude after:ai-host-models-2027 due:2027-01-13
-  Dispatch `deploy-ai-host.yml`, verify per `docs/ai-host.md`, then point each editor at its new entry path and the new model refs. Consider a kit release that sends `reasoning_effort` (the GPT-6 models reason by default).
-  - [ ] Publish Notebook Online at notebook.hashbin.page ^notebook-deploy who:claude after:ai-host-models-2027
-    Dispatch deploy-ai-host.yml first (it also publishes the -2026-12 entries), then deploy-owned-apps.yml with app=notebook, then run node scripts/verify-owned-apps.mjs.
-    Owner 2026-12-31 (asked in session): agents may do this, production steps included. Limits: at most $25 in total across all repositories, from credit already there; never add money; no test that trips the emergency brake; the owner approves sign-ins. Hand back what only the owner can do.
-  Owner 2026-12-31 (asked in session): agents may do this, production steps included. Limits: at most $25 in total across all repositories, from credit already there; never add money; no test that trips the emergency brake; the owner approves sign-ins. Hand back what only the owner can do.
-  GitHub asks the owner to approve the ai-host-production deployment. The old models retire 2027-01-14.
-- [x] Tech debt round 2: things the ratchets do not measure ^debt2 who:claude needs:js,tests done:2026-12-25
-  - [x] Replace the grep-based shell checks with Vitest; npm test runs what CI runs ^B36 who:claude needs:js,tests done:2026-12-25
-    Three of the seven fail since B26-B34 moved the code they grep for; none run in CI except auth-gate, grep-patterns and git-sha. Coverage collection calls npm test, so it breaks too.
-    Nine shell checks and test-reporter.sh are gone; new Vitest tests cover suppliers, git SHA injection and signed-in pages, which found that IPv6 loopback and private supplier addresses were accepted (fixed). npm test is the unit suite. The build report's unit-test page now covers every Vitest test, and coverage uses Vitest's V8 provider: c8 reported 0%, it is 84% of lines.
-  - [x] Remove dead exports and flag new ones in check:quality ^B37 who:claude needs:js done:2026-12-25
-    check:dead-exports (scripts/check-dead-exports.mjs) runs in check:quality, lint, the pre-push hook and CI, with no baseline: 166 exports nothing imports were un-exported, and the 18 of them nothing used at all were deleted
-  - [x] Lint at zero warnings, and fail on new ones ^B38 who:claude needs:js done:2026-12-25
-    npm run lint fails on any warning and on unneeded eslint-disable comments. 297 warnings are gone: 204 were the file-path rule in command-line tools and tests, now off there and an error in Worker code; the param and property description rules are off, like their returns twin; the rest were fixed.
-  - [x] Admin statistics report only counters something writes ^B39 who:claude needs:js done:2026-12-25
-    total_users, total_api_keys, total_disputes, total_deposits, active_* and others are never written, so /admin always shows 0 for them
-    The admin API reports only uploads, downloads and revenue by type; the user, deposit, dispute and key counters, /api/admin/stats/users, the placeholder exports, the no-op nightly snapshot and the deposit alert are gone. Extensions and bandwidth purchases were missing from revenue and /v1/books and are now counted; the one-export-a-minute limit never applied and now does. 17 new tests.
-  - [x] Run the duplication check over frontend/js and scripts too ^B40 who:claude needs:js done:2026-12-25
-    The check now covers frontend/js, scripts and spec, and no longer skips files with a #! line or import attributes. All 21 clones it found are gone, not grandfathered: pages and Workers compute CIDs from one module (frontend/js/cid256t.js), and the check scripts share their command line. A new browser test hashes a file over 1 MiB in the Web Worker.
-  - [x] Remove the two stub Durable Objects, ContestRecord and MessageThread ^B41 who:claude needs:js done:2026-12-25
-    Needs a deleted_classes migration in production, which can't be undone; both classes only answer a fixed string and store nothing
-    Owner 2026-12-25 (asked in session): delete them
-    Classes, bindings and /health probes removed; migration v16 deletes both classes. src/wrangler-bindings.test.js now checks the migrations against the exported classes
-  - [x] Count the small per-action fees as revenue in the statistics, cost monitor and published books ^B42 needs:js who:claude done:2026-12-25
-    Fees charged through chargeUser (Publish steps, imports, living documents, provenance, dispute messages, summaries) and site events never reach PlatformStats, so /v1/books understates revenue by them. Recording each one adds a DO request and about 5 row writes to its cost, which would raise those generated prices slightly (src/pricing/skus.js): the owner decides whether to accept that or batch them (for example through the UserProfile outbox).
-    Fees add up on the UserProfile, which each debit writes anyway, and are reported through its outbox from one cent, so no price changes (checked against src/pricing) and no owner decision was needed. Under a cent per account can be waiting at any time. Shown as action_fees in /api/admin/stats/financial.
-  B36-B42 are done. New checks: dead exports, lint at zero warnings, duplication over scripts and pages, Durable Object migrations against exported classes.
-- [x] Tech debt round 3: complex functions, dead endpoints and outdated tools ^debt3 who:claude needs:js,tests done:2026-12-25
-  - [x] Ratchet function complexity in check:quality ^B43 who:claude needs:js done:2026-12-25
-    51 functions are over a cyclomatic complexity of 25, the worst at 155; only the build report looks, and nothing stops it growing. Grandfather them in scripts/complexity-baseline.json, which only moves down.
-    scripts/check-complexity.mjs runs in check:quality, lint, the pre-push hook and CI at a limit of 25; 52 functions are grandfathered in scripts/complexity-baseline.json
-  - [x] Durable Objects route requests from a table, not a chain of ifs ^B44 who:claude needs:js done:2026-12-25
-    UserProfile.handleRequest is 242 lines at complexity 155; ContentMetadata, ApplicationRegistry, InfrastructureCost and others do the same.
-    src/durable-objects/router.js: a route table and dispatch() for 12 classes; UserProfile's routes are in user-profile-routes.js. Six functions left the complexity baseline (52 to 46), and all 16 local API suites pass
-  - [x] Split the other functions over complexity 50 ^B45 who:claude needs:js done:2026-12-25
-    After B44: AliasRecord.perform (106), handleDownloadBudget (91), handlePersonalAliases (89), handleUploadContent (79), moveAccount (52), recordSnapshot (51).
-    Six functions split (alias-change.js, personal aliases, download budget, upload, account move, cost snapshot); baseline 46 to 40, none over 50. Fixed on the way: a refused budget request that was the first of a month repaid the download float each time
-  - [x] Remove endpoints that can only answer 501 ^B46 who:claude needs:js done:2026-12-25
-    POST /api/auth/callback, POST /api/auth/link and GET /api/disputes/{id} were never implemented but are in the API docs, OpenAPI and MCP coverage.
-    The three routes, handlers, docs and shell checks are gone; the paths now answer the ordinary 404. Dispute details come from GET /api/content/{cid}/disputes
-  - [x] Move ESLint 8 (end of life) to a supported version with flat config ^B47 who:claude needs:js done:2026-12-25
-    eslint-plugin-node is abandoned: replace it with eslint-plugin-n or drop it. ESLint 8 also can't parse import attributes, so two files go unchecked.
-    ESLint 10 with flat config (eslint.config.mjs); complexity now counted by scripts/check-complexity.mjs itself, so upgrades cannot move the ratchet; run-origin and app-safety are linted now
-  - [x] Local development runs the same Workers runtime behaviour as production ^B48 who:claude needs:js done:2026-12-25
-    wrangler.local.toml has compatibility_date 2024-01-01 and production 2024-12-01, so local and CI acceptance miss nodejs_compat v2 among others. Add a test that they match.
-    wrangler.local.toml has production's compatibility_date, and src/wrangler-bindings.test.js holds each Worker's local date and flags to its production ones. API, browser and funded suites pass on it
-  - [x] Remove CSS nothing uses ^B49 who:claude needs:js done:2026-12-25
-    About 31 class selectors in frontend/css match nothing in the pages or scripts.
-    17 selectors removed from six files; classes built from a value (file-, status-, developers-badge-, spinner-) are in use and stay
-  B43-B49 done
 - [ ] Renew @example-home, @example-todo and @example-for-sale, and extend their five files, before 2027-12-28 ^alias-examples-renew who:curt start:2027-12-01
   The live examples of /docs/aliases (examples/aliases/README.md): 3 names at $1.00 a year; auto-renew in the dashboard covers the names, not the files
 - [ ] Emit app-specific draft migration scripts ^app-scoped-migration who:claude needs:js,tests,docs
@@ -298,6 +244,13 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Review newly enabled flags and verify the main and 256t-content Workers before release. See todo/worker_compatibility_date.md.
 - [ ] Prepare the Clerk backend SDK v3 upgrade ^clerk-3-upgrade who:claude needs:js,tests,docs after:clerk-3
   Keep this separate from the Workers compatibility update. Coordinate live Google and GitHub sign-in checks with Curt for the release. See todo/clerk_backend_v3.md.
+- [x] Pay alias sale proceeds as credit that cannot be paid out ^alias-proceeds-spend-only who:claude needs:js,tests done:2026-12-31
+  The terms say sale proceeds are never paid out, but the tally credit is made without spend_only: true. tally T30 fixed this for SubEtha only.
+  Done 2026-12-31: the credit goes into the HashBin allowance with spend_only (tally T30), so it can be spent here and never paid out. Money from earlier sales stays as it was.
+- [ ] Give GPTScript its own AI host entry ^ai-host-gptscript who:claude needs:js
+  It points at /v0.4.0/, which admits only python.hashbin.page. Do this when gptscript.hashbin.page is registered.
+- [ ] Send reasoning_effort from the kit, or raise its output limit ^ai-kit-reasoning who:claude needs:js,tests
+  The GPT-6 models reason by default, and those tokens count against DEFAULT_MAX_TOKENS (2048), so a long edit may be cut off.
 
 ## Ecosystem principles
 
@@ -321,26 +274,11 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
   Owner 2026-12-16 (asked in session): Amazon SES, as DBA uses
   - [ ] Verify hashbin.org in Amazon SES and store its sending key ^B1-ses needs:ops,secrets who:curt #external start:2027-07-01
     Owner 2026-12-31 (asked in session): set up Amazon SES for devicebasedauth.org only for now; the other sites wait until 2027-07-01.
-- [x] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof done:2026-12-31
-  Owner 2026-12-31 (asked in session): tick it. DBA_DOMAIN_PROOF_KEY has been in the production GitHub secrets since 2026-12-18.
-- [x] Price uploads like the other 256t services and remove the 1¢ minimum ^upload-price needs:js,docs who:claude done:2026-12-25
-  Owner 2026-12-25 (asked in session): bring pricing in line with the other 256t services and end the 1¢ minimum per upload or extension (STORAGE_MINIMUM_MICRODOLLARS). Replaces the 2026-12-14 decision in done/micro_storage.md.
-  Charge the generated price (§4.2.3a): a per-upload part plus storage by size and month. UPLOAD_COST_DOLLARS is 45.4 µ$, so its floor is 74 µ$; most of today's 6,133 µ$ minimum cost is the 4,909 downloads downloadAllowance() includes, so small files need a smaller included allowance or paid downloads.
-  Done means: one-cent text is gone from the pages, docs, SDK quotes and price manifests, the §4.2.3a deviation in AGENTS.md is updated, and small-file downloads still pass the price-floor test. A change to the wording of the Terms needs the owner's approval.
-  cronly will store every account's definitions here and rebill its users once this price is live (cronly todo/hashbin_storage.md).
-  Owner 2026-12-25 (asked in session): each upload includes 100 downloads; both parts at the generated floor (465 µ$ an upload, 28,500 µ$ a GB-month).
-  Live price 465 µ$ an upload or extension plus 28,500 µ$ a GB-month, no minimum, 100 downloads included (docs/business/prices.md). Files paid for earlier keep their allowance. API replies keep cost_cents in whole cents, rounded up, because fragment-kit and P2PMFA require it. Terms wording waits in upload-price-terms.
-- [x] Approve the new storage price wording in the Terms ^upload-price-terms who:curt needs:legal,decide done:2026-12-25
-  frontend/terms.html §3 still gives the old price: $0.03 per gigabyte per month, rounded up to the next cent. The live price is never higher. Proposed first two sentences: "Each upload or extension costs $0.000465 plus $0.0285 per gigabyte per month of retention, charged from your balance when you upload or extend, rounded up to the next millionth of a dollar. There is no minimum charge." The rest of the item stays.
-  Owner approved the wording 2026-12-25 (asked in session); frontend/terms.html §3 now gives the live price.
 - [x] Decide whether to raise the Workers compatibility date from 2024-12-01 ^compat-date who:curt needs:decide done:2026-12-29
   The main and 256t-content Workers run on 2024-12-01 behavior; run-origin is on 2026-10-28. Raising it changes production runtime behavior, so each default it turns on needs reading first. Claude can prepare it: wrangler.toml, wrangler.local.toml and workers/256t-content must match
   Curt chose “Prepare and test a move to 2026-10-28 before release.”
 - [x] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide done:2026-12-29
   Only src/providers/sign-in uses it, but it verifies live sign-in, which the local suites cannot exercise: someone must sign in with Google and GitHub after the deploy
   Curt chose “Prepare the Clerk upgrade separately and coordinate both live sign-in checks.”
-- [x] Sell an upload without the 100 included downloads ^bare-upload needs:js,docs who:claude done:2026-12-25
-  Owner 2026-12-25 (asked in session): add it; cronly stores definitions with it (cronly todo/hashbin_storage.md). include_downloads=false on POST /api/content, 76 µ$ plus storage. Downloads then need bandwidth bought for the file, or a requester who pays.
-  include_downloads=false on POST /api/content and in /api/payments/calculate; SKU upload_without_downloads, 76 µ$ plus storage (docs/business/prices.md). Uploads in parts, operations, /extend and publishing keep the downloads.
 - [ ] Say in the docs what has not been tried on real hardware: how long Firefox keeps stored data after a restart, and Safari after seven days ^untested-hardware who:claude needs:docs
   Owner 2026-12-31 (asked in session): close the small device checks and say in the docs what has not been tried on real hardware. A bug report reopens it.

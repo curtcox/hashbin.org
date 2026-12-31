@@ -77,12 +77,14 @@ export function fakeTally({ now = () => Date.now(), policy = { settle_count: 100
         return Response.json({ checkout_url: `https://checkout.stripe.com/c/pay/${signup.session_id}`, session_id: signup.session_id, account: signup.account, credit_microdollars: signup.credit_microdollars });
       }
       if (path === '/v1/service/credits') {
-        // tally's service_credit: from hashbin's revenue to the user's tally balance (not the hold).
+        // tally's service_credit: from hashbin's revenue to the user's tally balance, or to the hold with into: 'allowance'.
         const key = `credit:${request.headers.get('Idempotency-Key')}`;
         if (results.has(key)) return Response.json(results.get(key));
         if (tally.revenue < body.amount_microdollars) return Response.json({ error: 'Revenue cannot go negative', code: 'insufficient_revenue' }, { status: 409 });
-        tally.revenue -= body.amount_microdollars; users.set(body.account, (users.get(body.account) ?? 0) + body.amount_microdollars);
-        tally.credits.push({ account: body.account, amount_microdollars: body.amount_microdollars, reason: body.reason });
+        if (body.spend_only && body.into !== 'allowance') return Response.json({ error: 'Spend-only credit goes into the allowance', code: 'invalid_request' }, { status: 400 });
+        const pot = body.into === 'allowance' ? holds : users;
+        tally.revenue -= body.amount_microdollars; pot.set(body.account, (pot.get(body.account) ?? 0) + body.amount_microdollars);
+        tally.credits.push({ account: body.account, amount_microdollars: body.amount_microdollars, reason: body.reason, ...(body.spend_only ? { spend_only: true } : {}) });
         const result = { ok: true, account: body.account, credited_microdollars: body.amount_microdollars };
         results.set(key, result); return Response.json(result);
       }

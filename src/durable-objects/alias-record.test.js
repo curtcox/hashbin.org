@@ -81,6 +81,8 @@ it('refuses stale buy prices and self-buying, transfers the term, and credits ne
   expect((await f.global('document', 'buy', buyer, 'buyer')).ok).toBe(true);
   expect(await f.balance('buyer')).toBe(9000);
   expect(await f.balance('seller')).toBe(10800);
+  // The terms: sale money can be spent on HashBin, never paid out.
+  expect(f.env.TALLY.credits.filter(c => c.reason === 'alias_sale')).toEqual([expect.objectContaining({ amount_microdollars: 9_000_000, spend_only: true })]);
   expect((await record().state.storage.get('alias')).owner_id).toBe('buyer');
   expect((await record().state.storage.get('alias')).paid_through).toBe('2027-11-01T00:00:00.000Z');
   expect(await f.env.PLATFORM_STATS.get('global').state.storage.get('alias_revenue_cents')).toBe(200);
