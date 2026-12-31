@@ -4,7 +4,7 @@ import { InfrastructureCost } from '../durable-objects/infrastructure-cost.js';
 import { UserProfile } from '../durable-objects/user-profile.js';
 import { COST_POLICY as P, DOWNLOAD_COST_DOLLARS, UPLOAD_COST_DOLLARS, downloadAllowance, includedDownloads } from '../utils/cost-policy.js';
 import { calculateRetentionCost } from '../utils/pricing.js';
-import { priceUsage, runCostMonitor } from './cost-monitor.js';
+import { collectMonthUsage, priceUsage, runCostMonitor } from './cost-monitor.js';
 import { calculateRateLimitPrice } from '../utils/rate-limit-pricing.js';
 import { calculateRateLimitPrice as previewPrice } from '../../frontend/js/rate-limit-utils.js';
 
@@ -312,6 +312,26 @@ it.each([
   if (!topFails) expect(alerts.find(alert => alert.type === 'cost_brake').message).toContain('costly-file');
   if (topFails) expect(report.top_files_error).toContain('Top downloads');
   if (fundedFails) expect(report.top_files_error).toContain('Funded downloads');
+});
+
+// Names from Cloudflare's live schema: cronly's docs/ops/evidence/cloudflare-analytics-schema-2026-11-17.json.
+// One wrong name makes Cloudflare refuse the whole query, and a stubbed answer never shows it.
+it('reads storage from the SQLite dataset, the only one with a namespaceId', async () => {
+  const queries = [];
+  vi.stubGlobal('fetch', async (_url, init) => {
+    const { query } = JSON.parse(init.body); queries.push(query);
+    return Response.json({ data: query.includes('__type') ? {
+      workers: { fields: [{ name: 'requests' }, { name: 'cpuTimeUs' }] },
+      periodic: { fields: [{ name: 'duration' }, { name: 'rowsRead' }, { name: 'rowsWritten' }] },
+      storage: { fields: [{ name: 'storedBytes' }] }
+    } : { viewer: { accounts: [{ workers: [], operations: [], r2: [], invocations: [], periodic: [],
+      storage: [{ dimensions: { namespaceId: 'one' }, max: { storedBytes: 1e9 } }, { dimensions: { namespaceId: 'two' }, max: { storedBytes: 2e9 } }] }] } } });
+  });
+  const costs = await collectMonthUsage({ CLOUDFLARE_ANALYTICS_TOKEN: 'read-only-test', CLOUDFLARE_ACCOUNT_ID: 'account' }, new Date('2026-11-01T00:00:00Z'), '2026-10');
+  expect(costs.durable_objects).toBeCloseTo(3 * 20);
+  expect(queries[0]).toContain('"AccountDurableObjectsSqlStorageGroupsMax"');
+  expect(queries[1]).toContain('storage: durableObjectsSqlStorageGroups(');
+  expect(queries.join()).not.toMatch(/[dD]urableObjectsStorageGroups/);
 });
 
 it.each([{}, null, { hard_stop: false }, { hard_stop: false, brake: 'false' }])('does not reserve or spend stored-file allowance from malformed safety state (%j)', async safety => {

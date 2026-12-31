@@ -33,7 +33,7 @@ async function verifyAnalyticsSchema(env) {
   const types = {
     workers: ['AccountWorkersInvocationsAdaptiveSum', ['requests', 'cpuTimeUs']],
     periodic: ['AccountDurableObjectsPeriodicGroupsSum', ['duration', 'rowsRead', 'rowsWritten']],
-    storage: ['AccountDurableObjectsStorageGroupsMax', ['storedBytes']]
+    storage: ['AccountDurableObjectsSqlStorageGroupsMax', ['storedBytes']]
   };
   const query = `{ ${Object.entries(types).map(([key, [type]]) => `${key}: __type(name: "${type}") { fields { name } }`).join('\n')} }`;
   const data = await graphql(env, query);
@@ -43,6 +43,8 @@ async function verifyAnalyticsSchema(env) {
   }
 }
 
+// Every Durable Object here stores in SQLite, which has its own storage dataset. The older
+// durableObjectsStorageGroups covers key-value storage and has no namespaceId, so naming it there fails the whole query.
 const USAGE_QUERY = `query Costs($account: string!, $start: Time!, $end: Time!, $scripts: [string!]) {
   viewer { accounts(filter: {accountTag: $account}) {
     workers: workersInvocationsAdaptive(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end, scriptName_in: $scripts}) {
@@ -60,7 +62,7 @@ const USAGE_QUERY = `query Costs($account: string!, $start: Time!, $end: Time!, 
     periodic: durableObjectsPeriodicGroups(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end}) {
       sum { duration rowsRead rowsWritten }
     }
-    storage: durableObjectsStorageGroups(limit: 1000, filter: {datetime_geq: $start, datetime_lt: $end}) {
+    storage: durableObjectsSqlStorageGroups(limit: 1000, filter: {datetime_geq: $start, datetime_lt: $end}) {
       max { storedBytes } dimensions { namespaceId }
     }
   } }

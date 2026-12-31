@@ -102,7 +102,9 @@ time. Workers requests/total CPU cover the two configured Workers. R2 operations
 Standard storage (including backups), DO requests/duration/rows/storage cover the entire
 account; a shared account can therefore overstate this project's costs. Keep R2
 buckets on Standard: Infrequent Access retrieval/storage is outside this table. Storage
-uses daily maximum bytes. Required dataset errors, missing fields, unpriced
+uses daily maximum bytes; Durable Object storage comes from the SQLite dataset
+(`durableObjectsSqlStorageGroups`), as every service on the account stores in SQLite.
+Required dataset errors, missing fields, unpriced
 operation types or truncated results raise `cost_monitor_unavailable` without
 overwriting the last good snapshot; when Cloudflare refuses the query, the alert
 ends with its reason. Download attribution failure raises its own
