@@ -29,10 +29,10 @@ const offered = await call(buyer, `${path}/offers`, 'POST', { amount_cents: 200,
 assert.equal(offered.status, 201);
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'offer hold');
 assert.equal((await call(seller, `${path}/offers/${offered.data.offer_id}/accept`, 'POST', { request_id: 'accept' })).status, 200);
-assert.equal((await call(seller, '/api/balance')).data.balance_cents, 900, 'sale does not expand the seller allowance');
+assert.equal((await call(seller, '/api/balance')).data.balance_cents, 900 + 180, 'seller receives net proceeds in the allowance, to spend here');
 const sellerStatement = await fetch(`${tally}/v1/statement`, { headers: { Authorization: `LocalDev local_${seller}` } });
 assert.equal(sellerStatement.status, 200);
-assert.equal((await sellerStatement.json()).balance_microdollars, 180 * 10000, 'seller receives net proceeds in the tally balance');
+assert.equal((await sellerStatement.json()).balance_microdollars, 0, 'sale money never reaches the tally balance, where it could be paid out');
 assert.equal((await call(buyer, '/api/balance')).data.balance_cents, 800, 'accepted hold is not charged again');
 assert.equal((await call(seller, `${path}/value`, 'PUT', { cid: nextCid })).status, 403);
 assert.equal((await call(buyer, `${path}/value`, 'PUT', { cid: nextCid })).status, 200);

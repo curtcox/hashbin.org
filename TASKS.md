@@ -247,6 +247,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
 - [x] Pay alias sale proceeds as credit that cannot be paid out ^alias-proceeds-spend-only who:claude needs:js,tests done:2026-12-31
   The terms say sale proceeds are never paid out, but the tally credit is made without spend_only: true. tally T30 fixed this for SubEtha only.
   Done 2026-12-31: the credit goes into the HashBin allowance with spend_only (tally T30), so it can be spent here and never paid out. Money from earlier sales stays as it was.
+  This follows the owner's decision of 2026-11-01 (done/aliases.md A2): sale money goes to the seller's HashBin balance and stays non-withdrawable.
 - [ ] Give GPTScript its own AI host entry ^ai-host-gptscript who:claude needs:js
   It points at /v0.4.0/, which admits only python.hashbin.page. Do this when gptscript.hashbin.page is registered.
 - [ ] Send reasoning_effort from the kit, or raise its output limit ^ai-kit-reasoning who:claude needs:js,tests
