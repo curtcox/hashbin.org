@@ -3,13 +3,12 @@
 `frontend/terms.html` and `frontend/privacy.html` are written from this repo's decisions and code,
 with the entity, address, contact, age, venue, liability cap and refunds the owner approved for
 devicebasedauth.org on 2026-12-30. They aren't legal advice; the owner decided against a lawyer's
-review (task L5). `frontend/dmca.html` stays a **draft** until the designated agent is registered (L7).
+review (task L5), read both pages and approved publishing them on 2026-12-31. `frontend/dmca.html` stays a **draft** until the designated agent is registered (L7).
 
 ## Placeholders
 
 | Placeholder | Pages |
 |-------------|-------|
-| `[DATE OF APPROVAL]` | Terms, Privacy: the day the owner approves them (`^legal-approve`) |
 | `[EFFECTIVE DATE]`, `[DATE]` | DMCA |
 | `[AGENT NAME]`, `[PHONE]`, `[DMCA EMAIL]`, `[REGISTRATION NUMBER]` | DMCA §4 |
 
