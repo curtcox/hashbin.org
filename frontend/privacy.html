@@ -16,16 +16,11 @@
   <header class="nav-header"></header>
   <main>
     <article class="container legal">
-      <div class="alert alert-warning legal-draft" role="note">
-        <strong>DRAFT, not yet in effect.</strong> This document is pending legal review. Text in
-        [BRACKETS] is a placeholder. It is not legal advice.
-      </div>
-
       <h1>Privacy Policy</h1>
-      <p class="legal-meta">Effective date: [EFFECTIVE DATE] · Last updated: [DATE]</p>
+      <p class="legal-meta">Effective date: [DATE OF APPROVAL]</p>
 
       <p>
-        This policy explains what [LEGAL ENTITY NAME] ("we") collects when you use HashBin.org and
+        This policy explains what CONCURRENT VIRTUAL ENTERPRISES LLC ("we") collects when you use HashBin.org and
         256t.us, why, and who can see it. We collect as little as we can: we don't run advertising or
         behavioral analytics, and we don't sell personal data.
       </p>
@@ -101,7 +96,8 @@
       <h2>4. Service providers</h2>
       <ul>
         <li><strong>Cloudflare</strong> hosts the Service and stores content and data (Workers, Durable Objects, R2). Cloudflare processes request data, including IP addresses, to deliver and protect the Service.</li>
-        <li><strong>Clerk</strong> provides sign-in and holds your email and linked sign-in accounts.</li>
+        <li><strong>Clerk</strong> provides Google and GitHub sign-in and holds your email and linked sign-in accounts.</li>
+        <li><strong>devicebasedauth.org</strong> (which we also operate) provides device sign-in, and passes text from reports to the AI review described above.</li>
         <li><strong><a href="https://subetha.us/docs/problem-reports">SubEtha</a></strong> carries problem reports, encrypted in your browser so that it can't read them. It sees when one is sent, its size and your IP address.</li>
         <li><strong>tally</strong> (operated with devicebasedauth.org) keeps account balances; its card processor takes payments.</li>
       </ul>
@@ -110,7 +106,7 @@
       <h2>5. Cookies and local storage</h2>
       <p>
         We use only what's needed to keep you signed in: cookies and browser storage set by our
-        authentication provider. Sending a problem report also stores a random name for your browser, used only
+        authentication provider, or by HashBin when you sign in with devicebasedauth.org. Sending a problem report also stores a random name for your browser, used only
         to limit how many reports it can send. We don't use advertising or analytics cookies. Content served from
         256t.us never sets cookies.
       </p>
@@ -124,18 +120,18 @@
       <h2>7. Your choices and rights</h2>
       <ul>
         <li>You can delete content you uploaded, revoke API keys and authorized apps, and delete your account from your account page.</li>
-        <li>Depending on where you live (for example under the GDPR or CCPA), you may have the right to access, correct, delete, or export your personal data, and to object to or restrict processing. You can export your account data yourself at any time from your <a href="/account.html#account-export-card">account page</a> (or <code>GET /api/account/export</code>); email [PRIVACY EMAIL] for any other request. Records we must keep for legal or financial reasons, public dispute and deletion records, and content others hold copies of may be exempt.</li>
-        <li>[IF APPLICABLE: name of EU/UK representative, and the right to complain to a supervisory authority.]</li>
+        <li>Depending on where you live (for example under the GDPR or CCPA), you may have the right to access, correct, delete, or export your personal data, and to object to or restrict processing. You can export your account data yourself at any time from your <a href="/account.html#account-export-card">account page</a> (or <code>GET /api/account/export</code>); email <a href="mailto:curtcox@gmail.com">curtcox@gmail.com</a> for any other request, and we will respond within 30 days. Records we must keep for legal or financial reasons, public dispute and deletion records, and content others hold copies of may be exempt.</li>
+        
       </ul>
 
       <h2>8. Children</h2>
-      <p>The Service is not directed to children under [AGE, e.g. 13 / 16], and we don't knowingly collect their personal data.</p>
+      <p>The Service is not directed to children under 13, and we don't knowingly collect their personal data.</p>
 
       <h2>9. Changes</h2>
-      <p>We'll post any changes here with a new "Last updated" date, and give notice on the site for material changes.</p>
+      <p>We'll post any changes here with a new effective date.</p>
 
       <h2>10. Contact</h2>
-      <p>[LEGAL ENTITY NAME], [POSTAL ADDRESS]. Privacy questions: [PRIVACY EMAIL].</p>
+      <p>CONCURRENT VIRTUAL ENTERPRISES LLC, 7425 AMHERST UNIVERSITY CITY MO 63130. Privacy questions: <a href="mailto:curtcox@gmail.com">curtcox@gmail.com</a>.</p>
     </article>
   <section class="card" style="max-width: 900px; margin: 2rem auto;"><h2>Alias data</h2><p>Personal alias names, CIDs, renewal settings and paid-through dates are visible only to their account through authenticated requests. Global aliases expose their CID, term, status, listing price and last 100 value or ownership changes (including sale prices and times), without owner account identities. Offer amounts are available to the buyer and alias owner; buyer account identities are not disclosed to sellers. We retain transaction records for accounting. Account deletion releases global names and removes personal aliases without refunding prepaid terms. A released global name's stored history is deleted. Exact-name lookups are available; there is no alias directory.</p></section></main>
   <footer>
