@@ -281,5 +281,6 @@ its deviation from AGENTS.md in the same commit. Billing notifications (§4.3.1)
 - [x] Decide when to move @clerk/backend from 2 to 3 ^clerk-3 who:curt needs:decide done:2026-12-29
   Only src/providers/sign-in uses it, but it verifies live sign-in, which the local suites cannot exercise: someone must sign in with Google and GitHub after the deploy
   Curt chose “Prepare the Clerk upgrade separately and coordinate both live sign-in checks.”
-- [ ] Say in the docs what has not been tried on real hardware: how long Firefox keeps stored data after a restart, and Safari after seven days ^untested-hardware who:claude needs:docs
+- [x] Say in the docs what has not been tried on real hardware: how long Firefox keeps stored data after a restart, and Safari after seven days ^untested-hardware who:claude needs:docs done:2026-12-31
   Owner 2026-12-31 (asked in session): close the small device checks and say in the docs what has not been tried on real hardware. A bug report reopens it.
+  Done 2026-12-31: README.md, "Not tried on real hardware".

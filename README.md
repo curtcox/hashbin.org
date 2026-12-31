@@ -230,6 +230,11 @@ export/invoice reconciliation: `npm run cost-safety:report -- ...`; see
 
 See [todo/manual_testing_guide.md](todo/manual_testing_guide.md) for comprehensive manual testing procedures.
 
+## Not tried on real hardware
+
+How long Firefox keeps a hosted app's stored data after a restart, and Safari after seven days without a visit,
+was not measured. Keep anything important in a saved file or link. If you see a problem there, please open an issue.
+
 ## Documentation
 
 - **[AGENTS.md](AGENTS.md)** - Repository map, commands and conventions for agents and contributors
