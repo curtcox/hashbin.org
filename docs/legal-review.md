@@ -10,6 +10,7 @@ review (task L5), read both pages and approved publishing them on 2026-12-31. `f
 | Placeholder | Pages |
 |-------------|-------|
 | `[EFFECTIVE DATE]`, `[DATE]` | DMCA |
+| `[LEGAL ENTITY NAME]`, `[POSTAL ADDRESS]`, `[NUMBER, e.g. 3]`, `[PERIOD, e.g. 12 months]` | DMCA |
 | `[AGENT NAME]`, `[PHONE]`, `[DMCA EMAIL]`, `[REGISTRATION NUMBER]` | DMCA §4 |
 
 ## Policy choices, as the pages now state them
