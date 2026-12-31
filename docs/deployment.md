@@ -221,7 +221,8 @@ acceptance item. Details:
   `https://hashbin.org/api/webhooks/clerk` with events `user.created`, `user.updated`, `user.deleted`.
   Deleting a user in Clerk then deletes their HashBin profile and disables their API keys.
 - `ALERT_WEBHOOK_URL`: where operator alerts are pushed (a Slack or Discord incoming webhook works
-  directly). Test with `POST /api/admin/alerts/test`.
+  directly, and so does a SubEtha topic: `https://subetha.us/@you/alerts?auth=…`, where `auth` is the
+  base64url of `Bearer` and a token that may only publish there). Test with `POST /api/admin/alerts/test`.
 - `CLOUDFLARE_ANALYTICS_TOKEN`: a read-only Account Analytics token for cost monitoring
   ([cost safety](cost-safety.md))
 - `DBA_API_KEY` (optional): lets devicebasedauth.org credentials use grants that need DBA's

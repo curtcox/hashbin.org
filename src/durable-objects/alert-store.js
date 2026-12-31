@@ -1,23 +1,25 @@
 import { BackedUpDurableObject } from './base.js';
 import { jsonResponse } from '../api/conventions.js';
 import { dispatch, withBody } from './router.js';
+import { alertRequest } from '../services/alert-webhook.js';
+
+const PRIORITIES = { critical: 5, warning: 4 };
 
 /**
  * Push a new alert to the operator's webhook (ALERT_WEBHOOK_URL), if configured.
  * The body works with Slack (`text`) and Discord (`content`) incoming webhooks and
- * also carries the structured alert for anything else. Never throws.
+ * also carries the structured alert for anything else; a SubEtha topic gets plain text. Never throws.
  * @returns {Promise<boolean>} True if the webhook accepted it
  */
 export async function deliverAlert(env, alert) {
   if (!env?.ALERT_WEBHOOK_URL) return false;
   const summary = `[HashBin ${String(alert.severity).toUpperCase()}] ${alert.title}: ${alert.message}`;
   try {
-    const response = await fetch(env.ALERT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: summary, content: summary.slice(0, 2000), alert }),
-      signal: AbortSignal.timeout(5000)
+    const [url, init] = alertRequest(env.ALERT_WEBHOOK_URL, {
+      title: `HashBin: ${alert.title}`, text: alert.message, priority: PRIORITIES[alert.severity] ?? 3,
+      json: { text: summary, content: summary.slice(0, 2000), alert }
     });
+    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(5000) });
     if (!response.ok) console.error(`Alert webhook returned HTTP ${response.status}`);
     return response.ok;
   } catch (error) {

@@ -243,7 +243,7 @@ CSV file download with appropriate headers.
 New alerts (stale or failed backups, repeat infringers, unusual upload rates) are pushed
 to `ALERT_WEBHOOK_URL` when that secret is set (GitHub secret of the same name; CI publishes
 it). The JSON body has `text` (Slack), `content` (Discord), and the full `alert`, so a Slack or
-Discord incoming-webhook URL works as is; any other endpoint receives the same JSON. Duplicate
+Discord incoming-webhook URL works as is; a SubEtha topic URL gets a readable message instead, and any other endpoint the same JSON. Duplicate
 alerts of the same type within an hour aren't re-sent.
 
 ```bash
