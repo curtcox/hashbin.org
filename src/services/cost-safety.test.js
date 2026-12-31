@@ -222,6 +222,17 @@ describe('hourly monitor', () => {
     expect(alerts[0].type).toBe('cost_monitor_unavailable');
   });
 
+  it("puts Cloudflare's reason for refusing the query in the alert, and never the token", async () => {
+    const alerts = [];
+    vi.stubGlobal('fetch', async () => Response.json({ data: null, errors: [{ message: 'unknown field\n"storedBytes"' }, {}] }));
+    await runCostMonitor({ CLOUDFLARE_ANALYTICS_TOKEN: 'test-read-only', CLOUDFLARE_ACCOUNT_ID: 'test-account',
+      ALERT_STORE: binding({ fetch: async req => { alerts.push(await req.json()); return Response.json({}); } }) },
+    new Date('2026-10-15T01:00:00Z'));
+    const alert = alerts.find(({ type }) => type === 'cost_monitor_unavailable');
+    expect(alert.message).toMatch(/schema: unknown field "storedBytes"$/);
+    expect(JSON.stringify(alerts)).not.toContain('test-read-only');
+  });
+
   it('replays synthetic downloads and alerts within the hourly run naming the file', async () => {
     const alerts = [];
     let attributionUnavailable = false;

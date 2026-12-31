@@ -104,7 +104,8 @@ account; a shared account can therefore overstate this project's costs. Keep R2
 buckets on Standard: Infrequent Access retrieval/storage is outside this table. Storage
 uses daily maximum bytes. Required dataset errors, missing fields, unpriced
 operation types or truncated results raise `cost_monitor_unavailable` without
-overwriting the last good snapshot. Download attribution failure raises its own
+overwriting the last good snapshot; when Cloudflare refuses the query, the alert
+ends with its reason. Download attribution failure raises its own
 alert and leaves cost snapshots/brake running. Top-file and funded-total queries
 are independent: either successful result survives failure of the other. Missing
 or malformed funded metric columns raise an attribution error; all-null SUM

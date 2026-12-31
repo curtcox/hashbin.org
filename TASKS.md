@@ -122,6 +122,7 @@ Everything here must be ✅ before the beta banner comes down and customers are 
   Runbook: `docs/cost-safety.md`
   Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. What is left of CF1-CF6 can be done by API; ask before any new cost. Leave the brake and hard-stop tests, which wait with the public launch.
   2026-12-31: the monitor is ready to post to a SubEtha topic; it waits for the token (^alert-token).
+  Found 2026-12-31: the platform-wide GraphQL check has failed every hour since at least 2026-11-01 (the oldest alert the page returns), so there is no snapshot and the $25 alert and $50 brake have had no data. The hosted-run reading works. It is not the token: the new one (expires 2027-12-31) reads hosted-run usage and the check failed the same way before and after it. The alert now ends with Cloudflare's own reason; read the next one at /admin/costs or /api/admin/alerts, fix the query, and expect the first good snapshot to apply the brake if the projection is over $50.
 - [ ] Cache 256t.us downloads and cut R2 reads per download ^S22 needs:ops who:curt #external start:2027-07-01
   Explicit Cache API (max 1 hour, bounded by expiry), two reads for v2 metadata, legacy markers and serialized availability writes.
   Reservations recheck takedowns every minute.

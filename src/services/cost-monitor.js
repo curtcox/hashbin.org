@@ -18,7 +18,12 @@ async function graphql(env, query, variables) {
   });
   if (!response.ok) throw new Error(`Analytics HTTP ${response.status}`);
   const result = await response.json();
-  if (result.errors?.length || !result.data) throw new Error('Cloudflare analytics query failed; verify token, dataset access and schema');
+  if (result.errors?.length || !result.data) {
+    // Cloudflare's own reason is what tells the operator whether to change the
+    // token, the dataset access or the query. It never holds the bearer token.
+    const detail = (result.errors || []).map(error => error?.message).filter(Boolean).join('; ').replace(/\s+/g, ' ').slice(0, 500);
+    throw new Error(`Cloudflare analytics query failed; verify token, dataset access and schema${detail ? `: ${detail}` : ''}`);
+  }
   return result.data;
 }
 
