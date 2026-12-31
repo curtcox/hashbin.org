@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readVectors, runVector, substitute } from './run-vectors.mjs';
 
 // The vectors run against a live server in CI (scripts/check-conformance.mjs). These tests keep
@@ -70,6 +70,17 @@ describe('runner', () => {
     const ok = { id: 'v', steps: [{ path: '/a', expect: { status: 200 }, capture: { t: 'body.t' } }, { path: '/b', expect: { status: 200, body: { t: { $months_after: { from: '{{t}}', months: 1 } } } } }] };
     expect(await runVector(ok, adapter(fetch))).toEqual([]);
     ok.steps[1].expect.body.t.$months_after.months = 3;
-    expect((await runVector(ok, adapter(fetch)))[0]).toMatch(/expected about 2027-05/);
+    expect((await runVector(ok, adapter(fetch)))[0]).toMatch(/expected about 2027-04-30/);
+  });
+
+  it('accepts a server that stops at the month\'s last day, counting from now', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:22:55.946Z'), toFake: ['Date'] });
+    try {
+      const vector = { id: 'v', steps: [{ path: '/a', expect: { status: 200, body: { t: { $months_after: { from: 'now', months: 2 } } } } }] };
+      expect(await runVector(vector, adapter(answer(200, { t: '2027-02-28T16:22:55.923Z' })))).toEqual([]);
+      expect((await runVector(vector, adapter(answer(200, { t: '2027-01-31T16:22:55.923Z' }))))[0]).toMatch(/expected about 2027-02-28/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

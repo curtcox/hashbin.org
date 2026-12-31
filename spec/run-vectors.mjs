@@ -39,9 +39,12 @@ export function substitute(value, vars) {
 
 const DAY_MS = 86400000;
 
+/** Calendar months, clamped at the last day (Dec 31 + two months = Feb 28), as the server does. */
 function addMonths(iso, months) {
   const date = new Date(iso);
+  const day = date.getUTCDate();
   date.setUTCMonth(date.getUTCMonth() + months);
+  if (date.getUTCDate() !== day) date.setUTCDate(0);
   return date.getTime();
 }
 
@@ -68,7 +71,7 @@ export async function compare(expected, actual, context, path = 'response') {
   if ('$not' in expected) return actual !== expected.$not ? [] : bad(`must not be ${JSON.stringify(actual)}`);
   if ('$min' in expected) return Number.isSafeInteger(actual) && actual >= expected.$min ? [] : bad(`expected at least ${expected.$min}, got ${JSON.stringify(actual)}`);
   if ('$months_after' in expected) {
-    // Calendar months, as retention is sold; a few days' slack covers month-end clamping.
+    // Calendar months, as retention is sold; a few days' slack lets a server roll over at a month's end instead.
     const { from, months } = expected.$months_after;
     const want = addMonths(from === 'now' ? new Date().toISOString() : from, months);
     const got = Date.parse(actual);
