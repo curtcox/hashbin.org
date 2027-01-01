@@ -173,11 +173,13 @@ Update your domain's nameservers at your domain registrar:
 
 **Permissions** (click Add More to add each):
 - Account → Workers Scripts → Edit
-- Account → Workers KV Storage → Edit
-- Account → Workers R2 Storage → Edit
 - Account → Account Settings → Read
 - Zone → Workers Routes → Edit *(if using custom domain)*
 - Zone → Cache Purge → Purge *(required for cache invalidation on deploy)*
+
+Workers Scripts → Edit reaches every Worker in the account. Once the Workers exist, an account
+token can name them instead (Editor on `hashbin-worker-prod`, `256t-content-prod` and
+`hashbin-run-prod`). The workflow doesn't manage R2, so the token needs no R2 permission.
 
 **Account Resources**:
 - Include → *Your Account*
@@ -195,7 +197,18 @@ Update your domain's nameservers at your domain registrar:
    - Format: `abc123def456ghi789...` (variable length)
    - Save this securely
 
-### 3.6: Configure Worker Secrets
+### 3.6: Create the R2 Buckets
+
+Create both buckets once, before the first deployment. The workflow doesn't create them: that
+would need a token that can edit every bucket in the account.
+
+```bash
+npx wrangler login
+npx wrangler r2 bucket create hashbin-content-256t-prod
+npx wrangler r2 bucket create hashbin-backups-prod
+```
+
+### 3.7: Configure Worker Secrets
 
 The deploy workflow's "Verify required secrets" step fails unless these GitHub secrets exist,
 before any Cloudflare writes (only runtime secrets are pushed to the Worker):
@@ -262,7 +275,17 @@ GitHub Secrets store sensitive credentials securely.
 3. In left sidebar, click **Secrets and variables** → **Actions**
 4. Click **New repository secret**
 
-Add the Cloudflare secrets below, plus the ones listed in Step 3.6:
+`CLOUDFLARE_API_TOKEN` can go in an environment instead of the repository: **Settings** →
+**Environments**, limited to the branch `main`, so that no other branch's workflow can read it.
+Each environment then holds a token for its own job only:
+
+| Environment | Used by |
+|-------------|---------|
+| `production` | `deploy.yml`, `purge-cache.yml` |
+| `owned-apps` | `deploy-owned-apps.yml` |
+| `ai-host-production` | `deploy-ai-host.yml` |
+
+Add the Cloudflare secrets below, plus the ones listed in Step 3.7:
 
 ### Secret 1: CLOUDFLARE_ACCOUNT_ID
 
@@ -304,7 +327,7 @@ git push origin main
 In the **Actions** tab, the "Deploy to Cloudflare" workflow:
 1. Runs the runtime audit, lint, file-size, unit, local API, browser, hosted-sandbox, DOM-sandbox
    and funded-download checks
-2. Creates the R2 buckets if needed and pushes Worker secrets from GitHub secrets
+2. Pushes Worker secrets from GitHub secrets
 3. Deploys the three Workers listed above
 4. Verifies the workers.dev URL, the custom domain, and the git SHA embedded in the health
    endpoint and HTML pages
@@ -449,14 +472,14 @@ Check real-time logs in Cloudflare Dashboard:
 2. Update `CLOUDFLARE_ACCOUNT_ID` secret in GitHub
 3. Ensure no extra spaces or characters
 
-### R2 Bucket Creation Fails
+### R2 Bucket Not Found
 
-**Cause**: R2 not enabled or not on Workers Paid plan
+**Cause**: The buckets were not created (Step 3.6), or R2 is not enabled
 
 **Solution**:
 1. Verify you're on Workers Paid plan ($5/month)
 2. Check R2 is enabled: Dashboard → R2
-3. If buckets already exist, deployment will continue (safe to ignore)
+3. Create the missing bucket (Step 3.6) and run the workflow again
 
 ### Worker Deploys but Custom Domain Doesn't Work
 

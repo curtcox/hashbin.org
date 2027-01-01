@@ -64,8 +64,8 @@ alert never fails the health check.
 ## Troubleshooting
 
 - **A binding is not available:** check `wrangler.toml` and redeploy through the workflow.
-- **Bound but not accessible:** for R2, confirm the bucket exists (the deploy workflow creates
-  it); for Durable Objects, confirm the migrations in `wrangler.toml` were applied and the
+- **Bound but not accessible:** for R2, confirm the bucket exists ([deployment.md](deployment.md),
+  Step 3.6); for Durable Objects, confirm the migrations in `wrangler.toml` were applied and the
   account is on Workers Paid.
 - **`environment` degraded:** fix the variable in `wrangler.toml`, or push the missing
   `OAUTH_SIGNING_KEY` secret through the deploy workflow.

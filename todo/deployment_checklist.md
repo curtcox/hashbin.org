@@ -80,8 +80,8 @@ until the owner work has evidence.
 
 The content and run Workers bind Durable Objects that live in the main Worker, so the main
 Worker deploys first. All three read the `hashbin-content-256t-prod` R2 bucket; the main
-Worker also writes nightly snapshots to `hashbin-backups-prod`. CI creates both buckets if
-they're missing.
+Worker also writes nightly snapshots to `hashbin-backups-prod`. CI doesn't create
+the buckets (`docs/deployment.md`, Step 3.6).
 
 ## Before every deploy
 

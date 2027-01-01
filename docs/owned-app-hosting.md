@@ -51,7 +51,8 @@ node scripts/deploy-owned-apps.mjs pages-preview --deploy
 
 For releases from committed sources, dispatch the workflow, which checks out each client's
 `main`, builds the clients that need it (gripeline's site builder; Slidev's pnpm workspace,
-runtime and `--release` bundle) and deploys with the repository's Cloudflare secrets:
+runtime and `--release` bundle) and deploys with the Cloudflare token of the `owned-apps`
+environment, which only `main` can use:
 
 ```sh
 gh workflow run deploy-owned-apps.yml -f app=pages
