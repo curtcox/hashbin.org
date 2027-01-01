@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { REMAINING_AI_APPS, kitLicenseAssets, readOfflineManifest, modlAssets, manimAssets, assetInventory, hostedTextpad, hostedHeaders, exampleHeaders, refreshOfflineManifest } from './deploy-owned-apps.mjs';
+import { REMAINING_AI_APPS, previewAssets, kitLicenseAssets, readOfflineManifest, modlAssets, manimAssets, assetInventory, hostedTextpad, hostedHeaders, exampleHeaders, refreshOfflineManifest } from './deploy-owned-apps.mjs';
 import { OWNED_APPS, ownedAppOrigin } from './owned-apps.mjs';
 import { validateMigration, migrationTarget } from './owned-apps/migration.js';
 
@@ -11,6 +11,14 @@ describe('first-party app deployment boundaries', () => {
   let directory;
   beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'owned-apps-')); });
   afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
+
+  it('publishes every script the preview host loads, and refuses any other', () => {
+    expect(previewAssets('<script src="src/preview-protocol.js"></script><script src="src/preview-host.js?v=2"></script>'))
+      .toEqual(['preview.html', 'src/preview-protocol.js', 'src/preview-host.js']);
+    for (const html of ['<p>', '<script src="src/app.js"></script>', '<script src="https://cdn.example/src/preview-host.js"></script>', '<script src="src/preview-../secret.js"></script>']) {
+      expect(() => previewAssets(html)).toThrow('Unexpected preview host script');
+    }
+  });
 
   it('uses a distinct editor origin for each app and a separate preview site', () => {
     const origins = Object.keys(OWNED_APPS).map(ownedAppOrigin);

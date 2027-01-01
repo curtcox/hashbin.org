@@ -52,6 +52,14 @@ export function manimAssets(manifest) {
     ...(!manifest.assets ? ['offline-hashes.js'] : []), 'gallery/previews'];
 }
 
+/** The Pages preview host: its page and every script that page loads. */
+export function previewAssets(html) {
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"?#]+)/g)].map(match => match[1]);
+  const unexpected = scripts.find(file => !/^src\/preview-[a-z-]+\.js$/.test(file));
+  if (!scripts.length || unexpected) throw new Error(`Unexpected preview host script: ${unexpected ?? 'none'}`);
+  return ['preview.html', ...scripts];
+}
+
 /** Generate the shared migration module from the approved app-address registry. */
 export async function migrationSource() {
   const apps = Object.fromEntries(Object.entries(OWNED_APPS).map(([slug, app]) => [slug, { legacy: app.legacy, origin: ownedAppOrigin(slug) }]));
@@ -192,7 +200,7 @@ async function stageOwnedApp(slug, { sources = dirname(root) } = {}) {
     try { manifest = await readOfflineManifest(source); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     await copy(source, assets, modlAssets(manifest));
   } else if (slug === 'pages-preview') {
-    await copy(source, assets, ['preview.html', 'src/preview-host.js']);
+    await copy(source, assets, previewAssets(await readFile(join(source, 'preview.html'), 'utf8')));
   } else if (slug === 'textpad') {
     await writeFile(join(assets, 'index.html'), hostedTextpad(await readFile(join(root, 'frontend/docs/textpad/app.html'), 'utf8')));
   } else {
